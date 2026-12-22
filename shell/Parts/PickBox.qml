@@ -22,16 +22,16 @@ Item {
     readonly property string words: chosen >= 0 ? options[chosen].label : ""
     signal picked(string value)
     function take() { well.forceActiveFocus(); }
-    function show(fromKeys) { if (!options.length) return; keyed = fromKeys === true; at = keyed ? Math.max(0, chosen) : -1; open = true; well.forceActiveFocus(); if (at >= 0) rows.positionViewAtIndex(at, ListView.Contain); }
+    function show(fromKeys) { if (!options.length) return; keyed = fromKeys === true; at = keyed ? Math.max(0, chosen) : -1; open = true; well.forceActiveFocus(); chosenRow.row(at); }
     function shut() { open = false; }
     function choose(i) { const o = options[i]; shut(); if (o && o.value !== value) picked(o.value); }
-    function walk(by) { at = at < 0 ? (by > 0 ? 0 : options.length - 1) : Math.max(0, Math.min(options.length - 1, at + by)); rows.positionViewAtIndex(at, ListView.Contain); }
+    function walk(by) { at = at < 0 ? (by > 0 ? 0 : options.length - 1) : Math.max(0, Math.min(options.length - 1, at + by)); chosenRow.row(at); }
     // The next one that starts with this letter, round to the first again
     function seek(letter) {
         const from = open ? at : chosen;
         for (let k = 1; k <= options.length; k++) {
             const i = (Math.max(-1, from) + k) % options.length;
-            if (options[i].label.toLocaleLowerCase().startsWith(letter.toLocaleLowerCase())) { if (!open) show(true); at = i; rows.positionViewAtIndex(i, ListView.Contain); return; }
+            if (options[i].label.toLocaleLowerCase().startsWith(letter.toLocaleLowerCase())) { if (!open) show(true); at = i; chosenRow.row(i); return; }
         }
     }
     implicitHeight: well.y + well.height
@@ -136,6 +136,8 @@ Item {
             }
             ListView {
                 id: rows
+                Follow { id: chosenRow; view: rows }
+                Fades { view: rows; ground: Theme.surface }
                 anchors { fill: parent; margins: Style.menuPad }
                 model: box.options
                 interactive: contentHeight > height

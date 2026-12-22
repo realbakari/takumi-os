@@ -6,6 +6,8 @@
 # lives in the login keyring (secret-tool, service takumi-backup) and on the card shown once at setup. restic asks
 # the keyring for it with --password-command, so the key is never on a command line, in the environment or in a file.
 
+# What it says is in the person's language (lib/words.sh); restic's own errors stay as restic says them.
+declare -F words >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
 backup_config="$HOME/.config/takumi/backup.toml"
 backup_state="$HOME/.local/state/takumi/backup"
 backup_run="${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}/takumi"
@@ -142,13 +144,13 @@ backup_excludes() {
 
 # --- Words ---
 
-backup_size() {  # <bytes>: "41 GB", "1.5 TB", "820 MB", with a point whatever the language
-  LC_ALL=C awk -v b="${1:-0}" 'BEGIN {
+backup_size() {  # <bytes>: "41 GB", "1.5 TB", "820 MB"
+  words_size "$(LC_ALL=C awk -v b="${1:-0}" 'BEGIN {
     split("bytes KB MB GB TB PB", u, " "); i = 1
     while (b >= 1000 && i < 6) { b /= 1000; i++ }
     if (i == 1) printf "%d bytes", b
     else if (b < 10) { s = sprintf("%.1f", b); sub(/\.0$/, "", s); printf "%s %s", s, u[i] }
-    else printf "%d %s", int(b + 0.5), u[i] }'
+    else printf "%d %s", int(b + 0.5), u[i] }')"
 }
 
 backup_date() { date -d "@$1" "+$2" 2>/dev/null || date -r "$1" "+$2"; }   # <epoch> <format>
@@ -159,13 +161,13 @@ backup_clock() { if declare -F clock_hm >/dev/null; then clock_hm "$1"; else bac
 backup_ago() {  # <epoch> [now]: "just now", "3 min ago", "2 h ago", "today at 07:10", "yesterday at 14:30", "on 3 Nov"
   local then=$1 now=${2:-$(date +%s)} d
   d=$(( now - then ))
-  if (( d < 60 )); then echo "just now"
-  elif (( d < 3600 )); then echo "$(( d / 60 )) min ago"
-  elif (( d < 12 * 3600 )); then echo "$(( d / 3600 )) h ago"
-  elif [[ "$(backup_date "$then" %F)" == "$(backup_date "$now" %F)" ]]; then echo "today at $(backup_clock "$then")"
-  elif [[ "$(backup_date "$then" %F)" == "$(backup_date $(( now - 86400 )) %F)" ]]; then echo "yesterday at $(backup_clock "$then")"
-  elif [[ "$(backup_date "$then" %Y)" == "$(backup_date "$now" %Y)" ]]; then echo "on $(backup_date "$then" '%d %b' | sed 's/^0//')"
-  else echo "on $(backup_date "$then" '%d %b %Y' | sed 's/^0//')"; fi
+  if (( d < 60 )); then words "just now"
+  elif (( d < 3600 )); then words "{n} min ago" n=$(( d / 60 ))
+  elif (( d < 12 * 3600 )); then words "{n} h ago" n=$(( d / 3600 ))
+  elif [[ "$(backup_date "$then" %F)" == "$(backup_date "$now" %F)" ]]; then words "today at {time}" time="$(backup_clock "$then")"
+  elif [[ "$(backup_date "$then" %F)" == "$(backup_date $(( now - 86400 )) %F)" ]]; then words "yesterday at {time}" time="$(backup_clock "$then")"
+  elif [[ "$(backup_date "$then" %Y)" == "$(backup_date "$now" %Y)" ]]; then words "on {date}" date="$(words_day "$then")"
+  else words "on {date}" date="$(words_day "$then" year)"; fi
 }
 
 # This computer's folder name: its host name, with anything but letters, digits, dots, dashes and underscores made a dash.
@@ -178,18 +180,23 @@ backup_host() { local h; h=$(uname -n 2>/dev/null || echo computer); h=${h%%.*};
 # words, for a disk this computer cannot write to (a Mac's, a locked one). A disk the system runs from never shows.
 backup_disks() {
   command -v lsblk >/dev/null || return 0
-  lsblk -J -b -o PATH,TYPE,SIZE,FSTYPE,LABEL,UUID,MOUNTPOINT,FSAVAIL,TRAN,RM,HOTPLUG,MODEL,VENDOR 2>/dev/null | jq -c '
+  local w say=()
+  words -v w "TB"; say+=(--arg tb "$w"); words -v w "GB"; say+=(--arg gb "$w"); words -v w "MB"; say+=(--arg mb "$w")
+  words -v w "USB disk"; say+=(--arg nameless "$w")
+  words -v w "It is formatted for a Mac, and this computer cannot write to that"; say+=(--arg mac "$w")
+  words -v w "It is encrypted: open it in Files first"; say+=(--arg sealed "$w"); words_marks; say+=(--arg point "$words_point")
+  words -v w "It is locked with BitLocker"; say+=(--arg bitlocker "$w")
+  words -v w "This computer cannot write to its format ({format})"; say+=(--arg other "$w")
+  lsblk -J -b -o PATH,TYPE,SIZE,FSTYPE,LABEL,UUID,MOUNTPOINT,FSAVAIL,TRAN,RM,HOTPLUG,MODEL,VENDOR 2>/dev/null | jq -c "${say[@]}" '
     def yes: . == true or . == "1" or . == 1;
     def num: if type == "number" then . elif type == "string" and test("^[0-9]+$") then tonumber else 0 end;
     def words: (. // "") | tostring | gsub("^\\s+|\\s+$"; "") | gsub("\\s+"; " ");
-    def bytes: if . >= 1e12 then ((. / 1e11 | floor) / 10 | tostring | sub("\\.0$"; "")) + " TB"
-               elif . >= 1e9 then ((. / 1e9 + 0.5 | floor) | tostring) + " GB"
-               else ((. / 1e6 + 0.5 | floor) | tostring) + " MB" end;
+    def bytes: if . >= 1e12 then ((. / 1e11 | floor) / 10 | tostring | sub("\\.0$"; "") | sub("\\."; $point)) + "\u00a0" + $tb
+               elif . >= 1e9 then ((. / 1e9 + 0.5 | floor) | tostring) + "\u00a0" + $gb
+               else ((. / 1e6 + 0.5 | floor) | tostring) + "\u00a0" + $mb end;
     def writable: IN("ext2", "ext3", "ext4", "btrfs", "xfs", "f2fs", "exfat", "vfat", "ntfs", "ntfs3");
-    def why: if IN("apfs", "hfsplus", "hfs") then "It is formatted for a Mac, and this computer cannot write to that"
-             elif . == "crypto_LUKS" then "It is encrypted: open it in Files first"
-             elif . == "BitLocker" then "It is locked with BitLocker"
-             else "This computer cannot write to its format (" + . + ")" end;
+    def why: if IN("apfs", "hfsplus", "hfs") then $mac elif . == "crypto_LUKS" then $sealed elif . == "BitLocker" then $bitlocker
+             else . as $f | $other | split("{format}") | join($f) end;
     .blockdevices[]? | select(.type == "disk") | select((.tran // "") == "usb" or (.rm | yes) or (.hotplug | yes))
     | . as $d
     | [$d, (($d.children // [])[]), (($d.children // [])[] | (.children // [])[])] as $all
@@ -201,7 +208,7 @@ backup_disks() {
     | select((.fstype == "crypto_LUKS" and ((.children // []) | length) > 0) | not)
     | . as $p
     | {uuid: $p.uuid, path: $p.path, fstype: $p.fstype,
-       name: (($p.label | words) as $l | if $l != "" then $l elif $model != "" then $model else "USB disk" end),
+       name: (($p.label | words) as $l | if $l != "" then $l elif $model != "" then $model else $nameless end),
        model: $model, size: ($p.size | num), sizeText: ($p.size | num | bytes), mountpoint: ($p.mountpoint // ""),
        free: ($p.fsavail | num), freeText: (if $p.fsavail == null then "" else ($p.fsavail | num | bytes) end),
        ok: ($p.fstype | writable), why: (if ($p.fstype | writable) then "" else ($p.fstype | why) end)}'
@@ -210,7 +217,11 @@ backup_disks() {
 backup_disk() { backup_disks | jq -c --arg u "$1" 'select(.uuid == $u)'; }   # <uuid>: that disk, when it is plugged in
 
 # The disk in words: "1 TB, 820 GB free", or "1 TB" when it is not open yet.
-backup_disk_words() { jq -r '.sizeText + (if .freeText != "" then ", " + .freeText + " free" else "" end)' <<< "$1"; }
+backup_disk_words() {
+  local size free
+  IFS=$'\x1f' read -r size free <<< "$(jq -r '[.sizeText, .freeText] | join("\u001f")' <<< "$1")"
+  if [[ -n "$free" ]]; then words "{size}, {free} free" size="$size" free="$free"; else printf '%s\n' "$size"; fi
+}
 
 # backup_mount <uuid> [ask|wait]: sets backup_mountpoint, opening the disk through udisks2 when nobody has; then
 # backup_we_mounted is yes. ask lets udisks2 ask for a password in the Core; wait gives a disk that was just plugged
@@ -334,19 +345,19 @@ backup_restore_open() { systemctl --user is-active --quiet "$backup_restore_unit
 # backup_words <restic exit status> <log>: what went wrong, in words.
 backup_words() {
   case "$1" in
-    10) echo "The backups on $place_name are missing"; return ;;
-    11) echo "$place_name is busy with another backup; it tries again later"; return ;;
-    12) echo "The key in your keyring does not open the backups on $place_name"; return ;;
+    10) words "The backups on {place} are missing" place="$place_name"; return ;;
+    11) words "{place} is busy with another backup; it tries again later" place="$place_name"; return ;;
+    12) words "The key in your keyring does not open the backups on {place}" place="$place_name"; return ;;
   esac
   local first
-  if grep -qi 'no space left' "$2" 2>/dev/null; then echo "$place_name is full"
-  elif grep -qiE 'wrong password|no key found' "$2" 2>/dev/null; then echo "The key in your keyring does not open the backups on $place_name"
-  elif grep -qiE 'password.command|secret-tool' "$2" 2>/dev/null; then echo "Your keyring did not give the backup key"
-  elif grep -qiE 'repository does not exist|unable to open config file|is there a repository' "$2" 2>/dev/null; then echo "The backups on $place_name are missing"
-  elif grep -qiE 'dial tcp|no such host|network is unreachable|connection refused|i/o timeout|couldn.t connect|failed to create file system' "$2" 2>/dev/null; then echo "$place_name could not be reached"
+  if grep -qi 'no space left' "$2" 2>/dev/null; then words "{place} is full" place="$place_name"
+  elif grep -qiE 'wrong password|no key found' "$2" 2>/dev/null; then words "The key in your keyring does not open the backups on {place}" place="$place_name"
+  elif grep -qiE 'password.command|secret-tool' "$2" 2>/dev/null; then words "Your keyring did not give the backup key"
+  elif grep -qiE 'repository does not exist|unable to open config file|is there a repository' "$2" 2>/dev/null; then words "The backups on {place} are missing" place="$place_name"
+  elif grep -qiE 'dial tcp|no such host|network is unreachable|connection refused|i/o timeout|couldn.t connect|failed to create file system' "$2" 2>/dev/null; then words "{place} could not be reached" place="$place_name"
   else
     first=$(grep -m 1 -iE '^(fatal|error)' "$2" 2>/dev/null | sed 's/^[Ff]atal: //; s/^[Ee]rror: //' | cut -c 1-100 || true)
-    echo "The backup did not finish${first:+: $first}"
+    if [[ -n "$first" ]]; then words "The backup did not finish: {why}" why="$first"; else words "The backup did not finish"; fi
   fi
 }
 
@@ -373,7 +384,7 @@ backup_trigger_off() {
 backup_status_json() {
   backup_load
   if [[ -z "$place_kind" ]]; then
-    jq -cn '{setup: false, state: "off", line: "Backups are off", detail: "Set them up to back up every hour, to a USB disk or a cloud"}'
+    jq -cn --arg l "$(words "Backups are off")" --arg d "$(words "Set them up to back up every hour, to a USB disk or a cloud")" '{setup: false, state: "off", line: $l, detail: $d}'
     return 0
   fi
   local running last when ago="" present=null open=false problem
@@ -388,16 +399,16 @@ backup_status_json() {
     if [[ -n "$(backup_disk "$place_disk")" ]]; then present=true; else present=false; fi
   fi
   if backup_restore_open; then open=true; fi
-  jq -cn --arg place "$place_name" --arg kind "$place_kind" --arg ago "$ago" --arg problem "$problem" \
+  local going percent; percent=$(jq -r '.percent // 0' <<< "${running:-0}" 2>/dev/null) || percent=0
+  words -v going "Backing up · {percent}%" percent="$percent"
+  jq -cn --arg place "$place_name" --arg kind "$place_kind" --arg problem "$problem" --arg going "$going" \
     --argjson running "${running:-null}" --argjson last "${last:-null}" --argjson present "$present" --argjson open "$open" \
-    --arg size "$(backup_size "$(backup_last bytes)")" '
+    --arg made "$(words "Backed up {when} · {size}" when="$ago" size="$(backup_size "$(backup_last bytes)")")" \
+    --arg never "$(words "Not backed up yet")" --arg away "$(words "Waiting for {place}: plug it in to back up" place="$place_name")" \
+    --arg here "$(words "On {place}, every hour on the charger" place="$place_name")" '
     (if $running != null then "running" elif $last != null then "done" else "never" end) as $state
     | {setup: true, place: $place, kind: $kind, state: $state, present: $present, open: $open, problem: $problem,
        when: ($last.when // null), bytes: ($last.bytes // null), percent: ($running.percent // null),
-       line: (if $state == "running" then "Backing up · " + (($running.percent // 0) | tostring) + "%"
-              elif $state == "done" then "Backed up " + $ago + " · " + $size
-              else "Not backed up yet" end),
-       detail: (if $present == false then "Waiting for " + $place + ": plug it in to back up"
-                elif $problem != "" and $state != "running" then $problem
-                else "On " + $place + ", every hour on the charger" end)}'
+       line: (if $state == "running" then $going elif $state == "done" then $made else $never end),
+       detail: (if $present == false then $away elif $problem != "" and $state != "running" then $problem else $here end)}'
 }

@@ -44,6 +44,8 @@ Item {
         clip: true
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
+        Follow { view: flick }
+        Fades { view: flick }
 
         Column {
             id: body

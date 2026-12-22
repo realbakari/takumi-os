@@ -13,7 +13,7 @@ here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/backup.sh" ]] && { . "$l/backup.sh"; break; }; done
 declare -F backup_load >/dev/null || { echo "takumi: the backup library is missing" >&2; exit 1; }
 backup_load
-[[ -n "$place_kind" ]] || { echo "Backups are already off"; exit 0; }
+[[ -n "$place_kind" ]] || { words "Backups are already off"; exit 0; }
 was=$place_name
 systemctl --user disable --now takumi-backup.timer >/dev/null 2>&1 || true
 systemctl --user stop takumi-backup.service "$backup_restore_unit" >/dev/null 2>&1 || true
@@ -22,5 +22,5 @@ systemctl --user daemon-reload >/dev/null 2>&1 || true
 backup_set_place "" "" "" "" ""
 rm -f "$backup_state/problem" "$backup_state/reminded"
 rmdir "$backup_open" 2>/dev/null || true
-takumi notice drive "Backups are off" "the backups made so far stay on $was" >/dev/null 2>&1 || true
-echo "Backups are off. The backups made so far stay on $was."
+takumi notice drive "$(words "Backups are off")" "$(words "the backups made so far stay on {place}" place="$was")" >/dev/null 2>&1 || true
+words "Backups are off. The backups made so far stay on {place}." place="$was"

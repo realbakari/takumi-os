@@ -11,15 +11,15 @@ function ansi(T) {
             light ? T.surface : T.foreground];
 }
 
-// How long a command took, in the fewest words: 8 ms, 2.4 s, 3 min 4 s, 1 h 2 min.
-function span(ms) {
+// How long a command took, in the fewest words: 8 ms, 2.4 s, 3 min 4 s, 1 h 2 min. W: the shell's Words.
+function span(ms, W) {
     if (ms === undefined || ms < 0) return "";
     if (ms < 1000) return Math.round(ms) + " ms";
-    if (ms < 10000) return (ms / 1000).toFixed(1) + " s";
+    if (ms < 10000) return W.tr("{n} s", { n: W.figure(ms / 1000, 1) });
     const s = Math.round(ms / 1000);
-    if (s < 60) return s + " s";
-    if (s < 3600) return Math.floor(s / 60) + " min " + (s % 60) + " s";
-    return Math.floor(s / 3600) + " h " + Math.floor(s % 3600 / 60) + " min";
+    if (s < 60) return W.tr("{n} s", { n: s });
+    if (s < 3600) return W.tr("{m} min {s} s", { m: Math.floor(s / 60), s: s % 60 });
+    return W.tr("{h} h {m} min", { h: Math.floor(s / 3600), m: Math.floor(s % 3600 / 60) });
 }
 
 // A running command's clock: 0:07, 12:40, 1:02:09.

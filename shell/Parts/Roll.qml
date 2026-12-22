@@ -24,6 +24,7 @@ Row {
         font.features: { "tnum": 1 }
         text: "0"
     }
+    FontMetrics { id: set; font: cell.font }
     Repeater {
         model: roll.text.length
         Item {
@@ -32,7 +33,7 @@ Row {
             readonly property string mark: roll.text.charAt(index)
             readonly property bool digit: mark >= "0" && mark <= "9"
             readonly property int tall: Math.ceil(cell.height)
-            width: digit ? Math.round(cell.advanceWidth) : still.implicitWidth
+            width: digit ? Math.round(cell.advanceWidth) : Math.max(still.implicitWidth, set.advanceWidth(mark))   // a space by itself has no width of its own
             height: tall
             clip: true
             Text {

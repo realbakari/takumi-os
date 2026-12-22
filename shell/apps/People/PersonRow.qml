@@ -6,7 +6,7 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Pressable {
+Pressable {   // keys: Up and Down in the search field
     id: row
     property var person: ({})
     property var store: null                 // PeopleModel, for its words

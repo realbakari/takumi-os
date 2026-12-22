@@ -163,7 +163,7 @@ PanelWindow {
             width: levelText.implicitWidth + Style.space(16); height: Style.space(26); radius: height / 2
             color: Theme.withAlpha(Theme.surface, 0.9)
             opacity: 0
-            Label { id: levelText; anchors.centerIn: parent; text: zoom.level + "×"; font.weight: Font.DemiBold }
+            Label { id: levelText; anchors.centerIn: parent; text: Words.figure(zoom.level) + "×"; font.weight: Font.DemiBold }
             SequentialAnimation {
                 id: flashBadge
                 NumberAnimation { target: badge; property: "opacity"; to: 1; duration: Style.fade }

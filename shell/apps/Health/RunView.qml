@@ -21,6 +21,8 @@ Item {
         clip: true
         model: 1
         boundsBehavior: Flickable.StopAtBounds
+        Follow { view: scroller }
+        Fades { view: scroller }
         delegate: Column {
             width: scroller.width
             spacing: Style.stepGroup
@@ -85,7 +87,7 @@ Item {
                     width: parent.width
                     secret: run.talk && run.talk.question && run.talk.question.kind === "secret"
                     named: run.talk && run.talk.question ? run.talk.question.prompt ?? "" : ""
-                    focus: visible
+                    onVisibleChanged: if (visible) forceActiveFocus()      // asked for words, it takes the keys
                     onAccepted: { if (run.talk.ready()) { run.talk.reply(text); clear(); } }
                 }
             }

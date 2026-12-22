@@ -22,6 +22,8 @@ Item {
 
     GridView {
         id: grid
+        Follow { id: tileFollow; view: grid }
+        Fades { view: grid }
         anchors.fill: parent
         clip: true
         cellWidth: Math.floor(width / tiles.columns)
@@ -128,7 +130,7 @@ Item {
         }
     }
 
-    function show(i) { if (i >= 0) grid.positionViewAtIndex(i, GridView.Contain); }
+    function show(i) { tileFollow.row(i); }
     // Where the menu for the item under the keys opens: under its name, in the window.
     function pointOf(i) {
         const it = i >= 0 ? grid.itemAtIndex(i) : null;

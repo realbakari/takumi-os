@@ -85,12 +85,9 @@ Item {
             // A data poll must not destroy a delegate mid-grab. The next read
             // (also scheduled after a release) catches any deferred changes.
             if (store.adjusting) return;
-            store.outputs = j.outputs ?? [];
-            store.inputs = j.inputs ?? [];
-            const playing = j.playing ?? [];
-            if (JSON.stringify(playing) !== JSON.stringify(store.playing)) store.playing = playing;
-            store.listening = j.listening ?? [];
-            store.players = j.players ?? [];
+            // The same as before is left as it is: nothing is drawn again for it.
+            for (const what of ["outputs", "inputs", "playing", "listening", "players"])
+                if (JSON.stringify(j[what] ?? []) !== JSON.stringify(store[what])) store[what] = j[what] ?? [];
             store.loaded = true;
         }
     }

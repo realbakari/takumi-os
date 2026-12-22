@@ -12,6 +12,7 @@ Rectangle {
     property var area: null
     property bool selected: false
     property int drawn: Sizes.vessel      // how wide the drawing is: the window says
+    property int reach: Sizes.tie         // and how long the line from it to the name
     signal clicked()
     readonly property string status: area ? area.status : "none"
     readonly property color tone: status === "failed" ? Theme.danger : status === "waits" ? Theme.waiting : Theme.foreground
@@ -45,7 +46,7 @@ Rectangle {
         visible: row.drawn > 0
         x: Sizes.inset + row.drawn + Style.stepItem
         anchors.verticalCenter: parent.verticalCenter
-        width: Sizes.tie; height: Style.hairline
+        width: row.reach; height: Style.hairline
         color: row.status === "waits" || row.status === "failed" ? row.tone : Theme.tint(row.selected ? Sizes.caseInk : Style.lineHair)
     }
     Label {

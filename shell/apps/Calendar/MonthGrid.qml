@@ -15,6 +15,8 @@ Item {
     FontMetrics { id: titleMetrics; font.family: Style.uiFamily; font.pixelSize: Style.micro }
     readonly property bool timed: cellWidth >= Sizes.timeAbove   // a cell wide enough to say when
     signal picked(string date)
+    // The week the chosen day is in, for the page to bring into sight
+    function row() { return month ? weeks.itemAt(month.weeks.findIndex(w => w.days.some(d => d.date === chosen))) : null; }
 
     readonly property int rows: month ? Math.max(1, month.weeks.length) : 5
     readonly property real cellWidth: width / 7
@@ -43,6 +45,7 @@ Item {
     }
 
     Repeater {
+        id: weeks
         model: grid.month ? grid.month.weeks : []
         delegate: Item {
             id: week
@@ -69,7 +72,7 @@ Item {
 
             Repeater {
                 model: week.modelData.days
-                delegate: Pressable {
+                delegate: Pressable {   // keys: the arrows
                     id: cell
                     required property var modelData
                     required property int index

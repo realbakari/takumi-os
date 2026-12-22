@@ -160,12 +160,12 @@ FocusScope {
                          until: i.allday ? 0 : new Date(i.end || i.start).getTime() / 1000 }))
             .filter(i => i.allday || i.until * 1000 > nowMs);
         const rank = c => c.kind === "timer" ? 0 : c.allday ? 2 : 1;
-        return own.concat(day).sort((a, b) => rank(a) - rank(b) || a.at - b.at).slice(0, 3);
+        return own.concat(day).sort((a, b) => rank(a) - rank(b) || a.at - b.at).slice(0, 3).map(c => Object.assign({ key: [c.kind, c.at, c.text].join(" ") }, c));
     }
     Timer { interval: 1000; repeat: true; running: today.active && today.coming.some(c => c.kind === "timer"); onTriggered: today.nowMs = Date.now() }
 
     function pad(n) { return (n < 10 ? "0" : "") + n; }
-    function hm(h, m) { return twelve ? ((h + 11) % 12 + 1) + ":" + pad(m) + (h < 12 ? " AM" : " PM") : pad(h) + ":" + pad(m); }
+    function hm(h, m) { return twelve ? ((h + 11) % 12 + 1) + ":" + pad(m) + (h < 12 ? "\u00a0AM" : "\u00a0PM") : pad(h) + ":" + pad(m); }
     function dayOf(secs, off) { return Math.floor((Math.floor(secs) + off) / 86400); }
     function timeAt(secs, off) { const s = ((Math.floor(secs) + off) % 86400 + 86400) % 86400; return hm(Math.floor(s / 3600), Math.floor(s % 3600 / 60)); }
     // A reminder's moment: "15:00", "Tomorrow 09:00", "Fri 18:00", "12 Nov 09:00".
@@ -415,8 +415,8 @@ FocusScope {
             width: parent.width; height: Style.space(30)
             Label {
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                text: Words.locale.standaloneMonthName(today.month.getMonth(), Locale.LongFormat)
-                      + (today.month.getFullYear() !== today.now.getFullYear() ? " " + today.month.getFullYear() : "")
+                text: today.month.getFullYear() !== today.now.getFullYear() ? Words.date(today.month, "MMMM yyyy")
+                      : Words.locale.standaloneMonthName(today.month.getMonth(), Locale.LongFormat)
                 font.weight: Font.DemiBold
             }
             Row {
@@ -566,7 +566,8 @@ FocusScope {
             spacing: Style.space(4)
             Label { micro: true; text: Words.tr("Coming up") }
             Repeater {
-                model: today.coming
+                // Worked out again each second a timer runs: a row stays the same one, or a press on it would be lost
+                model: ScriptModel { values: today.coming; objectProp: "key" }
                 delegate: Line {
                     id: soon
                     required property var modelData

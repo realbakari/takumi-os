@@ -28,8 +28,7 @@ Page {
     }
     onShown: if (!move.appsRead) move.loadApps()
 
-    Column {
-        width: parent.width
+    EntryForm {
         spacing: Style.stepGroup
         visible: page.none
         Row {
@@ -37,6 +36,7 @@ Page {
             Repeater {
                 model: [{ key: "windows", name: Words.tr("From Windows") }, { key: "mac", name: Words.tr("From a Mac") }]
                 delegate: Pressable {
+                    keyboard: true
                     required property var modelData
                     width: tabLabel.implicitWidth + Style.space(24)
                     height: Style.space(30)
@@ -78,6 +78,8 @@ Page {
         topMargin: Style.focusGap + Style.focusWidth      // room for a focused button's ring at the list's ends
         bottomMargin: Style.focusGap + Style.focusWidth
         boundsBehavior: Flickable.StopAtBounds
+        Follow { view: list }
+        Fades { view: list }
         delegate: Item {
             id: app
             required property var modelData
@@ -119,8 +121,6 @@ Page {
                     visible: !app.here && app.got === "" && app.modelData.how !== "none"
                     text: app.modelData.how === "palette" ? Words.tr("Set up") : Words.tr("Get")
                     onClicked: app.modelData.how === "palette" ? move.search(app.modelData.what) : move.queue(app.modelData)
-                    // Tab into a row at the list's edge brings the row, and the ring round its button, into view.
-                    onActiveFocusChanged: if (activeFocus) list.positionViewAtIndex(app.index, ListView.Contain)
                 }
                 Label {
                     id: stateWord

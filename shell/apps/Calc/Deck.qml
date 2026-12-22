@@ -1,8 +1,8 @@
 // The keypad: one family of keys. The scientific row is the quietest (an outline, no fill), the figures and the
 // operators are filled faintly, C, ( ), % and the delete key the same in a dimmer ink, and = alone is in the accent:
 // the one thing the page is for. A press gives a little (Style.press); keys typed on the keyboard do not move it.
-// Given less height than it would like (available), the gaps close first and then the keys shrink, down to the
-// scientific row's height; below that the keypad is as tall as that and its viewport scrolls.
+// Given less height than it would like (available), the gaps close first and then the keys shrink, down to
+// Sizes.keyLeast; below that the keypad is as tall as that and its viewport scrolls.
 import QtQuick
 import "../Look"
 
@@ -19,7 +19,7 @@ Item {
     readonly property real gap: tight ? Style.stepTight : Style.stepItem         // between the keys
     readonly property real headGap: tight ? Style.stepSnug : Style.stepGroup     // under the scientific row
     readonly property real fixedHeight: Sizes.sciKeyHeight + headGap + gap * 4
-    readonly property real keyHeight: Math.max(Sizes.sciKeyHeight, Math.floor((available - fixedHeight) / 5))
+    readonly property real keyHeight: Math.max(Sizes.keyLeast, Math.floor((available - fixedHeight) / 5))
     implicitHeight: fixedHeight + keyHeight * 5
 
     Column {

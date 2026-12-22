@@ -1,7 +1,8 @@
 // Pulse's one page. One sentence for the whole computer is in the window's bar (said(), pulse.qml). The page starts
 // with the processor's last two minutes as ribbons, each named at its right end. Then the programs, busiest first,
 // each with its share on the band's own scale; and beside them the chosen program, memory and who holds it, what is
-// waiting, and what is passing through. A window too narrow for two columns puts them one under the other. Every
+// waiting, and what is passing through. A window too narrow for two columns puts them one under the other, and one
+// too low for them all lets the page travel (pulse.qml): five programs are listed at the least. Every
 // mark is a reading (PulseModel.qml), and what reads nothing is not drawn: a quiet program has no figure, a wait
 // that did not happen has no bar, a flow of nothing has no number. See docs/pulse.md.
 import QtQuick
@@ -14,6 +15,15 @@ Item {
     readonly property var now: store ? store.now : null
     readonly property bool wide: width >= Sizes.stackBelow
     readonly property int gap: Style.stepRegionWide
+    // The height the window has for the page, and the least the page can be drawn in. Lower than that it is as tall as
+    // it needs and travels. In one column that is everything it holds, so nothing in it scrolls apart from the page.
+    property real room: height
+    readonly property int listLeast: listHead.height + Style.stepTight + Sizes.row * Sizes.rowsLeast + rows.anchors.bottomMargin
+    // In one column the list takes half of what the band leaves: it keeps its height when a program is chosen and the rest grows.
+    readonly property int listStacked: Math.max(listLeast, Math.round((room - listBox.y - Sizes.pad) * 0.5))
+    readonly property int least: Math.ceil(listBox.y + (wide ? listLeast : listStacked + Style.stepRegion + details.height) + Sizes.pad)
+    // Where the chosen program is listed, for the keys to bring it into view.
+    readonly property alias chosenRow: chosenPlace
 
     function waitingWords() {
         if (!now) return "";
@@ -40,7 +50,7 @@ Item {
         return k < 0 ? "transparent" : Theme.withAlpha(Theme.foreground, Sizes.inks[k] ?? Sizes.restInk);
     }
     // A mark on the band's scale: whole numbers as they are, halves with their one decimal.
-    function scale(v) { return (Number.isInteger(v) ? String(v) : v.toFixed(1)) + "%"; }
+    function scale(v) { return Words.percent(v, Number.isInteger(v) ? 0 : 1); }
     function kindWords(kind) {
         return kind === "desktop" ? Words.tr("the desktop") : kind === "system" ? Words.tr("the system") : kind === "kernel" ? Words.tr("the kernel") : "";
     }
@@ -73,7 +83,8 @@ Item {
         selected: page.store !== null && page.store.byMemory === memory
         accessibleName: memory ? Words.tr("Sort by memory") : Words.tr("Sort by processor")
         activeFocusOnTab: true
-        width: Math.max(Sizes.figure, caption.implicitWidth) + Style.stepItem
+        // Over its column of figures; a word longer than the column ends on the page's edge, as the figures do.
+        width: Math.max(Sizes.figure + Style.stepItem, Math.ceil(caption.implicitWidth) + Style.stepItem * 2)
         height: Sizes.verb
         radius: Math.min(height / 2, Style.buttonRadius)
         FocusRing {}
@@ -118,7 +129,7 @@ Item {
                 color: wait.share >= wait.loud ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim)
             }
         }
-        Roll { id: waitFigure; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: Math.round(wait.share) + "%"; pixelSize: Style.caption; family: Style.monoFamily
+        Roll { id: waitFigure; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: Words.percent(Math.round(wait.share)); pixelSize: Style.caption; family: Style.monoFamily
                color: wait.share >= wait.loud ? Theme.waitingText : Theme.withAlpha(Theme.foreground, Style.textDim) }
     }
     // A button. `held` true makes it one that must be kept pressed until it fills.
@@ -205,7 +216,8 @@ Item {
     Item {
         id: bandBox
         anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: bandHead.height + Style.stepItem + Math.max(Sizes.bandMin, Math.min(Sizes.bandMax, Math.round(page.height * Sizes.bandShare)))
+        height: bandHead.height + Style.stepItem + Math.max(page.wide ? Sizes.bandMin : Sizes.bandMinStacked,
+                                                                 Math.min(Sizes.bandMax, Math.round(page.room * (page.wide ? Sizes.bandShare : Sizes.bandShareStacked))))
         Head { id: bandHead; text: now ? Words.n(now.cores, "The processor · {n} core", "The processor · {n} cores") : Words.tr("The processor") }
         // Said only where it fits beside the processor's name, never over it.
         Head { anchors.right: band.right; text: Words.tr("the last two minutes"); dim: Style.textFaint
@@ -289,16 +301,16 @@ Item {
         id: listBox
         anchors { left: parent.left; top: bandBox.bottom; topMargin: Style.stepRegion }
         width: page.wide ? Math.round((page.width - page.gap) * Sizes.listShare) : page.width
-        height: page.wide ? page.height - y - Sizes.pad : Math.round((page.height - y - Sizes.pad) * 0.5)
+        height: page.wide ? page.height - y - Sizes.pad : page.listStacked
         Item {
             id: listHead
             width: parent.width
             height: Sizes.verb
+            readonly property string all: now ? Words.n(now.programs.length + now.rest.programs, "{n} program", "{n} programs") : Words.tr("Programs")
+            Head { id: allSize; visible: false; text: listHead.all }
             Head {
                 anchors { left: parent.left; right: find.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-                text: !now ? Words.tr("Programs")
-                    : page.store.query.trim() !== "" ? Words.tr("{n} of {total}", { n: page.store.found.length, total: now.programs.length + now.rest.programs })
-                    : Words.n(now.programs.length + now.rest.programs, "{n} program", "{n} programs")
+                text: now && page.store.query.trim() !== "" ? Words.tr("{n} of {total}", { n: page.store.found.length, total: now.programs.length + now.rest.programs }) : listHead.all
                 elide: Text.ElideRight
             }
             // Find: Ctrl+F or / from anywhere in the window; Esc clears it, then leaves it.
@@ -307,7 +319,9 @@ Item {
                 objectName: "pulseFind"
                 compact: true
                 anchors { right: processor.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-                width: Math.min(Sizes.find, Math.max(0, parent.width / 2 - Style.stepGroup))
+                // What the count and the two ways to sort leave: with long words the field gives, not the words. It
+                // is measured from the whole count, so it keeps its width while someone types in it.
+                width: Math.max(Sizes.findMin, Math.min(Sizes.find, processor.x - Math.ceil(allSize.implicitWidth) - Style.stepItem * 2))
                 hint: Words.tr("Find a program")
                 onTextChanged: if (page.store) page.store.query = text
                 Keys.onEscapePressed: { if (text !== "") text = ""; else page.forceActiveFocus(); }
@@ -323,6 +337,8 @@ Item {
             // The rows' words stand on the page's edge, and their light reaches past it.
             anchors { left: parent.left; leftMargin: -Style.stepItem; right: parent.right; rightMargin: -Style.stepItem; top: listHead.bottom; topMargin: Style.stepTight; bottom: parent.bottom; bottomMargin: Style.stepBlock }
             clip: true
+            Item { id: chosenPlace; width: parent.width; height: Sizes.row
+                   y: Math.max(0, page.listed.findIndex(p => p.id === page.store.chosenId)) * Sizes.row }
             Note {
                 anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: Style.stepItem; leftMargin: Style.stepItem }
                 visible: !!page.store && page.store.query.trim() !== "" && page.store.found.length === 0
@@ -332,7 +348,7 @@ Item {
                 width: parent.width
                 Repeater {
                     model: page.listed
-                    Pressable {
+                    Pressable {   // keys: Up and Down
                         id: line
                         required property var modelData
                         width: rows.width
@@ -405,11 +421,15 @@ Item {
         contentWidth: width
         contentHeight: details.height + Sizes.pad   // it runs to the window's edge, and rests a margin above it
         boundsBehavior: Flickable.StopAtBounds
+        Follow { view: sideBox }
+        Fades { view: sideBox }
         onContentHeightChanged: returnToBounds()
         x: page.wide ? listBox.width + page.gap : 0
         y: page.wide ? listBox.y : listBox.y + listBox.height + Style.stepRegion
         width: page.wide ? page.width - x : page.width   // to the column's right edge, as the band above it
-        height: page.height - y
+        height: page.wide ? page.height - y : contentHeight
+        interactive: page.wide
+        onInteractiveChanged: contentY = 0
         clip: true
         visible: now !== null
         Connections {

@@ -357,8 +357,10 @@ what the message said.
 What you type is the largest text in the Palette: 20 px in a 56 px field,
 above rows at 15. The field has the keys the whole time the Palette is open,
 so it is lit lightly: one even fill, a hairline of the accent, and the caret.
-The caret stands just before the placeholder's first letter,
-where typed text starts, so neither covers the other. A step that failed
+The caret stands where typed text starts and the placeholder begins just past
+it, so neither covers the other; it is the one every field in Takumi has
+([shell.md](shell.md#what-every-page-is-worked-with)), and it does not blink.
+A step that failed
 turns the hairline and a faint wash red. The selected row
 is one even wash, 10% of the accent, with a narrow rail at its left edge; the
 rail is the mark. It moves immediately when you press an arrow key.

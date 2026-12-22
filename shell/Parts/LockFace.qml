@@ -546,7 +546,7 @@ Item {
                     color: (face.poll?.battery ?? 100) <= 15 && !face.poll?.charging ? Theme.waiting : Theme.tint(0.7)
                 }
             }
-            Label { anchors.verticalCenter: parent.verticalCenter; text: (face.poll?.battery ?? 0) + "%" + (face.poll?.charging ? " · " + Words.tr("charging") : ""); font.pixelSize: Style.caption; dim: Style.textDim; elide: Text.ElideNone }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: Words.percent(face.poll?.battery ?? 0) + (face.poll?.charging ? " · " + Words.tr("charging") : ""); font.pixelSize: Style.caption; dim: Style.textDim; elide: Text.ElideNone }
         }
     }
 }

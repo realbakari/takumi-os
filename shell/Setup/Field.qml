@@ -33,9 +33,9 @@ Rectangle {
         font.family: field.mono || (field.secret && field.reveal) ? Style.monoFamily : Style.uiFamily
         font.pixelSize: Style.subtitle + Style.space(2)
         font.weight: Font.Medium
-        selectionColor: Theme.accentTint(0.35)
+        selectionColor: Theme.accentTint(Style.fillSelection)
         selectedTextColor: Theme.foreground
-        cursorDelegate: Rectangle { width: 2; color: Theme.accent; visible: input.cursorVisible }
+        cursorDelegate: Caret {}
         clip: true
         activeFocusOnTab: true
         Accessible.role: Accessible.EditableText
@@ -53,6 +53,7 @@ Rectangle {
         }
         Label {
             anchors.fill: parent
+            anchors.leftMargin: Style.hintPast
             text: field.hint
             dim: Style.textFaint
             visible: !input.text && !input.preeditText

@@ -39,7 +39,7 @@ Item {
         void figures.font;
         // Every reading the column can say: the widest size, a folder of tens of thousands, one that cannot be
         // read, a link to nothing. Anything wider still is cut short with an ellipsis (Label), never over the name.
-        const said = [store.size(1023), "1023 KB", Words.n(99999, "{n} item", "{n} items"), Words.tr("cannot be read"), Words.tr("nowhere")];
+        const said = [store.size(1023), "1023 " + Words.tr("KB"), Words.n(99999, "{n} item", "{n} items"), Words.tr("cannot be read"), Words.tr("nowhere")];
         return Math.ceil(Math.max(...said.map(w => figures.advanceWidth(w)))) + Style.stepTight;
     }
     readonly property int room: width - lead - gap
@@ -56,7 +56,7 @@ Item {
     readonly property int scaleX: sizeX - gap - scaleW
     readonly property int nameRight: scaleW > 0 ? scaleX - gap : showSize ? sizeX - gap : width - gap
 
-    component Heading: Pressable {
+    component Heading: Pressable {   // keys: the three orders in the bar are Tab stops
         id: heading
         property string words: ""
         property string order: ""
@@ -80,7 +80,7 @@ Item {
         height: Sizes.segment
         Heading { x: ledger.lead - Style.stepItem; words: Words.tr("Name"); order: "name" }
         Repeater {
-            model: ledger.scaleW > 0 ? ["KB", "MB", "GB", "TB"] : []
+            model: ledger.scaleW > 0 ? [Words.tr("KB"), Words.tr("MB"), Words.tr("GB"), Words.tr("TB")] : []
             Label {
                 required property string modelData
                 required property int index
@@ -111,6 +111,8 @@ Item {
 
     ListView {
         id: rows
+        Follow { id: rowFollow; view: rows }
+        Fades { view: rows }
         anchors { left: parent.left; right: parent.right; top: headings.bottom; bottom: parent.bottom }
         clip: true
         model: ledger.store ? ledger.store.view : []
@@ -253,7 +255,7 @@ Item {
         }
     }
 
-    function show(i) { if (i >= 0) rows.positionViewAtIndex(i, ListView.Contain); }
+    function show(i) { rowFollow.row(i); }
     // Where the menu for the item under the keys opens: under its name, in the window.
     function pointOf(i) {
         const it = i >= 0 ? rows.itemAtIndex(i) : null;

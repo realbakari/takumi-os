@@ -34,6 +34,8 @@ Popover {
         spacing: Style.stepItem
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        Follow { view: list }
+        Fades { view: list; ground: Theme.surface }
         model: strip.model.recent
         delegate: Thumb {
             required property var modelData

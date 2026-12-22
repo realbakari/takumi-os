@@ -9,6 +9,7 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; Move in checks skipped)"; exit 0; }
 repo=$PWD; status=0; n=0
+nb=$'\xc2\xa0'   # a no-break space: a number and its unit stay on one line
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-movein.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 unset TAKUMI_CORE XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME
 export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run
@@ -184,7 +185,7 @@ check "a drive with files but none of the usual folders is brought whole" '[[ "$
 check "a network folder is named by its share" '[[ "$(lib movein_name "$XDG_RUNTIME_DIR/gvfs/smb-share:server=old-pc,share=mira")" == mira ]]'
 check "Documents, and Documents kept in OneDrive, both" '[[ "$(lib movein_sources "$w" documents | tr "\n" "|")" == "$w/Documents|$w/OneDrive/Documents|" ]]'
 check "a Mac's Movies go to Videos" '[[ "$(lib movein_sources "$a" videos)" == "$a/Movies" && "$(lib movein_dest videos x)" == "$HOME/Videos" ]]'
-check "sizes as Files says them" '[[ "$(lib movein_human 41200000000) $(lib movein_human 7340000000) $(lib movein_human 800000000)" == "41 GB 7.3 GB 800 MB" ]]'
+check "sizes as Files says them" '[[ "$(lib movein_human 41200000000) $(lib movein_human 7340000000) $(lib movein_human 800000000)" == "41${nb}GB 7.3${nb}GB 800${nb}MB" ]]'
 
 # --- The plan: never over a file here -----------------------------------------------------------------
 mkdir -p "$HOME/Documents"
@@ -385,7 +386,7 @@ mkdir -p "$HOME/OneDrive/Documents" "$HOME/Dropbox"; printf 'x\n' > "$HOME/OneDr
 mkdir -p "$FAKE/smb/old-pc/shares/mira/Documents" "$FAKE/smb/old-pc/shares/Projects/Documents"; echo "pc pass" > "$FAKE/smb/old-pc/password"
 places=$(takumi movein find)
 check "find: drives, the locked one and the Mac's, and Windows on this computer's own disk" '[[ "$(jq -r "select(.kind == \"drive\") | [.id, .state, .label] | join(\",\")" <<< "$places" | tr "\n" "|")" == "/dev/nvme0n1p3,closed,Windows on this computer|/dev/sdb1,closed,Samsung 1 TB|/dev/sdc1,locked,SD card 500 GB|/dev/sdd2,closed,Apple 500 GB|" ]]'
-check "find: a Mac disk says why it cannot be read" '[[ "$(jq -r "select(.id == \"/dev/sdd2\") | .why" <<< "$places")" == *"APFS"* && "$(jq -r "select(.id == \"/dev/sdb1\") | .detail" <<< "$places")" == "Windows (NTFS) · 1 TB" ]]'
+check "find: a Mac disk says why it cannot be read" '[[ "$(jq -r "select(.id == \"/dev/sdd2\") | .why" <<< "$places")" == *"APFS"* && "$(jq -r "select(.id == \"/dev/sdb1\") | .detail" <<< "$places")" == "Windows (NTFS) · 1${nb}TB" ]]'
 check "find: a Mac sharing nearby, by its own name, this computer left out" '[[ "$(jq -r "select(.kind == \"nearby\") | .label + \",\" + .host" <<< "$places")" == "Mira$(printf "\342\200\231")s MacBook Air,Miras-MacBook-Air.local" ]]'
 check "find: a cloud folder with files in it; an empty one is not offered" '[[ "$(jq -r "select(.kind == \"cloud\") | .label" <<< "$places")" == OneDrive ]]'
 check "find: the space free here" '[[ "$(jq -r "select(.kind == \"free\") | .bytes" <<< "$places")" == 40960000000 ]]'

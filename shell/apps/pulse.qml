@@ -53,16 +53,24 @@ ShellRoot {
                 if (ctrl && (event.key === Qt.Key_W || event.key === Qt.Key_Q)) { Qt.quit(); event.accepted = true; }
                 else if (!ctrl && event.key === Qt.Key_M) { reading.byMemory = true; event.accepted = true; }
                 else if (!ctrl && event.key === Qt.Key_P) { reading.byMemory = false; event.accepted = true; }
-                else if (event.key === Qt.Key_Down) { reading.step(1); event.accepted = true; }
-                else if (event.key === Qt.Key_Up) { reading.step(-1); event.accepted = true; }
+                else if (event.key === Qt.Key_Down) { reading.step(1); port.bring(page.chosenRow); event.accepted = true; }
+                else if (event.key === Qt.Key_Up) { reading.step(-1); port.bring(page.chosenRow); event.accepted = true; }
                 else if ((ctrl && event.key === Qt.Key_F) || (!ctrl && event.key === Qt.Key_Slash)) { page.focusFind(); event.accepted = true; }
                 else if (event.key === Qt.Key_Escape) { if (reading.chosenId === -1 && reading.query !== "") reading.query = ""; reading.chosenId = -1; event.accepted = true; }
             }
-            PulsePage {
-                id: page
+            Scroller {
+                id: port
                 anchors.fill: parent
-                anchors { leftMargin: Sizes.pad; rightMargin: Sizes.pad; topMargin: Sizes.pad }   // what is beside the programs runs to the bottom edge
-                store: reading
+                foot: 0                 // the page keeps its own margin at the foot, and what is beside the programs runs through it
+                PulsePage {
+                    id: page
+                    x: Sizes.pad
+                    y: Sizes.pad
+                    width: port.width - Sizes.pad * 2
+                    room: port.height - Sizes.pad
+                    height: Math.max(least, room)
+                    store: reading
+                }
             }
         }
     }

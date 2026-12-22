@@ -8,6 +8,7 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; sharing checks skipped)"; exit 0; }
 repo=$PWD; status=0
+nb=$'\xc2\xa0'   # a no-break space: a number and its unit stay on one line
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-share.XXXXXX")
 t=$(cd "$t" && pwd -P)
 export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_SHARE_POLL=0.2
@@ -317,7 +318,7 @@ head -c 1200000 /dev/zero > "$out"
 FAKE
 chmod +x "$t/bin/magick" "$t/bin/ffprobe" "$t/bin/ffmpeg"
 said=$(talk '' share shrink)
-check "shrink: the copied photos and the video, one sentence with the sizes ($(tail -n 2 <<< "$said" | head -n 1))" '[[ "$said" == *"done 2 photos and a video are smaller: 16 MB became 2.2 MB, next to the originals"*"rc=0" ]]'
+check "shrink: the copied photos and the video, one sentence with the sizes ($(tail -n 2 <<< "$said" | head -n 1))" '[[ "$said" == *"done 2 photos and a video are smaller: 16${nb}MB became 2.2${nb}MB, next to the originals"*"rc=0" ]]'
 check "shrink: copies next to the originals, the originals untouched" '[[ -s "$HOME/Pictures/Trip/IMG_0042 (small).jpg" && -s "$HOME/Pictures/Trip/beach (small).jpg" && -s "$HOME/Pictures/Trip/clip (small).mp4" && $(wc -c < "$HOME/Pictures/Trip/beach.jpg") -eq 3000000 ]]'
 check "shrink: photos turned upright, at most 2560 pixels, as JPEG" 'grep -qF "magick $HOME/Pictures/Trip/IMG_0042.HEIC[0] -auto-orient -resize 2560x2560> -background white -flatten -quality 82" "$FAKE/calls"'
 check "shrink: video as H.264 and AAC in an MP4, 1080 on the short side" 'grep -q "^ffmpeg .*-i $HOME/Pictures/Trip/clip.MOV .*min(1080.*-c:v libx264 .*-c:a aac .*-movflags +faststart" "$FAKE/calls"'
@@ -332,7 +333,7 @@ mkdir -p "$t/names"; : > "$t/names/IMG_7 (small).jpg"
 check "shrink: a name already taken gets a number, so one copy never replaces another" '[[ "$(lib share_small_name "$t/names/IMG_7.heic")" == "$t/names/IMG_7 (small 2).jpg" && -z "$(lib share_kind "$t/names/IMG_7 (small 2).jpg")" ]]'
 rm -f "$FAKE/magick-fails"; : > "$FAKE/notices"
 takumi share shrink "$HOME/Pictures/Trip/beach.jpg" </dev/null >/dev/null
-check "shrink from Files: said in the Core, pressed to open the folder" 'grep -qx -- "--open|$HOME/Pictures/Trip|picture|A photo is smaller: 3.0 MB became 500 kB, next to the original||-1|10|" "$FAKE/notices"'
+check "shrink from Files: said in the Core, pressed to open the folder" 'grep -qx -- "--open|$HOME/Pictures/Trip|picture|A photo is smaller: 3.0${nb}MB became 500${nb}kB, next to the original||-1|10|" "$FAKE/notices"'
 said=$(talk '' share shrink "$HOME/Pictures/Trip/notes.txt")
 check "shrink: nothing to shrink, 2" '[[ "$said" == *"No photo or video to make smaller"*"rc=2" ]]'
 rm -f "$FAKE/clip-types"

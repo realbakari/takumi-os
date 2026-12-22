@@ -8,11 +8,12 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Flickable {
+Flickable {   // ends: at the window's edge, past its margin (drop.qml)
     id: page
     focus: true
-    clip: true
+    clip: false      // the window's edge ends it, not the margin: a line cut in the middle of the page would look like its end
     boundsBehavior: Flickable.StopAtBounds
+    Follow { view: page }
     flickableDirection: Flickable.VerticalFlick
     contentWidth: width
     contentHeight: Math.max(height, codeBox.y + codeBox.height, lists.y + lists.height)
@@ -141,7 +142,7 @@ Flickable {
         Rectangle {
             visible: face.shut
             anchors { centerIn: shutOver; alignWhenCentered: true }
-            width: shutOver.width + Style.stepRegion * 2
+            width: Math.min(face.width, Math.max(shutOver.width, letIn.width) + Style.stepGroup * 2)
             height: shutOver.height + Style.stepGroup * 2
             radius: Style.tileRadius
             color: Theme.background
@@ -176,10 +177,14 @@ Flickable {
             anchors { horizontalCenter: parent.horizontalCenter; top: face.bottom; topMargin: Sizes.ringGap + Style.stepGroup }
             spacing: Style.stepTight
             visible: page.live
-            // Two readings: the time the page has left, and where it is.
+            // Two readings: the time the page has left, and where it is. Beside each other while the address's number fits
+            // whole there, under each other when it does not: it is typed by hand, and must not break in the middle of a number.
             Item {
+                id: readings
                 width: parent.width
-                height: Math.max(leftWords.height, addressWords.implicitHeight)
+                readonly property bool stacked: hostMeasure.advanceWidth > width - leftWords.width - Style.stepRegion
+                height: stacked ? addressWords.y + addressWords.implicitHeight : Math.max(leftWords.height, addressWords.implicitHeight)
+                TextMetrics { id: hostMeasure; font: address.font; text: page.store ? page.store.url.replace(/^http:\/\//, "").replace(/\/.*/, "/") : "" }
                 Column {
                     id: leftWords
                     spacing: Style.stepHair
@@ -190,10 +195,13 @@ Flickable {
                 }
                 Column {
                     id: addressWords
-                    anchors { left: leftWords.right; leftMargin: Style.stepRegion; right: parent.right; top: leftWords.top }
+                    x: readings.stacked ? 0 : leftWords.width + Style.stepRegion
+                    y: readings.stacked ? leftWords.height + Style.stepSnug : 0
+                    width: parent.width - x
                     spacing: Style.stepHair
                     Head { text: Words.tr("Address") }
-                    Label { id: address; width: parent.width; text: page.store ? page.store.url.replace(/^http:\/\//, "") : ""; font.pixelSize: Style.caption; font.family: Style.monoFamily; dim: Style.textDim; wrapMode: Text.WrapAnywhere; elide: Text.ElideNone }
+                    // It may break after a slash (a space of no width says so).
+                    Label { id: address; width: parent.width; text: page.store ? page.store.url.replace(/^http:\/\//, "").replace(/\//g, "/\u200b") : ""; font.pixelSize: Style.caption; font.family: Style.monoFamily; dim: Style.textDim; wrapMode: Text.Wrap; elide: Text.ElideNone }
                 }
             }
             // What the page is doing now, with a dot that is lit while a phone has it open. Shut, the plate says it.
@@ -289,7 +297,7 @@ Flickable {
                                     share: taker.modelData.size > 0 ? taker.modelData.sent / taker.modelData.size : 0
                                 }
                                 Roll { id: takerShare; anchors { right: parent.right; verticalCenter: parent.verticalCenter } visible: !taker.modelData.done && !taker.modelData.gone
-                                       text: Math.floor(100 * taker.modelData.sent / Math.max(1, taker.modelData.size)) + "%"; pixelSize: Style.caption; family: Style.monoFamily; color: Theme.accent }
+                                       text: Words.percent(Math.floor(100 * taker.modelData.sent / Math.max(1, taker.modelData.size))); pixelSize: Style.caption; family: Style.monoFamily; color: Theme.accent }
                             }
                         }
                     }

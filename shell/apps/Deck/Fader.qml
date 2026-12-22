@@ -16,7 +16,7 @@ Item {
     activeFocusOnTab: true
     Accessible.role: Accessible.Slider
     Accessible.name: name
-    Accessible.description: shown + "%"
+    Accessible.description: Words.percent(shown)
     Accessible.onDecreaseAction: adjust(-5)
     Accessible.onIncreaseAction: adjust(5)
     function adjust(step) { moved(Math.max(0, Math.min(100, value + step))); }

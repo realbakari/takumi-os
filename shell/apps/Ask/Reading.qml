@@ -35,7 +35,7 @@ Column {
         stdout: StdioCollector {
             onStreamFinished: {
                 if (reading.system) {
-                    reading.shown = SystemReading.areas(reading.line, text, (t, a) => Words.tr(t, a));
+                    reading.shown = SystemReading.areas(reading.line, text, (t, a) => Words.tr(t, a), (v, p) => Words.figure(v, p));
                     reading.readAt = Date.now() / 1000;
                     return;
                 }

@@ -56,6 +56,8 @@ Rectangle {
         anchors { top: query.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; margins: Style.stepItem }
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        Follow { view: results }
+        Fades { view: results; ground: rail.color }
         model: rail.matches
         delegate: Column {
             id: row

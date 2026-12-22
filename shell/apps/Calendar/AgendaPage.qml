@@ -164,6 +164,7 @@ Item {
     // One thing, in the days ahead and in what was found: its time, its mark, its title, its calendar and place.
     component Thing: Pressable {
         id: thing
+        keyboard: true
         property var item: ({})
         property string date: ""
         x: -Style.stepItem

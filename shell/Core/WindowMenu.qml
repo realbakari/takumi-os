@@ -100,6 +100,7 @@ Rectangle {
         clip: true
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
+        Follow { view: viewport }
         Column {
             id: body
             width: viewport.width

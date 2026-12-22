@@ -29,11 +29,15 @@ Window {
         ? (toolbarSlot.item ? toolbarSlot.item.implicitWidth : 0)
         : Style.stepBlock + Math.min(headingLabel.implicitWidth, Style.space(120))
           + (actionsSlot.item && actionsSlot.item.visible ? Style.stepItem + actionsSlot.width + Style.stepGroup : 0)))
-    minimumWidth: Math.max(minimumSize.width, barNeeds)
-    minimumHeight: minimumSize.height
+    // And never more than the screen has beside the bar: a window gets its least size from niri whatever the room, so with
+    // large text on a small screen its end would lie under the bar. The page scrolls instead.
+    readonly property int mostWide: Math.max(Style.space(240), Screen.width - Style.niriGap * 2 - 2)
+    readonly property int mostHigh: Math.max(Style.space(180), Screen.height - Style.coreHeight - Style.gap - Style.niriGap * 2 - 2)
+    minimumWidth: Math.min(Math.max(minimumSize.width, barNeeds), mostWide)
+    minimumHeight: Math.min(minimumSize.height, mostHigh)
     // An open app stays as it is when its files change under it (an update in place, a sync): Quickshell would load it
     // again from the start, ending a terminal's shells and losing what was typed or drawn. The next opening is new.
-    Component.onCompleted: { Quickshell.watchFiles = false; width = preferredWidth; height = preferredHeight; }
+    Component.onCompleted: { Quickshell.watchFiles = false; width = Math.min(preferredWidth, mostWide); height = Math.min(preferredHeight, mostHigh); }
     visible: true
 
     // Keep the app's existing close path, including draft saves and recorder cleanup. An app that decides for

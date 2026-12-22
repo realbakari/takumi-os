@@ -33,8 +33,7 @@ Page {
         else move.carryOn();
     }
 
-    Column {
-        width: parent.width
+    EntryForm {
         spacing: Style.stepItem
         visible: page.st !== "full"
         Row {

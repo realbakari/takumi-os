@@ -5,7 +5,7 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Pressable {
+Pressable {   // keys: the arrows, then Space
     id: tile
     property var photo: ({})
     property bool picked: false

@@ -7,6 +7,7 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; backup checks skipped)"; exit 0; }
 repo=$PWD; status=0
+nb=$'\xc2\xa0'   # a no-break space: a number and its unit stay on one line
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-backup.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 t=$(cd "$t" && pwd -P)
 export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_POWER_SUPPLY=$t/supply
@@ -132,8 +133,9 @@ toml() { cat "$HOME/.config/takumi/backup.toml"; }
 reset
 # --- Words and the list of what is skipped ---
 now=$(date +%s)
-check "sizes in words" '[[ "$(lib backup_size 41200000000)|$(lib backup_size 1500000000000)|$(lib backup_size 820000000)|$(lib backup_size 999)" == "41 GB|1.5 TB|820 MB|999 bytes" ]]'
+check "sizes in words" '[[ "$(lib backup_size 41200000000)|$(lib backup_size 1500000000000)|$(lib backup_size 820000000)|$(lib backup_size 999)" == "41${nb}GB|1.5${nb}TB|820${nb}MB|999${nb}bytes" ]]'
 check "times in words" '[[ "$(lib backup_ago $((now - 20)) $now)|$(lib backup_ago $((now - 180)) $now)|$(lib backup_ago $((now - 7300)) $now)" == "just now|3 min ago|2 h ago" ]]'
+check "a day in another language: numbered months in Japanese, a point after a German day" '[[ "$(TZ=UTC LC_ALL=C TAKUMI_LANGUAGE=ja lib backup_ago 1793700000 1796000000)|$(TZ=UTC LC_ALL=C TAKUMI_LANGUAGE=de lib backup_ago 1762000000 1796000000)" == "11月3日|am 1. Nov 2025" ]]'
 check "a long time ago says the day" '[[ "$(lib backup_ago $((now - 40 * 86400)) $now)" == "on "* ]]'
 key=$(lib backup_new_key)
 check "a new key: 32 digits, never the same twice" '[[ "$key" =~ ^[0-9]{32}$ && "$(lib backup_new_key)" != "$key" ]]'
@@ -149,12 +151,12 @@ check "restic's patterns start at the home folder, and the restore folder is nev
 
 # --- The disks and clouds offered ---
 d=$(lib backup_disks)
-check "a USB disk by its name and size; the computer's own disk never" '[[ "$(jq -r "select(.uuid == \"1234-ABCD\") | [.name, .model, .sizeText, (.ok|tostring)] | join(\"|\")" <<< "$d")" == "T7|Samsung PSSD T7|1 TB|true" ]] && ! grep -q "root-1\|AAAA-0001" <<< "$d"'
+check "a USB disk by its name and size; the computer's own disk never" '[[ "$(jq -r "select(.uuid == \"1234-ABCD\") | [.name, .model, .sizeText, (.ok|tostring)] | join(\"|\")" <<< "$d")" == "T7|Samsung PSSD T7|1${nb}TB|true" ]] && ! grep -q "root-1\|AAAA-0001" <<< "$d"'
 check "a Mac disk is offered with why it cannot be used; a tiny partition is not offered" '[[ "$(jq -r "select(.uuid == \"apfs-2\") | .why" <<< "$d")" == "It is formatted for a Mac, and this computer cannot write to that" ]] && ! grep -q EFI-2 <<< "$d"'
 printf 'nas: sftp\n' > "$FAKE/remotes"
 r=$(rows backup)
 check "before setup: set up, each disk, each cloud, the remotes rclone has" '[[ "$(jq -r .title <<< "$r" | tr "\n" "|")" == "Set up backups|Back up to T7|Mac Backup cannot hold backups|Back up to Google Drive|Back up to Dropbox|Back up to OneDrive|Back up to pCloud|Back up to Box|Back up to nas|" ]]'
-check "the disk row says what it is and sets it up in the Core" '[[ "$(jq -c "select(.title == \"Back up to T7\") | [.subtitle, .converse, .run]" <<< "$r")" == "[\"Samsung PSSD T7 · 1 TB · Enter sets it up\",true,[\"takumi\",\"backup\",\"setup\",\"disk:1234-ABCD\"]]" ]]'
+check "the disk row says what it is and sets it up in the Core" '[[ "$(jq -c "select(.title == \"Back up to T7\") | [.subtitle, .converse, .run]" <<< "$r")" == "[\"Samsung PSSD T7 · 1${nb}TB · Enter sets it up\",true,[\"takumi\",\"backup\",\"setup\",\"disk:1234-ABCD\"]]" ]]'
 check "a cloud row runs setup with the cloud, and an rclone remote with remote:" '[[ "$(jq -c "select(.title == \"Back up to Google Drive\" or .title == \"Back up to nas\") | .run[3]" <<< "$r" | tr "\n" " ")" == "\"google-drive\" \"remote:nas\" " ]]'
 check "rows are JSON with an id, a title and a kind" 'jq -e "select(.id and .title and .kind) | true" <<< "$r" >/dev/null'
 check "other words list nothing" '[[ -z "$(rows firefox)" && -z "$(rows ba)" ]]'
@@ -178,12 +180,13 @@ check "the key is on no command line, in no log and in no file but the keyring" 
 # --- A backup ---
 : > "$FAKE/calls"; : > "$FAKE/notices"
 out=$(takumi backup now --auto); rc=$?
-check "the asked-for first backup runs, says so twice, and names the size ($out)" '[[ $rc == 0 && "$out" == "Backed up to T7 · 41 GB" ]] && [[ "$(cut -d"|" -f1,2 "$FAKE/notices" | tr "\n" " ")" == "drive|Backing up to T7 drive|Backed up to T7 " ]] && [[ ! -f "$XDG_RUNTIME_DIR/takumi/backup-asked" ]]'
+check "the asked-for first backup runs, says so twice, and names the size ($out)" '[[ $rc == 0 && "$out" == "Backed up to T7 · 41${nb}GB" ]] && [[ "$(cut -d"|" -f1,2 "$FAKE/notices" | tr "\n" " ")" == "drive|Backing up to T7 drive|Backed up to T7 " ]] && [[ ! -f "$XDG_RUNTIME_DIR/takumi/backup-asked" ]]'
 check "restic backs up the home folder with the skip list, caches marked as such and .nobackup folders left out" 'grep -q "^restic --repo $FAKE/media/T7/Takumi Backups/test-laptop --password-command secret-tool lookup service takumi-backup backup $HOME --json --exclude-file $XDG_RUNTIME_DIR/takumi/backup-excludes --exclude-caches --exclude-if-present .nobackup --skip-if-unchanged --retry-lock 2m$" "$FAKE/calls" && grep -qx "$HOME/.cache" "$FAKE/excludes"'
 check "kept like a time machine: hourly for a day, daily for a month, weekly after; space given back weekly" 'grep -q " forget --keep-within-hourly 1d --keep-within-daily 1m --keep-weekly unlimited$" "$FAKE/calls" && grep -q " prune$" "$FAKE/calls" && [[ -s "$HOME/.local/state/takumi/backup/pruned" ]]'
 check "the disk the backup opened is closed after it" '[[ "$(grep -c "^udisksctl mount --no-user-interaction -b /dev/sdb1$" "$FAKE/calls")" == 1 && "$(grep -c "^udisksctl unmount" "$FAKE/calls")" == 1 ]]'
 st=$(takumi backup status)
-check "status: when and how much, and where ($st)" '[[ "$st" == "Backed up just now · 41 GB"$'"'"'\n'"'"'"On T7, every hour on the charger" ]]'
+check "status: when and how much, and where ($st)" '[[ "$st" == "Backed up just now · 41${nb}GB"$'"'"'\n'"'"'"On T7, every hour on the charger" ]]'
+check "status in German ($(TAKUMI_LANGUAGE=de takumi backup status | tr "\n" "|"))" '[[ "$(TAKUMI_LANGUAGE=de takumi backup status)" == "Gesichert gerade eben · 41${nb}GB"$'"'"'\n'"'"'"Auf T7, jede Stunde am Ladegerät" && "$(TAKUMI_LANGUAGE=de takumi backup status --json | jq -r "[.state, .place] | join(\"|\")")" == "done|T7" ]]'
 check "status --json for scripts" '[[ "$(takumi backup status --json | jq -r "[.state, .place, (.bytes|tostring), (.present|tostring)] | join(\"|\")")" == "done|T7|41200000000|true" ]]'
 : > "$FAKE/calls"
 takumi backup now --auto >/dev/null
@@ -197,7 +200,7 @@ takumi backup now --auto >/dev/null
 check "on the charger, an hour later, it backs up without a word" 'grep -q "^restic .* backup " "$FAKE/calls" && [[ ! -s "$FAKE/notices" ]]'
 jq '.when -= 7200' "$HOME/.local/state/takumi/backup/last.json" > "$t/l" && mv "$t/l" "$HOME/.local/state/takumi/backup/last.json"; touch "$FAKE/unchanged"
 takumi backup now --auto >/dev/null
-check "nothing changed: no new snapshot, still counted as backed up now" '[[ "$(jq -r "[.bytes, .snapshot] | map(tostring) | join(\"|\")" "$HOME/.local/state/takumi/backup/last.json")" == "41200000000|" && "$(takumi backup status | head -n 1)" == "Backed up just now · 41 GB" ]]'
+check "nothing changed: no new snapshot, still counted as backed up now" '[[ "$(jq -r "[.bytes, .snapshot] | map(tostring) | join(\"|\")" "$HOME/.local/state/takumi/backup/last.json")" == "41200000000|" && "$(takumi backup status | head -n 1)" == "Backed up just now · 41${nb}GB" ]]'
 rm -f "$FAKE/unchanged"
 out=$(takumi backup now); rc=$?
 check "takumi backup now from the Core or a script hands over to the service ($out)" '[[ $rc == 0 && "$out" == "Backing up to T7" && -f "$XDG_RUNTIME_DIR/takumi/backup-asked" ]]'
@@ -239,7 +242,8 @@ check "a good backup clears the trouble" '[[ ! -f "$HOME/.local/state/takumi/bac
 # --- The rows once set up ---
 r=$(rows backup)
 check "after setup: status, now, restore, what is skipped, a new key, off" '[[ "$(jq -r .id <<< "$r" | tr "\n" " ")" == "backup:status backup:now backup:restore backup:skip backup:key backup:off " ]]'
-check "the status row reads like the brief: Backed up … · 41 GB" '[[ "$(jq -r "select(.id == \"backup:status\") | .title" <<< "$r")" == "Backed up just now · 41 GB" ]]'
+check "the status row reads like the brief: Backed up … · 41 GB" '[[ "$(jq -r "select(.id == \"backup:status\") | .title" <<< "$r")" == "Backed up just now · 41${nb}GB" ]]'
+check "the status row in French, its size in Go" '[[ "$(TAKUMI_LANGUAGE=fr rows backup | jq -r "select(.id == \"backup:status\") | .title")" == "Sauvegardé à l’instant · 41${nb}Go" ]]'
 check "a new key and turning off ask first" '[[ "$(jq -r "select(.risk == 1) | .id" <<< "$r" | tr "\n" " ")" == "backup:key backup:off " ]]'
 check "what is skipped opens backup.toml" '[[ "$(jq -c "select(.id == \"backup:skip\") | .run" <<< "$r")" == "[\"gio\",\"open\",\"$HOME/.config/takumi/backup.toml\"]" ]]'
 check "back up now finds Back up now" 'grep -qx "Back up now" <<< "$(rows "back up now" | jq -r .title)"'
@@ -289,7 +293,7 @@ check "saying no starts new backups beside them, with a new key" '[[ -n "$(cardo
 # --- Choosing in the Core, and what cannot be chosen ---
 reset
 said=$(talk 'yes\n' backup setup)
-check "with one disk plugged in it asks about that one, by name and size" '[[ "$(grep "^confirm" <<< "$said")" == "confirm Back up to T7 (1 TB)? Esc for a cloud instead" ]] && [[ -n "$(cardof "$said")" ]]'
+check "with one disk plugged in it asks about that one, by name and size" '[[ "$(grep "^confirm" <<< "$said")" == "confirm Back up to T7 (1${nb}TB)? Esc for a cloud instead" ]] && [[ -n "$(cardof "$said")" ]]'
 reset
 said=$(talk 'no\nfloppy\n' backup setup)
 check "Esc asks for a cloud by name; a wrong name is asked again" '[[ "$(grep -E "^(ask|wrong)" <<< "$said" | tr "\n" "|")" == "ask Back up to Google Drive, Dropbox, OneDrive, pCloud or Box? Or plug in a USB disk, then type disk|wrong That is not one of them|ask Back up to Google Drive, Dropbox, OneDrive, pCloud or Box? Or plug in a USB disk, then type disk|" ]] && [[ "$(tail -n 1 <<< "$said")" == rc=3 ]]'

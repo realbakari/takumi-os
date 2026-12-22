@@ -27,7 +27,7 @@ Item {
         else return false;
         keyed = true;
         at = Math.max(0, Math.min(n - 1, to));
-        grid.positionViewAtIndex(at, GridView.Contain);
+        photoFollow.row(at);
         return true;
     }
 
@@ -84,6 +84,8 @@ Item {
         bottomMargin: Style.stepRegion
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        Follow { id: photoFollow; view: grid }
+        Fades { view: grid }
         readonly property int columns: Math.max(1, Math.floor(width / (Sizes.tileMin + Style.stepItem)))
         cellWidth: Math.floor(width / columns)
         cellHeight: cellWidth

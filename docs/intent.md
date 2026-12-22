@@ -130,7 +130,8 @@ already name shows under the field, found on this computer without the
 assistant (`shell/apps/Ask/Instant.js`): "night light" is `takumi switch
 nightlight`, "glass off" is `takumi switch glass off`, "battery" is `takumi
 health battery`. It is offered only for a command of risk 0 that needs no
-more than a choice its usage lists (`[on|off]`), shown as chips to press,
+more than a choice its usage lists (`[on|off]`), shown as chips to press or
+typed after it,
 and only when no word is left over and no other command says it as well;
 anything longer is the assistant's. **Tab** (or a press) runs it in Ask
 through `takumi intent run`, which checks it again and writes it down as a

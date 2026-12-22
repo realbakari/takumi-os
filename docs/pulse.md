@@ -37,7 +37,8 @@ accent. The Processor and Memory headings sort the reported programs, up to sixt
 figure, largest first. P and M switch the order. Up and Down move the choice in that order. Escape lets
 go. **Find a program**, beside the headings (Ctrl+F or /), keeps only the reported programs whose name
 holds what you type; the heading counts them ("3 of 214"), Enter chooses the first, Down moves into the
-list, and Escape clears it. The details column scrolls when there is too little room for everything.
+list, and Escape clears it. The list never holds fewer than five programs, whatever the size of the text or
+of the window: with less room the whole page moves, and the list inside it.
 
 **Chosen.** With no program chosen, one line says how to choose one; the one doing the most is already in
 the sentence in the window's bar. Chosen: its name, and under it whose it is when it is not yours; how many
@@ -69,8 +70,8 @@ the ones where something is passing, and a sentence when nothing is.
 **Nothing is drawn that reads nothing.** A quiet program has no processor figure, a wait that did not happen
 has no bar, and a flow of nothing has no number. An empty part of the window means there is nothing there.
 
-A window too narrow for two columns puts the programs above and the rest under them, and leaves the names
-off the band.
+A window too narrow for two columns puts the programs above and the rest under them, one page that moves as a
+whole, and leaves the names off the band.
 
 ## How it reads
 

@@ -156,7 +156,7 @@ if has weather temperature forecast; then
     if kept=$(weather_cached "" "$weather_stale"); then
       age=$(( now - $(jq -r '.fetched' <<< "$kept") ))
       G=$(weather_glyph "$kept") A=$(words "Open-Meteo, {n} ago" n="$(clock_length "$age")") E=$(words "Enter for another place") R=$([[ $age -ge $weather_fresh ]] && echo 20 || echo 0) row --argjson k "$kept" '
-        {id: "weather:now", title: ([$k.place + " " + ($k.temp | tostring) + "°", $k.words] | map(select(. != "")) | join(" · ")),
+        {id: "weather:now", title: ([$k.place + " " + ($k.temp + 0 | tostring | sub("^-"; "−")) + "°", $k.words] | map(select(. != "")) | join(" · ")),
          subtitle: ([$k.later, env.A, env.E] | map(select(. != "")) | join(" · ")),
          glyph: env.G, kind: "Weather", keywords: "weather temperature forecast rain place", converse: true, run: ["takumi", "weather", "place"], score: 0.9}
         + (if env.R != "0" then {refresh: (env.R | tonumber)} else {} end)'

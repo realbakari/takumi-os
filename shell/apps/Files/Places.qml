@@ -103,6 +103,9 @@ Item {
     }
 
     Flickable {
+        id: places
+        Follow { view: places }
+        Fades { view: places; ground: Qt.tint(Theme.background, Theme.withAlpha(Theme.surface, Style.glassFill)) }
         anchors { left: parent.left; right: parent.right; top: parent.top; bottom: foot.visible ? foot.top : parent.bottom; bottomMargin: Style.stepGroup }
         contentHeight: list.implicitHeight
         clip: true

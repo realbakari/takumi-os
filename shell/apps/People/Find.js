@@ -26,7 +26,7 @@ function matches(p, query) {
 function timeAt(secs, offset, twelve) {
     const s = ((Math.floor(secs) + offset) % 86400 + 86400) % 86400, h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
     const pad = n => (n < 10 ? "0" : "") + n;
-    return twelve ? ((h + 11) % 12 + 1) + ":" + pad(m) + (h < 12 ? " AM" : " PM") : pad(h) + ":" + pad(m);
+    return twelve ? ((h + 11) % 12 + 1) + ":" + pad(m) + (h < 12 ? "\u00a0AM" : "\u00a0PM") : pad(h) + ":" + pad(m);
 }
 
 // How many days ahead the date there is of the date here: 1 when it is already tomorrow there, -1 still yesterday.

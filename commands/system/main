@@ -50,7 +50,8 @@ if (( d > 0 )); then ran=$(words "{d} d {h} h" d="$d" h="$h"); elif (( h > 0 ));
 words "Linux {kernel}, running for {time}" kernel="$kernel" time="$ran"
 words "Load {a} · {b} · {c} on {n} cores" a="$l1" b="$l5" c="$l15" n="$cores"
 if (( ${total:-0} > 0 )); then
-  words "Memory: {used} GB of {total} GB in use" used="$(awk -v t="$total" -v a="${avail:-0}" 'BEGIN { printf "%.1f", (t - a) / 1048576 }')" total="$(awk -v t="$total" 'BEGIN { printf "%.1f", t / 1048576 }')"
+  words "Memory: {used} GB of {total} GB in use" used="$(words_figure "$(awk -v t="$total" -v a="${avail:-0}" 'BEGIN { printf "%.1f", (t - a) / 1048576 }')")" \
+    total="$(words_figure "$(awk -v t="$total" 'BEGIN { printf "%.1f", t / 1048576 }')")"
 fi
 if [[ -z "$failed" ]]; then
   words "Services: every one that should run is running"

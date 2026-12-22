@@ -3,6 +3,7 @@
 // (it runs in the Core too), a stopwatch and the weather are the other pages, named in the window's bar with
 // 12- or 24-hour at its right (clock.qml).
 import QtQuick
+import Quickshell
 import "../Look"
 import "../Parts"
 import "WorldData.js" as World
@@ -74,7 +75,7 @@ FocusScope {
         }
         var out = Words.n(list.length, "{n} city", "{n} cities") + " · " + (dark === 0 ? Words.tr("day in all of them") : dark === list.length ? Words.tr("night in all of them") : Words.tr("night in {n}", { n: dark }));
         if (far) {
-            var hours = Math.round(Math.abs(far.gap) / 360) / 10;
+            var hours = Words.figure(Math.round(Math.abs(far.gap) / 360) / 10);
             out += " · " + (far.gap > 0 ? Words.tr("{city} is furthest ahead, {hours} h", { city: far.city, hours: hours }) : Words.tr("{city} is furthest behind, {hours} h", { city: far.city, hours: hours }));
         }
         return out;
@@ -125,9 +126,9 @@ FocusScope {
         var abs = Math.abs(mins);
         var h = Math.floor(abs / 60);
         var m = abs % 60;
-        if (h > 0 && m > 0) return sign + h + "h " + m + "m";
-        if (h > 0) return sign + h + "h";
-        return sign + m + "m";
+        if (h > 0 && m > 0) return sign + Words.tr("{h} h {m} min", { h: h, m: m });
+        if (h > 0) return sign + Words.tr("{n} h", { n: h });
+        return sign + Words.tr("{n} min", { n: m });
     }
 
     function formatDurSec(sec) {
@@ -145,7 +146,7 @@ FocusScope {
         var secs = Math.floor((total % 60000) / 1000);
         var cs = Math.floor((total % 1000) / 10);
         var pad = function(v) { return v < 10 ? "0" + v : String(v); };
-        return pad(mins) + ":" + pad(secs) + "." + pad(cs);
+        return pad(mins) + ":" + pad(secs) + Words.figure("." + pad(cs));
     }
 
     function toggleStopwatch() {
@@ -234,6 +235,8 @@ FocusScope {
             y: stage.room > 0 ? -stage.offset : Math.round((stage.height - height) / 2)
         }
         Travel { at: stage.offset; room: stage.room; onMoved: to => stage.offset = to }
+        Follow { inside: holder; at: stage.offset; room: stage.room; onMoved: to => stage.offset = to }
+        Fades { view: stage; above: stage.offset; below: stage.room - stage.offset }
     }
 
     // The column: inset from the window's edge by the same margin as every other app's; only a wide window
@@ -577,6 +580,7 @@ FocusScope {
                     font.weight: Font.Normal
                 }
                 Pressable {
+                    keyboard: true
                     width: addFirstWords.implicitWidth + Style.stepGroup * 2
                     height: Sizes.chipHeight
                     radius: Math.min(height / 2, Style.buttonRadius)
@@ -622,12 +626,20 @@ FocusScope {
                 clip: true
                 activeFocusOnTab: count > 0
                 keyNavigationEnabled: true
-                highlightMoveDuration: 0
                 boundsBehavior: Flickable.StopAtBounds
+                Fades { view: cityList }
+                Follow { id: cityFollow; view: cityList }
+                highlightFollowsCurrentItem: false
+                onCurrentIndexChanged: if (dragFrom < 0) cityFollow.row(currentIndex)
                 interactive: dragFrom < 0
                 Accessible.role: Accessible.List
                 Accessible.name: Words.tr("World clocks")
                 Keys.onPressed: event => {
+                    if (event.key === Qt.Key_Delete && event.modifiers === Qt.NoModifier) {
+                        event.accepted = true;
+                        if (!event.isAutoRepeat && currentItem && dragFrom < 0) page.store.removeCity(currentItem.entry.city);
+                        return;
+                    }
                     if (event.modifiers !== Qt.AltModifier || (event.key !== Qt.Key_Up && event.key !== Qt.Key_Down)) return;
                     event.accepted = true;
                     if (!event.isAutoRepeat && currentItem && dragFrom < 0) currentItem.shift(event.key === Qt.Key_Up ? -1 : 1);
@@ -638,7 +650,7 @@ FocusScope {
                         const next = page.store.cities.findIndex(c => c.city === city);
                         if (next < 0) return;
                         cityList.currentIndex = next;
-                        cityList.positionViewAtIndex(next, ListView.Contain);
+                        cityFollow.row(next);
                     }
                     // The new order arrived (or was refused): the rows read their cities in place, so letting go of
                     // the offsets in the same moment moves nothing on screen.
@@ -865,7 +877,7 @@ FocusScope {
                             Behavior on opacity { NumberAnimation { duration: Style.fade } }
                             Repeater {
                                 model: [-1, 1, 0]
-                                delegate: Pressable {
+                                delegate: Pressable {   // keys: Alt+Up and Alt+Down move the city, Delete takes it off
                                     id: control
                                     required property int modelData
                                     width: Style.space(page.compact ? 27 : 30)
@@ -915,9 +927,6 @@ FocusScope {
                     }
                 }
             }
-            // Where the list is cut, it fades into the window: a row half shown reads as more to scroll to.
-            EdgeShade { low: true; anchors { left: cityList.left; right: cityList.right; bottom: cityList.bottom } visible: cityList.visible && !cityList.atYEnd }
-            EdgeShade { anchors { left: cityList.left; right: cityList.right; top: cityList.top } visible: cityList.visible && !cityList.atYBeginning }
         }
 
         // ============================================================
@@ -1071,7 +1080,8 @@ FocusScope {
                         width: parent.width
                         spacing: Style.stepTight
                         Repeater {
-                            model: page.runningTimers
+                            // Sorted out again each second: a timer keeps its row, or a press on its Stop would be lost
+                            model: ScriptModel { values: page.runningTimers; objectProp: "id" }
                             delegate: Item {
                                 id: timerRow
                                 required property var modelData
@@ -1175,6 +1185,7 @@ FocusScope {
 
                     ListView {
                         id: laps
+                        Fades { view: laps }
                         visible: page.swLaps.length > 0
                         width: parent.width
                         height: Math.min(Style.space(180), page.swLaps.length * Sizes.lapRowHeight)

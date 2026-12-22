@@ -1,6 +1,7 @@
 # Calculator
 
-Open Calculator from the Palette. Enter keeps a line and starts the next.
+Open Calculator from the Palette and type: the line has the keys as the
+window opens. Enter keeps a line and starts the next; Up and Down go between them.
 The sheet evaluates from the top, so changing a variable also updates its
 later uses and any visible graph. Type `price = 2.00`, then `price * 3`.
 The wheel changes the first decimal literal in a row by one unit of its

@@ -124,9 +124,10 @@ weather_fetch() {
   # Later: rain on the way when it is dry now (60% or more within six hours), else the warmest or coolest of
   # the next six hours when it is 2 or 3 degrees away from now.
   out=$(A=$asked P=$name C=$country U=$units W=$words SNOW=$(words "snow later") RAIN=$(words "rain later") THEN=$(words "{n}° later") jq -c --argjson now "$(clock_now)" --argjson lat "$lat" --argjson lon "$lon" '
-    def then_at($n): env.THEN | split("{n}") | join($n | tostring);
+    def degrees: . + 0 | tostring | sub("^-"; "−");   # just under zero is 0, not -0; below it, a real minus
+    def then_at($n): env.THEN | split("{n}") | join($n | degrees);
     (.current.temperature_2m // null) as $t | select($t != null)
-    | (.current.weather_code // -1) as $code | ($t | round) as $temp
+    | (.current.weather_code // -1) as $code | (($t | round) + 0) as $temp
     | ((.hourly.temperature_2m // [])[1:7] | map(select(. != null))) as $temps
     | ((.hourly.precipitation_probability // [])[1:7] | map(. // 0)) as $rain
     | ([51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99] | index($code)) as $wet
@@ -136,7 +137,7 @@ weather_fetch() {
        else "" end) as $later
     | {asked: env.A, place: env.P, country: env.C, lat: $lat, lon: $lon, units: env.U, fetched: $now,
        temp: $temp, code: $code, day: ((.current.is_day // 1) == 1), words: env.W, later: $later,
-       line: ([env.P + " " + ($temp | tostring) + "°", env.W, $later] | map(select(. != "")) | join(" · "))}' <<< "$json" 2>/dev/null) || return 1
+       line: ([env.P + " " + ($temp | degrees) + "°", env.W, $later] | map(select(. != "")) | join(" · "))}' <<< "$json" 2>/dev/null) || return 1
   [[ -n "$out" ]] || return 1
   if [[ $keep == yes ]]; then
     mkdir -p "${weather_cache%/*}"
@@ -257,17 +258,18 @@ weather_days() {
       elif $day then "sun" else "moon" end;
     def minutes: (.[11:13] | tonumber) * 60 + (.[14:16] | tonumber);
     def weekday: (strptime("%Y-%m-%d") | mktime | strftime("%w") | tonumber);
-    def hour($h): if env.F == "12h" then "\((($h + 11) % 12) + 1) \(if $h < 12 then "AM" else "PM" end)" else "\(if $h < 10 then "0" else "" end)\($h):00" end;
+    def hour($h): if env.F == "12h" then "\((($h + 11) % 12) + 1)\u00a0\(if $h < 12 then "AM" else "PM" end)" else "\(if $h < 10 then "0" else "" end)\($h):00" end;
     def r1: (. * 10 | round) / 10;
+    def degrees: round + 0;   # just under zero is 0, not -0
     def cap: (.[0:1] | ascii_upcase) + .[1:];
     (env.U == "fahrenheit") as $imp
     | select(.current.temperature_2m != null)
     | (.current.weather_code // -1) as $code | ((.current.is_day // 1) == 1) as $day
-    | (.current.temperature_2m | round) as $temp | ((.current.apparent_temperature // .current.temperature_2m) | round) as $feels
+    | (.current.temperature_2m | degrees) as $temp | ((.current.apparent_temperature // .current.temperature_2m) | degrees) as $feels
     | ((.current.wind_speed_10m // 0) | round) as $wind | ((.current.wind_gusts_10m // 0) | round) as $gusts
     | ((.current.relative_humidity_2m // 0) | round) as $humid
     | [range(0; (.hourly.time // []) | length) as $i | select(.hourly.temperature_2m[$i] != null)
-       | {hour: (.hourly.time[$i][11:13] | tonumber), temp: (.hourly.temperature_2m[$i] | round), rain: ((.hourly.precipitation_probability // [])[$i] // 0),
+       | {hour: (.hourly.time[$i][11:13] | tonumber), temp: (.hourly.temperature_2m[$i] | degrees), rain: ((.hourly.precipitation_probability // [])[$i] // 0),
           wet: (((.hourly.precipitation // [])[$i] // 0) | r1), code: ((.hourly.weather_code // [])[$i] // -1), day: (((.hourly.is_day // [])[$i] // 1) == 1)}] as $hours
     | ($words[$code | tostring] // "") as $sky
     # What changes: rain stopping or starting, else the sky opening or closing, else nothing to say but the sky.
@@ -282,7 +284,7 @@ weather_days() {
        else say("staying"; {sky: ($sky | cap)}) end) as $change
     | (([$hours[].temp] | max) - ([$hours[].temp] | min)) as $swing
     | ((.daily.wind_gusts_10m_max // [])[0] // $gusts | round) as $gustmax
-    | (if $gustmax >= (if $imp then 25 else 40 end) then " " + say("gusts"; {speed: "\($gustmax) \(if $imp then "mph" else "km/h" end)"}) else "" end) as $blow
+    | (if $gustmax >= (if $imp then 25 else 40 end) then " " + say("gusts"; {speed: "\($gustmax)\u00a0\(if $imp then "mph" else "km/h" end)"}) else "" end) as $blow
     | ((.current.wind_direction_10m // 0) | round) as $from
     | (($say.compass | split(" "))[(($from / 22.5) | round) % 16]) as $compass
     | (if $imp then [1, 8, 19, 31, 47] else [2, 12, 30, 50, 75] end) as $beaufort
@@ -291,7 +293,7 @@ weather_days() {
     | (if $rise != "" and $set != "" then ($set | minutes) - ($rise | minutes) else 0 end) as $light
     | ((.hourly.uv_index // [])[0] // 0 | round) as $uv | ((.daily.uv_index_max // [])[0] // 0 | round) as $uvmax
     | def uvword($u): $say["uv\([2, 5, 7, 10] | map(select(. < $u)) | length)"];
-      ((.hourly.dew_point_2m // [])[0] // 0 | round) as $dew
+      ((.hourly.dew_point_2m // [])[0] // 0 | degrees) as $dew
     | (((.hourly.visibility // [])[0] // 0) / (if $imp then 1609.34 else 1000 end)) as $reach
     | ((.current.pressure_msl // (.hourly.pressure_msl // [])[0] // 0) | round) as $press
     | (((.hourly.pressure_msl // [])[3] // $press) - ((.hourly.pressure_msl // [])[0] // $press)) as $drift
@@ -302,7 +304,7 @@ weather_days() {
        now: {temp: $temp, feels: $feels,
              feels_why: (if $temp - $feels >= 2 and $wind >= $beaufort[1] then $say.windy elif $temp - $feels >= 2 then $say.cooler
                          elif $feels - $temp >= 2 and $humid >= 60 then $say.damper elif $feels - $temp >= 2 then $say.warmer else $say.same end),
-             words: $sky, glyph: glyph($code; $day), high: ((.daily.temperature_2m_max // [])[0] // $temp | round), low: ((.daily.temperature_2m_min // [])[0] // $temp | round),
+             words: $sky, glyph: glyph($code; $day), high: ((.daily.temperature_2m_max // [])[0] // $temp | degrees), low: ((.daily.temperature_2m_min // [])[0] // $temp | degrees),
              cloud: ((.current.cloud_cover // 0) | round)},
        summary: ($change + $blow),
        wind: {speed: $wind, gusts: $gusts, from: $from, compass: $compass, words: $windwords},
@@ -318,7 +320,7 @@ weather_days() {
               words: $say["moon\((($moon * 8) | round) % 8)"]},
        hours: [$hours[] | {hour, temp, rain, wet, glyph: glyph(.code; .day), day}],
        days: [range(0; (.daily.time // []) | length) as $i | select(.daily.temperature_2m_max[$i] != null)
-              | {date: .daily.time[$i], weekday: (.daily.time[$i] | weekday), high: (.daily.temperature_2m_max[$i] | round), low: (.daily.temperature_2m_min[$i] | round),
+              | {date: .daily.time[$i], weekday: (.daily.time[$i] | weekday), high: (.daily.temperature_2m_max[$i] | degrees), low: (.daily.temperature_2m_min[$i] | degrees),
                  words: ($words[(.daily.weather_code[$i] // -1) | tostring] // ""), rain: ((.daily.precipitation_probability_max // [])[$i] // 0),
                  wet: ((.daily.precipitation_sum // [])[$i] // 0 | r1), uv: ((.daily.uv_index_max // [])[$i] // 0 | round),
                  gusts: ((.daily.wind_gusts_10m_max // [])[$i] // 0 | round), glyph: glyph(.daily.weather_code[$i] // -1; true)}]}' <<< "$json" 2>/dev/null) || return 1

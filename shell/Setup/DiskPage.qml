@@ -56,7 +56,7 @@ Page {
                 keyboard: true
                 icon: modelData.kind === "usb" ? "usb" : "drive"
                 title: modelData.name
-                tag: modelData.sizeText
+                tag: Words.sizeSaid(modelData.sizeText)
                 detail: modelData.ok ? page.holds(modelData) : Words.tr(modelData.why)
                 enabled: modelData.ok
                 chosen: modelData.path === page.setup.disk
@@ -80,7 +80,7 @@ Page {
             beside: true; keyboard: true
             width: parent.width
             title: Words.tr("Beside Windows")
-            detail: Words.tr("Uses the {size} of free space; Windows stays", { size: page.chosen ? page.chosen.freeText : "" })
+            detail: Words.tr("Uses the {size} of free space; Windows stays", { size: page.chosen && page.chosen.freeText ? Words.sizeSaid(page.chosen.freeText) : "" })
             chosen: page.beside
             onClicked: { page.setup.mode = "beside"; page.confirmed = ""; }
         }

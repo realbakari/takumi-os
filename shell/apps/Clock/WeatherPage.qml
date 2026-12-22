@@ -40,18 +40,20 @@ Item {
         ask.command = ["takumi", "weather", "days", "--json"].concat(pressed ? [] : ["--if-on"]).concat(where !== "" ? [where] : []);
         ask.running = true;
     }
-    function hourWord(h) { return twelve ? ((h % 12) || 12) + (h < 12 ? " AM" : " PM") : (h < 10 ? "0" : "") + h; }
+    function hourWord(h) { return twelve ? ((h % 12) || 12) + (h < 12 ? "\u00a0AM" : "\u00a0PM") : (h < 10 ? "0" : "") + h; }
     function clockWord(hm) {   // "17:14" as the clock is set
         if (!twelve || !hm) return hm || "";
         const h = Number(hm.slice(0, 2));
-        return ((h % 12) || 12) + hm.slice(2) + (h < 12 ? " AM" : " PM");
+        return ((h % 12) || 12) + hm.slice(2) + (h < 12 ? "\u00a0AM" : "\u00a0PM");
     }
     function dayWord(d, i) { return i === 0 ? Words.tr("Today") : Words.locale.standaloneDayName(d.weekday, Locale.LongFormat); }
     function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ""; }
+    function amount(n, unit) { return Words.figure(n) + "\u00a0" + unit; }     // "1,5 mm", on one line
+    function degrees(n) { return String(n).replace("-", "−"); }     // below zero, a real minus, as wide as the figures
     // The widest of the ten days' words and figures, to say whether a day's row has them on one line
     FontMetrics { id: captionMetrics; font.family: Style.uiFamily; font.pixelSize: Style.caption }
     readonly property real daysWords: !has ? 0 : Math.max.apply(null, got.days.map(d => captionMetrics.advanceWidth(d.words
-        + (d.rain >= 20 ? " · " + d.rain + "%" : "") + (d.wet >= 1 ? " · " + d.wet + " " + got.unit.rain : ""))))
+        + (d.rain >= 20 ? " · " + Words.percent(d.rain) : "") + (d.wet >= 1 ? " · " + amount(d.wet, got.unit.rain) : ""))))
     readonly property int spanLow: has ? Math.min.apply(null, got.days.map(d => d.low)) : 0
     readonly property int spanHigh: has ? Math.max.apply(null, got.days.map(d => d.high)) : 1
 
@@ -68,6 +70,8 @@ Item {
     Process { id: turnOn; command: ["takumi", "weather", "on"]; onExited: weather.look("", true) }
 
     Travel { at: weather.offset; room: weather.room; onMoved: to => weather.offset = to }
+    Follow { inside: sheet; at: weather.offset; room: weather.room; onMoved: to => weather.offset = to }
+    Fades { view: weather; above: weather.offset; below: weather.room - weather.offset }
 
     // A Canvas retains pixels until painted again. Use the finished palette, including
     // phase and preview changes, even when this forecast stays cached for half an hour.
@@ -80,6 +84,7 @@ Item {
     // A word you press: a place, or one of the two things the off page offers.
     component Word: Pressable {
         id: word
+        keyboard: true
         property string text: ""
         property bool chosen: false
         implicitWidth: wordText.implicitWidth + Style.stepGroup * 2
@@ -246,7 +251,7 @@ Item {
             Text {
                 id: degrees
                 y: parent.stacked ? 0 : Math.round((parent.height - height) / 2)
-                text: weather.has ? weather.got.now.temp + "°" : ""
+                text: weather.has ? weather.degrees(weather.got.now.temp) + "°" : ""
                 color: Theme.foreground
                 font.family: Style.uiFamily
                 font.pixelSize: weather.wide ? Sizes.heroClockWide : Sizes.heroClock
@@ -284,9 +289,10 @@ Item {
                     wrapMode: Text.Wrap
                     // What it feels like is said only where it differs, with why
                     readonly property bool differs: weather.has && Math.abs(weather.got.now.temp - weather.got.now.feels) >= 2
-                    text: !weather.has ? "" : !differs ? Words.tr("High {high}° · low {low}°", { high: weather.got.now.high, low: weather.got.now.low })
-                        : Words.tr("High {high}° · low {low}° · feels like {feels}°", { high: weather.got.now.high, low: weather.got.now.low, feels: weather.got.now.feels }) + ": "
-                        + weather.got.now.feels_why.charAt(0).toLowerCase() + weather.got.now.feels_why.slice(1)
+                    text: !weather.has ? "" : !differs ? Words.tr("High {high}° · low {low}°", { high: weather.degrees(weather.got.now.high), low: weather.degrees(weather.got.now.low) })
+                        : Words.tr("{name}: {why}", {
+                            name: Words.tr("High {high}° · low {low}° · feels like {feels}°", { high: weather.degrees(weather.got.now.high), low: weather.degrees(weather.got.now.low), feels: weather.degrees(weather.got.now.feels) }),
+                            why: weather.got.now.feels_why.charAt(0).toLowerCase() + weather.got.now.feels_why.slice(1) })
                     color: weather.detailInk
                     font.family: Style.uiFamily
                     font.pixelSize: Style.caption
@@ -380,7 +386,7 @@ Item {
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: day.up(mark.modelData.temp) - implicitHeight - Style.stepSnug
-                            text: mark.modelData.temp + "°"
+                            text: weather.degrees(mark.modelData.temp) + "°"
                             color: Theme.foreground
                             font.family: Style.uiFamily
                             font.pixelSize: Style.body
@@ -396,7 +402,7 @@ Item {
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: day.floor + Style.stepHair
                             visible: mark.modelData.rain >= 20
-                            text: mark.modelData.rain + "%"
+                            text: Words.percent(mark.modelData.rain)
                             color: Theme.foreground
                             font.family: Style.uiFamily
                             font.pixelSize: Style.micro
@@ -436,9 +442,9 @@ Item {
                         width: days.width
                         // The day's figures (its chance of rain, how much) are never cut: its words give way first. A row
                         // too narrow for the words and the figures on one line, beside the range, puts them under the day's name.
-                        readonly property string figures: (modelData.rain >= 20 ? modelData.rain + "%" : "")
+                        readonly property string figures: (modelData.rain >= 20 ? Words.percent(modelData.rain) : "")
                             + (modelData.rain >= 20 && modelData.wet >= 1 ? " · " : "")
-                            + (modelData.wet >= 1 ? modelData.wet + " " + weather.got.unit.rain : "")
+                            + (modelData.wet >= 1 ? weather.amount(modelData.wet, weather.got.unit.rain) : "")
                         readonly property real beside: width - Math.min(Style.space(98), Math.floor(width * 0.25)) - sky.width - Style.stepItem * 4
                             - low.width - track.width - high.width
                         readonly property bool compact: width < Style.space(360) || beside < weather.daysWords
@@ -491,7 +497,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: Style.space(30)
                             horizontalAlignment: Text.AlignRight
-                            text: row.modelData.low + "°"
+                            text: weather.degrees(row.modelData.low) + "°"
                             color: weather.detailInk
                             font.family: Style.uiFamily
                             font.pixelSize: Style.body
@@ -515,7 +521,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: Style.space(30)
                             horizontalAlignment: Text.AlignRight
-                            text: row.modelData.high + "°"
+                            text: weather.degrees(row.modelData.high) + "°"
                             color: Theme.foreground
                             font.family: Style.uiFamily
                             font.pixelSize: Style.body
@@ -540,7 +546,7 @@ Item {
                     Measure {
                         width: grid.cell
                         label: Words.tr("Wind")
-                        value: weather.has ? weather.got.wind.speed + " " + weather.got.unit.wind + " " + weather.got.wind.compass : ""
+                        value: weather.has ? weather.amount(weather.got.wind.speed, weather.got.unit.wind) + " " + weather.got.wind.compass : ""
                         note: weather.has ? weather.cap(weather.got.wind.words) + " · " + Words.tr("gusts {speed}", { speed: weather.got.wind.gusts }) : ""
                         // A compass: north is up, and the arrow flies the way the wind blows
                         ForecastDrawing {
@@ -598,8 +604,8 @@ Item {
                     Measure {
                         width: grid.cell
                         label: Words.tr("Rain")
-                        value: weather.has ? Words.tr("{amount} today", { amount: weather.got.rain.today + " " + weather.got.unit.rain }) : ""
-                        note: weather.has ? Words.tr("{chance}% chance · {amount} tomorrow", { chance: weather.got.rain.chance, amount: weather.got.rain.tomorrow + " " + weather.got.unit.rain }) : ""
+                        value: weather.has ? Words.tr("{amount} today", { amount: weather.amount(weather.got.rain.today, weather.got.unit.rain) }) : ""
+                        note: weather.has ? Words.tr("{chance}% chance · {amount} tomorrow", { chance: weather.got.rain.chance, amount: weather.amount(weather.got.rain.tomorrow, weather.got.unit.rain) }) : ""
                     }
                     Measure {
                         width: grid.cell
@@ -611,12 +617,12 @@ Item {
                         width: grid.cell
                         label: Words.tr("Air")
                         value: weather.has ? Words.tr("{n}% humid", { n: weather.got.air.humidity }) : ""
-                        note: weather.has ? weather.cap(weather.got.air.words) + " · " + Words.tr("dew point {n}°", { n: weather.got.air.dew }) : ""
+                        note: weather.has ? weather.cap(weather.got.air.words) + " · " + Words.tr("dew point {n}°", { n: weather.degrees(weather.got.air.dew) }) : ""
                     }
                     Measure {
                         width: grid.cell
                         label: Words.tr("You can see")
-                        value: weather.has ? weather.got.far.reach + " " + weather.got.unit.far : ""
+                        value: weather.has ? weather.amount(weather.got.far.reach, weather.got.unit.far) : ""
                         note: weather.has ? weather.cap(weather.got.far.words) + " · " + Words.tr("{n}% cloud", { n: weather.got.now.cloud }) : ""
                     }
                     Measure {

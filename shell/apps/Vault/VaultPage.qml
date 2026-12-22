@@ -215,6 +215,8 @@ FocusScope {
             // ---- Logins
             ListView {
                 id: loginList
+                Follow { view: loginList }
+                Fades { view: loginList }
                 visible: page.mode === "logins" && page.form === null
                 anchors.top: bar.bottom; anchors.topMargin: Style.stepItem
                 anchors.bottom: parent.bottom
@@ -466,6 +468,8 @@ FocusScope {
             }
             ListView {
                 id: codeList
+                Follow { view: codeList }
+                Fades { view: codeList }
                 visible: page.mode === "codes" && !page.addingCode
                 anchors.top: bar.bottom; anchors.topMargin: Style.stepItem
                 anchors.bottom: parent.bottom
@@ -643,6 +647,8 @@ FocusScope {
             width: parent.width
             clip: true
             boundsBehavior: Flickable.StopAtBounds
+            Follow { view: backup }
+            Fades { view: backup }
             flickableDirection: Flickable.VerticalFlick
             contentWidth: width
             contentHeight: backupColumn.height
@@ -698,20 +704,6 @@ FocusScope {
                         }
                     }
                 }
-            }
-        }
-
-        // More above or below: the list fades into the window's ground there, rather than ending on a cut line.
-        Repeater {
-            model: [loginList, codeList, backup]
-            Item {
-                id: edges
-                required property var modelData
-                x: modelData.x; width: modelData.width
-                y: body.y + modelData.y; height: modelData.height
-                visible: modelData.visible
-                EdgeShade { width: parent.width; visible: edges.modelData.contentY > 0 }
-                EdgeShade { low: true; width: parent.width; anchors.bottom: parent.bottom; visible: edges.modelData.contentY < edges.modelData.contentHeight - edges.modelData.height - 1 }
             }
         }
 

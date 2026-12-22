@@ -4,7 +4,7 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Pressable {
+Pressable {   // keys: Up and Down, Delete
     id: row
     property var note: ({})
     signal dismissed()

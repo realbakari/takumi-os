@@ -100,6 +100,8 @@ ShellRoot {
                 anchors.fill: parent
                 contentHeight: body.implicitHeight + Style.stepRegion * 2
                 boundsBehavior: Flickable.StopAtBounds
+                Follow { view: page }
+                Fades { view: page }
                 clip: true
 
                 Column {

@@ -28,7 +28,7 @@ Item {
         const i = a.songs.findIndex(s => s.p === path);
         list.currentIndex = Math.max(0, i);
         if (takeFocus) list.forceActiveFocus();
-        list.positionViewAtIndex(list.currentIndex, ListView.Contain);
+        songFollow.row(list.currentIndex);
     }
     function browse(index) {
         if (index < 0 || index >= shown.length) return;
@@ -193,6 +193,7 @@ Item {
         // Nothing plays: the album played last (else the newest), one press from playing again.
         Pressable {
             id: again
+            keyboard: true
             readonly property var a: page.store ? page.store.again : null
             visible: page.song === null && a !== null
             width: parent.width
@@ -413,7 +414,11 @@ Item {
             Keys.onReturnPressed: event => { if (!event.isAutoRepeat) page.browse(currentIndex); }
             Keys.onEnterPressed: event => { if (!event.isAutoRepeat) page.browse(currentIndex); }
             boundsBehavior: Flickable.StopAtBounds
-            delegate: Pressable {
+            Fades { view: grid }
+            Follow { id: tileFollow; view: grid }
+            highlightFollowsCurrentItem: false
+            onCurrentIndexChanged: tileFollow.row(currentIndex)
+            delegate: Pressable {   // keys: the arrows, then Enter
                 id: tile
                 required property var modelData
                 readonly property bool on: page.song !== null && page.song.k === modelData.id
@@ -527,12 +532,16 @@ Item {
                 readonly property int room: Style.focusGap
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
+                Fades { view: list }
+                Follow { id: songFollow; view: list }
+                highlightFollowsCurrentItem: false
+                onCurrentIndexChanged: songFollow.row(currentIndex)
                 model: album.a ? album.a.songs : []
                 activeFocusOnTab: activeFocus || count > 0
                 // Shift+Enter plays the selected song next instead, keeping what plays.
                 Keys.onReturnPressed: event => { if (!event.isAutoRepeat) { if (event.modifiers & Qt.ShiftModifier) page.playNext(currentIndex); else page.playTrack(currentIndex); } }
                 Keys.onEnterPressed: event => { if (!event.isAutoRepeat) { if (event.modifiers & Qt.ShiftModifier) page.playNext(currentIndex); else page.playTrack(currentIndex); } }
-                delegate: Pressable {
+                delegate: Pressable {   // keys: the arrows, then Enter
                     id: row
                     required property var modelData
                     required property int index
@@ -565,7 +574,7 @@ Item {
                         dim: Style.textFaint
                     }
                     // Play next: shown while something else plays, under the pointer or on the row the keys chose.
-                    Pressable {
+                    Pressable {   // keys: Shift+Enter on the row
                         id: soon
                         readonly property bool offered: page.song !== null && !row.on
                         visible: offered && (row.hovered || hovered || (list.activeFocus && row.ListView.isCurrentItem))

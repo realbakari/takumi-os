@@ -31,14 +31,6 @@ FocusScope {
         if (panel.visible) widths.itemAt(current)?.forceActiveFocus();
     })
 
-    // Scroll the keyboard target into view even in the shortest window.
-    function reveal(item) {
-        const y = item.mapToItem(scroll.contentItem, 0, 0).y;
-        const margin = Style.stepItem;
-        if (y < scroll.contentY + margin) scroll.contentY = Math.max(0, y - margin);
-        else if (y + item.height + margin > scroll.contentY + scroll.height)
-            scroll.contentY = y + item.height + margin - scroll.height;
-    }
     component Option: AppAction {
         id: option
         required property int index
@@ -54,7 +46,6 @@ FocusScope {
         Accessible.checked: selected
         color: down ? Theme.tint(Style.fillPressed) : selected ? Theme.accentTint(Style.fillTileOn)
             : hovered ? Theme.tint(Style.fillHover) : "transparent"
-        onActiveFocusChanged: if (activeFocus) panel.reveal(this)
         function move(step) {
             const sibling = choices.itemAt((index + step + choices.count) % choices.count);
             sibling.forceActiveFocus();
@@ -78,6 +69,8 @@ FocusScope {
         anchors.fill: parent
         contentHeight: content.implicitHeight + AskStyle.pad * 2
         boundsBehavior: Flickable.StopAtBounds
+        Follow { view: scroll }
+        Fades { view: scroll }
         clip: true
         Column {
             id: content
@@ -99,7 +92,6 @@ FocusScope {
                     anchors.right: parent.right
                     text: Words.tr("Done")
                     onClicked: panel.dismiss()
-                    onActiveFocusChanged: if (activeFocus) panel.reveal(this)
                 }
             }
             Rectangle {

@@ -25,13 +25,23 @@ Escape clears the words, then leaves the field.
 
 Week, Month and Year are the same days at three distances. They share one
 heading with three quiet words to move through them (before, **Today**,
-after; Left, Right and T do the same while no line is being typed on), and
-the line that adds an event in a sentence. The week starts on the day the
+after), and the line that adds an event in a sentence. The week starts on the day the
 language says (`locale first_weekday week-1stday`), on Monday when it does not
 say. What is yours has the strongest ink and the most room; the accent marks
 today, now and what is chosen, and nothing else, and no red is used for
 either: red is for what failed or takes something away.
 
+From the keyboard, while no line is being typed on, the arrows walk the days:
+
+| Key | Does |
+|---|---|
+| `←` `→` | the day before or after |
+| `↑` `↓` | the same day a week before or after; in Week, whose days lie side by side, its hours |
+| `Page Up` `Page Down` | the month, the week or the year before or after |
+| `T` | today |
+| `Enter` | in Year, opens the chosen day's month; in a week that keeps the whole width, brings the chosen day beside it or puts it away |
+
+Held down, they go on past the end of the month, and the page follows the day they reach.
 **Week.** Seven days by the hour. A thing sits where it starts and is as tall
 as it lasts, a faint wash of its calendar's colour with a rail; things at one
 time share the day's width, three at most: past three, the third column says
@@ -313,7 +323,7 @@ again, a calendar followed from a file and from an address, a file that does
 not read left untouched, reminders and birthdays among the days, an event in a
 sentence, alerts set, moved, cancelled and set again, the Palette's rows, and
 that the window asks only `takumi calendar`, `takumi remind` and
-`takumi people open` and works out no date itself. No Quickshell runs there,
-so no suite covers the window's layout, focus and keys: `test/qml` checks its
-tokens, icons and component names, and the rest is looked at in the VM
-([vm.md](vm.md)).
+`takumi people open` and works out no date itself. `test/parts` runs the page
+itself, off screen, and works it by the keys above ([testing.md](testing.md));
+`test/qml` checks its tokens, icons and component names. How it looks is judged
+in the VM ([vm.md](vm.md)).

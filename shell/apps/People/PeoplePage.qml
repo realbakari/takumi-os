@@ -48,7 +48,7 @@ Item {
         mapped = false;
         opened = true;
         const at = found.findIndex(p => p.id === id);
-        if (at >= 0) list.positionViewAtIndex(at, ListView.Contain);
+        personFollow.row(at);
         later();
     }
     // A person asked for from outside: shown once the list that has them is read, whatever was being looked for.
@@ -70,7 +70,7 @@ Item {
         const to = Math.max(0, Math.min(found.length - 1, at + by));
         if (to !== at) hush();
         chosen = found[to].id;
-        list.positionViewAtIndex(to, ListView.Contain);
+        personFollow.row(to);
     }
     function whereabouts() { hush(); mapped = !mapped; editing = false; opened = mapped; later(); }
     function add() { editing = true; editor.open(null); }
@@ -260,6 +260,8 @@ Item {
             clip: true
             spacing: Style.rowGap
             boundsBehavior: Flickable.StopAtBounds
+            Follow { id: personFollow; view: list }
+            Fades { view: list }
             model: page.found
             delegate: PersonRow {
                 required property var modelData
@@ -281,7 +283,6 @@ Item {
             dim: Style.textDim
             text: Words.tr("No one matches “{words}”", { words: search.text.trim() })
         }
-        EdgeShade { anchors { left: list.left; right: list.right; top: list.top } visible: list.contentY > 0 }
         // What bringing people in or saving everyone said, under the list until the next thing is done.
         Label {
             id: foot

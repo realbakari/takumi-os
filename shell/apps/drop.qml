@@ -36,6 +36,7 @@ ShellRoot {
         sentence: page.said()
 
         FocusScope {
+            id: ground
             anchors.fill: parent
             focus: true
             Keys.onPressed: event => {
@@ -48,6 +49,8 @@ ShellRoot {
                 anchors.margins: Sizes.pad
                 store: handing
             }
+            // The page goes on into its margin, to the window's edge
+            Fades { view: ground; above: page.contentY; below: page.contentHeight - page.height - page.contentY }
         }
     }
 }

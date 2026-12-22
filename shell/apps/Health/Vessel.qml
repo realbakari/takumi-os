@@ -37,11 +37,6 @@ Canvas {
         for (const f of list) if (f.label === label) { const n = parseFloat(f.value); return isNaN(n) ? -1 : n; }
         return -1;
     }
-    // "25 GB" as bytes, near enough to compare one disk with another.
-    function bytes(words) {
-        const m = /^([0-9.]+)\s*(MB|GB|TB)/.exec(String(words ?? ""));
-        return m ? parseFloat(m[1]) * ({ MB: 1e6, GB: 1e9, TB: 1e12 })[m[2]] : 0;
-    }
 
     onPaint: {
         const ctx = getContext("2d");
@@ -86,12 +81,14 @@ Canvas {
             ctx.beginPath(); ctx.moveTo(x - head, y2 - head); ctx.lineTo(x, y2); ctx.lineTo(x + head, y2 - head); ctx.stroke();
         }
 
+        // The processor's side. What comes in from outside and what goes out line up with its middle.
+        const cell = Math.min(h - pad * 2, Sizes.chipMax);
         const id = area.id, none = status === "none";
         if (none) ctx.strokeStyle = faint;
 
         if (id === "load") {
             // The processor: a cell per core, and how busy it is risen from the bottom.
-            const side = Math.min(h - pad * 2, Sizes.chipMax), x = pad, y = Math.round((h - side) / 2);
+            const side = cell, x = pad, y = Math.round((h - side) / 2);
             const cores = Math.max(1, Math.round(figure("Cores")));
             const cols = Math.ceil(Math.sqrt(cores)), rows = Math.ceil(cores / cols);
             const busy = Math.max(0, Math.min(100, area.cpu ?? 0)) / 100;
@@ -114,14 +111,17 @@ Canvas {
             // Each disk inside, as wide as its size against the others; one that spins has its platter.
             const disks = (area.disks ?? []).slice(0, Sizes.disksDrawn);
             if (!disks.length) { box(pad, mid - Sizes.blockTall / 2, Sizes.blockMin * 2, Sizes.blockTall, true); return; }
-            const roots = disks.map(d => Math.sqrt(Math.max(1, bytes(d.size))));
+            const roots = disks.map(d => Math.sqrt(Math.max(1, d.bytes ?? 0)));
             const sum = roots.reduce((a, b) => a + b, 0), room = w - pad * 2 - Sizes.vesselGap * (disks.length - 1);
+            const wide = roots.map(r => Math.max(Sizes.blockMin, room * r / sum * Sizes.blockShare));
+            const fit = Math.min(1, room / wide.reduce((a, b) => a + b, 0));   // many disks in a narrow drawing: all of them, thinner
             let x = pad;
             for (let i = 0; i < disks.length; i++) {
-                const d = disks[i], bw = Math.max(Sizes.blockMin, room * roots[i] / sum * Sizes.blockShare), y = mid - Sizes.blockTall / 2;
+                const d = disks[i], bw = wide[i] * fit, y = mid - Sizes.blockTall / 2;
                 const verdict = d.said ? d.said.verdict : "";
-                ctx.strokeStyle = verdict === "failing" ? Theme.danger : verdict === "worn" ? Theme.waiting : d.said ? ink : faint;
-                if (d.said) { ctx.fillStyle = verdict === "failing" || verdict === "worn" ? Theme.withAlpha(ctx.strokeStyle, Sizes.fillInk) : wash; ctx.fillRect(x + 1, y + 1, bw - 1, Sizes.blockTall - 1); }
+                const edge = verdict === "failing" ? Theme.danger : verdict === "worn" ? Theme.waiting : d.said ? ink : faint;
+                ctx.strokeStyle = edge;
+                if (d.said) { ctx.fillStyle = verdict === "failing" || verdict === "worn" ? Theme.withAlpha(edge, Sizes.fillInk) : wash; ctx.fillRect(x + 1, y + 1, bw - 1, Sizes.blockTall - 1); }
                 box(x, y, bw, Sizes.blockTall, !d.said);   // never asked: in dashes
                 if (d.spinning) ring(x + Math.min(bw, Sizes.blockTall) / 2, mid, Sizes.blockTall / 4, false);
                 x += bw + Sizes.vesselGap;
@@ -137,16 +137,19 @@ Canvas {
             if (holds >= 0 && holds < 100) { const tx = Math.round(x + bw * holds / 100) + 0.5; ctx.beginPath(); ctx.moveTo(tx, y - Sizes.dash); ctx.lineTo(tx, y + bh + Sizes.dash); ctx.stroke(); }
         } else if (id === "heat") {
             const sensors = (area.sensors ?? []).slice(0, Sizes.sensorsDrawn), fans = (area.fans ?? []).slice(0, Sizes.fansDrawn);
-            const tall = h - pad * 2, tw = Sizes.tubeWide, r = Sizes.blockTall / 2;
+            // Every tube and wheel, however narrow the drawing: they give a little together, none is cut off.
+            const need = Math.max(1, sensors.length) * (Sizes.tubeWide + Sizes.vesselGap) + Math.max(1, fans.length) * (Sizes.blockTall + Sizes.vesselGap) - Sizes.vesselGap;
+            const fit = Math.min(1, (w - pad * 2) / need), gap = Sizes.vesselGap * fit;
+            const tall = h - pad * 2, tw = Sizes.tubeWide * fit, r = Sizes.blockTall / 2 * fit;
             let x = pad;
-            if (!sensors.length) { box(x, pad, tw, tall, true); x += tw + Sizes.vesselGap; }
+            if (!sensors.length) { box(x, pad, tw, tall, true); x += tw + gap; }
             for (const s of sensors) {
                 const top = s.limit > 0 ? s.limit : 100, share = Math.max(0, Math.min(1, s.c / top));
                 ctx.strokeStyle = s.hot ? tone : ink;
                 ctx.fillStyle = s.hot ? Theme.withAlpha(tone, Sizes.fillInk) : wash;
                 ctx.fillRect(x + 1, pad + 1 + (tall - 1) * (1 - share), tw - 1, (tall - 1) * share);
                 box(x, pad, tw, tall, false);
-                x += tw + Sizes.vesselGap;
+                x += tw + gap;
             }
             ctx.strokeStyle = none ? faint : ink;
             x += r;
@@ -156,12 +159,17 @@ Canvas {
                 ctx.beginPath();
                 for (let b = 0; b < 3; b++) { const a = b * Math.PI * 2 / 3 - Math.PI / 2; ctx.moveTo(x, mid); ctx.lineTo(x + r * 0.8 * Math.cos(a), mid + r * 0.8 * Math.sin(a)); }
                 ctx.stroke();
-                x += r * 2 + Sizes.vesselGap;
+                x += r * 2 + gap;
             }
         } else if (id === "security") {
             // A stud on the case's lid for each check: full when on, hollow when off, a dash where the computer has none.
-            const checks = area.checks ?? [], r = Sizes.stud;
-            let x = pad + (h - pad * 2) + Sizes.vesselGap + r;
+            // In a narrow drawing they start right after the arrow that comes in, and stand closer.
+            const checks = area.checks ?? [], r = Sizes.stud, end = w - pad - r;
+            let x = pad + cell + Sizes.vesselGap + r, pitch = r * 2 + Sizes.vesselGap * 2;
+            if (x + pitch * (checks.length - 1) > end) {
+                x = pad + cell / 2 + Sizes.arrowHead + Sizes.vesselGap + r;
+                pitch = Math.min(pitch, (end - x) / Math.max(1, checks.length - 1));
+            }
             for (const c of checks) {
                 const waits = c.state === "waits";
                 ctx.strokeStyle = waits ? Theme.waiting : ink;
@@ -172,11 +180,11 @@ Canvas {
                     if (c.state === "on") { ctx.fillStyle = Theme.withAlpha(Theme.foreground, chosen ? Style.textDim : Style.textFaint); ctx.fill(); }
                     ctx.stroke();
                 }
-                x += r * 2 + Sizes.vesselGap * 2;
+                x += pitch;
             }
         } else if (id === "updates") {
             // In from outside: the arrow, and a mark for each update that waits.
-            const x = pad + Math.round((h - pad * 2) / 2) + 0.5;
+            const x = pad + Math.round(cell / 2) + 0.5;
             arrow(x, pad, height - 2, false);
             const waiting = Math.min(Sizes.waitingDrawn, Math.max(0, Math.round(figure("Waiting"))));
             for (let i = 0; i < waiting; i++) {
@@ -185,7 +193,7 @@ Canvas {
             }
         } else if (id === "backups") {
             // Out to another disk: in dashes until a backup is there to go back to.
-            const x = pad + Math.round((h - pad * 2) / 2) + 0.5, kept = status === "ok";
+            const x = pad + Math.round(cell / 2) + 0.5, kept = status === "ok";
             ctx.strokeStyle = ink;
             arrow(x, 1, mid - 2, !kept);
             box(x - Sizes.blockMin, mid + 2, Sizes.blockMin * 2, h - pad - mid - 2, !kept);

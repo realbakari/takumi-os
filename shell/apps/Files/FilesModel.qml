@@ -151,13 +151,7 @@ Item {
     function pathOf(item) { return join(folder, item.name); }
     function words(w) { last = { words: w, when: clock, undo: undos.length > 0 }; }
 
-    function size(b) {
-        if (b < 1024) return Words.n(b, "{n} byte", "{n} bytes");
-        const units = ["KB", "MB", "GB", "TB", "PB"];
-        let v = b, i = -1;
-        while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
-        return (v < 10 ? v.toFixed(1) : String(Math.round(v))) + " " + units[i];
-    }
+    function size(b) { return Words.size(b); }
     // Where a size sits on the one size scale, 0 to 1.
     function sizeAt(b) { return b <= 1 ? 0 : Math.max(0, Math.min(1, Math.log(b) / Math.log(1024) / Sizes.sizeSpan)); }
     // Where an age sits on the age scale, 0 (now) to 1 (five years or more).

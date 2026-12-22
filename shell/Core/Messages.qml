@@ -284,11 +284,15 @@ FocusScope {
                         verticalAlignment: TextInput.AlignVCenter
                         clip: true
                         color: Theme.foreground
-                        selectionColor: Theme.accentTint(0.35)
+                        selectionColor: Theme.accentTint(Style.fillSelection)
+                        selectedTextColor: Theme.foreground
+                        cursorDelegate: Caret {}
                         font.family: Style.uiFamily; font.pixelSize: Style.body
                         Component.onCompleted: if (item.answering) view.replyField = field
                         Connections { target: item; function onAnsweringChanged() { if (item.answering) { field.text = ""; view.replyField = field; } } }
                         Label {
+                            x: Style.hintPast
+                            width: field.width - x
                             anchors.verticalCenter: parent.verticalCenter
                             visible: field.text === ""
                             text: Words.tr("{prompt} · Enter sends", { prompt: item.r?.n?.inlineReplyPlaceholder || Words.tr("Reply to {app}", { app: item.r ? item.r.app : "" }) })

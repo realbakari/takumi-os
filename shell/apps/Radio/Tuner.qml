@@ -32,7 +32,7 @@ Item {
         return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
     }
     function at(d) { return pad + (Math.log(Math.max(10, Math.min(far, d))) / Math.LN10 - 1) / (Math.log(far) / Math.LN10 - 1) * (width - pad * 2); }
-    function thousands(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+    function thousands(n) { return Words.count(Math.round(n)); }
 
     // One mark for each place on the scale: the stations there (the most played first), how many, the tallest
     // one's height, and whether one is kept. The playing station keeps a needle of its own at its distance.

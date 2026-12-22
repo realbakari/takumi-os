@@ -37,6 +37,7 @@ Item {
     readonly property real least: hoursTop + Sizes.hour * 3          // no shorter: three hours show under the days
     property real offset: 0
     property bool moved: false               // by hand, so a new size of the window leaves it where it is
+    function hours(by) { moved = true; offset = Math.max(0, Math.min(room, offset + by * Sizes.hour)); }
     property int minute: 0                   // minutes into today, by this computer's clock
     property string today: ""
 
@@ -151,7 +152,7 @@ Item {
                 color: Theme.tint(head.current ? 0.045 : 0)
             }
             Rectangle { visible: head.index > 0; y: Sizes.weekHead; width: Style.hairline; height: parent.height - y; color: Theme.tint(0.06) }
-            Pressable {
+            Pressable {   // keys: the arrows
                 width: parent.width
                 height: Sizes.weekHead
                 color: "transparent"
@@ -282,7 +283,7 @@ Item {
                     }
                     Repeater {
                         model: column.placed
-                        delegate: Pressable {
+                        delegate: Pressable {   // keys: the arrows
                             id: block
                             required property var modelData
                             readonly property bool rest: modelData.more !== undefined
@@ -409,5 +410,6 @@ Item {
             }
         }
         Travel { at: grid.offset; room: grid.room; onMoved: to => { grid.moved = true; grid.offset = to; } }
+        Fades { view: hours; above: grid.offset; below: grid.room - grid.offset }
     }
 }

@@ -29,8 +29,7 @@ Page {
     }
     onShown: if (!move.wifiRead) move.loadWifi()
 
-    Column {
-        width: parent.width
+    EntryForm {
         spacing: Style.stepGroup
         visible: page.none
         Row {
@@ -38,6 +37,7 @@ Page {
             Repeater {
                 model: [{ key: "windows", name: Words.tr("From Windows") }, { key: "mac", name: Words.tr("From a Mac") }]
                 delegate: Pressable {
+                    keyboard: true
                     required property var modelData
                     width: tabLabel.implicitWidth + Style.space(24)
                     height: Style.space(30)
@@ -78,6 +78,9 @@ Page {
         }
     }
     ListView {
+        id: list
+        Follow { view: list }
+        Fades { view: list }
         visible: !page.none
         width: parent.width
         height: Math.min(contentHeight, parent.height)

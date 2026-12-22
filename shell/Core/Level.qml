@@ -13,7 +13,7 @@ Rectangle {
     property string label: ""             // what a screen reader calls it: "Volume", "Brightness"
     Accessible.role: Accessible.Slider
     Accessible.name: label
-    Accessible.description: (detail && detail !== label ? detail + ", " : "") + shown + "%"
+    Accessible.description: (detail && detail !== label ? detail + ", " : "") + Words.percent(shown)
     Accessible.onIncreaseAction: set(shown + 5)
     Accessible.onDecreaseAction: set(shown - 5)
     signal moved(int value)               // while you drag; the caller decides how often to act on it

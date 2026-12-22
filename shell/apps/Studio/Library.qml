@@ -174,14 +174,6 @@ Item {
     }
     function name(path) { return String(path).split("/").pop(); }
     function isPicture(c) { return !!c && c.kind === "shot"; }
-    // On Files' and Peek's one scale (FilesModel.size): powers of 1024, "14 KB", "3.2 MB".
-    function bytesWord(b) {
-        if (b < 1024) return Words.n(b, "{n} byte", "{n} bytes");
-        const units = ["KB", "MB", "GB", "TB", "PB"];
-        let v = b, i = -1;
-        while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
-        return (v < 10 ? v.toFixed(1) : String(Math.round(v))) + " " + units[i];
-    }
     function clock(s) {
         const t = Math.round(s), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = t % 60;
         const two = n => (n < 10 ? "0" : "") + n;
@@ -193,7 +185,7 @@ Item {
         const parts = [when];
         if (c.seconds >= 0) parts.push(clock(c.seconds));
         if (c.w > 0) parts.push(c.w + " × " + c.h);
-        parts.push(bytesWord(c.bytes));
+        parts.push(Words.size(c.bytes));
         return parts.join(" · ");
     }
 

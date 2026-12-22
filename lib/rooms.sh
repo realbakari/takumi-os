@@ -126,6 +126,22 @@ rooms_label() {
   fi
 }
 
+# rooms_when <name>: the same for a sentence, its day as the person's language writes one (lib/words.sh, where it is
+# loaded): "22. Dez 05:54", "12月22日 05:54". In English it is rooms_label's. The boot menu keeps rooms_label.
+rooms_when() {
+  local n=$1 e name when
+  declare -F words_day >/dev/null && [[ -n "$(words_language)" ]] || { rooms_label "$n"; return 0; }
+  e=$(date -d "${n:0:4}-${n:4:2}-${n:6:2} ${n:9:2}:${n:11:2} UTC" +%s 2>/dev/null || date -j -u -f '%Y%m%d-%H%M%S' "$n" +%s 2>/dev/null) || e=""
+  [[ -n "$e" ]] || { rooms_label "$n"; return 0; }
+  when="$(words_day "$e") $(date -d "@$e" +%H:%M 2>/dev/null || date -r "$e" +%H:%M)"
+  if [[ "$(state_get "$n" point)" == yes ]]; then
+    name=$(state_get "$n" name)
+    [[ -n "$name" ]] || words -v name "restore point"
+    when="$when ($name)"
+  fi
+  echo "$when"
+}
+
 # A restore point's name as state keeps it: one line, no character state_set's sed or a boot entry would
 # misread, at most 48 characters.
 rooms_point_name() { printf '%s' "$*" | tr -d '|&\\/\000-\037' | sed -e 's/^ *//' -e 's/ *$//' | awk '{ print substr($0, 1, 48); exit }'; }

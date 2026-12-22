@@ -8,6 +8,7 @@ import "../Parts"
 Item {
     id: detail
     property var health: null           // HealthState
+    property int foot: 0                // it runs to the window's edge: how far above it the last line rests
     readonly property var area: health ? health.current : null
     readonly property string status: area ? area.status : "none"
     readonly property string kind: area ? area.id : ""
@@ -17,14 +18,16 @@ Item {
     ListView {
         id: scroller
         anchors.fill: parent
-        anchors.margins: -Style.focusGap
+        anchors { margins: -Style.focusGap; bottomMargin: 0 }
         topMargin: Style.focusGap
-        bottomMargin: Style.focusGap
+        bottomMargin: Math.max(Style.focusGap, detail.foot)
         leftMargin: Style.focusGap
         rightMargin: Style.focusGap
         clip: true
         model: 1
         boundsBehavior: Flickable.StopAtBounds
+        Follow { view: scroller }
+        Fades { view: scroller }
         delegate: Column {
             id: body
             width: scroller.width - Style.focusGap * 2
@@ -116,8 +119,8 @@ Item {
                     model: detail.kind === "storage" && detail.health ? detail.health.space : []
                     LineRow {
                         what: modelData.what
-                        value: String(modelData.size).split(" ")[0]
-                        unit: String(modelData.size).split(" ")[1] ?? ""
+                        value: String(modelData.size).split(/\s/)[0]
+                        unit: String(modelData.size).split(/\s/)[1] ?? ""
                         verb: ({ text: Words.tr("Open"), glyph: "folder", talk: false, run: ["gio", "open", modelData.path] })
                         onAct: v => detail.health.run(v)
                     }
@@ -195,7 +198,7 @@ Item {
                         what: modelData.what
                         words: modelData.rpm === 0 ? Words.tr("Resting") : ""
                         value: String(modelData.rpm)
-                        unit: "rpm"
+                        unit: Words.tr("rpm")
                     }
                 }
             }
@@ -228,7 +231,7 @@ Item {
                     model: detail.kind === "drives" ? (detail.area.disks ?? []) : []
                     LineRow {
                         what: (modelData.model || modelData.device) + " · " + modelData.size
-                        words: modelData.said ? modelData.said.line : Words.tr("Not asked yet")
+                        words: modelData.said ? modelData.said.short : Words.tr("Not asked yet")
                         tone: modelData.said && modelData.said.verdict === "failing" ? "failed"
                             : modelData.said && modelData.said.verdict === "worn" ? "waits" : ""
                     }

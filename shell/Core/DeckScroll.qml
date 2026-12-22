@@ -3,6 +3,7 @@
 // Down, which the panel hands to key(). Keys, Sound, Displays, Connections, and Ask and agents (docs/shell.md).
 import QtQuick
 import "../Look"
+import "../Parts"
 
 Item {
     id: scroll
@@ -28,4 +29,5 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
     }
     ListRail { flick: page }
+    Follow { view: page }
 }

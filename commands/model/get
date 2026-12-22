@@ -26,7 +26,7 @@ name=${1:-$(models_best)}
 one=$(models_one "$name")
 [[ -n "$one" ]] || core_fail 2 "$(words "{name} is not in Takumi's list of models. takumi model shows them." name="$name")"
 title=$(jq -r .title <<< "$one"); size=$(jq -r .download_gb <<< "$one"); fits=$(jq -r .fits <<< "$one")
-[[ $fits != no ]] || core_fail 1 "$(words "{title} needs {gb} GB of memory to run, more than this computer can give it." title="$title" gb="$(jq -r .memory_gb <<< "$one")")"
+[[ $fits != no ]] || core_fail 1 "$(words "{title} needs {gb} GB of memory to run, more than this computer can give it." title="$title" gb="$(words_figure "$(jq -r .memory_gb <<< "$one")")")"
 log="$HOME/.local/state/takumi/models.log"; mkdir -p "${log%/*}"
 
 if ! models_has_runtime; then

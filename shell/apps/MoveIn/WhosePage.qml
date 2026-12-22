@@ -16,8 +16,7 @@ Page {
     onGoBack: { move.cancel(); move.page = "where"; }
     onGo: move.chooseHome(chosenHome)
 
-    Column {
-        width: parent.width
+    EntryForm {
         spacing: Style.stepTight
         Repeater {
             model: move.homes

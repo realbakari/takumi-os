@@ -118,7 +118,7 @@ FocusScope {
                             Label {
                                 id: outMeta
                                 anchors { right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-                                text: outDev.modelData.codecWords ? String(outDev.modelData.codecWords).split(" · ")[0] : (outDev.isCur ? (outDev.modelData.percent + "%") : "")
+                                text: outDev.modelData.codecWords ? String(outDev.modelData.codecWords).split(" · ")[0] : (outDev.isCur ? Words.percent(outDev.modelData.percent) : "")
                                 font.pixelSize: Style.caption; color: outDev.isCur ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textMicro)
                             }
                         }

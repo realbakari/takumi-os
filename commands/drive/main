@@ -27,7 +27,7 @@ while IFS= read -r v; do
     continue
   fi
   case "$d_state" in
-    open) how="open"; [[ -z "$free" ]] || how="$(drive_human "$free") free"; where=$d_mount ;;
+    open) how="open"; [[ -z "$free" ]] || how="$(drive_human "$free") free"; how=${how//$'\xc2\xa0'/ }; where=$d_mount ;;   # the columns count bytes
     closed) how="not open"; where="takumi drive open $d_dev" ;;
     locked) how="locked"; where="takumi drive open $d_dev asks for its password" ;;
     *) how="nothing Takumi can read"; where="takumi drive format $d_dev exfat erases it for use" ;;

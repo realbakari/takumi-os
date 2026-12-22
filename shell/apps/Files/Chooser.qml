@@ -113,6 +113,9 @@ FocusScope {
         color: Theme.withAlpha(Theme.surface, Style.glassFill)
         Rectangle { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: Style.hairline; color: Theme.tint(Style.lineHair) }
         ListView {
+            id: placeList
+            Follow { view: placeList }
+            Fades { view: placeList; ground: Qt.tint(Theme.background, Theme.withAlpha(Theme.surface, Style.glassFill)) }
             anchors { fill: parent; leftMargin: Style.stepItem; rightMargin: Style.stepItem }
             topMargin: Style.stepBlock
             bottomMargin: Style.stepBlock
@@ -122,6 +125,7 @@ FocusScope {
             model: picker.store.places?.places ?? []
             delegate: Pressable {
                 id: place
+                keyboard: true
                 required property var modelData
                 accessibleName: name.text
                 width: ListView.view.width
@@ -193,6 +197,10 @@ FocusScope {
         boundsBehavior: Flickable.StopAtBounds
         model: picker.visibleItems
         currentIndex: picker.visibleIndex
+        highlightFollowsCurrentItem: false
+        onCurrentIndexChanged: entryFollow.row(currentIndex)
+        Follow { id: entryFollow; view: entries }
+        Fades { view: entries }
         function move(delta, extend) {
             if (count <= 0) return;
             const name = model[Math.max(0, Math.min(count - 1, picker.visibleIndex + delta))].name;
@@ -329,7 +337,7 @@ FocusScope {
             visible = true;
             types.currentIndex = picker.formatIndex;
             types.forceActiveFocus();
-            types.positionViewAtIndex(types.currentIndex, ListView.Contain);
+            typeFollow.row(types.currentIndex);
         }
         function close(index) {
             visible = false;
@@ -352,6 +360,10 @@ FocusScope {
             border.color: Theme.tint(Style.rimMid)
             ListView {
                 id: types
+                highlightFollowsCurrentItem: false
+                onCurrentIndexChanged: typeFollow.row(currentIndex)
+                Follow { id: typeFollow; view: types }
+                Fades { view: types; ground: Theme.surface }
                 anchors { fill: parent; margins: Style.stepItem }
                 clip: true
                 model: picker.formats
@@ -362,7 +374,7 @@ FocusScope {
                 Keys.onEscapePressed: menu.close(-1)
                 Keys.onTabPressed: menu.close(-1)
                 Keys.onBacktabPressed: menu.close(-1)
-                delegate: Pressable {
+                delegate: Pressable {   // keys: the arrows, then Enter
                     id: option
                     required property string modelData
                     required property int index

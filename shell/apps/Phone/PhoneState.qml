@@ -31,7 +31,7 @@ Item {
     readonly property string sentence: {
         if (!phone || !connected) return "";
         const parts = [name];
-        if (phone.charge !== null && phone.charge !== undefined) parts.push(phone.charge + "%");
+        if (phone.charge !== null && phone.charge !== undefined) parts.push(Words.percent(phone.charge));
         return parts.join(" · ");
     }
     property int ringAsked: 0               // takumi phone open ring: the Ring button takes the focus
@@ -404,8 +404,8 @@ Item {
         return Words.date(d, d.getFullYear() === now.getFullYear() ? "d MMM" : "d MMM yyyy");
     }
     function bytesWord(b) {
-        if (b >= 1e9) return (b / 1e9).toFixed(1) + " GB";
-        if (b >= 1e6) return (b / 1e6).toFixed(b < 1e7 ? 1 : 0) + " MB";
-        return Math.max(1, Math.round(b / 1e3)) + " kB";
+        if (b >= 1e9) return Words.tr("{n} GB", { n: Words.figure(b / 1e9, 1) });
+        if (b >= 1e6) return Words.tr("{n} MB", { n: Words.figure(b / 1e6, b < 1e7 ? 1 : 0) });
+        return Math.max(1, Math.round(b / 1e3)) + " " + Words.tr("kB");
     }
 }

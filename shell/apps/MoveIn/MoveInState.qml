@@ -20,11 +20,11 @@ Item {
     // "41.2" and "GB": decimal, as Files says it. Under 10 a decimal, else whole.
     function human(b) {
         const units = [[1e12, Words.tr("TB")], [1e9, Words.tr("GB")], [1e6, Words.tr("MB")], [1e3, Words.tr("kB")]];
-        for (const u of units) if (b >= u[0]) { const x = b / u[0]; return [x < 10 ? x.toFixed(1).replace(/\.0$/, "") : String(Math.round(x)), u[1]]; }
+        for (const u of units) if (b >= u[0]) { const x = b / u[0]; return [Words.figure(x < 10 ? Math.round(x * 10) / 10 : Math.round(x)), u[1]]; }
         return [String(Math.max(0, Math.round(b))), Words.n(Math.round(b), "byte", "bytes")];
     }
     function humanText(b) { const h = human(b); return h[0] + " " + h[1]; }
-    function count(n) { return Number(n).toLocaleString(Qt.locale(), "f", 0); }
+    function count(n) { return Words.count(n); }
 
     // --- Where: the places this computer can read now (takumi movein find), read again while the page is open,
     // since a drive can be plugged in at any moment. ---
@@ -368,7 +368,7 @@ Item {
         const s = (bytesTotal - bytesDone) / (moved / spent);
         if (s < 60) return Words.tr("Less than a minute left");
         if (s < 3600) { const m = Math.round(s / 60); return Words.n(m, "About {n} minute left", "About {n} minutes left"); }
-        const h = s / 3600; return Words.tr("About {n} hours left", { n: h < 10 ? h.toFixed(1) : Math.round(h) });
+        const h = s / 3600; return Words.tr("About {n} hours left", { n: Words.figure(h, h < 10 ? 1 : 0) });
     }
 
     function openFiles() { Quickshell.execDetached(["takumi", "app", "open", "files", Quickshell.env("HOME")]); }

@@ -2,12 +2,12 @@
 // choice or field in view, with the page actions outside the scrolling area.
 import QtQuick
 import "../Look"
+import "../Parts"
 
 Flickable {
     id: form
     default property alias entries: rows.data
     property alias spacing: rows.spacing
-    readonly property Item focused: Window.activeFocusItem
     // What it holds stands on the page's own edges. The form reaches a little past them on both sides, for a focused
     // row's ring (Parts/FocusRing.qml), which sits outside the row, and for how far the form has moved.
     readonly property int reach: Style.stepItem
@@ -20,17 +20,14 @@ Flickable {
     readonly property int ringRoom: Style.focusGap + Style.focusWidth
     contentHeight: rows.implicitHeight + ringRoom * 2
 
-    function revealFocus() {
-        if (!visible || !focused || height <= 0) return;
-        let item = focused;
-        while (item && item !== rows) item = item.parent;
-        if (!item) return;
-        const target = focused instanceof TextInput ? focused.parent : focused;
-        const top = target.mapToItem(rows, 0, 0).y + rows.y - ringRoom;
-        const bottom = top + target.height + ringRoom * 2;
-        if (top < contentY) contentY = top;
-        else if (bottom > contentY + height) contentY = Math.max(0, bottom - height);
-    }
+    // Into sight, whichever of its rows it is: the one the arrow keys chose. What has the keyboard comes by itself, and
+    // stays in sight while the rows above it grow.
+    function reveal(item) { if (visible && height > 0) follow.bring(item); }
+    Follow { id: follow; view: form }
+    onContentHeightChanged: Qt.callLater(follow.look)
+    onHeightChanged: Qt.callLater(follow.look)
+    onVisibleChanged: if (visible) Qt.callLater(follow.look)
+    Fades { view: form }
     // How far it has moved, quietly, in the margin at the right.
     Rectangle {
         parent: form
@@ -42,10 +39,6 @@ Flickable {
         radius: width / 2
         color: Theme.tint(Style.fillPressed)
     }
-    onFocusedChanged: Qt.callLater(revealFocus)
-    onContentHeightChanged: Qt.callLater(revealFocus)
-    onHeightChanged: Qt.callLater(revealFocus)
-    onVisibleChanged: if (visible) Qt.callLater(revealFocus)
     Column {
         id: rows
         x: form.reach

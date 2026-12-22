@@ -423,7 +423,7 @@ parts, each under a quiet heading:
 
 - **This computer**: model, processor, graphics, the screens in use and
   their refresh rate (niri), memory and how much is in use, the disk.
-- **Takumi**: the version and room, the desktop (niri's version), the
+- **Takumi**: the version and room, the compositor (niri's version), the
   kernel, how many packages (pacman), the theme by its title with a dot in
   each of its six colours, and the computer's name.
 - **Time**: when Takumi was put on (pacman's log begins then), how long it
@@ -433,8 +433,11 @@ Labels are in the theme's muted ink, values in its text colour, and a unit
 is dimmer than its number. Colours come from the rendered palette
 (`~/.local/state/takumi/look/palette.toml`), as true colour. A heading with
 nothing under it is left out. A terminal narrower than 92 columns gets the
-facts alone, and `NO_COLOR` draws the glyph in plain blocks. Sent on to
-another command, `takumi about` prints one fact a line instead:
+facts alone, and `NO_COLOR` draws the glyph in plain blocks. Every label,
+unit and date is in your language, the values in line whatever its labels are
+(a Japanese or Chinese character takes two cells). Sent on to another command,
+`takumi about` prints one fact a line instead; `--json` keeps English names
+for its facts, for scripts:
 
 ```
 Takumi     0.1.0, room from 8 Nov 2026, 09:30
@@ -444,7 +447,7 @@ Memory     32 GB
 Disk       412 GB free of 1 TB
 Graphics   AMD Phoenix1
 Kernel     Linux 6.17.7-arch1-1
-Up         3 h 12 min
+On for     3 h 12 min
 ```
 
 The model is the firmware's (`/sys/class/dmi/id`, Lenovo's by its product

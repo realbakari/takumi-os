@@ -48,7 +48,7 @@ Sources/Approvals.qml the questions the Core asks (docs/approvals.md); AgentAct.
 Parts/                Label, Icon, SignalIcon, Emblem, AppIcon (every app's icon, on Takumi's plate), Pressable, Switch (the one on/off), Arrival, Trace (the light along the Core's top edge as it opens),
                       Face (the emblem as the companion's face: its wave, its moods), Shimmer (the light along the edge while Intent thinks),
                       Centred (a sentence in the middle of a page, its lines about as long as each other), Picture (a picture cut to a rounded shape), Shade and EdgeShade (the ground's own soft shade, behind words on a picture and at a list's end);
-                      and what every page is worked with, one of each ([below](#what-every-page-is-worked-with)): TypeBox, FindBox, PickBox, PressArea, Travel, Scroller
+                      and what every page is worked with, one of each ([below](#what-every-page-is-worked-with)): TypeBox, FindBox, PickBox, Caret, PressArea, Travel, Scroller, Follow, Fades
 Hands/                Hands working the computer with you (docs/hands.md): HandsState.qml (a singleton: state.json, draw.json and ask.json watched, the answer and touched files, the idle monitor), Overlay.qml (a layer per screen above everything, taking no input), Drawing.qml (words, labels, rings, arrows, lists, sketches, its pointer), checked by test/hands-shell
 Sky/                  Sky.qml (background layer surface), SkyCanvas.qml (the painting), Horizon.qml (your day along the line, on an empty workspace; ../Look/Horizon.js places it), Daylight.qml (the clock there instead, on a small screen or when chosen), Screensaver.qml
 Core/                 Core.qml, Work.qml (your work, over niri's overview), Rest.qml, Segment.qml, Notice.qml, Voice.qml (the Core talking with you), Open.qml, ResultRow.qml, Providers.qml, Card.qml, Scrim.qml,
@@ -629,12 +629,17 @@ actions, then the controls. Bar actions are Tab stops with the focus ring
 A page's words stand on one edge, 28 px from the window's
 (`Style.stepRegionWide`); a row's light and its focus ring reach 8 px past
 them. What scrolls runs to the window's bottom edge and comes to rest 28 px
-above it; where a list runs on under something that stays, its end fades into
-the page's ground (`Parts/EdgeShade.qml`), only while there is more there. The smallest common
+above it; where it goes on past its room, its end fades into the page's ground
+(`Parts/Fades.qml`), only while there is more there. The smallest common
 laptop screen, 1366 by 768, opens an app 896 px wide, so its page is 840: the
 full layout is drawn to fit there, and the narrow one is for a window someone
-made narrow. The Audio Deck and Computer Health still fold to their narrow one
-at that width.
+made narrow. Only the Audio Deck still folds to its narrow one at that width,
+with everything in it.
+
+A window never asks for more than the screen has beside the bar (`mostWide` and
+`mostHigh` in `AppWindow.qml`), however large the text: at the largest, a
+1366 by 768 laptop leaves an app 651 px of height. So no page may count on its
+own least size; one that needs more moves (`Parts/Scroller.qml`).
 
 Native windows sit on the theme's plain background, with no wash or glint
 of their own: the accent marks what is selected or the one thing to do, and
@@ -653,6 +658,10 @@ the focused window. Groups in the Files
 toolbar share a tinted background and use the accent for selection.
 Tab reaches each enabled action. Space, Return and keypad Enter activate
 it on release. Auto-repeat, focus loss and disabling cancel further input.
+Whatever a press does, the keyboard does too: a control is a Tab stop
+(`keyboard: true` on a `Pressable`), or the line it opens on says which keys do
+the same (`// keys: the arrows, then Enter`), and `test/ui-rules.py` finds one
+that does neither.
 Headings use `Style.headingTracking` multiplied by the chosen type size.
 Keep the size independent of the Text item's grouped font binding.
 
@@ -668,6 +677,15 @@ own.
   Under a finger the page follows, runs on as fast as it was let go, slows, and
   stops at its ends or at once under the next touch; with Reduce Motion it stops
   with the finger. A press on something inside still lands.
+- **Seeing what has the keys** (`Parts/Follow.qml`): what Tab reaches comes
+  into sight, a field with the name above it, just far enough to stand clear of
+  the page's soft end; so does the row the arrows chose (`row(index)`). Nothing
+  moves under a press, a page the hand has moved since stays where it was put,
+  and coming back to a window moves nothing.
+- **Seeing that there is more** (`Parts/Fades.qml`): an end that goes on fades
+  into the ground, so a row cut through never looks like the last one. In an
+  app's window everything that scrolls has it, or says on the line it opens on
+  why not (`// ends: …`).
 - **Pressing and asking** (`Parts/PressArea.qml`, and `asks` on a
   `Pressable`): a press does the thing; the right button, or a finger held on
   it, asks what else it can do. A cross that appears under the pointer keeps its
@@ -679,6 +697,15 @@ own.
   example. What was refused gets a red hairline until it is typed in again.
   Days and times are read as your language and your clock write them
   (`Words.day`, [languages.md](languages.md)).
+- **Where what you type goes** (`Parts/Caret.qml`): one line in the accent, the
+  same in every field, and a hint begins just past it (`Style.hintPast`). It
+  does not blink, since a blink draws the whole screen again twice a second.
+  What is selected is one tint of the accent everywhere (`Style.fillSelection`).
+  A list gives the keys to its current row, so a row that holds a field is a
+  `FocusScope` whose field has `focus: true`; anything else and the keys stop
+  at the row.
+- **A list that is read again** keeps its rows (`ScriptModel` with
+  `objectProp`), so the row or the fader that has the keys still has them.
 - **One of a few** (`Parts/PickBox.qml`): the same well with a chevron. A press,
   Enter, Space or Down opens them all with the chosen one checked, the arrows
   and a letter walk them, Enter takes one, Escape leaves it as it was.

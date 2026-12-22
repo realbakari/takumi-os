@@ -33,7 +33,7 @@ Item {
     readonly property int arrived: arrivals.filter(a => a.done).length
 
     function size(b) {
-        if (b >= 1073741824) return Words.tr("{n} GB", { n: (b / 1073741824).toFixed(b < 10737418240 ? 1 : 0) });
+        if (b >= 1073741824) return Words.tr("{n} GB", { n: Words.figure(b / 1073741824, b < 10737418240 ? 1 : 0) });
         if (b >= 1048576) return Words.tr("{n} MB", { n: Math.round(b / 1048576) });
         if (b >= 1024) return Words.tr("{n} KB", { n: Math.round(b / 1024) });
         return Words.n(b, "{n} byte", "{n} bytes");

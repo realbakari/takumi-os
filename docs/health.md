@@ -36,10 +36,13 @@ in dashes, never with a made-up level.
 
 In a wider or taller window the drawing grows, wider up to a limit and each row
 taller, and the words on the right stay one column a person can read; the
-chosen part's detail keeps to a measure and does not stretch. A window too narrow for both
-(under 980 points) shows them one at a time: the parts the whole width, scrolling when they do not fit, and
-a part pressed shows its own words with **All parts** (or Esc) to go back. The window goes no smaller than
-480 by 600, where the sentence, every part's row and a part's own words all fit.
+chosen part's detail keeps to a measure and does not stretch. With less room (under 980 points, as on a 1366
+by 768 laptop) the drawing and the lines to the names narrow, so both still stand side by side. A window too
+narrow for both (under 820) shows them one at a time: the parts the whole width, scrolling when they do not
+fit, and a part pressed, or Enter on the one the arrows chose, shows its own words with **All parts** (or Esc)
+to go back. Opened at one part, by a message or a Palette row, it shows that part. The window goes no smaller than
+480 by 600, where the sentence, every part's row and a part's own words all fit; on a screen with less room
+than that, it takes what the screen has and its page moves.
 
 Grey means fine. Amber on a part's drawing, its line and its words (with a
 small dot) means it waits on you; red means something failed (a backup that did
@@ -97,6 +100,14 @@ reads needs a password:
 | Memory and processor | `/proc/meminfo`, `/proc/stat` and every `/proc/<pid>/stat`, read twice: how much processor time each used between the two looks, as a share of all of it; a browser's many processes are one app |
 | Drives | `lsblk` for the disks inside (USB drives, cards, and zram, loop, ram and nbd devices left out), and `~/.local/state/takumi/health/drives.json`, what `takumi health disks` kept of `takumi drive health --json` |
 
+All of it is said in your language ([languages.md](languages.md)), the JSON
+too: every sentence, unit and date. Three things stay English in the JSON, a
+part's `title`, a figure's `label` and what a verb says (`text`), because the
+window finds things by them; the window and the terminal say those in the
+language as they show them. What is kept of the disks is the verdict and the
+figures (how worn, how many hours), so an answer from before you changed the
+language is said in the new one.
+
 The window asks every part again each minute, and memory, the processor and
 temperatures every four seconds while one of them is on show. The first look
 at the processor is the last one when it was within half a minute (kept in
@@ -124,14 +135,15 @@ over the coming weeks.
 
 **Health report** (`takumi health report [--serials] [--to <file>]`) writes
 `~/Documents/Computer health <date>.txt` (the home folder when there is no
-Documents) and prints its path: the computer and its parts (`takumi about`,
-without its disk line, so the disk's size is said once, by Storage),
-every part in words, and the last check (`~/.local/state/takumi/doctor.txt`).
-Left out: your name and the computer's (replaced by "(name left out)" wherever
-a command said them), network names, where backups go, and every serial
-number. **Include serial numbers** (`--serials`) adds the computer's, when it
-can be read without root, and each disk's, for a warranty claim. It writes only
-inside the home folder.
+Documents) and prints its path. It is in your language, and holds the day and
+time it was written, the computer and its parts (`takumi about`, without its
+disk line, so the disk's size is said once, by Storage), every part in words,
+and the last check (`~/.local/state/takumi/doctor.txt`). Left out: your name
+and the computer's (replaced by "(name left out)" wherever a command said
+them), network names, where backups go, and every serial number. **Include
+serial numbers** (`--serials`) adds the computer's, when it can be read without
+root, and each disk's, for a warranty claim. It writes only inside the home
+folder.
 
 ## Commands
 

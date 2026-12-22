@@ -4,7 +4,7 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Pressable {
+Pressable {   // keys: Up and Down, Enter
     id: row
     property var thread: ({})
     property string when: ""

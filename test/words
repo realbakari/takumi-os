@@ -49,6 +49,21 @@ check "plurals in French: 0 and 1 are one" '[[ "$(in_lang fr_FR words_n 0 "{n} u
 check "plurals in Japanese: one form" '[[ "$(in_lang ja_JP.UTF-8 words_n 1 "{n} update waits" "{n} updates wait")" == "1 件の更新" ]]'
 check "a plural the catalogue lacks is English" '[[ "$(in_lang de_DE words_n 1 "{n} file left" "{n} files left")" == "1 file left" ]]'
 check "a sentence filled already, translated whole or kept" '[[ "$(in_lang de_DE bash -c ". lib/words.sh; words_as_is a Search; words_as_is b \"Search now\"; echo \"\$a|\$b\"")" == "Suchen|Search now" ]]'
+# The catalogues Takumi ships, with a cache of their own: the copies kept above are of this test's.
+day() { TZ=UTC LC_ALL=C XDG_CACHE_HOME=$t/shipped TAKUMI_LANGUAGE=$1 bash -c '. lib/words.sh; words_day 1796774400; words_day 1796774400 year' | tr '\n' '|'; }   # 9 December 2026
+check "a day as each language writes it, the year when asked ($(day en) $(day de) $(day ja) $(day zh_CN))" '[[ "$(day en)" == "9 Dec|9 Dec 2026|" && "$(day de)" == "9. Dec|9. Dec 2026|" && "$(day ja)" == "12月9日|2026年12月9日|" && "$(day zh_CN)" == "12月9日|2026年12月9日|" ]]'
+nb=$'\xc2\xa0'   # a no-break space: a number and its unit stay on one line
+# Numbers and sizes, as each language writes them. Under TAKUMI_LANGUAGE by the catalogue; else by the formats in use.
+sizes() { XDG_CACHE_HOME=$t/shipped bash -c '. lib/words.sh; words_size "1.5 TB"; words_size "41 GB"; words_size "1 byte"; words_size "640 bytes"; words_figure 59.95; words_marks; echo "1${words_comma}000"' | tr '\n' '|'; }
+check "sizes in English ($(TAKUMI_LANGUAGE=en sizes))" '[[ "$(TAKUMI_LANGUAGE=en sizes)" == "1.5${nb}TB|41${nb}GB|1${nb}byte|640${nb}bytes|59.95|1,000|" ]]'
+check "sizes in German ($(TAKUMI_LANGUAGE=de sizes))" '[[ "$(TAKUMI_LANGUAGE=de sizes)" == "1,5${nb}TB|41${nb}GB|1${nb}Byte|640${nb}Byte|59,95|1.000|" ]]'
+check "sizes in French, its own units ($(TAKUMI_LANGUAGE=fr sizes))" '[[ "$(TAKUMI_LANGUAGE=fr sizes)" == "1,5${nb}To|41${nb}Go|1${nb}octet|640${nb}octets|59,95|1"*"000|" ]]'
+check "sizes in Japanese ($(TAKUMI_LANGUAGE=ja sizes))" '[[ "$(TAKUMI_LANGUAGE=ja sizes)" == "1.5${nb}TB|41${nb}GB|1${nb}バイト|640${nb}バイト|59.95|1,000|" ]]'
+# "Formats: United States" under a German desktop. bash heeds no format at all when LANG names a language the computer
+# lacks, as a test's computer lacks German, so LANGUAGE says it here.
+if [[ "$(LC_ALL=en_US.UTF-8 bash -c "printf \"%'.1f\" 1000" 2>/dev/null)" == 1,000.0 ]]; then
+  check "the formats set apart from the language decide how a number is written" '[[ "$(LANGUAGE=de LANG=en_US.UTF-8 sizes)" == "1.5${nb}TB|41${nb}GB|1${nb}Byte|640${nb}Byte|59.95|1,000|" ]]'
+fi
 check "whether Takumi speaks a language" 'TAKUMI_WORDS=$w bash -c ". lib/words.sh; words_spoken de_DE.UTF-8 && words_spoken en_US.UTF-8 && words_spoken C && ! words_spoken nl_NL.UTF-8"'
 # The compiled copy: written once, read after, made again when the catalogue changes.
 cache=$HOME/.cache/takumi/words/de.sh
@@ -75,10 +90,12 @@ out.push(plural(fr, "fr", 0, "{n} update waits", "{n} updates wait"), plural(ja,
 out.push(plural({}, "", 1, "{n} file left", "{n} files left"), plural({}, "", 3, "{n} file left", "{n} files left"));
 out.push(codes("pt_BR.UTF-8").join(","), codes("en_US.UTF-8").length, codes("C").length, codes("de-AT").join(","));
 out.push(fromEnv("", "de:fr", "", "", "en_US"), fromEnv("ja", "de", "", "", ""), fromEnv("", "", "", "fr_FR", "en_US"));
+out.push(figure("1.5", ","), figure(59.95, "."), figure(".07", ","), figure("41", ","));
+out.push(plural(fr, "fr", 1.5, "{n} update waits", "{n} updates wait", { n: "1,5" }), plural(de, "de", 1.5, "{n} update waits", "{n} updates wait", { n: "1,5" }));
 console.log(out.join("|"));
 JS
   # Placeholders the shell fills: the same braces, values taken as they are (no $1 or & meaning).
-  want="Suchen|Verbunden mit Café & {n} \$1|Joining Home…|Search|1 Update wartet|0 Updates warten|0 mise à jour attend|1 件の更新|1 file left|3 files left|pt_BR,pt|0|0|de_AT,de|de|ja|fr_FR"
+  want="Suchen|Verbunden mit Café & {n} \$1|Joining Home…|Search|1 Update wartet|0 Updates warten|0 mise à jour attend|1 件の更新|1 file left|3 files left|pt_BR,pt|0|0|de_AT,de|de|ja|fr_FR|1,5|59.95|,07|41|1,5 mise à jour attend|1,5 Updates warten"
   got=$(node "$t/words.js" "$w")
   check "the shell's rules match the commands' ($got)" '[[ "$got" == "$want" ]]'
   check "the commands fill like the shell" '[[ "$(in_lang de_DE words "Connected to {name}" "name=Café & {n} \$1")" == "Verbunden mit Café & {n} \$1" ]]'
@@ -100,14 +117,21 @@ tables() {
     while (/Words\.tr\((\w+)\[/g) { my $n = $1;
       if (/property var $n:\s*\(?([\[{].*?[\]}])\)?\s*\n/s) { my $t = $1; $t =~ s|//[^\n]*||g; print "$1\n" while $t =~ /(?::|\[|,)\s*"((?:[^"\\]|\\.)*)"(?!\s*:)/g } }' {} +
 }
+# Computer Health's names: an area's title, a figure's label and what a verb says stay English in what the command
+# prints, since the window finds things by them; the window says them (lib/health.sh).
+health_names() {
+  { grep -ohE '(title|label): "[^"]+"' lib/health.sh; grep -ohE 'health_(fig|figsize|figsaid|verb) ("[^"$]+"|[A-Z][a-z]+)' lib/health.sh; } \
+    | sed -E 's/^(title|label): *//; s/^health_[a-z]+ //; s/^"//; s/"$//'
+}
 marked() (  # a block that finds none is no failure
   set +o pipefail
   { tables
+    health_names
     find shell -name '*.qml' -exec grep -ohE "Words\.tr\($str" {} + | sed -E 's/^Words\.tr\("//; s/"$//'
     find shell -name '*.js' -exec grep -ohE "W\.tr\($str" {} + | sed -E 's/^W\.tr\("//; s/"$//'
     find shell -name '*.js' -exec grep -ohE "W\.n\([^\"]*, *$str, *$str" {} + | sed -E "s/^.*, *$str, *$str\$/\\3/"
     find shell -name '*.qml' -exec grep -ohE "Words\.n\([^,\"]*, *$str, *$str" {} + | sed -E "s/^.*, *$str, *$str\$/\\3/"
-    cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' | grep -ohE "(^|[^_a-z])words( -v [a-z_]+)? $str" | sed -E "s/^.*words( -v [a-z_]+)? $str\$/\\2/"
+    cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' | grep -ohE "(^|[^_a-z])words( -v ([a-z_]+|\"\\\$[0-9]\"))? $str" | sed -E "s/^.*words( -v ([a-z_]+|\"\\\$[0-9]\"))? $str\$/\\3/"
     # What a port is for (lib/connections.sh), said by Connections
     sed -n '/function what(/,/^    }/p' lib/connections.sh | grep -oE 'return "[a-z][^"]* [^"]*"$' | sed 's/^return "//; s/"$//' | grep -v '^port '
     # Why a sum has no answer (Calc/Engine.js), said by the page
@@ -124,7 +148,7 @@ marked() (  # a block that finds none is no failure
 )
 marked > "$t/marked"
 # Names said through a table are headings: none may be missing in any language, not even one.
-tables | unq | LC_ALL=C sort -u > "$t/named"
+{ tables; health_names; } | unq | LC_ALL=C sort -u > "$t/named"
 ph='def ph: [scan("\\{[A-Za-z_][A-Za-z0-9_]*\\}")] | unique;'
 # The keys the code no longer says, looked for once for every catalogue: each is somewhere in the source as written, or
 # with \\" for a quote. The source is read whole; concatenating it a line at a time in awk copies the buffer each time.
@@ -173,7 +197,7 @@ for f in default/words/*.json; do
   if [[ "${TAKUMI_WORDS_LIST:-}" == 1 && $missing != 0 ]]; then LC_ALL=C comm -23 "$t/marked" "$t/keys.sorted" | sed "s/^/     $code lacks: /"; fi
 done
 check "seven catalogues ship" '(( n_cat >= 7 ))'
-check "the headings said through a table are found ($(wc -l < "$t/named" | tr -d ' '))" '(( $(wc -l < "$t/named") >= 40 )) && grep -qx "Pick up again" "$t/named"'
+check "the headings said through a table are found ($(wc -l < "$t/named" | tr -d ' '))" '(( $(wc -l < "$t/named") >= 40 )) && grep -qx "Pick up again" "$t/named" && grep -qx "Holds when full" "$t/named" && grep -qx "Whole disk" "$t/named"'
 for c in es fr de pt_BR ja zh_CN sw; do check "a catalogue for $c" '[[ -f default/words/$c.json ]]'; done
 
 # ---- What a person sees first is never English-only in another language: the setup screen, the login screen

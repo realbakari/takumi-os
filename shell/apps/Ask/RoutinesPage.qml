@@ -19,6 +19,8 @@ Item {
         model: page.store.routineModel
         spacing: Style.stepGroup
         boundsBehavior: Flickable.StopAtBounds
+        Follow { view: list }
+        Fades { view: list }
         header: Item { width: list.width; height: AskStyle.pad }
         footer: Item { width: list.width; height: AskStyle.pad }
         delegate: Item {

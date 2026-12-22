@@ -43,7 +43,7 @@ FocusScope {
         }
         if (things === 0) return Words.tr("Nothing on it yet");
         const hours = Math.round(taken / 30) / 2;
-        return Words.n(things, "{n} thing", "{n} things") + (taken > 0 ? " · " + Words.n(hours, "{n} hour taken", "{n} hours taken") : "");
+        return Words.n(things, "{n} thing", "{n} things") + (taken > 0 ? " · " + Words.n(hours, "{n} hour taken", "{n} hours taken", { n: Words.figure(hours) }) : "");
     }
 
     function step(by) {
@@ -118,16 +118,33 @@ FocusScope {
             else if (event.key === Qt.Key_F && !pane.writing) { page.find(); event.accepted = true; }
         }
     }
-    // Where the keys are while no line is being typed on: only then do Left, Right and T move the month.
+    // Where the keys are while no line is being typed on. The arrows walk the days, Up and Down a week at a time; a week's
+    // days lie side by side, so there they move its hours. Page Up and Page Down go one month, week or year at a time.
     Item {
         id: keys
         focus: true
+        Accessible.role: Accessible.Cell
+        Accessible.name: page.dated && page.ready && page.store.day ? page.store.day.long : ""
+        function walk(by) { pane.askId = ""; page.store.walk(by); Qt.callLater(() => { if (page.mode === "month") dated.bring(grid.row()); }); }
         Keys.onPressed: event => {
-            if (!page.dated || !page.ready || pane.writing || (event.modifiers & Qt.ControlModifier)) return;
-            if (event.key === Qt.Key_Left) { page.step(-1); event.accepted = true; }
-            else if (event.key === Qt.Key_Right) { page.step(1); event.accepted = true; }
-            else if (event.key === Qt.Key_T) { page.store.toToday(); event.accepted = true; }
-            else if (page.weekWhole && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) { page.dayOut = !page.dayOut; event.accepted = true; }
+            if (!page.dated || !page.ready || pane.writing || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) return;
+            const week = page.mode === "week";
+            switch (event.key) {
+            case Qt.Key_Left: walk(-1); break;
+            case Qt.Key_Right: walk(1); break;
+            case Qt.Key_Up: if (week) weekGrid.hours(-1); else walk(-7); break;
+            case Qt.Key_Down: if (week) weekGrid.hours(1); else walk(7); break;
+            case Qt.Key_PageUp: page.step(-1); break;
+            case Qt.Key_PageDown: page.step(1); break;
+            case Qt.Key_T: page.store.toToday(); break;
+            case Qt.Key_Return: case Qt.Key_Enter:
+                if (page.weekWhole) page.dayOut = !page.dayOut;
+                else if (page.mode === "year") page.go("month", page.store.chosen);
+                else return;
+                break;
+            default: return;
+            }
+            event.accepted = true;
         }
     }
     // A press on nothing gives the keys back to the page
@@ -208,12 +225,22 @@ FocusScope {
                                 id: heading
                                 // What is left beside the month's name for its sentence: a sentence that does not fit
                                 // whole is not shown at all.
-                                readonly property real spare: width - (monthName.visible ? monthName.implicitWidth + spacing : 0) - yearName.implicitWidth - spacing
+                                readonly property bool yearFirst: page.mode !== "year" && Words.yearFirst
+                                readonly property real spare: width - (monthName.visible ? monthName.implicitWidth + spacing : 0) - (yearFirst ? yearBefore : yearName).implicitWidth - spacing
                                 anchors.left: parent.left
                                 anchors.right: moves.left; anchors.rightMargin: Style.stepItem
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: Style.stepItem
                                 clip: true
+                                // Japanese and Chinese say the year first, with its mark: 2026年 12月.
+                                Text {
+                                    id: yearBefore
+                                    visible: heading.yearFirst
+                                    anchors.baseline: monthName.baseline
+                                    text: page.ready && page.store.month ? page.store.month.year + "年" : ""
+                                    color: yearName.color
+                                    font: yearName.font
+                                }
                                 Text {
                                     id: monthName
                                     visible: page.mode !== "year"
@@ -226,6 +253,7 @@ FocusScope {
                                 }
                                 Text {
                                     id: yearName
+                                    visible: !heading.yearFirst
                                     anchors.baseline: page.mode === "year" ? undefined : monthName.baseline      // 12月 is drawn in a taller font than 2026
                                     text: page.mode === "year" ? page.yearShown : page.ready && page.store.month ? page.store.month.year : ""
                                     color: page.mode === "year" ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)

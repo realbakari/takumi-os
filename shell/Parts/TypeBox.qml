@@ -95,7 +95,7 @@ FocusScope {
             horizontalAlignment: box.centred ? TextInput.AlignHCenter : TextInput.AlignLeft
             clip: true
             color: Theme.foreground
-            selectionColor: Theme.accentTint(Style.fillTileOn)
+            selectionColor: Theme.accentTint(Style.fillSelection)
             selectedTextColor: Theme.foreground
             selectByMouse: true
             activeFocusOnTab: box.tabs
@@ -106,7 +106,7 @@ FocusScope {
             font.family: box.mono || (box.secret && box.shown) ? Style.monoFamily : Style.uiFamily
             font.pixelSize: box.size
             font.features: { "tnum": 1 }
-            cursorDelegate: Rectangle { width: Style.stepHair; color: Theme.accent; visible: input.cursorVisible }
+            cursorDelegate: Caret {}
             Accessible.role: Accessible.EditableText
             Accessible.name: box.named
             Accessible.passwordEdit: box.secret
@@ -127,8 +127,7 @@ FocusScope {
             onActiveFocusChanged: { if (!activeFocus) { deselect(); cursorPosition = 0; } else if (!held) cursorPosition = length; }
         }
         Label {
-            // Past where the caret stands, so the caret never crosses its first letter
-            anchors { left: input.left; leftMargin: box.centred ? 0 : Style.stepTight + Style.stepHair; right: input.right; verticalCenter: parent.verticalCenter }
+            anchors { left: input.left; leftMargin: box.centred ? 0 : input.leftPadding + Style.hintPast; right: input.right; verticalCenter: parent.verticalCenter }
             visible: input.text === "" && input.preeditText === ""
             horizontalAlignment: box.centred ? Text.AlignHCenter : Text.AlignLeft
             text: box.hint

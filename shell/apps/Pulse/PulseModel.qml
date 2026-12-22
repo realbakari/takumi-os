@@ -65,11 +65,11 @@ Item {
     }
 
     function size(b) {
-        if (b >= 1073741824) return Words.tr("{n} GB", { n: (b / 1073741824).toFixed(b < 10737418240 ? 1 : 0) });
+        if (b >= 1073741824) return Words.tr("{n} GB", { n: Words.figure(b / 1073741824, b < 10737418240 ? 1 : 0) });
         if (b >= 1048576) return Words.tr("{n} MB", { n: Math.round(b / 1048576) });
         return Words.tr("{n} KB", { n: Math.round(b / 1024) });
     }
-    function share(v) { return (v >= 10 ? Math.round(v) : v.toFixed(1)) + "%"; }
+    function share(v) { return Words.percent(v, v >= 10 ? 0 : 1); }
     function since(at) {
         if (!now) return "";
         const s = Math.max(0, now.at - at), m = Math.floor(s / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);

@@ -227,8 +227,12 @@ Item {
             spacing: Style.rowGap
             model: sheet.regions
             boundsBehavior: Flickable.StopAtBounds
+            Follow { view: found }
+            Fades { view: found }
             delegate: Pressable {
                 id: row
+                keyboard: true
+                onActiveFocusChanged: if (activeFocus) sheet.hot = index
                 required property int index
                 required property string kind
                 required property string words

@@ -25,15 +25,17 @@ words="backup backups back up time machine file history"
   if [[ "$(jq -r .setup <<< "$st")" != true ]]; then
     jq -cn --arg w "$words" '{id: "backup:setup", title: "Set up backups", subtitle: "Every hour, encrypted, to a USB disk or a cloud",
       glyph: "drive", kind: "Backup", keywords: ($w + " usb disk cloud restore recover"), converse: true, run: ["takumi", "backup", "setup"], score: 0.95}'
-    backup_disks | jq -c --arg w "$words" '
-      if .ok then {id: ("backup:disk:" + .uuid), title: ("Back up to " + .name), kind: "Backup", glyph: "usb", steady: true,
-                   subtitle: ((if .model != "" and .model != .name then .model + " · " else "" end) + .sizeText
-                              + (if .freeText != "" then ", " + .freeText + " free" else "" end) + " · Enter sets it up"),
+    backup_disks | jq -c --arg w "$words" --arg to "$(words "Back up to {name}")" --arg not "$(words "{name} cannot hold backups")" \
+      --arg room "$(words "{size}, {free} free")" --arg enter "$(words "{about} · Enter sets it up")" '
+      def in($t; $k): . as $v | $t | split("{" + $k + "}") | join($v);
+      if .ok then {id: ("backup:disk:" + .uuid), title: (.name | in($to; "name")), kind: "Backup", glyph: "usb", steady: true,
+                   subtitle: ((if .model != "" and .model != .name then .model + " · " else "" end)
+                              + (if .freeText != "" then . as $d | $d.size | $d.sizeText | in($room; "size") | . as $t | $d.freeText | in($t; "free") else .sizeText end) | in($enter; "about")),
                    keywords: ($w + " usb disk drive external restore recover"), converse: true, run: ["takumi", "backup", "setup", ("disk:" + .uuid)], score: 0.93}
-      else {id: ("backup:disk:" + .uuid), title: (.name + " cannot hold backups"), subtitle: .why, kind: "Backup", glyph: "usb",
+      else {id: ("backup:disk:" + .uuid), title: (.name | in($not; "name")), subtitle: .why, kind: "Backup", glyph: "usb",
             keywords: ($w + " usb disk drive external"), run: ["true"], score: 0.7} end'
     backup_clouds | while IFS='|' read -r id rtype name extra; do
-      jq -cn --arg id "$id" --arg name "$name" --arg w "$words" '{id: ("backup:cloud:" + $id), title: ("Back up to " + $name), kind: "Backup",
+      jq -cn --arg id "$id" --arg name "$name" --arg w "$words" --arg to "$(words "Back up to {name}" name="$name")" '{id: ("backup:cloud:" + $id), title: $to, kind: "Backup",
         subtitle: "Signs in through your browser; encrypted before it leaves this computer", glyph: "globe", steady: true,
         keywords: ($w + " cloud online restore recover " + ($name | ascii_downcase)), converse: true, run: ["takumi", "backup", "setup", $id], score: 0.85}'
     done
@@ -41,19 +43,21 @@ words="backup backups back up time machine file history"
       # Remotes set up with rclone by hand (a NAS, S3, Backblaze): each one is a place too.
       rclone listremotes --long 2>/dev/null | awk '{ t = $NF; n = $0; sub(/:[ \t]*[^ \t]*[ \t]*$/, "", n); if (n != "takumi-backup") print n "\t" t }' |
         while IFS=$'\t' read -r name rtype; do
-          jq -cn --arg n "$name" --arg t "$rtype" --arg w "$words" '{id: ("backup:remote:" + $n), title: ("Back up to " + $n), kind: "Backup",
-            subtitle: ("Set up with rclone (" + $t + "); encrypted before it leaves this computer"), glyph: "globe", steady: true,
+          jq -cn --arg n "$name" --arg w "$words" --arg to "$(words "Back up to {name}" name="$name")" \
+            --arg how "$(words "Set up with rclone ({kind}); encrypted before it leaves this computer" kind="$rtype")" '{id: ("backup:remote:" + $n), title: $to, kind: "Backup",
+            subtitle: $how, glyph: "globe", steady: true,
             keywords: ($w + " cloud rclone remote restore recover"), converse: true, run: ["takumi", "backup", "setup", ("remote:" + $n)], score: 0.8}'
         done || true
     fi
   else
     toml="$HOME/.config/takumi/backup.toml"
-    ST=$st W=$words TOML=$toml jq -cn '(env.ST | fromjson) as $s | env.W as $w
+    place=$(jq -r '.place // ""' <<< "$st")
+    ST=$st W=$words TOML=$toml jq -cn --arg to "$(words "Your home folder, to {place}" place="$place")" --arg stay "$(words "The backups made so far stay on {place}" place="$place")" '(env.ST | fromjson) as $s | env.W as $w
       | {id: "backup:status", title: $s.line, subtitle: $s.detail, kind: "Backup", steady: true, run: ["true"], keywords: ($w + " status last"),
          glyph: (if $s.present == false then "usb" elif $s.problem != "" and $s.state != "running" then "warn" else "drive" end),
          score: 0.97} + (if $s.state == "running" then {refresh: 3} else {} end),
         (if $s.state != "running" then {id: "backup:now", title: "Back up now", kind: "Backup", glyph: "drive", keywords: ($w + " now"),
-           subtitle: ("Your home folder, to " + $s.place), run: ["takumi", "backup", "now"], score: 0.9} else empty end),
+           subtitle: $to, run: ["takumi", "backup", "now"], score: 0.9} else empty end),
         (if $s.open then {id: "backup:close", title: "Close your backups", subtitle: "They are open in Files", kind: "Backup", glyph: "history",
            keywords: ($w + " restore close"), converse: true, run: ["takumi", "backup", "restore", "--close"], score: 0.88}
          else {id: "backup:restore", title: "Restore files from a backup", subtitle: "Every backup by date, in Files", kind: "Backup", glyph: "history",
@@ -62,7 +66,7 @@ words="backup backups back up time machine file history"
          kind: "Backup", glyph: "folder", keywords: ($w + " skip exclude folders what"), run: ["gio", "open", env.TOML], score: 0.75},
         {id: "backup:key", title: "New backup key", subtitle: "For a lost key card; the old key stops opening your backups", kind: "Backup",
          glyph: "key", keywords: ($w + " key password lost card"), converse: true, risk: 1, run: ["takumi", "backup", "key"], score: 0.7},
-        {id: "backup:off", title: "Turn backups off", subtitle: ("The backups made so far stay on " + $s.place), kind: "Backup", glyph: "drive",
+        {id: "backup:off", title: "Turn backups off", subtitle: $stay, kind: "Backup", glyph: "drive",
          keywords: ($w + " off stop disable"), risk: 1, run: ["takumi", "backup", "off"], score: 0.6}'
   fi
 } | palette_filter "$q"

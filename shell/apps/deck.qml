@@ -32,8 +32,8 @@ ShellRoot {
         title: "Audio Deck"  // words: desktop entry Name, so the Core names it
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
-        // Narrower or shorter, the stacked layout's foot is drawn over what plays.
-        minimumSize: Qt.size(Style.space(480), Style.space(680))
+        // Narrower, two columns have no room for their words. Lower than the page needs, it scrolls (DeckPage.least).
+        minimumSize: Qt.size(Style.space(480), Style.space(420))
         color: Theme.background
         // Closing the window ends the Audio Deck, and with it the level's reader.
         onVisibleChanged: if (!visible) Qt.quit()
@@ -57,11 +57,18 @@ ShellRoot {
                 // M: one press, one change; held, it does not flicker (sound.mute says what it wants, never "toggle").
                 else if (event.key === Qt.Key_M && sound.out) { if (!event.isAutoRepeat) sound.mute(!sound.out.muted); event.accepted = true; }
             }
-            DeckPage {
-                id: page
+            Scroller {
+                id: port
                 anchors.fill: parent
-                anchors.margins: Sizes.pad
-                store: sound
+                foot: Sizes.pad
+                DeckPage {
+                    id: page
+                    x: Sizes.pad
+                    y: Sizes.pad
+                    width: port.width - Sizes.pad * 2
+                    height: Math.max(least, port.height - Sizes.pad * 2)
+                    store: sound
+                }
             }
         }
     }

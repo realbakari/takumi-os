@@ -9,8 +9,8 @@ set -euo pipefail
 # "something is wrong", "fix", "doctor", "broken", "slow": the row that checks everything, in the Core, and
 # what the last check found. "restart wifi", "no sound", "bluetooth not working", "fix": the rows that
 # restart one thing. "speed", "internet slow": the speed test and its last result (docs/doctor.md).
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/palette.sh" ]] && { . "$l/palette.sh"; break; }; done
-command -v jq >/dev/null || exit 0
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/palette.sh" ]] && { . "$l/palette.sh"; . "$l/words.sh"; break; }; done
+command -v jq >/dev/null && declare -F words >/dev/null || exit 0
 q=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
 
 # Fix-it rows and the speed test, found by their words (every word of the query in a row).
@@ -32,7 +32,7 @@ ROWS
     s="$HOME/.local/state/takumi/speed.txt"
     if [[ -s "$s" ]]; then
       IFS=$'\t' read -r when said < "$s" || true
-      WHEN=${when:-} SAID=${said:-} jq -cn '{id: "doctor:speed:last", title: ("Last speed test: " + env.SAID), subtitle: (env.WHEN + " · Enter tests again"), glyph: "down",
+      jq -cn --arg t "$(words "Last speed test: {result}" result="${said:-}")" --arg s "$(words "{when} · Enter tests again" when="${when:-}")" '{id: "doctor:speed:last", title: $t, subtitle: $s, glyph: "down",
         kind: "Doctor", converse: true, keywords: "speed speedtest internet slow fast bandwidth download upload mbps ping last result", run: ["takumi", "doctor", "speed"], score: 0.6}'
     fi
   } | palette_filter "$q"
@@ -52,10 +52,15 @@ jq -cn '{id:"doctor:run", title:"Check this computer", subtitle:"Wi-Fi, sound, s
 r="$HOME/.local/state/takumi/doctor.txt"
 if [[ -s "$r" ]]; then
   when=$(head -n 1 "$r" | sed 's/^takumi doctor, //'); needs=$(grep -c '^needs ' "$r" || true)
-  WHEN=$when N=$needs jq -cn '{id:"doctor:last", title:("Last check: " + (if env.N == "0" then "all fine" else env.N + " needed you" end)),
-    subtitle:(env.WHEN + " · Enter shows the report"), glyph:"pulse", kind:"Doctor", run:["gio", "open", (env.HOME + "/.local/state/takumi/doctor.txt")], score:0.6}'
+  if [[ "$needs" == 0 ]]; then words -v said "Last check: all fine"; else words_n -v said "$needs" "Last check: {n} needed you" "Last check: {n} needed you"; fi
+  jq -cn --arg t "$said" --arg s "$(words "{when} · Enter shows the report" when="$when")" '{id:"doctor:last", title:$t, subtitle:$s, glyph:"pulse", kind:"Doctor", run:["gio", "open", (env.HOME + "/.local/state/takumi/doctor.txt")], score:0.6}'
 fi
-if [[ -s "$r" ]] && grep -q '^needs Only .* GB free' "$r"; then
-  jq -cn '{id:"doctor:space", title:"Free up space", subtitle:"Old downloads, older systems, old logs; the Trash if you say so", glyph:"drive", kind:"Doctor", converse:true, run:["takumi","update","clean"], score:0.9}'
+# The last check wrote in the person's language, so its sentence about space is looked for in that language: what
+# stands before the number, and what stands after it.
+if [[ -s "$r" ]]; then
+  words -v low 'Only {n} GB free: "Free up space" removes old downloads, older systems and old logs, and empties the Trash if you say so' n=$'\x1f'
+  short=no
+  while IFS= read -r said; do [[ "$said" == "needs ${low%%$'\x1f'*}"*"${low#*$'\x1f'}" ]] && short=yes; done < "$r"
+  [[ $short == no ]] || jq -cn '{id:"doctor:space", title:"Free up space", subtitle:"Old downloads, older systems, old logs; the Trash if you say so", glyph:"drive", kind:"Doctor", converse:true, run:["takumi","update","clean"], score:0.9}'
 fi
 exit 0

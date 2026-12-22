@@ -4,6 +4,7 @@
 // another sketch opens and before undo or redo: what is typed lands in the sketch, and on the part, it was typed on.
 import QtQuick
 import "../Look"
+import "../Parts"
 import "Ink.js" as Ink
 
 TextEdit {
@@ -25,6 +26,7 @@ TextEdit {
     color: ink
     selectionColor: Theme.withAlpha(Theme.codeInk, 0.18)
     selectedTextColor: ink
+    cursorDelegate: Caret { color: words.ink }      // on paper, in the ink in hand
     font.family: Style.uiFamily
     font.weight: Font.Medium
     font.pixelSize: Math.max(1, Math.round(size * (paper ? paper.zoom : 1)))

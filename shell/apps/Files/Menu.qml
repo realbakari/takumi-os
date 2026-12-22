@@ -98,7 +98,7 @@ Item {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: Style.menuPad }
             Repeater {
                 model: menu.acts
-                Pressable {
+                Pressable {   // keys: the arrows, then Enter
                     id: act
                     required property var modelData
                     required property int index

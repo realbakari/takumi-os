@@ -184,7 +184,7 @@ FocusScope {
     // The list changed: the marked row stays in view.
     function showCursor() {
         const at = Desk.rowIndex(listed, cursorId);
-        if (at >= 0) rows.positionViewAtIndex(at, ListView.Contain);
+        rowFollow.row(at);
     }
     function sought() {
         openResult = false;
@@ -312,6 +312,8 @@ FocusScope {
             clip: true
             spacing: Style.rowGap
             boundsBehavior: Flickable.StopAtBounds
+            Follow { id: rowFollow; view: rows }
+            Fades { view: rows }
             enabled: !page.pending
             opacity: page.pending ? Style.textFaint : 1
             Behavior on opacity { NumberAnimation { duration: Style.quick } }
@@ -496,8 +498,9 @@ FocusScope {
                 textFormat: TextEdit.PlainText
                 wrapMode: TextEdit.Wrap
                 color: Theme.withAlpha(Theme.foreground, Sizes.bodyInk)
-                selectionColor: Theme.accentTint(Style.fillTileOn)
+                selectionColor: Theme.accentTint(Style.fillSelection)
                 selectedTextColor: Theme.foreground
+                cursorDelegate: Caret { astride: true }
                 selectByMouse: true
                 font.family: Style.uiFamily
                 font.pixelSize: Sizes.writing
@@ -561,9 +564,9 @@ FocusScope {
                 }
             }
             Label {
-                x: edit.x
+                x: edit.x + Style.hintPast
                 y: edit.y + edit.topPadding
-                width: edit.width
+                width: edit.width - Style.hintPast
                 visible: edit.text === "" && !page.drawn
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
@@ -581,6 +584,7 @@ FocusScope {
                 color: Theme.tint(Style.textFaint)
             }
             Travel { at: sheet.offset; room: sheet.room; onMoved: to => sheet.offset = to }
+            Fades { view: sheet; above: sheet.offset; below: sheet.room - sheet.offset }
         }
 
         // Under a kept note, quietly, what can be done with it; its length and whether it is kept are in the bar.

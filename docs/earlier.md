@@ -91,7 +91,7 @@ From the top:
 | `←` `→` | the hour before or after that holds something, at its first moment |
 | `Page Up` `Page Down`, `[` `]` | the day before or after, at the same time of day |
 | `Home` `End` | the first and the last moment |
-| `Tab` `Shift+Tab` | choose one of the moment's buttons |
+| `Tab` `Shift+Tab` | choose one of the moment's buttons; past the last, the page's own (what to show, the days, Turn off app history), then back to the moments |
 | `Enter` | press it (the first, unless another is chosen) |
 | `Alt+1` … `Alt+5` | Everything, Files, Copied, Messages, Apps |
 | typing, `/`, `Ctrl+F` | search the day |

@@ -8,6 +8,7 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; look checks skipped)"; exit 0; }
 repo=$PWD; status=0
+nb=$'\xc2\xa0'   # a no-break space: a number and its unit stay on one line
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-look.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 export FAKE=$t/state BIN=$t/bin HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_ICONS=$t/icons TAKUMI_ETC=$t/etc TZ=UTC
 mkdir -p "$BIN" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$t/pics" "$t/commands/notice"
@@ -352,11 +353,11 @@ chmod +x "$t/about"/*
 printf '%s\n' 'c1:00.0 "VGA compatible controller" "Advanced Micro Devices, Inc. [AMD/ATI]" "Phoenix1" -rc4 -p00 "Framework Computer Inc." "Device 0005"' > "$FAKE/lspci"
 about() { PATH="$t/about:$PATH" takumi about "$@"; }
 want=$(printf '%-10s %s\n' Takumi "$(cat version), room from 8 Nov 2026, 09:30" Computer "Framework Laptop 13 (AMD Ryzen 7040Series)" Processor "AMD Ryzen 7 7840U, 8 cores" \
-  Memory "32 GB" Disk "412 GB free of 1 TB" Graphics "AMD Phoenix1" Kernel "Linux 6.17.7-arch1-1" Up "3 h 12 min")
+  Memory "32${nb}GB" Disk "412${nb}GB free of 1${nb}TB" Graphics "AMD Phoenix1" Kernel "Linux 6.17.7-arch1-1" "On for" "3 h 12 min")
 check "one fact a line: version and room, model, processor, memory, disk, graphics, kernel, time up" '[[ "$(about)" == "$want" ]]'
-check "--json: the same facts" '[[ "$(about --json | jq -r "[.takumi, .computer, .memory, .disk, .up] | join(\"|\")")" == "$(cat version), room from 8 Nov 2026, 09:30|Framework Laptop 13 (AMD Ryzen 7040Series)|32 GB|412 GB free of 1 TB|3 h 12 min" ]]'
+check "--json: the same facts" '[[ "$(about --json | jq -r "[.takumi, .computer, .memory, .disk, .up] | join(\"|\")")" == "$(cat version), room from 8 Nov 2026, 09:30|Framework Laptop 13 (AMD Ryzen 7040Series)|32${nb}GB|412${nb}GB free of 1${nb}TB|3 h 12 min" ]]'
 said=$(TAKUMI_CORE=1 PATH="$t/about:$PATH" takumi about)
-check "in the Core: a card, the model as its title, three lines and every fact" '[[ "$said" == "card {"* ]] && [[ "$(jq -r ".kicker + \"|\" + .title + \"|\" + (.detail | split(\"\n\") | length | tostring) + \"|\" + (.facts | length | tostring)" <<< "${said#card }")" == "About this computer|Framework Laptop 13 (AMD Ryzen 7040Series)|3|8" ]] && [[ "$(jq -r ".detail" <<< "${said#card }" | sed -n 2p)" == "AMD Ryzen 7 7840U, 8 cores · 32 GB memory · AMD Phoenix1" ]]'
+check "in the Core: a card, the model as its title, three lines and every fact" '[[ "$said" == "card {"* ]] && [[ "$(jq -r ".kicker + \"|\" + .title + \"|\" + (.detail | split(\"\n\") | length | tostring) + \"|\" + (.facts | length | tostring)" <<< "${said#card }")" == "About this computer|Framework Laptop 13 (AMD Ryzen 7040Series)|3|8" ]] && [[ "$(jq -r ".detail" <<< "${said#card }" | sed -n 2p)" == "AMD Ryzen 7 7840U, 8 cores · 32${nb}GB memory · AMD Phoenix1" ]]'
 printf 'LENOVO\n' > "$t/sys/class/dmi/id/sys_vendor"; printf '21CBCTO1WW\n' > "$t/sys/class/dmi/id/product_name"; printf 'ThinkPad X1 Carbon Gen 10\n' > "$t/sys/class/dmi/id/product_version"
 printf '%s\n' '01:00.0 "3D controller" "NVIDIA Corporation" "AD107M [GeForce RTX 4060 Max-Q / Mobile]" -ra1 -p00 "Lenovo" "Device 3b41"' '00:02.0 "VGA compatible controller" "Intel Corporation" "Alder Lake-P GT2 [Iris Xe Graphics]" -r0c -p00 "Lenovo" "Device 3b41"' > "$FAKE/lspci"
 check "Lenovo by its name, not its type code; two graphics chips by their product names" '[[ "$(about | sed -n "s/^Computer *//p")" == "Lenovo ThinkPad X1 Carbon Gen 10" && "$(about | sed -n "s/^Graphics *//p")" == "NVIDIA GeForce RTX 4060 Max-Q / Mobile and Intel Iris Xe Graphics" ]]'
@@ -369,11 +370,21 @@ mkdir -p "$t/look"; printf '[look]\naccent = "#cba6f7"\nbackground = "#1e1e2e"\n
 # This fixture checks ANSI colours even when the caller disables terminal colour.
 scr=$(unset NO_COLOR; COLUMNS=120 TAKUMI_LOOK=$t/look about --screen)
 check "the screen: the emblem in the accent's wash, the glyph in the accent, the facts in parts" '[[ "$scr" == *$'"'"'\e[48;2;203;166;247m'"'"'* && "$scr" == *$'"'"'\e[48;2;54;49;74m'"'"'* && "$scr" == *"THIS COMPUTER"* && "$scr" == *"TAKUMI"* && "$scr" == *"Catppuccin Mocha"* && "$scr" == *"This computer"* ]]'
-check "a unit is dimmer than its number" '[[ "$scr" == *"32 "$'"'"'\e[38;2;127;132;156m'"'"'"GB"* ]]'
+check "a unit is dimmer than its number" '[[ "$scr" == *"32${nb}"$'"'"'\e[38;2;127;132;156m'"'"'"GB"* ]]'
 plain=$(COLUMNS=120 NO_COLOR=1 TAKUMI_LOOK=$t/look about --screen)
+scr=$(unset NO_COLOR; TAKUMI_LANGUAGE=fr LC_ALL=C COLUMNS=60 TAKUMI_LOOK=$t/look about --screen)
+check "in French the unit is Go, dimmed the same way" '[[ "$scr" == *"32${nb}"$'"'"'\e[38;2;127;132;156m'"'"'"Go"* && "$scr" == *"CET ORDINATEUR"* ]]'
 check "NO_COLOR: no colour at all, the glyph drawn in blocks, sixteen rows of it" '[[ "$plain" != *$'"'"'\e'"'"'* && $(grep -c "██" <<< "$plain") -ge 10 ]]'
 narrow=$(COLUMNS=60 NO_COLOR=1 TAKUMI_LOOK=$t/look about --screen)
 check "a narrow terminal: the facts alone" '[[ "$narrow" != *"██"* && "$narrow" == *"Model"* ]]'
+# In another language: labels, units, dates and sentences, the values in line under one another; --json's names stay.
+de=$(TAKUMI_LANGUAGE=de LC_ALL=C about)
+check "in German, one fact a line ($(sed -n 3p <<< "$de"))" '[[ "$(sed -n "3p;4p;5p" <<< "$de")" == "Prozessor        AMD Ryzen 7 7840U, 8 Kerne
+Arbeitsspeicher  32${nb}GB
+Laufwerk         412${nb}GB frei von 1${nb}TB" && "$(sed -n "\$p" <<< "$de")" == "Läuft seit       3 Std. 12 Min." ]]'
+check "in German, --json keeps its names and says its values" '[[ "$(TAKUMI_LANGUAGE=de about --json | jq -r "[keys_unsorted[]] | join(\" \")")" == "takumi computer processor memory disk graphics kernel up" && "$(TAKUMI_LANGUAGE=de about --json | jq -r .up)" == "3 Std. 12 Min." ]]'
+ja=$(TAKUMI_LANGUAGE=ja LC_ALL=C about)
+check "in Japanese a character takes two cells, so the values stay in line" 'grep -qx "メモリ          32${nb}GB" <<< "$ja" && grep -qx "稼働時間        3時間12分" <<< "$ja" && grep -q "^グラフィックス  " <<< "$ja"'
 unset TAKUMI_SYSFS TAKUMI_PROCFS
 
 # The computer's name: the one you give, and the network's made from it (takumi about name).
@@ -488,7 +499,10 @@ if command -v node >/dev/null; then
   order=$(node -e '
     const src = require("fs").readFileSync("shell/Look/Dates.js", "utf8").replace(/^\.pragma .*$/m, "");
     const m = { exports: {} }; new Function("module", src)(m); const f = m.exports.inOrder;
-    console.log([f("ddd d MMM", "en_US"), f("dddd d MMMM yyyy", "de_DE"), f("d MMMM yyyy", "es_ES"), f("ddd d MMM", "ja_JP"), f("d MMM yyyy", "zh_CN"), f("dddd d MMMM", "fr_FR"), f("ddd", "ja_JP"), f("d MMMM yyyy, hh:mm:ss", "de_DE")].join("|"));')
+    console.log([f("ddd d MMM", "en_US"), f("dddd d MMMM yyyy", "de_DE"), f("d MMMM yyyy", "es_ES"), f("ddd d MMM", "ja_JP"), f("d MMM yyyy", "zh_CN"), f("dddd d MMMM", "fr_FR"), f("ddd", "ja_JP"), f("d MMMM yyyy, hh:mm:ss", "de_DE")].join("|"));
+    console.log([f("MMMM yyyy", "de_DE"), f("MMMM yyyy", "pt_BR"), f("MMM yyyy", "es_ES"), f("MMM yyyy", "ja_JP"), f("MMMM yyyy", "zh_CN"), f("MMMM yyyy", "en_US"), m.exports.yearLeads("ja_JP"), m.exports.yearLeads("de_DE")].join("|"));')
+  months=${order#*$'\n'}; order=${order%%$'\n'*}
+  check "a month with its year, the year first in Japanese and Chinese ($months)" '[[ "$months" == "MMMM yyyy|MMMM '"'de'"' yyyy|MMM yyyy|yyyy年M月|yyyy年M月|MMMM yyyy|true|false" ]]'
   check "dates in words: each language in its own order ($order)" '[[ "$order" == "ddd d MMM|dddd, d. MMMM yyyy|d '"'de'"' MMMM '"'de'"' yyyy|M月d日(ddd)|yyyy年M月d日|dddd d MMMM|ddd|d. MMMM yyyy, hh:mm:ss" ]]'
 fi
 # The other way (Words.day): a day typed in the person's language, in the words the commands read.

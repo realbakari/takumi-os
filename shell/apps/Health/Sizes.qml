@@ -26,15 +26,19 @@ Singleton {
     readonly property int inset:        Style.stepItem + Style.stepSnug   // from the row's edge to the drawing: the case stands on the page's own
     readonly property int vessel:       Style.space(176)       // a part's drawing, at its narrowest
     readonly property int vesselNarrow: Style.space(96)        // the narrowest that still reads as the parts; below it, names alone
-    readonly property int stackBelow:   Style.space(980)       // narrower than this, the parts and the chosen one take turns
+    readonly property int tightBelow:   Style.space(980)       // narrower than this, the drawing and the gaps give way to the chosen part
+    readonly property int stackBelow:   Style.space(820)       // and narrower than this, the parts and the chosen one take turns
     readonly property int vesselMax:    Style.space(420)       // and at its widest, in a window as wide as the screen
     readonly property real listShare:   0.46                   // of the window, for the drawing and its names
     readonly property int words:        Style.space(344)       // beside the drawing: the line, the name, the state
+    readonly property int wordsTight:   Style.space(328)       // the same with the short line
+    readonly property int detailMin:    Style.space(380)       // the chosen part's own words and figures, at their narrowest beside the list
     readonly property int detailMax:    Style.space(760)       // the chosen part's own words and figures never run wider
     readonly property int vesselPad:    Style.space(10)
     readonly property int vesselGap:    Style.space(6)
     readonly property int caseRadius:   Style.space(10)
     readonly property int tie:          Style.space(28)        // the line from a part to its name
+    readonly property int tieTight:     Style.space(12)
     readonly property int barTall:      Style.space(14)        // memory, and the disk
     readonly property int blockTall:    Style.space(20)        // a drive, the battery, a fan
     readonly property int blockMin:     Style.space(14)

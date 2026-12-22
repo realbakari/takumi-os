@@ -117,6 +117,12 @@ ql=$(command -v qmllint || ls /usr/lib/qt6/bin/qmllint /usr/lib/qt/bin/qmllint 2
 if [[ -n "$ql" ]]; then
   # shellcheck disable=SC2046 # one argument per file
   bad=$("$ql" $(find shell -name '*.qml') 2>&1 | grep '\[syntax\]' || true)
+  # Given hundreds of files at once it has called a good line wrong (once in forty runs), so a file it names is read
+  # again by itself: what is wrong is said again.
+  named=$(sed -nE 's/^[A-Za-z]+: ([^:]+\.qml):[0-9]+:.*/\1/p' <<< "$bad" | sort -u)
+  if [[ -n "$named" ]]; then
+    bad=$(while IFS= read -r f; do "$ql" "$f" 2>&1 | grep '\[syntax\]' || true; done <<< "$named")
+  fi
   [[ -z "$bad" ]] || { echo "$bad"; status=1; }
 else echo "   (qmllint not installed; QML not compiled here)"; fi
 # Without qmllint, the one slip it would catch that has broken the whole Core: a grouped property (anchors { … })

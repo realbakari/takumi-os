@@ -104,7 +104,7 @@ Page {
         visible: text !== ""
         wrapMode: Text.WordWrap; elide: Text.ElideNone
         text: !page.setup.lookOffered ? ""
-            : !page.setup.lookFits ? Words.tr("Looking around first needs 4 GB of memory; this computer has {size} GB.", { size: (page.setup.facts.memory / 1024).toFixed(1) })
+            : !page.setup.lookFits ? Words.tr("Looking around first needs 4 GB of memory; this computer has {size} GB.", { size: Words.figure(page.setup.facts.memory / 1024, 1) })
             : page.setup.looking !== "" && page.setup.looking !== "starting" ? Words.tr(page.setup.looking) + "."
             : Words.tr("Look around first runs Takumi from the USB stick, in memory. Nothing on this computer changes, and Install Takumi brings you back here.")
         color: page.setup.looking !== "" && page.setup.looking !== "starting" ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textMicro)

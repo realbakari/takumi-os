@@ -2,7 +2,7 @@
 // moment to show, the day's scale with its line, the moments themselves hour by hour, and in the footer where each
 // source stands. Keyboard first: Up and Down go moment by moment, Left and Right hour by hour, Page Up and Page
 // Down (or [ and ]) day by day, Home and End to the first and last; Tab chooses a moment's action and Enter presses
-// it; Alt+1 to 5 choose what to show; typing searches the day; Esc clears the search, then closes. Nothing animates
+// it, and past the last one Tab goes on to the page's own buttons; Alt+1 to 5 choose what to show; typing searches the day; Esc clears the search, then closes. Nothing animates
 // as you move: it is done many times a minute. See docs/earlier.md.
 import QtQuick
 import Quickshell
@@ -36,8 +36,9 @@ FocusScope {
         case Qt.Key_PageDown: case Qt.Key_BracketRight: if (page.info.next) m.goDay(page.info.next); break;
         case Qt.Key_Home: if (search.activeFocus) return; m.first(); break;
         case Qt.Key_End: if (search.activeFocus) return; m.last(); break;
-        case Qt.Key_Tab: m.nextAction(1); break;
-        case Qt.Key_Backtab: m.nextAction(-1); break;
+        case Qt.Key_Tab: case Qt.Key_Backtab:
+            if (page.away || !m.nextAction(event.key === Qt.Key_Tab ? 1 : -1)) return;
+            break;
         case Qt.Key_Return: case Qt.Key_Enter: m.act(m.current, m.action); break;
         case Qt.Key_Escape:
             if (search.text !== "") { search.text = ""; page.forceActiveFocus(); }
@@ -51,8 +52,10 @@ FocusScope {
             }
             return;
         }
+        if (page.away) page.Window.activeFocusItem.focus = false;   // the moments have the keys again
         event.accepted = true;
     }
+    readonly property bool away: ![page, list].includes(Window.activeFocusItem) && !search.activeFocus   // one of the page's own buttons has them
 
     // The chosen moment stays in sight; the list jumps to it, it never scrolls there.
     Connections {
@@ -64,7 +67,7 @@ FocusScope {
         }
     }
 
-    function keepInSight() { if (page.earlier && page.earlier.selected >= 0 && page.earlier.selected < list.count) list.positionViewAtIndex(page.earlier.selected, ListView.Contain); }
+    function keepInSight() { if (page.earlier) momentFollow.row(page.earlier.selected); }
 
     // The band above the list and the footer stand on the page's own ground, over the list: a row's stroke icon
     // (Parts/Icon.qml, a Shape on the curve renderer) is not cut by the list's clip, so a row scrolled under
@@ -98,11 +101,13 @@ FocusScope {
             y: head.stacked ? page.headHeight : (page.headHeight - height) / 2
             spacing: Style.space(6)
             ActionButton {
+                keyboard: true
                 visible: !!page.info.prev
                 text: page.info.title === "Today" ? Words.tr("Go to yesterday") : Words.tr("Go to {day}", { day: Words.date(page.dayOf(page.info.prev), "dddd") })
                 onClicked: page.earlier.goDay(page.info.prev)
             }
             ActionButton {
+                keyboard: true
                 visible: !!page.info.next
                 text: page.info.nextName === "Today" ? Words.tr("Back to today") : Words.tr("Go to {day}", { day: Words.date(page.dayOf(page.info.next || page.info.day), "dddd") })
                 onClicked: page.earlier.goDay(page.info.next)
@@ -135,6 +140,7 @@ FocusScope {
             model: page.earlier ? page.earlier.filters : []
             delegate: Pressable {
                 id: chip
+                keyboard: true
                 required property var modelData
                 required property int index
                 readonly property bool picked: page.earlier.filter === modelData.id
@@ -183,20 +189,25 @@ FocusScope {
         width: parent.width - (page.pad - Style.space(8)) * 2
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        Follow { id: momentFollow; view: list }
+        Fades { view: list }
         spacing: Style.rowGap
         highlightFollowsCurrentItem: false
+        // The moments' place among the Tab stops; the page moves along them, as when it has the keys itself.
+        activeFocusOnTab: true
+        keyNavigationEnabled: false
+        Accessible.role: Accessible.List
+        Accessible.name: page.heading
         visible: !!page.earlier && page.earlier.shown.length > 0
         model: page.earlier ? page.earlier.shown : []
         delegate: MomentRow {
             earlier: page.earlier
+            keys: !page.away
             onChose: page.earlier.select(index)
             onActed: i => { page.earlier.select(index); page.earlier.act(modelData, i); }
             onChore: argv => page.earlier.run(argv)
         }
     }
-    // A moment half scrolled away fades under the line above it, and into the foot below.
-    EdgeShade { anchors { left: list.left; right: list.right; top: list.top } visible: list.visible && !list.atYBeginning }
-    EdgeShade { low: true; anchors { left: list.left; right: list.right; bottom: list.bottom } visible: list.visible && !list.atYEnd }
     EmptyDay {
         earlier: page.earlier
         anchors { top: rule.bottom; bottom: foot.top; left: parent.left; right: parent.right }
@@ -255,6 +266,7 @@ FocusScope {
                 }
                 ActionButton {
                     id: appsToggle
+                    keyboard: true
                     quiet: true
                     visible: page.sources.apps !== undefined
                     text: page.sources.apps === "off" ? Words.tr("Turn on") : Words.tr("Turn off")

@@ -21,6 +21,7 @@ far end by a short line. Each line is the shortest way over the globe, so on the
 the poles and, across the Pacific, leaves by one edge and comes back by the other. Here is the city this
 computer's time zone is named for, ringed in the accent. Night lies over the map where it is night now.
 The map draws again only when a place or a count changes. Pressing a program turns its lines to the accent and dims the rest.
+In a window with no room for it (large text on a small screen) there is no map, and the programs have its place.
 
 **The counts.** The world, this network, this computer, listening: four numbers under the map, and beside
 them how the number of connections has gone over the last five minutes, with the most it reached. The line

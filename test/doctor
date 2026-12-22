@@ -104,6 +104,17 @@ check "anything else is usage, 2" '[[ $rc == 2 ]]'
 
 rows=$(takumi palette doctor "fix")
 check "fix: the five restart rows, each a conversation" '[[ "$(jq -r "select(.id | startswith(\"doctor:restart:\")) | .title" <<< "$rows" | tr "\n" "|")" == "Restart Wi-Fi|Restart Bluetooth|Restart sound|Restart the touchpad|Restart the desktop|" && "$(jq -s "map(select(.id | startswith(\"doctor:restart:\")) | .converse) | all" <<< "$rows")" == true ]]'
+# The last check wrote in the person's language; its sentence about space offers the row whatever the number.
+kept=$HOME/.local/state/takumi/doctor.txt; [[ ! -f "$kept" ]] || cp "$kept" "$t/doctor.kept"
+for l in en de ja; do
+  low=$(TAKUMI_LANGUAGE=$l bash -c '. lib/words.sh; words "Only {n} GB free: \"Free up space\" removes old downloads, older systems and old logs, and empties the Trash if you say so" n=7')
+  printf 'takumi doctor, 2026-12-01 09:00\nneeds %s\n' "$low" > "$kept"
+  check "little space, found by the last check ($l): Free up space is offered" '[[ "$(TAKUMI_LANGUAGE=$l takumi palette doctor fix | jq -r "select(.id == \"doctor:space\") | .run | join(\" \")")" == "takumi update clean" ]]'
+done
+check "the last check, in German" '[[ "$(TAKUMI_LANGUAGE=de takumi palette doctor fix | jq -r "select(.id == \"doctor:last\") | .title")" == "Letzte Prüfung: 1 Sache brauchte dich" ]]'
+printf 'takumi doctor, 2026-12-01 09:00\nok    Online\n' > "$kept"
+check "enough space: no such row, and all is fine" '[[ -z "$(takumi palette doctor fix | jq -r "select(.id == \"doctor:space\") | .id")" && "$(takumi palette doctor fix | jq -r "select(.id == \"doctor:last\") | .title")" == "Last check: all fine" ]]'
+rm -f "$kept"; [[ ! -f "$t/doctor.kept" ]] || mv "$t/doctor.kept" "$kept"
 check "no sound, wifi not working, bluetooth not working" '[[ "$(takumi palette doctor "no sound" | jq -r .title)" == "Restart sound" ]] && takumi palette doctor "wifi not working" | jq -r .run[3] | grep -qx wifi && takumi palette doctor "bluetooth not working" | jq -r .title | grep -qx "Restart Bluetooth"'
 check "two letters stay quiet" '[[ -z "$(takumi palette doctor wi)" ]]'
 

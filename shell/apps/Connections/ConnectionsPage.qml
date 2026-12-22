@@ -101,7 +101,9 @@ Item {
             id: map
             anchors.top: parent.top
             anchors.left: parent.left; anchors.right: parent.right   // in the column: its edges are the page's edges
-            height: Math.max(0, Math.min(Math.round(frame.width * map.shape), Math.round(page.height * Sizes.mapShare), page.height - Sizes.readouts * frame.countRows - Sizes.pad * 2 - Sizes.rowHeight * 5))
+            readonly property real room: Math.min(Math.round(frame.width * map.shape), Math.round(page.height * Sizes.mapShare), page.height - Sizes.readouts * frame.countRows - Sizes.pad * 2 - Sizes.rowHeight * 5)
+            visible: room >= Sizes.mapLeast
+            height: visible ? room : 0
             here: page.ready ? page.store.here : null
             picking: page.ready && page.store.chosen !== "\n"
             spots: !page.ready ? [] : page.store.spots.map(s => ({ lat: s.lat, lon: s.lon, count: s.count, label: s.country + "  " + s.count,
@@ -110,12 +112,12 @@ Item {
         // What the map cannot show, said under it: one line, the most important first.
         Label {
             id: note
-            anchors.top: map.bottom; anchors.topMargin: Style.stepSnug
+            anchors.top: map.bottom; anchors.topMargin: map.visible ? Style.stepSnug : 0
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(implicitWidth, frame.width)
             dim: Style.textMicro
             font.pixelSize: Style.caption
-            text: !page.ready ? ""
+            text: !page.ready || !map.visible ? ""
                 : !page.store.places && page.store.world > 0 ? Words.tr("Countries are not known: the country table is not installed (geoip, geoip-database)")
                 : !page.store.here && page.store.spots.length > 0 ? Words.tr("No lines: this computer’s time zone names no city to draw them from")
                 : page.store.unplaced > 0 ? Words.n(page.store.unplaced, "{n} connection to the world is not on the map: its country is not known", "{n} connections to the world are not on the map: their countries are not known")
@@ -127,7 +129,7 @@ Item {
         // --- The counts, and the last five minutes ---
         Item {
             id: counts
-            anchors.top: note.bottom; anchors.topMargin: Style.stepBlock
+            anchors.top: note.bottom; anchors.topMargin: map.visible ? Style.stepBlock : 0
             anchors.left: parent.left; anchors.right: parent.right
             readonly property int columns: frame.countRows === 2 ? 2 : 4
             height: Sizes.readouts * frame.countRows
@@ -240,13 +242,13 @@ Item {
                 }
                 Repeater {
                     id: entries
-                    model: page.ready ? page.store.matches : []
+                    model: ScriptModel { values: page.ready ? page.store.matches : []; objectProp: "name" }   // read again and again: a program keeps its row
                     Column {
                         id: entry
                         required property var modelData
                         readonly property bool open: page.store.chosen === modelData.name
                         width: ledger.width
-                        Pressable {
+                        Pressable {   // keys: Up and Down
                             width: parent.width; height: Sizes.rowHeight
                             selected: entry.open
                             accessibleName: page.store.named(entry.modelData.name)
@@ -344,7 +346,6 @@ Item {
                 Item { id: narrowHome; x: Style.stepItem; width: ledger.width - x * 2; height: page.beside ? 0 : sideContent.height }
             }
         }
-        EdgeShade { anchors { left: ledger.left; right: ledger.right; top: ledger.top } visible: ledger.offset > 0 }
 
         // --- What is listening, and what has changed ---
         Scroller {

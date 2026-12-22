@@ -50,15 +50,13 @@ lines=$(jq -c 'select(type == "object" and .device != null)' <<< "$out" 2>/dev/n
 [[ -n "$lines" ]] || core_fail 1 "$(words "The disks did not answer. What happened is in {log}" log="$log")"
 
 if [[ $json == yes ]]; then
-  while IFS=$'\t' read -r d n v l; do
-    jq -cn --arg d "$d" --arg n "$n" --arg v "$v" --arg l "$l" '{device: $d, name: $n, verdict: $v, line: $l}'
-  done <<< "$lines"
+  jq -Rc 'split("\t") | {device: .[0], name: .[1], verdict: .[2], line: .[3], worn: (.[4] | tonumber? // null), hours: (.[5] | tonumber? // null)}' <<< "$lines"
 else
   count=$(grep -c . <<< "$lines")
   bad=$(awk -F '\t' '$3 == "failing" || $3 == "worn"' <<< "$lines")
   if (( count == 1 )); then core_done "$(cut -f4 <<< "$lines")"
   else
-    while IFS=$'\t' read -r _ _ _ l; do core_note "$l"; done <<< "$lines"
+    while IFS= read -r l; do core_note "$l"; done < <(cut -f4 <<< "$lines")
     if [[ -n "$bad" ]]; then core_done "$(head -n 1 <<< "$bad" | cut -f4)"
     else
       healthy=$(awk -F '\t' '$3 == "healthy"' <<< "$lines" | grep -c . || true)

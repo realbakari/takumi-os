@@ -45,7 +45,10 @@ display_modes() {
         (if .value.is_preferred then 1 else 0 end), (if .key == $cur then 1 else 0 end) ] | @tsv'
 }
 # display_hz <mHz>: a refresh rate in words ("60 Hz", "59.94 Hz"); display_mode_arg <WxH> <mHz>: niri's form.
-display_hz() { awk -v m="$1" 'BEGIN { h = m / 1000; r = int(h + 0.5); if (h - r < 0.01 && r - h < 0.01) printf "%d Hz", r; else printf "%.2f Hz", h }'; }
+display_hz() {
+  declare -F words_size >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
+  words_size "$(awk -v m="$1" 'BEGIN { h = m / 1000; r = int(h + 0.5); if (h - r < 0.01 && r - h < 0.01) printf "%d Hz", r; else printf "%.2f Hz", h }')"
+}
 display_mode_arg() { awk -v s="$1" -v m="$2" 'BEGIN { printf "%s@%.3f", s, m / 1000 }'; }
 # display_pick_mode <want>, on display_modes' lines: "WxH<TAB>mHz" for native (the screen's own), smoother
 # (the fastest at the current size, when faster than now), WxH (the fastest at that size) or WxH@Hz (the

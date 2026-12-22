@@ -106,7 +106,8 @@ clock.toml keeps a copy of it. Your own city is the large one above the map and 
 the list under the map is your other cities, and you put them in the order you like:
 
 - **With the keys**: Tab to the list, choose a city with the arrows and press Alt+Up or Alt+Down. It moves
-  at once, and the focus ring goes with it.
+  at once, and the focus ring goes with it. Delete takes the city off the list, with the same **Undo** as the
+  cross; Tab goes on to **+ Add city**.
 - **With the pointer**: rest on a city and a handle of six dots shows at its left. Take it and the row lifts
   a little and follows the pointer while the others slide out of its way (220 ms; with Reduce Motion they
   step at once); let go and it lands there. Held near the top or bottom of the list, the list scrolls.

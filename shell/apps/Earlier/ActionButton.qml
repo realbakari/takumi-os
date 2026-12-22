@@ -4,7 +4,7 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Pressable {
+Pressable {   // keys: a moment's own are Tab's, then Enter's; one of the page's own takes the keyboard where it stands
     id: button
     property string text: ""
     property bool picked: false

@@ -210,6 +210,8 @@ sectors the disk had to move or cannot read (ATA attributes 5, 197, 198).
 Worn is NVMe's `percentage_used`, else ATA's "Percentage Used Endurance
 Indicator", else an SSD wear attribute (177, 231 or 233); 90% or spare
 blocks under the maker's line is "wearing out". Hours are the power-on hours.
+`--json` gives the line and what it was made from (`verdict`, `worn`, `hours`),
+which Computer Health keeps and says again in your language of the day.
 
 A cloud is an [rclone](https://rclone.org/) remote, `takumi-onedrive`,
 `takumi-google` or `takumi-dropbox` in `~/.config/rclone/rclone.conf`, made by

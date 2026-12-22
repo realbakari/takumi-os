@@ -6,6 +6,9 @@
 #   words -v line "Connected to {name}" name="$ssid"  the same into $line, without starting a process
 #   words_n 3 "{n} update waits" "{n} updates wait"   one or the other by the number; {n} is the number
 #   words_n -v line 3 "{n} update waits" "{n} updates wait" name=…
+#   words_day 1766380800 year                         "22 Dec 2025", "2025年12月22日"
+#   words_figure -v n 1.5                             a number with its decimals: "1.5", "1,5"
+#   words_size -v s "1.5 GB"                          a size: "1.5 GB", "1,5 Go"
 #
 # The English sentence is the key. A catalogue is default/words/<code>.json: each English sentence to its
 # translation, or for a sentence with a number, to {"one": …, "other": …} under the English "other" form.
@@ -84,7 +87,7 @@ __words_one() {
   local n=${1#-}
   case "$__words_lang" in
     ja|ja_*|zh|zh_*) return 1 ;;
-    fr|fr_*|pt_BR) [[ "$n" == 0 || "$n" == 1 ]] ;;
+    fr|fr_*|pt_BR) [[ "${n%%.*}" == 0 || "${n%%.*}" == 1 ]] ;;
     *) [[ "$n" == 1 ]] ;;
   esac
 }
@@ -126,6 +129,57 @@ words_n() {
   else __text=$__other; fi
   __words_fill "$__text" "n=$__n" "$@"
   if [[ -n "$__var" ]]; then printf -v "$__var" '%s' "$__w_out"; else printf '%s\n' "$__w_out"; fi
+}
+
+# words_day <epoch> [year]: a day as the language writes it, its month by the short name the locale has: "3 Nov",
+# "3. Nov", "11月3日"; with the year when asked, "3 Nov 2025".
+words_day() {
+  local __d __m __y __o
+  read -r __d __o __y __m <<< "$(date -d "@$1" '+%d %m %Y %b' 2>/dev/null || date -r "$1" '+%d %m %Y %b')"
+  __d=${__d#0}
+  # Japanese and Chinese number their months, whatever language the dates are set to.
+  case "$(words_language)" in ja* | zh*) __m="${__o#0}月" ;; esac
+  if [[ -n "${2:-}" ]]; then words "{day} {month} {year}" day="$__d" month="$__m" year="$__y"
+  else words "{day} {month}" day="$__d" month="$__m"; fi
+}
+
+# How a number is written: words_point before its decimals, words_comma between its thousands. As the formats in use do
+# (LC_ALL, LC_NUMERIC, LANG: docs/languages.md, Formats), by what glibc says of them; where it says nothing, and under
+# TAKUMI_LANGUAGE, as "1,000" is in the language's catalogue. shell/Look/Words.qml does the same for the windows.
+words_marks() {
+  [[ "$__words_lang" == unset ]] && __words_load
+  [[ "${__words_marked-unset}" == "$__words_lang" ]] && return 0
+  local __k=1000.0 __s
+  [[ -n "${TAKUMI_LANGUAGE:-}" ]] || printf -v __k "%'.1f" 1000 2>/dev/null || __k=1000.0
+  if [[ "$__k" == 1000* ]]; then
+    words -v __s "1,000"; __s=${__s#1}; words_comma=${__s%000}
+    if [[ "$__k" == 1000.0 ]]; then words_point=,; [[ "$words_comma" != , ]] || words_point=.
+    else words_point=${__k#1000}; words_point=${words_point%0}; [[ "$words_comma" != "$words_point" ]] || words_comma=""; fi
+  else
+    __k=${__k#1}; words_comma=${__k%%000*}; words_point=${__k#*000}; words_point=${words_point%0}
+  fi
+  __words_marked=$__words_lang
+}
+
+# words_figure [-v x] <number>: a number written with a point, as the formats in use write it.
+words_figure() {
+  local __var=""
+  if [[ "${1:-}" == -v ]]; then __var=$2; shift 2; fi
+  words_marks
+  if [[ -n "$__var" ]]; then printf -v "$__var" '%s' "${1/./$words_point}"; else printf '%s\n' "${1/./$words_point}"; fi
+}
+
+# words_size [-v x] "<number> <unit>": likewise, with the unit as the language writes it. The two stay on one line, in a
+# window or a terminal: words_join, a no-break space, is between them.
+words_join=$'\xc2\xa0'
+words_size() {
+  local __var="" __number __unit
+  if [[ "${1:-}" == -v ]]; then __var=$2; shift 2; fi
+  case "${1#* }" in
+    byte|bytes) words_n -v __unit "${1%% *}" "{n} byte" "{n} bytes"; __unit=${__unit/ /$words_join} ;;
+    *) words_figure -v __number "${1%% *}"; words_as_is __unit "${1#* }"; __unit="$__number$words_join$__unit" ;;
+  esac
+  if [[ -n "$__var" ]]; then printf -v "$__var" '%s' "$__unit"; else printf '%s\n' "$__unit"; fi
 }
 
 # A sentence already filled in (a line someone else wrote, an ABOUT block's summary): translated when the

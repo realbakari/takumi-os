@@ -8,6 +8,7 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; recovery checks skipped)"; exit 0; }
 repo=$PWD; status=0
+nb=$'\xc2\xa0'   # a no-break space: a number and its unit stay on one line
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-recovery.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_TOP=$t/top TAKUMI_STATE=$t/rooms LC_ALL=C
 export TAKUMI_REPO=$t/no-repo TAKUMI_SOURCE=$t/no-source TAKUMI_COMMIT_FILE=$t/no-commit   # Takumi itself is never fetched from GitHub here
@@ -87,7 +88,7 @@ check "a mirror that failed before the real cause: the real cause" '[[ "$(why "e
 check "a cause Takumi does not know: nothing said" '[[ "$(why "error: something new went wrong")" == none ]]'
 check "trying again helps the keys, damaged downloads and the mirrors only" 'update_retryable keyring && update_retryable network && update_retryable damaged && ! update_retryable space && ! update_retryable files && ! update_retryable deps'
 check "packages Takumi lists are never taken as unneeded" '[[ "$(printf "jq\nlibfoo\npacman-contrib\n" | update_unlisted)" == libfoo ]]'
-check "sizes in words" '[[ "$(update_human 4404019)" == "4.2 GB" && "$(update_human 317440)" == "310 MB" && "$(update_human 300)" == "under 1 MB" ]]'
+check "sizes in words" '[[ "$(update_human 4404019)" == "4.2${nb}GB" && "$(update_human 317440)" == "310${nb}MB" && "$(update_human 300)" == "under 1 MB" ]]'
 
 # ---- takumi update says why, and offers the fix
 reset
@@ -390,10 +391,10 @@ out=$(printf 'yes\nyes\n' | TAKUMI_CORE=1 takumi update clean)
 check "with rooms: one password for the system part, unneeded packages left to the next update ($out)" 'grep -qx "sudo takumi update clean --system" "$FAKE/calls" && grep -qx "note Also 1 package nothing uses: they leave with the next update, where going back undoes it." <<< "$out" && grep -qx "note Deleted 2 older systems" <<< "$out"'
 check "the Trash asked for, then emptied" 'grep -q "^decide Empty the Trash too? .* cannot be brought back afterwards.$" <<< "$out" && grep -qx "gio trash --empty" "$FAKE/calls"'
 check "the Trash's files go even when gio leaves them behind" '[[ -z "$(ls -A "$HOME/.local/share/Trash/files")" ]]'
-check "how much came back, in one sentence" '[[ "$(tail -n 1 <<< "$out")" == "done 4.2 GB freed" ]]'
+check "how much came back, in one sentence" '[[ "$(tail -n 1 <<< "$out")" == "done 4.2${nb}GB freed" ]]'
 reset; printf 'libfoo\nlibbar\njq\n' > "$FAKE/orphans"
 out=$(printf 'yes\n' | TAKUMI_CORE=1 takumi update clean)
-check "without rooms: the unneeded packages go here, the empty Trash is not asked about" 'grep -qx "note Old downloaded packages, 2 packages nothing uses, and old logs can go." <<< "$out" && grep -qx "sudo takumi update clean --system --orphans" "$FAKE/calls" && ! grep -q "Trash" <<< "$out" && [[ "$(tail -n 1 <<< "$out")" == "done 3.0 GB freed" ]]'
+check "without rooms: the unneeded packages go here, the empty Trash is not asked about" 'grep -qx "note Old downloaded packages, 2 packages nothing uses, and old logs can go." <<< "$out" && grep -qx "sudo takumi update clean --system --orphans" "$FAKE/calls" && ! grep -q "Trash" <<< "$out" && [[ "$(tail -n 1 <<< "$out")" == "done 3.0${nb}GB freed" ]]'
 reset; rc=0; out=$(printf 'no\n' | TAKUMI_CORE=1 takumi update clean) || rc=$?
 check "declined: nothing changed, no password asked" '[[ $rc -eq 1 && "$(tail -n 1 <<< "$out")" == "Nothing changed." && $(calls sudo) -eq 0 ]]'
 reset; touch "$FAKE/locked"; rc=0; out=$(last takumi update clean </dev/null) || rc=$?
@@ -426,6 +427,8 @@ dir=20261105-120000 room 20261105-120000 status=good parent=20261105-000000 poin
 prev() { (. lib/rooms.sh; rooms_previous); }
 lbl() { (. lib/rooms.sh; rooms_label "$1"); }
 check "a restore point says its name, or that it is one" '[[ "$(lbl 20261105-120000)" == *"(Before trying Docker)" && "$(lbl 20261103-000000)" == *"(restore point)" && "$(lbl 20261101-000000)" != *"("* ]]'
+when_() { (export TZ=UTC LC_ALL=C TAKUMI_LANGUAGE=$1; . lib/words.sh; . lib/rooms.sh; rooms_when "$2"); }
+check "in a sentence, the day as the language writes it; a restore point by its name, or as one" '[[ "$(when_ de 20261105-120000)|$(when_ de 20261103-000000)|$(when_ ja 20261101-000000)" == "5. Nov 12:00 (Before trying Docker)|3. Nov 00:00 (Wiederherstellungspunkt)|11月1日 00:00" && "$(when_ en 20261101-000000)" == "$(TZ=UTC lbl 20261101-000000)" ]]'
 check "going back starts the restore point saved in this system" '[[ "$(prev)" == 20261105-120000 ]]'
 rm -rf "$t/top/@rooms/20261105-120000"
 check "without one: the newest good system before this one, not a point saved in another" '[[ "$(prev)" == 20261101-000000 ]]'

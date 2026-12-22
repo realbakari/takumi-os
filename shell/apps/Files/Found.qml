@@ -54,7 +54,9 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         keyNavigationEnabled: false
         highlightFollowsCurrentItem: false
-        onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+        onCurrentIndexChanged: hitFollow.row(currentIndex)
+        Follow { id: hitFollow; view: hits }
+        Fades { view: hits }
 
         delegate: Item {
             id: hit
@@ -117,7 +119,7 @@ Item {
                 id: hitEnd
                 anchors { right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
                 spacing: Style.stepGroup
-                Pressable {
+                Pressable {   // keys: Shift+Enter
                     anchors.verticalCenter: parent.verticalCenter
                     visible: hit.here
                     width: Style.iconSlot

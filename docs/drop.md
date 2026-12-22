@@ -28,6 +28,7 @@ Round the code runs the time the page has left, a line in the accent that shorte
 amber in the last minute. Under it: the minutes and seconds, the address in letters for typing when a
 camera will not do, and what the page is doing: "Waiting for a phone to scan it", or who has it open. The
 window goes no smaller than 360 by 480, where the code and the words under it show whole; the rest scrolls.
+When the firewall keeps phones out, the code is grey and says so, with **Let phones in** in its middle.
 
 **Offered.** Each file with its size. A device that takes one is tied to it: "going to iPhone at
 192.168.1.20" with a line for how far it has gone, then "taken by …". Files let go anywhere on the window
@@ -40,8 +41,8 @@ one opens that folder.
 
 **Long lists.** Scroll through the offers and arrivals with the wheel, the
 arrow keys or Page Up and Page Down. Home returns to the code and End reaches
-the last arrival. The address wraps so it can be typed even when there is no
-code. Reopening clears the previous offer while the new page is starting.
+the last arrival. The address stands beside the time left, and under it when its number would not fit there
+whole: it is typed by hand, so it breaks only after a slash. Reopening clears the previous offer while the new page is starting.
 
 **The sentence.** "2 files are offered to this network · 1 taken · 1 arrived", in the window's bar beside its
 name. Before the page is open

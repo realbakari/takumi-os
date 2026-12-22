@@ -86,7 +86,7 @@ FocusScope {
         }
         lensIdx = -1;
         recompute();
-        sheetList.positionViewAtIndex(activeIdx, ListView.Contain);
+        revealLine();
     }
 
     function insertToken(tok) {
@@ -135,7 +135,7 @@ FocusScope {
 
     function revealLine() {
         sheetList.forceLayout();
-        sheetList.positionViewAtIndex(activeIdx, ListView.Contain);
+        lineFollow.row(activeIdx);
     }
 
     function scrubRow(idx, steps) {
@@ -362,6 +362,7 @@ FocusScope {
                     // Narrow-mode stacked keypad
                     Flickable {
                         id: deckViewport
+                        Fades { view: deckViewport }
                         visible: !page.wide && page.showDeck
                         width: parent.width
                         height: Math.max(0, Math.min(narrowDeck.idealHeight, bottomStack.freeHeight
@@ -395,156 +396,169 @@ FocusScope {
                     spacing: Style.stepHair
                     model: page.lines.length
                     currentIndex: page.activeIdx
+                    highlightFollowsCurrentItem: false
+                    Follow { id: lineFollow; view: sheetList }
+                    Fades { view: sheetList }
                     focus: true
                     clip: true
 
-                    delegate: Column {
+                    // The list gives the keys to the row it is on. The row is a scope, so they go on to the line typed on:
+                    // with the row a plain Column they stopped there, and what was typed as the window opened went nowhere.
+                    delegate: FocusScope {
                         id: rowCol
                         required property int index
                         readonly property var res: (index < page.results.length) ? page.results[index] : null
                         readonly property bool isCurrent: index === page.activeIdx
                         readonly property bool lensOpen: index === page.lensIdx && res && res.ok && !res.graphable
                         width: sheetList.width
-                        spacing: Style.stepTight
+                        height: rowParts.height
+                        Column {
+                            id: rowParts
+                            width: parent.width
+                            spacing: Style.stepTight
 
-                        Item {
-                            width: rowCol.width
-                            height: Sizes.rowHeight
+                            Item {
+                                width: rowCol.width
+                                height: Sizes.rowHeight
 
-                            Rectangle {
-                                visible: rowCol.isCurrent
-                                anchors.left: parent.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 2
-                                height: Style.space(18)
-                                radius: 1
-                                color: Theme.accent
-                            }
+                                // The line you are on, while the keys are elsewhere: else the caret says it
+                                Rectangle {
+                                    visible: rowCol.isCurrent && !exprInput.cursorVisible
+                                    anchors.left: parent.left
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Style.stepHair
+                                    height: Style.space(18)
+                                    radius: 1
+                                    color: Theme.accent
+                                }
 
-                            TextInput {
-                                id: exprInput
-                                anchors.left: parent.left
-                                anchors.right: resArea.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.leftMargin: Style.stepGroup
-                                anchors.rightMargin: Style.stepItem
-                                text: page.lines[rowCol.index] || ""
-                                color: Theme.withAlpha(Theme.foreground, rowCol.isCurrent ? 1 : Style.textDim)
-                                selectionColor: Theme.accentTint(Style.fillTileOn)
-                                selectedTextColor: Theme.foreground
-                                font.family: Style.monoFamily
-                                font.pixelSize: Style.subtitle
-                                clip: true
-                                focus: rowCol.isCurrent
+                                TextInput {
+                                    id: exprInput
+                                    anchors.left: parent.left
+                                    anchors.right: resArea.left
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.leftMargin: Style.stepGroup
+                                    anchors.rightMargin: Style.stepItem
+                                    text: page.lines[rowCol.index] || ""
+                                    color: Theme.withAlpha(Theme.foreground, rowCol.isCurrent ? 1 : Style.textDim)
+                                    selectionColor: Theme.accentTint(Style.fillSelection)
+                                    selectedTextColor: Theme.foreground
+                                    cursorDelegate: Caret {}
+                                    font.family: Style.monoFamily
+                                    font.pixelSize: Style.subtitle
+                                    clip: true
+                                    focus: true
 
-                                onTextEdited: page.setLineText(rowCol.index, text)
-                                onActiveFocusChanged: if (activeFocus) page.activeIdx = rowCol.index
+                                    onTextEdited: page.setLineText(rowCol.index, text)
+                                    onActiveFocusChanged: if (activeFocus) page.activeIdx = rowCol.index
 
-                                Keys.onReturnPressed: page.commitLine()
-                                Keys.onEnterPressed: page.commitLine()
-                                Keys.onUpPressed: { if (rowCol.index > 0) page.activeIdx = rowCol.index - 1; }
-                                Keys.onDownPressed: { if (rowCol.index < page.lines.length - 1) page.activeIdx = rowCol.index + 1; }
-                                Keys.onPressed: event => {
-                                    if (event.key === Qt.Key_Z && (event.modifiers & Qt.ControlModifier) && page.cleared) {
-                                        page.undoClear();
-                                        event.accepted = true;
-                                    } else if (event.key === Qt.Key_Backspace && text === "" && page.lines.length > 1 && rowCol.index > 0) {
-                                        page.backspaceToken();
-                                        event.accepted = true;
-                                    } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C && selectedText === "" && rowCol.res && rowCol.res.ok) {
-                                        page.copyText(page.copyable(rowCol.res));
-                                        event.accepted = true;
+                                    Keys.onReturnPressed: page.commitLine()
+                                    Keys.onEnterPressed: page.commitLine()
+                                    Keys.onUpPressed: { if (rowCol.index > 0) page.activeIdx = rowCol.index - 1; }
+                                    Keys.onDownPressed: { if (rowCol.index < page.lines.length - 1) page.activeIdx = rowCol.index + 1; }
+                                    Keys.onPressed: event => {
+                                        if (event.key === Qt.Key_Z && (event.modifiers & Qt.ControlModifier) && page.cleared) {
+                                            page.undoClear();
+                                            event.accepted = true;
+                                        } else if (event.key === Qt.Key_Backspace && text === "" && page.lines.length > 1 && rowCol.index > 0) {
+                                            page.backspaceToken();
+                                            event.accepted = true;
+                                        } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C && selectedText === "" && rowCol.res && rowCol.res.ok) {
+                                            page.copyText(page.copyable(rowCol.res));
+                                            event.accepted = true;
+                                        }
+                                    }
+
+                                    Label {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: Style.hintPast
+                                        visible: exprInput.text === "" && rowCol.index === 0
+                                        text: Words.tr("Try 340 * 1.15, 120 km in mi or sin(x)")
+                                        font.weight: Font.Normal
+                                        dim: Style.textFaint
                                     }
                                 }
 
-                                Label {
-                                    anchors.fill: parent
-                                    visible: exprInput.text === "" && rowCol.index === 0
-                                    text: Words.tr("Try 340 * 1.15, 120 km in mi or sin(x)")
-                                    font.weight: Font.Normal
-                                    dim: Style.textFaint
+                                WheelHandler {
+                                    // The mouse wheel only: two fingers on a touchpad over a number scroll the page, never change it.
+                                    acceptedDevices: PointerDevice.Mouse
+                                    onWheel: event => {
+                                        if (event.angleDelta.y) page.scrubRow(rowCol.index, Math.sign(event.angleDelta.y));
+                                    }
                                 }
-                            }
 
-                            WheelHandler {
-                                // The mouse wheel only: two fingers on a touchpad over a number scroll the page, never change it.
-                                acceptedDevices: PointerDevice.Mouse
-                                onWheel: event => {
-                                    if (event.angleDelta.y) page.scrubRow(rowCol.index, Math.sign(event.angleDelta.y));
-                                }
-                            }
-
-                            Item {
-                                id: resArea
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                anchors.bottom: parent.bottom
-                                width: Math.min(resText.wrong ? Sizes.resultMaxW * 1.4 : Sizes.resultMaxW, Math.max(Style.space(32), resText.implicitWidth + Style.stepItem))
-
-                                Text {
-                                    id: resText
+                                Item {
+                                    id: resArea
                                     anchors.right: parent.right
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    readonly property bool wrong: rowCol.res && !rowCol.res.ok && !rowCol.isCurrent
-                                    // The engine's reason is a sentence with its placeholders still in it ("No number is called {name}")
-                                    text: !rowCol.res ? "" : (rowCol.res.ok ? rowCol.res.formatted : (wrong && rowCol.res.error ? Words.tr(rowCol.res.error, rowCol.res.args || {}) : ""))
-                                    // The answer under the lines speaks for the current one; here it is only read again
-                                    color: wrong ? Theme.waitingText : Theme.withAlpha(Theme.foreground, rowCol.isCurrent ? Style.textDim : Style.textFaint)
-                                    font.family: wrong ? Style.uiFamily : Style.monoFamily
-                                    font.pixelSize: wrong ? Style.caption : Style.body
-                                    elide: Text.ElideLeft
-                                    width: Math.min(implicitWidth, resArea.width)
-                                }
+                                    anchors.top: parent.top
+                                    anchors.bottom: parent.bottom
+                                    width: Math.min(resText.wrong ? Sizes.resultMaxW * 1.4 : Sizes.resultMaxW, Math.max(Style.space(32), resText.implicitWidth + Style.stepItem))
 
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: rowCol.res && rowCol.res.ok ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                    onClicked: {
-                                        if (!rowCol.res || !rowCol.res.ok) return;
-                                        if (rowCol.res.graphable) {
-                                            page.activeIdx = rowCol.index;
-                                            page.hideGraph = false;
-                                        } else {
-                                            page.lensIdx = (page.lensIdx === rowCol.index) ? -1 : rowCol.index;
+                                    Text {
+                                        id: resText
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        readonly property bool wrong: rowCol.res && !rowCol.res.ok && !rowCol.isCurrent
+                                        // The engine's reason is a sentence with its placeholders still in it ("No number is called {name}")
+                                        text: !rowCol.res ? "" : (rowCol.res.ok ? rowCol.res.formatted : (wrong && rowCol.res.error ? Words.tr(rowCol.res.error, rowCol.res.args || {}) : ""))
+                                        // The answer under the lines speaks for the current one; here it is only read again
+                                        color: wrong ? Theme.waitingText : Theme.withAlpha(Theme.foreground, rowCol.isCurrent ? Style.textDim : Style.textFaint)
+                                        font.family: wrong ? Style.uiFamily : Style.monoFamily
+                                        font.pixelSize: wrong ? Style.caption : Style.body
+                                        elide: Text.ElideLeft
+                                        width: Math.min(implicitWidth, resArea.width)
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: rowCol.res && rowCol.res.ok ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                        onClicked: {
+                                            if (!rowCol.res || !rowCol.res.ok) return;
+                                            if (rowCol.res.graphable) {
+                                                page.activeIdx = rowCol.index;
+                                                page.hideGraph = false;
+                                            } else {
+                                                page.lensIdx = (page.lensIdx === rowCol.index) ? -1 : rowCol.index;
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
 
-                        Flow {
-                            visible: rowCol.lensOpen
-                            width: parent.width
-                            layoutDirection: Qt.RightToLeft
-                            anchors.right: parent.right
-                            spacing: Style.stepItem
-                            height: Math.max(implicitHeight, Sizes.lensHeight)
+                            Flow {
+                                visible: rowCol.lensOpen
+                                width: parent.width
+                                layoutDirection: Qt.RightToLeft
+                                anchors.right: parent.right
+                                spacing: Style.stepItem
+                                height: Math.max(implicitHeight, Sizes.lensHeight)
 
-                            Repeater {
-                                model: {
-                                    if (!rowCol.lensOpen || !rowCol.res) return [];
-                                    var rep = Engine.representations(rowCol.res.value);
-                                    if (!rep) return [];
-                                    var items = [{ label: Words.tr("Copy"), val: rep.plain }];
-                                    if (rep.hex) items.push({ label: rep.hex, val: rep.hex });
-                                    if (rep.bin) items.push({ label: rep.bin, val: rep.bin });
-                                    items.push({ label: rep.sci, val: rep.sci });
-                                    return items.reverse();
-                                }
-                                delegate: Text {
-                                    required property var modelData
-                                    text: modelData.label
-                                    color: lensMa.containsMouse ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
-                                    font.family: Style.monoFamily
-                                    font.pixelSize: Style.micro
-                                    MouseArea {
-                                        id: lensMa
-                                        anchors.fill: parent
-                                        anchors.margins: -4
-                                        hoverEnabled: true
-                                        onClicked: {
-                                            page.copyText(modelData.val);
-                                            page.lensIdx = -1;
+                                Repeater {
+                                    model: {
+                                        if (!rowCol.lensOpen || !rowCol.res) return [];
+                                        var rep = Engine.representations(rowCol.res.value);
+                                        if (!rep) return [];
+                                        var items = [{ label: Words.tr("Copy"), val: rep.plain }];
+                                        if (rep.hex) items.push({ label: rep.hex, val: rep.hex });
+                                        if (rep.bin) items.push({ label: rep.bin, val: rep.bin });
+                                        items.push({ label: rep.sci, val: rep.sci });
+                                        return items.reverse();
+                                    }
+                                    delegate: Text {
+                                        required property var modelData
+                                        text: modelData.label
+                                        color: lensMa.containsMouse ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
+                                        font.family: Style.monoFamily
+                                        font.pixelSize: Style.micro
+                                        MouseArea {
+                                            id: lensMa
+                                            anchors.fill: parent
+                                            anchors.margins: -4
+                                            hoverEnabled: true
+                                            onClicked: {
+                                                page.copyText(modelData.val);
+                                                page.lensIdx = -1;
+                                            }
                                         }
                                     }
                                 }
@@ -569,6 +583,7 @@ FocusScope {
             // scientific row's, and past that it scrolls, as the narrow keypad does, so no row is ever out of reach.
             Flickable {
                 id: wideViewport
+                Fades { view: wideViewport }
                 visible: page.splitDeck
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom

@@ -1,10 +1,12 @@
 // The parts every page is made of (shell/Parts), used the way a person does: a finger on the screen, the wheel, the
-// mouse and the keys. test/parts puts this beside a copy of the shell's Look and Parts and runs it off screen.
+// mouse and the keys; the window they stand in, and the numbers they show. test/parts puts this beside a copy of the
+// shell's Look and Parts and of the apps' shared window, and runs it off screen.
 import QtQuick
 import QtQuick.Window
 import QtTest
 import "Look"
 import "Parts"
+import "Shared"
 
 Item {
     id: root
@@ -33,6 +35,29 @@ Item {
             }
         }
         Scroller { id: small; x: 300; width: 100; height: 100; Rectangle { width: 100; height: 20 } }
+        Scroller {
+            id: form
+            x: 300; y: 360; width: 110; height: 100
+            Column {
+                Repeater { id: keyed; model: 6; Pressable { required property int index; width: 100; height: 40; keyboard: true; accessibleName: "Row " + index; onClicked: forceActiveFocus() } }
+            }
+        }
+        Scroller {
+            id: named
+            x: 0; y: 320; width: 200; height: 120
+            Column { Item { width: 180; height: 200 } TypeBox { id: deep; width: 180; label: "Street" } Item { width: 180; height: 200 } }
+        }
+        // A page of another kind: a Flickable, as a panel of the Core and a dozen pages are.
+        Flickable {
+            id: sheet
+            x: 540; y: 360; width: 100; height: 100
+            contentHeight: 240
+            clip: true
+            Follow { view: sheet }
+            Column {
+                Repeater { id: sheeted; model: 6; Item { width: 100; height: 40; activeFocusOnTab: true; MouseArea { anchors.fill: parent; onPressed: parent.forceActiveFocus() } } }
+            }
+        }
         PressArea {
             id: thing
             x: 300; y: 120; width: 100; height: 60
@@ -72,7 +97,7 @@ Item {
         when: windowShown
         function init() {
             root.still = false;
-            page.offset = 0;
+            page.offset = 0; form.offset = 0; named.offset = 0; sheet.contentY = 0;
             root.presses = 0; root.asks = 0; root.taps = 0; root.accepts = 0; root.picks = [];
             Style.systemReduceMotion = false;
             who.text = "Ana Silva"; does.text = "Designer"; minutes.text = ""; word.clear(); find.clear();
@@ -90,6 +115,91 @@ Item {
             for (let i = 1; i <= steps; i++) { wait(16); t.move(0, item, x, from + (to - from) * i / steps).commit(); }
             wait(40);
             return t;
+        }
+    }
+
+    Case {
+        name: "Keys"
+        function seen(item) { const y = item.mapToItem(form, 0, 0).y; return y >= 0 && y + item.height <= form.height; }
+        function test_tab_brings_the_page_along() {
+            keyed.itemAt(0).forceActiveFocus(Qt.TabFocusReason);
+            for (let i = 1; i < 6; i++) { keyClick(Qt.Key_Tab); verify(keyed.itemAt(i).activeFocus); tryVerify(() => seen(keyed.itemAt(i)), 1000, "row " + i); }
+            for (let i = 4; i >= 0; i--) { keyClick(Qt.Key_Backtab); verify(keyed.itemAt(i).activeFocus); tryVerify(() => seen(keyed.itemAt(i)), 1000, "row " + i); }
+        }
+        function test_a_press_does_not_move_the_page_under_it() {
+            const row = keyed.itemAt(2);           // its lower half is past the edge
+            verify(!seen(row));
+            mousePress(form, 50, 90);
+            row.forceActiveFocus(Qt.MouseFocusReason);
+            wait(50);
+            const held = form.offset;
+            mouseRelease(form, 50, 90);
+            compare(held, 0);
+            tryVerify(() => seen(row));
+        }
+        function test_a_field_comes_with_the_name_above_it() {
+            for (const from of [0, named.room]) {    // from above it, and from below
+                root.forceActiveFocus();
+                named.offset = from;
+                deep.take();
+                tryVerify(() => named.offset !== from, 1000, "the field is still out of sight");
+                const top = deep.mapToItem(named, 0, 0).y;
+                verify(top >= 0 && top + deep.height <= named.height, "from " + from + " the field with its name stands at " + top + " of " + named.height);
+            }
+        }
+        function test_any_view_follows_the_keys() {
+            sheeted.itemAt(0).forceActiveFocus();
+            for (let i = 1; i < 6; i++) {
+                keyClick(Qt.Key_Tab);
+                const row = sheeted.itemAt(i);
+                verify(row.activeFocus, "row " + i + " has the keys");
+                tryVerify(() => row.y >= sheet.contentY && row.y + row.height <= sheet.contentY + sheet.height, 1000, "row " + i + " is out of sight");
+            }
+            compare(sheet.contentY, 140);
+            for (let i = 4; i >= 0; i--) keyClick(Qt.Key_Backtab);
+            tryCompare(sheet, "contentY", 0);
+        }
+        function test_a_view_pushed_by_hand_stays() {
+            // Pressed at the edge and let go: it comes in. Pressed and dragged: the page stays where the hand left it.
+            mousePress(sheet, 50, 90);
+            wait(20);
+            compare(sheet.contentY, 0, "moved under the press");
+            mouseRelease(sheet, 50, 90);
+            tryVerify(() => sheet.contentY > 0, 1000, "what was pressed at the edge is still cut");
+            sheet.contentY = 0;
+            const touch = touchEvent(sheet);
+            touch.press(1, sheet, 50, 30).commit();      // on the first row, until it is out of sight
+            for (let y = 26; y >= -50; y -= 4) { touch.move(1, sheet, 50, y).commit(); wait(16); }
+            wait(400);                       // held still, so it is not thrown
+            touch.release(1, sheet, 50, -50).commit();
+            const left = sheet.contentY;
+            verify(left > 40 && sheeted.itemAt(0).activeFocus, "a finger moved it by " + left);
+            wait(100);
+            compare(sheet.contentY, left, "it went back to what was pressed");
+        }
+        function test_coming_back_moves_nothing() {
+            sheeted.itemAt(5).forceActiveFocus();
+            tryCompare(sheet, "contentY", 140);
+            sheet.contentY = 0;
+            const all = root.Window.contentItem;    // what a window does when it is left and come back to
+            all.focus = false;
+            compare(root.Window.activeFocusItem, null);
+            all.focus = true;
+            verify(sheeted.itemAt(5).activeFocus);
+            wait(50);
+            compare(sheet.contentY, 0, "the page jumped");
+        }
+        function test_the_wheel_may_leave_what_has_the_keys() {
+            keyed.itemAt(0).forceActiveFocus(Qt.TabFocusReason);
+            wait(20);
+            mouseWheel(form, 50, 50, 0, -240);
+            const at = form.offset;
+            verify(at > 0);
+            wait(100);
+            compare(form.offset, at);
+            mouseClick(root, 5, 470);
+            wait(50);
+            compare(form.offset, at);
         }
     }
 
@@ -229,6 +339,47 @@ Item {
             compare(words.levelled, "spy", "it measured itself again with nothing changed");
             words.width = 261;
             tryVerify(() => words.levelled !== "spy", 1000, "a new width is measured");
+        }
+    }
+
+    Component {
+        id: large
+        AppWindow { title: "Health"; minimumSize: Qt.size(Style.space(480), Style.space(600)); preferredWidth: Style.space(1000); preferredHeight: Style.space(900) }
+    }
+    Case {
+        name: "Window"
+        // With large text a window's own least size can be more than a small screen has: it would lie under the bar.
+        function test_asks_for_no_more_than_the_screen_has() {
+            const before = Style.fontBase;
+            Style.fontBase = 20;
+            const app = large.createObject(null);
+            const wide = app.Screen.width, high = app.Screen.height - Style.coreHeight, asked = Style.space(600);
+            const least = Qt.size(app.minimumWidth, app.minimumHeight), opened = Qt.size(app.width, app.height);
+            app.destroy();
+            Style.fontBase = before;
+            root.Window.window.requestActivate();
+            verify(asked > high, "the screen here is too large to show it");
+            verify(least.height < high && opened.height < high, "least " + least.height + ", opened at " + opened.height + " of " + high);
+            verify(least.width < wide && opened.width < wide, "least " + least.width + ", opened at " + opened.width + " of " + wide);
+        }
+    }
+
+    Case {
+        name: "Numbers"
+        function cleanup() { Words.language = ""; }
+        // The words come from a catalogue this test has none of, so the units stay English; the marks are the language's.
+        function test_as_the_language_writes_them_data() {
+            return [
+                { tag: "none", language: "", figures: "1.5 59.95 41 12,480 3.2\u00a0MB 14\u00a0KB 1.5\u00a0TB" },
+                { tag: "English", language: "en_GB.UTF-8", figures: "1.5 59.95 41 12,480 3.2\u00a0MB 14\u00a0KB 1.5\u00a0TB" },
+                { tag: "German", language: "de_DE.UTF-8", figures: "1,5 59,95 41 12.480 3,2\u00a0MB 14\u00a0KB 1,5\u00a0TB" },
+                { tag: "French", language: "fr_FR.UTF-8", figures: "1,5 59,95 41 12\u202f480 3,2\u00a0MB 14\u00a0KB 1,5\u00a0TB" },
+                { tag: "Japanese", language: "ja_JP.UTF-8", figures: "1.5 59.95 41 12,480 3.2\u00a0MB 14\u00a0KB 1.5\u00a0TB" },
+            ];
+        }
+        function test_as_the_language_writes_them(row) {
+            Words.language = row.language;
+            compare([Words.figure(1.5, 1), Words.figure(59.95), Words.figure(41), Words.count(12480), Words.size(3400000), Words.size(14336), Words.sizeSaid("1.5 TB")].join(" "), row.figures);
         }
     }
 

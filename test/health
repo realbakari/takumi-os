@@ -7,6 +7,7 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; health checks skipped)"; exit 0; }
 repo=$PWD; status=0; n=0
+nb=$'\xc2\xa0'   # a no-break space: a number and its unit stay on one line
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-health.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 export HOME=$t/home FAKE=$t/state XDG_RUNTIME_DIR=$t/run TAKUMI_POWER_SUPPLY=$t/ps TAKUMI_PACMAN_LOG=$t/pacman.log
 export TAKUMI_SYSFS=$t/sys TAKUMI_PROCFS=$t/proc TAKUMI_HWMON=$t/hwmon TAKUMI_FIREWALL_ETC=$t/etc TAKUMI_EFIVARS=$t/efivars
@@ -64,17 +65,17 @@ rm -rf "$t/ps"; mv "$t/ps-away" "$t/ps"
 
 # --- Storage --------------------------------------------------------------------------------------------------------
 a=$(area storage)
-check "storage: free of the whole, figures with their units apart" '[[ "$(jq -r "[.status, .word, .line] | join(\"|\")" <<< "$a")" == "ok|43 GB free|43 GB free of 494 GB" && "$(jq -c ".figures[0]" <<< "$a")" == "{\"label\":\"Free\",\"value\":\"43\",\"unit\":\"GB\"}" ]]'
+check "storage: free of the whole, figures with their units apart" '[[ "$(jq -r "[.status, .word, .line] | join(\"|\")" <<< "$a")" == "ok|43${nb}GB free|43${nb}GB free of 494${nb}GB" && "$(jq -c ".figures[0]" <<< "$a")" == "{\"label\":\"Free\",\"value\":\"43\",\"unit\":\"GB\"}" ]]'
 check "storage: Free up space is takumi update clean, as a conversation" '[[ "$(jq -c ".verbs[0] | [.text, .talk, (.run | join(\" \"))]" <<< "$a")" == "[\"Free up space\",true,\"takumi update clean\"]" ]]'
 echo 6000000 > "$FAKE/free-kib"
-check "storage: under 8 GB waits: updates need it" '[[ "$(area storage | jq -r "[.status, .line] | join(\"|\")")" == "waits|6.1 GB free: updates need 8 GB to prepare the next system" ]]'
+check "storage: under 8 GB waits: updates need it" '[[ "$(area storage | jq -r "[.status, .line] | join(\"|\")")" == "waits|6.1${nb}GB free: updates need 8 GB to prepare the next system" ]]'
 echo 3000000 > "$FAKE/free-kib"
-check "storage: under 5 GB waits, said plainly" '[[ "$(area storage | jq -r .line)" == "Only 3.1 GB free: apps can stop saving, and updates cannot be prepared" ]]'
+check "storage: under 5 GB waits, said plainly" '[[ "$(area storage | jq -r .line)" == "Only 3.1${nb}GB free: apps can stop saving, and updates cannot be prepared" ]]'
 echo 41943040 > "$FAKE/free-kib"
 mkdir -p "$HOME/Videos" "$HOME/Documents" "$HOME/.local/share/Trash/files" "$t/pkg"
 fake du 'case "$2" in */Videos) echo "9000000	$2" ;; */Trash) echo "2000000	$2" ;; */pkg) echo "3500000	$2" ;; *) echo "0	$2" ;; esac'
 s=$(takumi health space)
-check "what fills it: biggest first, empty folders left out ($s)" '[[ "$(jq -r "map(.what + \" \" + .size) | join(\", \")" <<< "$s")" == "Videos 9.2 GB, Downloaded updates 3.6 GB, The Trash 2.0 GB" ]]'
+check "what fills it: biggest first, empty folders left out ($s)" '[[ "$(jq -r "map(.what + \" \" + .size) | join(\", \")" <<< "$s")" == "Videos 9.2${nb}GB, Downloaded updates 3.6${nb}GB, The Trash 2.0${nb}GB" ]]'
 
 # --- Updates ------------------------------------------------------------------------------------------------------
 mkdir -p "$HOME/.local/state/takumi" "$TAKUMI_STATE"
@@ -152,7 +153,7 @@ printf 'MemTotal:       16000000 kB\nMemAvailable:     900000 kB\n' > "$t/proc/m
 check "load: nearly full memory waits" '[[ "$(area load | jq -r .status)" == waits ]]'
 
 # --- Drives, through takumi drive health and a fake smartctl --------------------------------------------------------
-check "drives: never asked unasked: the disks inside listed, a USB stick, zram, loop, ram and nbd left out" '[[ "$(area drives | jq -c "[.status, [.disks[] | .model + \" \" + .size]]")" == "[\"none\",[\"Samsung SSD 980 1TB 1 TB\"]]" ]]'
+check "drives: never asked unasked: the disks inside listed, a USB stick, zram, loop, ram and nbd left out" '[[ "$(area drives | jq -c "[.status, [.disks[] | .model + \" \" + .size]]")" == "[\"none\",[\"Samsung SSD 980 1TB 1${nb}TB\"]]" ]]'
 fake sudo 'echo "sudo $*" >> "$FAKE/calls"; while [[ $1 == -* ]]; do shift; done; exec "$@"'
 fake smartctl 'case "$*" in
   "--scan -j") echo "{\"devices\":[{\"name\":\"/dev/nvme0\",\"type\":\"nvme\"}]}" ;;
@@ -175,6 +176,27 @@ check "at a terminal: the sentence, then each area in words" '[[ "$(head -n 1 <<
 rc=0; takumi health printer >/dev/null 2>&1 || rc=$?
 check "an area it does not know is usage, 2" '[[ $rc == 2 ]]'
 
+# --- In another language --------------------------------------------------------------------------------------------
+# What the window finds things by (titles, labels, what a verb says) stays English in the JSON; every other word is the
+# person's. in_ <language> <command…>, the clock at UTC.
+in_() { local TZ=UTC TAKUMI_LANGUAGE=$1 LC_ALL=C; export TZ TAKUMI_LANGUAGE LC_ALL; shift; "$@"; }
+en=$(in_ en takumi health --json); de=$(in_ de takumi health --json)
+check "in German: what waits, and a disk's answer kept from an English day said in German ($(jq -r .first <<< "$de"))" '[[ "$(jq -r ".summary + \"|\" + .first" <<< "$de")" == "4 Sachen brauchen dich|Laufwerke: Samsung SSD 980 1TB · Fällt aus: Kopiere jetzt alles Wichtige herunter · 3${nb}% abgenutzt · 1.300 Stunden. Jetzt sichern" ]]'
+names='[.areas[] | .title, (.figures[]? | .label), (.verbs[]? | .text)]'
+check "in German: titles, labels and verbs are the names the window looks for" '[[ "$(jq -c "$names" <<< "$de")" == "$(jq -c "$names" <<< "$en")" ]]'
+# Every string of the two, side by side: what is the same in both is a name, a number or a command, never a sentence.
+said='[.areas[] | del(.title, .status, .verbs, .busy, .big) | .figures |= map(.unit)
+  | walk(if type == "object" then del(.id, .glyph, .verb, .state, .device, .verdict) else . end) | .. | strings] | unique'
+same=$(jq -cn --argjson a "$(jq -c "$said" <<< "$en")" --argjson b "$(jq -c "$said" <<< "$de")" '[$a[] | select(. as $x | $b | index($x)) | select(test("[A-Za-z]{3}"))]')
+check "in German: no sentence left in English ($same)" '[[ "$same" == "[\"Firewall\",\"Samsung SSD 980 1TB\",\"Secure Boot\"]" ]]'
+check "in Japanese: the month is numbered, and a sentence ends as it does there" '[[ "$(in_ ja takumi health --json updates | jq -r ".areas[0].roomLine")" == "12月1日 09:00 のシステムを使っています" && "$(in_ ja takumi health | head -n 1)" == "4 件の対応が必要です。ドライブ: Samsung SSD 980 1TB · "* ]]'
+words=$(in_ de takumi health)
+check "at a terminal in German: names and figures" 'grep -q "^Akku · Zustand 80${nb}%$" <<< "$words" && grep -qx "  Ladung jetzt: 76${nb}%" <<< "$words" && grep -qx "  Der Prozessor: 97 °C. Grenze: 100 °C" <<< "$words"'
+check "at a terminal, a disk's name stands once in its line" 'grep -qx "  Samsung SSD 980 1TB, 1${nb}TB: Fällt aus: Kopiere jetzt alles Wichtige herunter · 3${nb}% abgenutzt · 1.300 Stunden" <<< "$words"'
+words=$(in_ fr takumi health)
+# French sets a no-break space before a colon and a narrow one before a percent sign.
+check "in French: its units, and its space before a percent" 'grep -q "^Stockage · 43${nb}Go libres$" <<< "$words" && grep -qxF "$(printf "  Santé\302\240: 80\342\200\257%%")" <<< "$words"'
+
 # --- The report -----------------------------------------------------------------------------------------------------
 mkdir -p "$HOME/Documents"
 printf 'takumi doctor, 2026-12-01 09:00\nok    Online\nneeds Sound works but is muted\n' > "$HOME/.local/state/takumi/doctor.txt"
@@ -185,12 +207,17 @@ check "report: the disk's size said once, by Storage, not also by takumi about" 
 check "report: no serial numbers unless asked" '! grep -q "S64ANS0T123456" "$p" && grep -q "no serial numbers" "$p"'
 p=$(takumi health report --serials --to "$HOME/r.txt")
 check "report: serial numbers when ticked" 'grep -q "Samsung SSD 980 1TB serial number: S64ANS0T123456" "$p"'
+p=$(USER=Nadia in_ de takumi health report --to "$HOME/de.txt"); echo "ok    Nadia's Notebook" >> "$HOME/.local/state/takumi/doctor.txt"
+check "report in German: the day it was written, the computer, and what Takumi found ($(head -n 1 "$p"))" '[[ "$(head -n 1 "$p")" == "PC-Zustand, 30. Nov 2026 um 00:53" ]] && grep -qx "Dieser Computer" "$p" && grep -q "^  Prozessor: .* Kerne$" "$p" && grep -q "^Akku · Zustand 80${nb}%$" "$p" && grep -qx "Die letzte Prüfung (takumi doctor)" "$p"'
+p=$(USER=Nadia in_ de takumi health report --to "$HOME/de.txt")
+check "report in German: your name is left out, and it ends" 'grep -qx "  ok    (Name weggelassen)'"'"'s Notebook" "$p" && ! grep -q Nadia "$p"'
 rc=0; takumi health report --to /tmp/elsewhere.txt >/dev/null 2>&1 || rc=$?
 check "report: only into the home folder" '[[ $rc == 2 && ! -e /tmp/elsewhere.txt ]]'
 
 # --- The Palette ----------------------------------------------------------------------------------------------------
 rows=$(takumi palette doctor "battery health")
 check "battery health opens the window at the battery, with what it holds" '[[ "$(jq -c "select(.id == \"health:battery\") | [.subtitle, (.run | join(\" \"))]" <<< "$rows")" == "[\"Holds 80% of what it did when new · 412 cycles\",\"takumi health open battery\"]" ]]'
+check "battery health, in German" '[[ "$(in_ de takumi palette doctor "battery health" | jq -r "select(.id == \"health:battery\") | .title + \"|\" + .subtitle")" == "Akkuzustand|Hält 80${nb}% von dem, was er neu hielt · 412 Ladezyklen" ]]'
 check "what's slow opens it at memory and processor" '[[ "$(takumi palette doctor "what'"'"'s slow" | jq -r "select(.id == \"health:load\") | .run | join(\" \")")" == "takumi health open load" ]]'
 check "other searches leave it quiet" '[[ -z "$(takumi palette doctor firefox)" ]]'
 check "is my computer ok finds the app by its entry" 'grep -q "^Keywords=.*is my computer ok;" default/applications/takumi-health.desktop && grep -qx "Name=Computer Health" default/applications/takumi-health.desktop'
@@ -198,6 +225,7 @@ check "each part is drawn from what takumi health says, and the drawing runs not
 check "a part that reports nothing is drawn in dashes, not with a level" 'grep -q "box(x, y, bw, bh, true)" shell/apps/Health/Vessel.qml && grep -q "!d.said" shell/apps/Health/Vessel.qml'
 check "the rows run from what comes in, through the case, to what goes out, and the keys follow them" 'grep -q "\[\"updates\", \"security\", \"load\", \"heat\", \"battery\", \"storage\", \"drives\", \"backups\"\]" shell/apps/Health/HealthState.qml && grep -q "model: page.order" shell/apps/health.qml && grep -q "store.step(1, page.order)" shell/apps/health.qml && grep -q "const list = order || shown" shell/apps/Health/HealthState.qml'
 check "the window's title is the entry's name, so the Core finds its face" 'grep -q "title: \"Computer Health\"" shell/apps/health.qml && grep -q "Computer Health	takumi-health	takumi-health" default/app-faces/apps.tsv'
+check "opened at a part, or sent to one while open, a narrow window shows that part and not only the list" 'grep -q "property bool showingDetail: (Quickshell.env(\"TAKUMI_HEALTH_AREA\")" shell/apps/health.qml && [[ $(grep -c "page.showingDetail = true" shell/apps/health.qml) == 3 ]] && ! grep -q "showingDetail = page.stacked\|onStackedChanged" shell/apps/health.qml'
 rc=0; takumi health open nowhere >/dev/null 2>&1 || rc=$?
 check "open: an area it does not know is usage, 2" '[[ $rc == 2 ]]'
 if [[ -n $node_path ]]; then
@@ -208,9 +236,9 @@ printf '#!/bin/sh\nprintf "%%s|" "$@" >> "%s"; echo >> "%s"\n' "$FAKE/notices" "
 watch() { echo "$1" > "$FAKE/free-kib"; : > "$FAKE/notices"; "$repo/commands/health/watch"; }
 rm -f "$XDG_RUNTIME_DIR/takumi/health-space"
 watch 7000000;  check "7 GB free: no warning" '! [[ -s "$FAKE/notices" ]]'
-watch 4100000;  check "4.2 GB free: nearly full, a press from Storage" 'grep -q "^--open|health:storage|drive|The disk is nearly full|4.2 GB free · press to see what fills it|" "$FAKE/notices"'
+watch 4100000;  check "4.2 GB free: nearly full, a press from Storage" 'grep -q "^--open|health:storage|drive|The disk is nearly full|4.2${nb}GB free · press to see what fills it|" "$FAKE/notices"'
 watch 4000000;  check "still under 5 GB: said once" '! [[ -s "$FAKE/notices" ]]'
-watch 800000;   check "under 1 GB: said again, louder" 'grep -q "|Only 819 MB free|Apps cannot save soon · press to free up space|" "$FAKE/notices"'
+watch 800000;   check "under 1 GB: said again, louder" 'grep -q "|Only 819${nb}MB free|Apps cannot save soon · press to free up space|" "$FAKE/notices"'
 watch 4100000;  check "back to 4 GB after 1 GB: nothing new" '! [[ -s "$FAKE/notices" ]]'
 watch 5500000;  check "5.6 GB: not yet clear (6 GB is), so nothing is reset" '[[ "$(cat "$XDG_RUNTIME_DIR/takumi/health-space")" == full ]]'
 watch 6500000;  check "6.7 GB free: the warnings reset" '[[ "$(cat "$XDG_RUNTIME_DIR/takumi/health-space")" == none ]]'

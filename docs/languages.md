@@ -72,6 +72,21 @@ Choosing a new language keeps formats you set apart; choosing the language's
 own formats puts them back with it. Apps that write a month's name write it
 in the formats' language, since glibc keeps the names with the date formats.
 
+Takumi's own windows and commands write numbers as the formats do when those
+are set apart, and as the language does when they are not: `1.5 GB` is
+`1,5 GB` in German and `1,5 Go` in French, `1,234` is `1.234` and `1 234`,
+and a percent sign stands where that language puts it (`40%`, `40 %`). A
+number and its unit are joined by a space no line breaks at, so "34" never
+ends one line with "mph" on the next. In QML that is `Words.figure(value[,
+places])`, `Words.count(value)`, `Words.percent(value[, places])`,
+`Words.size(bytes)` and `Words.sizeSaid("1.5 TB")`, for a size a tool wrote;
+in bash `words_figure`, `words_size`, and `words_marks` with `words_join` for
+a library that hands its marks to `jq` (`lib/words.sh`). A screen or a command
+never puts a decimal point or a unit on by hand. What keeps the point: the
+Calculator, whose lines are a language of their own, a terminal's line that is
+still an English sentence, Drop's page on the phone, which is in English, and
+numbers meant for a program, in JSON and in arguments.
+
 ## Commands
 
 ```
@@ -143,7 +158,8 @@ as the code writes it; the value is the translation:
   and adds none.
 - A date in words is `Words.date(day, "ddd d MMM")` in QML: the form as
   English orders it, said in the language's own order and names ("Di. 22.
-  Dez.", "12月22日(火)"; `inOrder` in `shell/Look/Dates.js`). `Qt.formatDate`
+  Dez.", "12月22日(火)"; `inOrder` in `shell/Look/Dates.js`), a month with its
+  year (`"MMMM yyyy"`) too: "Dezember 2026", "2026年12月". `Qt.formatDate`
   with a form written out is always English, and `test/qml` refuses it. The
   first day of the week and the 12 or 24 hour clock follow the formats.
 - A date that is typed is read back the same way: `Words.day(text)` gives
@@ -171,7 +187,14 @@ The language is the computer's; there is no per-account choice yet.
 words "Connected to {name}" name="$ssid"             # a line, in the language
 words -v line "Joining {name}…" name="$ssid"          # into $line, no process
 words_n "$n" "{n} update is waiting" "{n} updates are waiting"
+words_day "$epoch"                                    # "22 Dec", "22. Dez", "12月22日"; with `year`, the year too
+words_as_is unit "GB"                                 # a word handed on: "Go" in French, or as it is
 ```
+
+What a command puts together from pieces is said through words too, so each
+language can order and join them its own way: `{list}, {next}`, `{said}. {next}`
+(a full stop is 。 in Japanese), `{n}%` (a narrow space before it in French),
+`{name}: {why}`.
 
 Every Core line (`core_note`, `core_done`, `core_ask`, `core_confirm`, …),
 every `takumi notice` title and detail, and every ABOUT block's `title` and
@@ -271,10 +294,10 @@ screen and the Lock may not write a sentence out instead of through `Words`
 - Every sentence. What the shell and the commands mark for translation is in
   all seven catalogues. Still English: the parts of the Palette's provider
   rows that are put together from pieces (`commands/palette/*`); some words a
-  few libraries hand on (`lib/health.sh`'s checks, `lib/share.sh`,
-  `lib/update.sh`, `lib/focus.sh`), so a translated line can carry an
-  English part; the names of cities and keyboard layouts; lists joined with
-  "and"; and what other programs say (polkit, pacman, the assistant).
+  few libraries hand on (`lib/share.sh`, `lib/update.sh`, `lib/focus.sh`), so
+  a translated line can carry an English part; the names of cities and
+  keyboard layouts; lists joined with "and"; and what other programs say
+  (polkit, pacman, the assistant).
   `TAKUMI_WORDS_LIST=1 test/words` lists the command lines that pass on a
   sentence built elsewhere.
 - Words a person types back stay English inside a translated sentence:

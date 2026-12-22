@@ -8,6 +8,8 @@ Flickable {
     id: empty
     clip: true
     boundsBehavior: Flickable.StopAtBounds
+    Follow { view: empty }
+    Fades { view: empty }
     contentWidth: width
     contentHeight: Math.max(height, explanation.implicitHeight + 2 * Style.stepItem)
     onNarrowedChanged: contentY = 0
@@ -68,6 +70,7 @@ Flickable {
             }
         }
         ActionButton {
+            keyboard: true
             visible: empty.narrowed
             anchors.horizontalCenter: parent.horizontalCenter
             text: empty.earlier && empty.earlier.query.trim() !== "" ? Words.tr("Clear the search") : Words.tr("Show everything")
@@ -110,6 +113,7 @@ Flickable {
                     }
                     ActionButton {
                         id: turn
+                        keyboard: true
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         visible: modelData.verb !== ""
                         width: visible ? implicitWidth : 0

@@ -10,6 +10,7 @@ Singleton {
     readonly property int pad:          Style.stepRegionWide
     readonly property int buttonHeight: Style.space(34)
     readonly property real mapShare:    0.56                 // how much of the window's height the map may take
+    readonly property int mapLeast:     Style.space(96)      // with less room than this there is no map, and the programs have it
     readonly property int readouts:     Style.space(80)      // the row of counts under the map
     readonly property int readout:      Style.space(128)     // one count's width
     readonly property int find:         Style.space(200)     // the line that finds a program

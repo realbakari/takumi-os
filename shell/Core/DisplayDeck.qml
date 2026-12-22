@@ -320,7 +320,7 @@ FocusScope {
                             Label {
                                 width: parent.width; horizontalAlignment: Text.AlignHCenter
                                 visible: mon.height > Style.space(44)
-                                text: mon.copy ? Words.tr("Shows the built-in") : mon.modelData.scale + "% · " + mon.modelData.hz + " Hz"
+                                text: mon.copy ? Words.tr("Shows the built-in") : Words.percent(mon.modelData.scale) + " · " + mon.modelData.hz + " Hz"
                                 font.pixelSize: Style.micro; dim: Style.textDim
                             }
                         }
@@ -403,7 +403,7 @@ FocusScope {
                                                        subtitle: studio.selectedOut.label, icon: "display", kind: "Display", converse: true,
                                                        run: ["takumi", "display", "scale", String(modelData), studio.selectedOut.name] });
                             }
-                            Label { anchors.centerIn: parent; text: modelData + "%"; font.pixelSize: Style.caption; color: Theme.withAlpha(Theme.foreground, activeScale ? 1 : Style.textDim) }
+                            Label { anchors.centerIn: parent; text: Words.percent(modelData); font.pixelSize: Style.caption; color: Theme.withAlpha(Theme.foreground, activeScale ? 1 : Style.textDim) }
                         }
                     }
                 }

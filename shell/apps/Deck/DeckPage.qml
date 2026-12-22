@@ -7,6 +7,7 @@
 // or no answer from the sound server, there is no trace to draw: the well says so instead. Every mark is a
 // reading (DeckModel.qml). See docs/deck.md.
 import QtQuick
+import Quickshell
 import "../Look"
 import "../Parts"
 
@@ -46,6 +47,7 @@ Item {
     // A small press: mute, the media keys.
     component Act: Pressable {
         id: act
+        keyboard: true
         property string glyph: ""
         property string words: ""
         width: words !== "" ? actWords.implicitWidth + Style.stepGroup * 2 : Sizes.verb
@@ -64,6 +66,10 @@ Item {
     readonly property int footTall: wide ? Math.max(Sizes.foot, Style.stepBlock + micBox.used + Style.stepBlock)
         : Math.max(Sizes.foot, Style.stepBlock + micBox.used + Style.stepRegion + earBox.used + Style.stepBlock)
     readonly property int bodyTall: height - bodyTop - footTall - Style.stepRegion
+    // The least it can be drawn in: stacked, the trace, one app or two outputs, and the foot; wide, the trace beside
+    // them. In a lower window (large text on a small screen, half a column) it is this tall and scrolls (deck.qml).
+    readonly property int least: (wide ? Sizes.traceMin : Sizes.traceMin + Sizes.band + Style.stepRegion + Sizes.strip + Style.stepRegionWide)
+                                 + Style.stepRegion + footTall
 
     // --- The apps that play ---
     Item {
@@ -83,20 +89,25 @@ Item {
         // More apps than fit scroll, and stop at the ends.
         Item {
             id: strips
-            anchors { top: playingHead.bottom; topMargin: Style.stepItem; left: parent.left; right: parent.right; rightMargin: -Style.stepItem; bottom: parent.bottom }
+            readonly property int ring: Style.focusGap + Style.focusWidth      // room for a focus ring inside the cut
+            anchors { top: playingHead.bottom; topMargin: Style.stepItem - ring; left: parent.left; leftMargin: -ring; right: parent.right; rightMargin: -Style.stepItem - ring; bottom: parent.bottom }
             property real contentY: 0
-            readonly property real room: Math.max(0, stripColumn.height - height)
+            readonly property real room: Math.max(0, stripColumn.height + ring * 2 - height)
             onRoomChanged: contentY = Math.min(contentY, room)
             clip: true
             // Drawing on the CPU (a VM), clip does not hold a strip's mute glyph (a Shape) back: a layer does.
             layer.enabled: GraphicsInfo.api === GraphicsInfo.Software
             Travel { at: strips.contentY; room: strips.room; onMoved: to => strips.contentY = to }
+            Fades { view: strips; above: strips.contentY; below: strips.room - strips.contentY }
+            Follow { inside: stripColumn; at: strips.contentY; room: strips.room; onMoved: to => strips.contentY = to }
             Column {
                 id: stripColumn
-                width: parent.width - Style.stepItem      // room for a mute's light at the right
-                y: -strips.contentY
+                x: strips.ring
+                width: parent.width - Style.stepItem - strips.ring * 2      // room for a mute's light at the right
+                y: strips.ring - strips.contentY
                 Repeater {
-                    model: page.store ? page.store.playing : []
+                    // Read again and again: an app keeps its strip, and with it the keys on its fader and its mute
+                    model: ScriptModel { values: page.store ? page.store.playing : []; objectProp: "id" }
                     Item {
                         id: strip
                         required property var modelData
@@ -145,7 +156,7 @@ Item {
                         Roll {
                             id: figure
                             anchors { right: hush.left; rightMargin: Style.stepSnug; verticalCenter: hush.verticalCenter }
-                            text: strip.modelData.percent + "%"
+                            text: Words.percent(strip.modelData.percent)
                             pixelSize: Style.caption
                             color: Theme.withAlpha(Theme.foreground, Style.textDim)
                         }
@@ -169,7 +180,7 @@ Item {
             required property var modelData
             required property int index
             readonly property var goes: page.store.outputs.find(o => o.id === modelData.to) ?? null
-            readonly property real at: playingBox.y + strips.y + index * Sizes.strip + Sizes.strip / 2 - strips.contentY
+            readonly property real at: playingBox.y + strips.y + stripColumn.y + index * Sizes.strip + Sizes.strip / 2
             visible: (!goes || goes.default) && at > playingBox.y + strips.y && at < playingBox.y + playingBox.height
             x: playingBox.width + Style.stepTight
             y: Math.round(at)
@@ -293,7 +304,7 @@ Item {
                     Roll {
                         id: outFigure
                         anchors { right: outTest.left; rightMargin: Style.stepSnug; verticalCenter: parent.verticalCenter }
-                        text: (page.store && page.store.out ? page.store.out.percent : 0) + "%"
+                        text: Words.percent(page.store && page.store.out ? page.store.out.percent : 0)
                         pixelSize: Style.body
                         weight: Font.DemiBold
                     }
@@ -336,22 +347,27 @@ Item {
         // Short of room (a narrow, low window), the outputs scroll, as the apps' strips do.
         Item {
             id: outs
-            anchors { top: outHead.bottom; topMargin: Style.stepTight; left: parent.left; right: parent.right; leftMargin: -Style.stepItem; rightMargin: -Style.stepItem; bottom: parent.bottom }
+            readonly property int ring: Style.focusGap + Style.focusWidth
+            anchors { top: outHead.bottom; topMargin: Style.stepTight - ring; left: parent.left; right: parent.right; leftMargin: -Style.stepItem - ring; rightMargin: -Style.stepItem - ring; bottom: parent.bottom }
             property real contentY: 0
-            readonly property real room: Math.max(0, outColumn.height - height)
+            readonly property real room: Math.max(0, outColumn.height + ring * 2 - height)
             onRoomChanged: contentY = Math.min(contentY, room)
             clip: true
             // Drawing on the CPU (a VM), clip does not hold an output's glyph (a Shape) back: a layer does.
             layer.enabled: GraphicsInfo.api === GraphicsInfo.Software
             Travel { at: outs.contentY; room: outs.room; onMoved: to => outs.contentY = to }
+            Fades { view: outs; above: outs.contentY; below: outs.room - outs.contentY }
+            Follow { inside: outColumn; at: outs.contentY; room: outs.room; onMoved: to => outs.contentY = to }
             Column {
                 id: outColumn
-                width: parent.width
-                y: -outs.contentY
+                x: outs.ring
+                width: parent.width - outs.ring * 2
+                y: outs.ring - outs.contentY
                 Repeater {
-                    model: page.store ? page.store.outputs : []
+                    model: ScriptModel { values: page.store ? page.store.outputs : []; objectProp: "id" }
                     Pressable {
                         id: outRow
+                        keyboard: true
                         required property var modelData
                         width: outColumn.width
                         height: Sizes.row
@@ -394,7 +410,7 @@ Item {
                         Label {
                             id: outLevel
                             anchors { right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-                            text: outRow.modelData.muted ? Words.tr("muted") : outRow.modelData.percent + "%"
+                            text: outRow.modelData.muted ? Words.tr("muted") : Words.percent(outRow.modelData.percent)
                             font.pixelSize: Style.caption
                             dim: Style.textDim
                         }
@@ -459,9 +475,10 @@ Item {
             id: micColumn
             anchors { top: micHead.bottom; topMargin: Style.stepItem; left: parent.left; right: parent.right; leftMargin: -Style.stepItem; rightMargin: -Style.stepItem }
             Repeater {
-                model: page.store ? page.store.inputs.slice(0, 3) : []
+                model: ScriptModel { values: page.store ? page.store.inputs.slice(0, 3) : []; objectProp: "id" }
                 Pressable {
                     id: micRow
+                    keyboard: true
                     required property var modelData
                     width: micColumn.width
                     height: Sizes.verb + Style.stepTight
@@ -484,7 +501,7 @@ Item {
                     Label {
                         id: micLevel
                         anchors { right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-                        text: micRow.modelData.muted ? Words.tr("muted") : micRow.modelData.percent + "%"
+                        text: micRow.modelData.muted ? Words.tr("muted") : Words.percent(micRow.modelData.percent)
                         font.pixelSize: Style.caption
                         dim: Style.textDim
                     }

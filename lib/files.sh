@@ -201,11 +201,12 @@ files_trash_dir() { printf '%s/Trash' "${XDG_DATA_HOME:-$HOME/.local/share}"; }
 
 # files_human <bytes>: a size as people read it, on one scale: 0 bytes, 512 bytes, 14 KB, 3.2 MB, 41 GB.
 files_human() {
-  awk -v b="${1:-0}" 'BEGIN {
+  declare -F words_size >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
+  words_size "$(awk -v b="${1:-0}" 'BEGIN {
     if (b < 1024) { printf "%d %s\n", b, (b == 1 ? "byte" : "bytes"); exit }
     split("KB MB GB TB PB", u, " "); i = 0
     while (b >= 1024 && i < 5) { b /= 1024; i++ }
-    if (b < 10) printf "%.1f %s\n", b, u[i]; else printf "%d %s\n", b + 0.5, u[i] }'
+    if (b < 10) printf "%.1f %s\n", b, u[i]; else printf "%d %s\n", b + 0.5, u[i] }')"
 }
 
 # files_mount <path>: the mount point the path is on (df's last column).

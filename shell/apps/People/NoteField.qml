@@ -40,7 +40,7 @@ Column {
             anchors.rightMargin: Style.stepGroup + Style.stepHair
             anchors.topMargin: Style.stepGroup
             color: Theme.foreground
-            selectionColor: Theme.accentTint(Style.fillTileOn)
+            selectionColor: Theme.accentTint(Style.fillSelection)
             selectedTextColor: Theme.foreground
             selectByMouse: true
             activeFocusOnTab: true
@@ -48,7 +48,7 @@ Column {
             font.family: Style.uiFamily
             font.pixelSize: Style.body
             maximumLength: 4000
-            cursorDelegate: Rectangle { width: Style.stepHair; color: Theme.accent; visible: input.cursorVisible }
+            cursorDelegate: Caret {}
             Accessible.role: Accessible.EditableText
             Accessible.name: field.label !== "" ? field.label : field.hint
             Keys.onReturnPressed: field.accepted()
@@ -56,6 +56,7 @@ Column {
         }
         Label {
             anchors.left: input.left
+            anchors.leftMargin: Style.hintPast
             anchors.right: input.right
             anchors.top: input.top
             visible: input.text === ""

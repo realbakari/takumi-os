@@ -44,12 +44,16 @@ check(Guard.shown("a\u200bb"), "a⟨U+200B⟩b");
 check(Guard.cleaned("a\u200bb\u202ec"), "abc");
 
 // Times as the ledger says them.
-check(Ink.span(8), "8 ms");
-check(Ink.span(2400), "2.4 s");
-check(Ink.span(42000), "42 s");
-check(Ink.span(184000), "3 min 4 s");
-check(Ink.span(3720000), "1 h 2 min");
-check(Ink.span(-1), "");
+const words = (said, point) => ({ tr: (t, a) => (said[t] || t).replace(/\{(\w+)\}/g, (all, k) => a[k]), figure: (v, p) => v.toFixed(p).replace(".", point) });
+const en = words({}, "."), ja = words({ "{n} s": "{n}秒", "{m} min {s} s": "{m}分{s}秒" }, "."), fr = words({}, ",");
+check(Ink.span(8, en), "8 ms");
+check(Ink.span(2400, en), "2.4 s");
+check(Ink.span(2400, fr), "2,4 s");
+check(Ink.span(42000, en), "42 s");
+check(Ink.span(184000, en), "3 min 4 s");
+check(Ink.span(184000, ja), "3分4秒");
+check(Ink.span(3720000, en), "1 h 2 min");
+check(Ink.span(-1, en), "");
 check(Ink.clock(7000), "0:07");
 check(Ink.clock(760000), "12:40");
 check(Ink.clock(3729000), "1:02:09");

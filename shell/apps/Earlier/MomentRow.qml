@@ -13,6 +13,7 @@ Item {
     required property var modelData
     required property int index
     property var earlier: null                        // EarlierModel
+    property bool keys: true                          // the moments have the keys: Enter presses the picked button
     readonly property bool chosen: !!earlier && index === earlier.selected
     readonly property var said: earlier ? (earlier.outcome[earlier.keyOf(modelData)] ?? null) : null
     readonly property bool working: !!said && said.state === "working"
@@ -98,7 +99,7 @@ Item {
                     required property var modelData
                     required property int index
                     text: modelData.label
-                    picked: row.chosen && row.earlier.action === index
+                    picked: row.chosen && row.keys && row.earlier.action === index
                     enabled: row.earlier.busy === ""
                     onClicked: { row.chose(); row.acted(index); }
                 }
@@ -124,6 +125,7 @@ Item {
             Behavior on color { ColorAnimation { duration: Style.recolor } }
         }
         ActionButton {
+            keyboard: true
             visible: !!row.said && row.said.saved !== ""
             anchors.verticalCenter: parent.verticalCenter
             quiet: true
@@ -131,6 +133,7 @@ Item {
             onClicked: row.chore(["takumi", "earlier", "file", row.said.saved])
         }
         ActionButton {
+            keyboard: true
             visible: !!row.said && row.said.saved !== ""
             anchors.verticalCenter: parent.verticalCenter
             quiet: true

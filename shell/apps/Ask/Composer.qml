@@ -191,7 +191,16 @@ Column {
             enabled: composer.ready && !!composer.ear && !input.text && !input.preeditText && !composer.talk?.live
             opacity: enabled ? 1 : Style.textFaint
             accessibleName: Words.tr("Hold to talk")
-            Accessible.onPressAction: if (visible && enabled && !composer.recording) composer.ear.begin(false)
+            // From the keyboard it listens until you stop speaking, and the line has the keys again: Esc there ends it.
+            function listen() { if (visible && enabled && !composer.recording) { composer.ear.begin(false); input.forceActiveFocus(); } }
+            activeFocusOnTab: true
+            FocusRing {}
+            Keys.onPressed: event => {
+                if (event.isAutoRepeat || ![Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) return;
+                event.accepted = true;
+                listen();
+            }
+            Accessible.onPressAction: listen()
             property real downAt: 0
             onPressedChanged: {
                 if (!composer.ear) return;
@@ -249,9 +258,9 @@ Column {
                 color: Theme.foreground
                 font.family: Style.uiFamily
                 font.pixelSize: Style.subtitle
-                selectionColor: Theme.accentTint(Style.fillTileOn)
+                selectionColor: Theme.accentTint(Style.fillSelection)
                 selectedTextColor: Theme.foreground
-                cursorDelegate: Rectangle { width: Style.stepHair; color: Theme.accent; visible: input.cursorVisible && !input.readOnly }
+                cursorDelegate: Caret {}
                 clip: true
                 focus: true
                 Accessible.role: Accessible.EditableText
@@ -277,7 +286,7 @@ Column {
             }
             Label {
                 id: hint
-                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; leftMargin: composer.locked ? 0 : Style.hintPast; right: parent.right; verticalCenter: parent.verticalCenter }
                 visible: composer.locked || (!input.text && !input.preeditText)
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
@@ -339,7 +348,7 @@ Column {
                     visible: composer.instant !== null && composer.instant.choices.length > 0 && composer.instant.choices.length <= 4
                     Repeater {
                         model: composer.instant ? composer.instant.choices : []
-                        delegate: Pressable {
+                        delegate: Pressable {   // keys: the choice typed after the request
                             required property string modelData
                             anchors.verticalCenter: parent.verticalCenter
                             width: choiceWord.implicitWidth + Style.stepItem * 2
@@ -367,7 +376,7 @@ Column {
         }
 
         // Send, or stop while it works.
-        Pressable {
+        Pressable {   // keys: Enter sends, Esc stops
             id: go
             readonly property bool stopping: composer.working || composer.recording
             anchors.right: parent.right
@@ -470,7 +479,11 @@ Column {
                 model: actions.entries
                 keyNavigationWraps: true
                 boundsBehavior: Flickable.StopAtBounds
-                highlightMoveDuration: 0
+                highlightFollowsCurrentItem: false
+                property bool pointed: false        // the pointer chose it: the list stays where it is, under the pointer
+                onCurrentIndexChanged: if (!pointed) choiceFollow.row(currentIndex)
+                Follow { id: choiceFollow; view: choices }
+                Fades { view: choices; ground: Theme.surface }
                 Accessible.role: Accessible.PopupMenu
                 Accessible.name: more.accessibleName
                 onActiveFocusChanged: if (!activeFocus) actions.visible = false
@@ -487,7 +500,7 @@ Column {
                     }
                     event.accepted = true;
                 }
-                delegate: Pressable {
+                delegate: Pressable {   // keys: the arrows, then Enter
                     id: choice
                     required property int index
                     required property var modelData
@@ -497,7 +510,7 @@ Column {
                     selected: ListView.isCurrentItem
                     Accessible.role: Accessible.MenuItem
                     accessibleName: modelData.label
-                    onHoveredChanged: if (hovered) choices.currentIndex = index
+                    onHoveredChanged: if (hovered) { choices.pointed = true; choices.currentIndex = index; choices.pointed = false; }
                     onClicked: actions.choose(modelData)
                     Icon {
                         id: mark

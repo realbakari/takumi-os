@@ -14,7 +14,7 @@ set -euo pipefail
 # sending it: the computer and its parts (takumi about), each area of Computer Health in words, and the last check
 # (takumi doctor's report). Left out: your name and the computer's, network names and addresses, where backups go,
 # and every serial number, unless --serials puts the disks' and the computer's in (some helpers need them for a
-# warranty). Prints the file's path. Exit status: 0 · 1 it could not be written · 2 usage. See docs/health.md.
+# warranty). It is in the person's language, like the rest of Takumi. Prints the file's path. Exit status: 0 · 1 it could not be written · 2 usage. See docs/health.md.
 here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do
   [[ -f "$l/health.sh" ]] && { . "$l/power.sh"; . "$l/rooms.sh"; . "$l/clock.sh"; . "$l/firewall.sh"; . "$l/security.sh"; . "$l/health.sh"; break; }
@@ -34,38 +34,44 @@ if [[ -z "$to" ]]; then
   dir="$HOME/Documents"; [[ -d "$dir" ]] || dir=$HOME
   to="$dir/Computer health $(health_date "$(health_now)" %Y-%m-%d).txt"
 fi
-case "$to" in "$HOME"/*|"${XDG_RUNTIME_DIR:-/nonexistent}"/*) ;; *) echo "The report goes in your home folder" >&2; exit 2 ;; esac
+case "$to" in "$HOME"/*|"${XDG_RUNTIME_DIR:-/nonexistent}"/*) ;; *) words "The report goes in your home folder" >&2; exit 2 ;; esac
 
 out=$(health_json)
 {
-  printf 'Computer health, %s\n' "$(health_date "$(health_now)" '%-d %B %Y, %H:%M' | sed 's/^0//')"
-  printf 'Written by Takumi to send to someone helping. No passwords, names or network names are in it%s.\n\n' \
-    "$([[ $serials == yes ]] && echo "; serial numbers are, as asked" || echo ", and no serial numbers")"
-  printf 'This computer\n'
+  words "Computer health, {date}" date="$(words "{day} at {time}" day="$(words_day "$(health_now)" year)" time="$(clock_hm "$(health_now)")")"
+  if [[ $serials == yes ]]; then words "Written by Takumi to send to someone helping. No passwords, names or network names are in it; serial numbers are, as asked."
+  else words "Written by Takumi to send to someone helping. No passwords, names or network names are in it, and no serial numbers."; fi
+  printf '\n'; words "This computer"
   # The disk is said once, by Storage below (df: what the system's own file system holds), not also by takumi about
   # (the whole disk, partitions and all), so the report never gives two sizes for it.
-  takumi about --json 2>/dev/null | jq -r 'del(.disk) | to_entries[] | "  " + (.key | .[0:1] | ascii_upcase) + (.key | .[1:]) + ": " + .value' 2>/dev/null || true
+  { takumi about --json 2>/dev/null | jq -r '
+      {takumi: "Takumi", computer: "Computer", processor: "Processor", memory: "Memory", graphics: "Graphics", kernel: "Kernel", up: "On for"} as $labels
+      | del(.disk) | to_entries[] | ($labels[.key] // .key) + "\u001f" + (.value | tostring)' 2>/dev/null || true; } |
+    while IFS=$'\x1f' read -r k v; do words_as_is k "$k"; words -v v "{name}: {why}" name="$k" why="$v"; printf '  %s\n' "$v"; done
   if [[ $serials == yes ]]; then
     s=$(cat "${health_sys}/class/dmi/id/product_serial" 2>/dev/null || true)
-    [[ -n "$s" ]] && printf '  Serial number: %s\n' "$s"
-    lsblk -J -d -o NAME,MODEL,SERIAL,TYPE 2>/dev/null | jq -r '.blockdevices[]? | select(.type == "disk" and (.serial // "") != "")
-      | "  " + ((.model // .name) | sub(" +$"; "")) + " serial number: " + .serial' 2>/dev/null || true
+    [[ -z "$s" ]] || printf '  %s\n' "$(words "Serial number: {number}" number="$s")"
+    { lsblk -J -d -o NAME,MODEL,SERIAL,TYPE 2>/dev/null | jq -r '.blockdevices[]? | select(.type == "disk" and (.serial // "") != "")
+      | ((.model // .name) | sub(" +$"; "")) + "\u001f" + .serial' 2>/dev/null || true; } |
+      while IFS=$'\x1f' read -r k v; do printf '  %s\n' "$(words "{name} serial number: {number}" name="$k" number="$v")"; done
   fi
   printf '\n'
   # Where backups go names a disk or an account; the report says only whether they run.
   health_words <<< "$(jq -c '.areas |= map(if .id == "backups" then .figures |= map(select(.label != "Where")) | del(.detail) else . end)' <<< "$out")"
   r="$health_state/doctor.txt"
   if [[ -s "$r" ]]; then
-    printf 'The last check (takumi doctor)\n'
-    sed -n '1s/^takumi doctor, /  On /p; 2,$s/^/  /p' "$r"
+    words "The last check (takumi doctor)"
+    printf '  %s\n' "$(words "On {date}" date="$(sed -n '1s/^takumi doctor, //p' "$r")")"
+    sed -n '2,$s/^/  /p' "$r"
     printf '\n'
   fi
-} > "$to.tmp" 2>/dev/null || { rm -f "$to.tmp"; echo "The report could not be written to $to" >&2; exit 1; }
+} > "$to.tmp" 2>/dev/null || { rm -f "$to.tmp"; words "The report could not be written to {file}" file="$to" >&2; exit 1; }
 # Names that could be in what the commands said: the user's, the computer's and the networks', replaced in place.
 host=$(uname -n 2>/dev/null || true); host=${host%%.*}
+words -v gone "(name left out)"
 for w in "${USER:-}" "$host"; do
   [[ ${#w} -ge 3 ]] || continue
-  awk -v w="$w" '{ while ((i = index($0, w)) > 0) $0 = substr($0, 1, i - 1) "(name left out)" substr($0, i + length(w)); print }' "$to.tmp" > "$to.tmp2" && mv "$to.tmp2" "$to.tmp"
+  awk -v w="$w" -v gone="$gone" '{ out = ""; while ((i = index($0, w)) > 0) { out = out substr($0, 1, i - 1) gone; $0 = substr($0, i + length(w)) } print out $0 }' "$to.tmp" > "$to.tmp2" && mv "$to.tmp2" "$to.tmp"
 done
 mv "$to.tmp" "$to"
 printf '%s\n' "$to"

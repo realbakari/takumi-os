@@ -21,7 +21,7 @@ Item {
         reading = false;
         page.forceActiveFocus();
         const i = ps.threads.findIndex(t => String(t.thread) === ps.openThread);
-        if (i >= 0) list.positionViewAtIndex(i, ListView.Contain);
+        threadFollow.row(i);
     }
 
     function key(event) {
@@ -30,7 +30,7 @@ Item {
         if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
             const j = Math.max(0, Math.min(ps.threads.length - 1, (i < 0 ? 0 : i) + (event.key === Qt.Key_Down ? 1 : -1)));
             ps.openConversation(ps.threads[j].thread);
-            list.positionViewAtIndex(j, ListView.Contain);
+            threadFollow.row(j);
             return true;
         }
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { reading = true; answer.take(); return true; }
@@ -77,6 +77,8 @@ Item {
         clip: true
         spacing: Style.rowGap
         boundsBehavior: Flickable.StopAtBounds
+        Follow { id: threadFollow; view: list }
+        Fades { view: list }
         model: page.ps ? page.ps.threads : []
         delegate: ThreadRow {
             required property var modelData
@@ -176,6 +178,7 @@ Item {
             clip: true
             spacing: Style.stepTight
             boundsBehavior: Flickable.StopAtBounds
+            Fades { view: lines }
             // The newest at the foot, where the answer is typed.
             verticalLayoutDirection: ListView.BottomToTop
             model: {
@@ -198,7 +201,6 @@ Item {
                     : page.ps.ago(modelData.time) + ", " + Style.formatTime(new Date(modelData.time * 1000))
             }
         }
-        EdgeShade { anchors { left: lines.left; right: lines.right; top: lines.top } visible: lines.visible && !lines.atYBeginning }
         // What the last verb said (an answer the phone did not send, and why), over the line it was typed in.
         Label {
             id: told

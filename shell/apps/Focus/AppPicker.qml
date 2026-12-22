@@ -25,6 +25,7 @@ Column {
     Repeater {
         model: picker.matches
         delegate: Pressable {
+            keyboard: true
             required property var modelData
             width: picker.width
             height: Sizes.appRow

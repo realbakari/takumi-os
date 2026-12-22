@@ -13,17 +13,21 @@ function dayMonth(longFormat) {
 // A date the shell asks for in the English order ("ddd d MMM", "d MMMM yyyy", with a time after it or not), in the
 // order and with the marks of the language: "Di 22. Dez", "22 de diciembre de 2026", "12月22日(火)". English has two
 // orders, and the locale's own long date (longFormat) says which: "Tue, Dec 22" where the month comes first.
+// A month with its year and no day ("MMMM yyyy") the same way: "Dezember 2026", "diciembre de 2026", "2026年12月".
 function inOrder(form, language, longFormat) {
     const lang = String(language || "").slice(0, 2).toLowerCase(), monthFirst = lang === "en" && monthLeads(longFormat);
+    if (/^M{3,4} yyyy$/.test(form)) return yearLeads(lang) ? "yyyy年M月" : (lang === "es" || lang === "pt") && form.length > 8 ? "MMMM 'de' yyyy" : form;
     return String(form).replace(/(d{3,4} )?\bd (M{3,4})( yyyy)?/, (all, week, month, year) => {
         const w = (week || "").trim();
         if (monthFirst) return (w ? w + ", " : "") + month + " d" + (year ? "," + year : "");
         if (lang === "de") return (w ? w + (w.length > 3 ? ", " : " ") : "") + "d. " + month + (year || "");
         if (lang === "es" || lang === "pt") return (w ? w + ", " : "") + (month.length > 3 ? "d 'de' MMMM" + (year ? " 'de' yyyy" : "") : "d " + month + (year || ""));
-        if (lang === "ja" || lang === "zh") return (year ? "yyyy年" : "") + "M月d日" + (w ? (w.length > 3 ? " " + w : "(" + w + ")") : "");
+        if (yearLeads(lang)) return (year ? "yyyy年" : "") + "M月d日" + (w ? (w.length > 3 ? " " + w : "(" + w + ")") : "");
         return all;
     });
 }
+// Whether a language says the year before the month, each with its own mark: 2026年12月.
+function yearLeads(language) { return /^(ja|zh)/i.test(String(language || "")); }
 // Whether a language's long date names the month before the day: "December 22", 12月22日.
 function monthLeads(longFormat) {
     const long = String(longFormat || "").replace(/d{3,4}/g, "");
@@ -78,4 +82,4 @@ function plain(text, names, monthFirst) {
     }
     return m >= 0 && d > 0 ? say(y, m + 1, d) : typed;
 }
-if (typeof module !== "undefined") module.exports = { dayMonth: dayMonth, inOrder: inOrder, monthLeads: monthLeads, plain: plain };
+if (typeof module !== "undefined") module.exports = { dayMonth: dayMonth, inOrder: inOrder, monthLeads: monthLeads, yearLeads: yearLeads, plain: plain };

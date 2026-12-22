@@ -19,6 +19,7 @@ Singleton {
     readonly property int graphHeight:   Style.space(172)
     readonly property int graphWideH:    Style.space(220)
     readonly property int keyHeight:     Style.space(46)
+    readonly property int keyLeast:      Style.space(25)   // and in a low window, so the last row stays in sight
     readonly property int sciKeyHeight:  Style.space(28)
     readonly property int resultMaxW:    Style.space(200)
 }

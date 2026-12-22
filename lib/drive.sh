@@ -133,8 +133,9 @@ drive_find() {
 
 # drive_human <bytes>: "41 GB", "7.3 GB", "800 MB", decimal, as a Mac says it.
 drive_human() {
-  awk -v b="${1:-0}" 'function dec(x) { return (x < 10) ? sprintf("%.1f", x) : sprintf("%d", x + 0.5) }
-    BEGIN { if (b >= 1e12) print dec(b / 1e12) " TB"; else if (b >= 1e9) print dec(b / 1e9) " GB"; else if (b >= 1e6) print dec(b / 1e6) " MB"; else print dec(b / 1e3) " kB" }'
+  declare -F words_size >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
+  words_size "$(awk -v b="${1:-0}" 'function dec(x) { return (x < 10) ? sprintf("%.1f", x) : sprintf("%d", x + 0.5) }
+    BEGIN { if (b >= 1e12) print dec(b / 1e12) " TB"; else if (b >= 1e9) print dec(b / 1e9) " GB"; else if (b >= 1e6) print dec(b / 1e6) " MB"; else print dec(b / 1e3) " kB" }')"
 }
 
 # drive_free <mount point>: bytes free there, or nothing.
@@ -253,24 +254,50 @@ drive_image_cat() {
 
 # --- Health, through smartctl (smartmontools) ---
 
+# A disk's line in the person's language, from what is kept of it ({name, verdict, worn, hours}): "Samsung SSD 980 1TB
+# · Healthy · 2% worn · 1,200 hours". drive_line is the jq that writes it, and drive_line_args puts the words it needs
+# in drive_line_with.
+drive_line_with=()
+drive_line_args() {
+  declare -F words >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
+  local w; drive_line_with=()
+  words_marks; drive_line_with+=(--arg drive_sep "$words_comma")
+  words -v w "Healthy"; drive_line_with+=(--arg drive_healthy "$w")
+  words -v w "Wearing out: replace it soon"; drive_line_with+=(--arg drive_worn "$w")
+  words -v w "Failing: copy what matters off it now"; drive_line_with+=(--arg drive_failing "$w")
+  words -v w "Does not report its health"; drive_line_with+=(--arg drive_unknown "$w")
+  words -v w "{n}% worn"; drive_line_with+=(--arg drive_wear "$w")
+  words_n -v w 1 "{hours} hour" "{hours} hours"; drive_line_with+=(--arg drive_hour "$w")
+  words_n -v w 2 "{hours} hour" "{hours} hours"; drive_line_with+=(--arg drive_hours "$w")
+}
+# shellcheck disable=SC2016 # jq's own program
+drive_line='def commas: if . >= 1000 then ((. / 1000 | floor) | commas) + $drive_sep + ("00" + ((. % 1000) | tostring))[-3:] else tostring end;
+  def drive_line: . as $k
+    | [$k.name, $ARGS.named["drive_" + $k.verdict],
+       (if $k.worn != null and $k.verdict != "unknown" then ($drive_wear | sub("\\{n\\}"; ($k.worn | tostring))) else empty end),
+       (if $k.hours != null and $k.verdict != "unknown" then ((if $k.hours == 1 then $drive_hour else $drive_hours end) | sub("\\{hours\\}"; ($k.hours | commas))) else empty end)]
+    | join(" · ");'
+
 # drive_health_words: smartctl -j -a's objects on stdin, one line each out: device <TAB> name <TAB> verdict
-# (healthy, worn, failing, unknown) <TAB> the line people read ("Samsung SSD 980 1TB · Healthy · 2% worn · 1,200 hours").
+# (healthy, worn, failing, unknown) <TAB> the line people read <TAB> how worn, in percent <TAB> the hours it has run
+# (either empty when the disk does not say).
 # Failing: SMART's own verdict, an NVMe critical warning, or sectors the disk had to move or cannot read. Worn: 90% of
 # its rated writes used, or spare blocks under the maker's line. Worn is NVMe's percentage_used, else ATA's endurance
 # indicator, else one of the SSD wear attributes (177, 231, 233); a spinning disk has none.
 drive_health_words() {
-  jq -r '
-    def commas: if . >= 1000 then ((. / 1000 | floor) | commas) + "," + ("00" + ((. % 1000) | tostring))[-3:] else tostring end;
+  local nameless
+  drive_line_args; words -v nameless "A disk"
+  jq -r --arg nameless "$nameless" "${drive_line_with[@]}" "$drive_line"'
     . as $d
     | def attr($i): [($d.ata_smart_attributes.table // [])[] | select(.id == $i)][0];
     ($d.device.name // "") as $dev
-    | ([$d.model_name, $d.model_family, $dev] | map(select(. != null and . != "")) | first // "A disk") as $name
+    | ([$d.model_name, $d.model_family, $dev] | map(select(. != null and . != "")) | first // $nameless) as $name
     | ($d.nvme_smart_health_information_log // null) as $nv
     | (if $nv != null then $nv.percentage_used
        else ([($d.ata_device_statistics.pages // [])[] | (.table // [])[] | select(.name == "Percentage Used Endurance Indicator") | .value][0]
              // (if ($d.rotation_rate // 1) == 0 then ([attr(177), attr(231), attr(233)] | map(select(. != null)) | first | if . then 100 - .value else null end) else null end))
        end) as $worn
-    | ($d.power_on_time.hours // null) as $hours
+    | ($d.power_on_time.hours // null) as $on
     | (if ($d.smart_status.passed // null) == null and $nv == null then "unknown"
        elif ($d.smart_status.passed // true) == false then "failing"
        elif $nv != null and (($nv.critical_warning // 0) > 0 or ($nv.media_errors // 0) > 0) then "failing"
@@ -278,12 +305,7 @@ drive_health_words() {
        elif ($worn // 0) >= 90 then "worn"
        elif $nv != null and ($nv.available_spare // 100) < ($nv.available_spare_threshold // 0) then "worn"
        else "healthy" end) as $v
-    | [$dev, $name, $v,
-       ([$name,
-         ({"healthy": "Healthy", "worn": "Wearing out: replace it soon", "failing": "Failing: copy what matters off it now",
-           "unknown": "Does not report its health"}[$v]),
-         (if $worn != null and $v != "unknown" then ($worn | tostring) + "% worn" else empty end),
-         (if $hours != null and $v != "unknown" then ($hours | commas) + " hours" else empty end)] | join(" · "))]
+    | [$dev, $name, $v, ({name: $name, verdict: $v, worn: $worn, hours: $on} | drive_line), ($worn // ""), ($on // "")]
     | @tsv'
 }
 

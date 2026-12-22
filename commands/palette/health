@@ -12,6 +12,8 @@ set -euo pipefail
 # provider's own row (takumi drive health).
 # "is my computer ok" and "computer health" find the app itself (its entry's Keywords). See docs/health.md.
 command -v jq >/dev/null || exit 0
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/words.sh" ]] && { . "$l/words.sh"; . "$l/power.sh"; break; }; done
+declare -F words >/dev/null && declare -F power_cell_json >/dev/null || exit 0
 q=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
 (( ${#q} >= 3 )) || exit 0
 has() { local w; for w in "$@"; do [[ "$q" == *"$w"* ]] && return 0; done; return 1; }
@@ -21,22 +23,20 @@ row() {  # <area> <title> <subtitle> <glyph> <keywords> <score>
       run: ["takumi", "health", "open", $a], score: $n}'
 }
 if has battery; then
-  sub="Computer Health · how much it holds, and over the months"
-  for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; break; }; done
-  if declare -F power_cell_json >/dev/null; then
-    cell=$(power_cell_json 2>/dev/null || echo null)
-    if [[ "$cell" != null && -n "$cell" ]]; then
-      sub=$(jq -r '(if .health >= 0 then "Holds " + (.health | tostring) + "% of what it did when new" else "Computer Health · the battery" end)
-        + (if .cycles > 0 then " · " + (.cycles | tostring) + " cycles" else "" end)' <<< "$cell")
-    fi
+  words -v sub "Computer Health · how much it holds, and over the months"
+  cell=$(power_cell_json 2>/dev/null || echo null)
+  if [[ "$cell" != null && -n "$cell" ]]; then
+    read -r health cycles <<< "$(jq -r '"\(.health) \(.cycles)"' <<< "$cell")"
+    if (( health >= 0 )); then words -v sub "Holds {percent}% of what it did when new" percent="$health"; else words -v sub "Computer Health · the battery"; fi
+    if (( cycles > 0 )); then words_n -v turns "$cycles" "{n} cycle" "{n} cycles"; sub="$sub · $turns"; fi
   fi
-  row battery "Battery health" "$sub" battery "battery health capacity cycles worn wear replace old lasts less" 0.95
+  row battery "$(words "Battery health")" "$sub" battery "battery health capacity cycles worn wear replace old lasts less" 0.95
 fi
 if has slow sluggish "what's using" "whats using" memory processor cpu lag freez; then
-  row load "What is slowing this computer" "Computer Health · what uses the processor and memory right now" chip \
+  row load "$(words "What is slowing this computer")" "$(words "Computer Health · what uses the processor and memory right now")" chip \
     "slow sluggish what's whats using memory ram processor cpu lag freezing busy" 0.93
 fi
 if has temperat " hot" "too hot" fan overheat; then
-  row heat "Temperatures and fans" "Computer Health · how warm each part runs" sun "temperature hot fan fans overheating heat warm" 0.9
+  row heat "$(words "Temperatures and fans")" "$(words "Computer Health · how warm each part runs")" sun "temperature hot fan fans overheating heat warm" 0.9
 fi
 exit 0

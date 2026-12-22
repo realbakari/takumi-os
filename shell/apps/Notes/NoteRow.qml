@@ -4,7 +4,7 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Pressable {
+Pressable {   // keys: Up and Down in the search field
     id: row
     property var note: ({})
     property string when: note.when ?? ""    // as the list says it: the time alone under its day's heading

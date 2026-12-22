@@ -44,6 +44,7 @@ Singleton {
     // Spacing steps. Gaps come from this scale; 8 is the default, 20 and 28 only between regions.
     readonly property int stepHair:       space(2)
     readonly property int stepTight:      space(4)
+    readonly property int hintPast:       stepHair * 2              // where a field's hint begins: past the caret, with as much again between them
     readonly property int stepSnug:       space(6)
     readonly property int stepItem:       space(8)    // the default gap
     readonly property int stepGroup:      space(12)
@@ -231,6 +232,7 @@ Singleton {
     readonly property real lockCorner:    0.30   // the marks at the Lock's corners
     readonly property real fillTile:      0.055  // a switch that is off
     readonly property real fillTileOn:    0.17   // a switch that is on, of the accent
+    readonly property real fillSelection: 0.35   // words chosen in a field, of the accent
     readonly property real shade:         0.09   // the innermost ring of the shadow drawn without a GPU
 
     // One mark per control in the Core, and one switch (docs/design-language.md, "One mark per control").
@@ -347,7 +349,7 @@ Singleton {
         if (!d) return "";
         const h = d.getHours(), pad = n => (n < 10 ? "0" : "") + n;
         const rest = ":" + pad(d.getMinutes()) + (seconds ? ":" + pad(d.getSeconds()) : "");
-        return twelveHour ? ((h + 11) % 12 + 1) + rest + (h < 12 ? " AM" : " PM") : pad(h) + rest;
+        return twelveHour ? ((h + 11) % 12 + 1) + rest + (h < 12 ? "\u00a0AM" : "\u00a0PM") : pad(h) + rest;   // never two lines
     }
     function formatLockTime(d) {
         void tzRevision;

@@ -264,8 +264,9 @@ earlier_day_json() {
     if [[ -n "$place_kind" ]]; then
       place=$place_name; kind=on
       local when; when=$(backup_last when)
-      if [[ -n "$when" ]]; then words="Backed up $(backup_ago "$when" "$now") to $place_name"; else words="Not backed up to $place_name yet"; fi
-      [[ $place_kind == disk && -z "$(backup_disk "$place_disk" 2>/dev/null || true)" ]] && { kind=away; words="$place_name is not plugged in · versions it kept still show"; }
+      if [[ -n "$when" ]]; then words -v words "Backed up {when} to {place}" when="$(backup_ago "$when" "$now")" place="$place_name"
+      else words -v words "Not backed up to {place} yet" place="$place_name"; fi
+      [[ $place_kind == disk && -z "$(backup_disk "$place_disk" 2>/dev/null || true)" ]] && { kind=away; words -v words "{place} is not plugged in · versions it kept still show" place="$place_name"; }
     fi
   fi
 

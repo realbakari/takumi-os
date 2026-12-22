@@ -21,10 +21,7 @@ Item {
     readonly property real plotBottom: height - Style.stepRegion
     function xAt(t) { return last > first ? (t - first) / (last - first) * (width - Sizes.dot) + Sizes.dot / 2 : width / 2; }
     function yAt(h) { return plotTop + (100 - Math.min(100, h)) / (100 - low) * (plotBottom - plotTop); }
-    function monthWords(t) {
-        const d = new Date(t * 1000);
-        return Words.locale.monthName(d.getMonth(), Locale.ShortFormat) + " " + d.getFullYear();
-    }
+    function monthWords(t) { return Words.date(new Date(t * 1000), "MMM yyyy"); }
     readonly property string path: {
         let s = "";
         for (let i = 0; i < points.length; i++) s += (i ? " L " : "M ") + xAt(points[i][0]).toFixed(1) + " " + yAt(points[i][1]).toFixed(1);
@@ -37,7 +34,7 @@ Item {
     Rectangle { x: 0; width: parent.width; y: trend.yAt(100); height: Style.hairline; color: Theme.tint(Style.lineHair) }
     Label { anchors.right: parent.right; y: trend.yAt(100) - height - Style.stepHair; text: Words.tr("When new"); micro: true; dim: Style.textFaint }
     Rectangle { x: 0; width: parent.width; y: trend.yAt(70); height: Style.hairline; color: Theme.tint(Style.lineHighlight); visible: trend.low < 70 }
-    Label { anchors.right: parent.right; y: trend.yAt(70) - height - Style.stepHair; text: "70%"; micro: true; dim: Style.textFaint; visible: trend.low < 70 }
+    Label { anchors.right: parent.right; y: trend.yAt(70) - height - Style.stepHair; text: Words.percent(70); micro: true; dim: Style.textFaint; visible: trend.low < 70 }
 
     Shape {
         anchors.fill: parent

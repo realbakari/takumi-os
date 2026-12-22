@@ -29,12 +29,14 @@ Page {
         const all = (move.canResume ? ["resume"] : []).concat(ways.map(w => w.way));
         const at = all.indexOf(move.way);
         move.way = all[Math.max(0, Math.min(all.length - 1, at < 0 ? 0 : at + d))];
+        form.reveal(move.way === "resume" ? carryOn : choices.itemAt(ways.findIndex(w => w.way === move.way)));
     }
 
-    Column {
-        width: parent.width
+    EntryForm {
+        id: form
         spacing: Style.stepTight
         ChoiceRow {
+            id: carryOn
             keyboard: true
             visible: move.canResume
             icon: "history"
@@ -46,6 +48,7 @@ Page {
         }
         Item { width: 1; height: Style.stepGroup; visible: move.canResume }
         Repeater {
+            id: choices
             model: page.ways
             delegate: ChoiceRow {
                 keyboard: true

@@ -408,9 +408,3 @@ drop_let_in_from_window() {
   askpass=$(drop_askpass) || return 1
   printf 'yes\n' | TAKUMI_CORE=1 SUDO_ASKPASS=$askpass takumi firewall allow Drop >/dev/null 2>&1 || return 1
 }
-
-# A count of bytes in words.
-drop_size() {
-  awk -v b="$1" 'BEGIN { split("B KB MB GB", u, " "); i = 1; while (b >= 1000 && i < 4) { b /= 1024; i++ }
-                         if (i == 4 && b < 10) printf "%.1f %s\n", b, u[i]; else printf "%.0f %s\n", b, u[i] }'
-}

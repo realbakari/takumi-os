@@ -196,8 +196,9 @@ movein_bytes() { { du -sk "$1" 2>/dev/null || echo 0; } | awk 'NR == 1 { printf 
 
 # movein_human <bytes>: "41 GB", "7.3 GB", "800 MB": decimal, as a Mac and Files say it.
 movein_human() {
-  awk -v b="${1:-0}" 'function dec(x,   s) { if (x >= 10) return sprintf("%d", x + 0.5); s = sprintf("%.1f", x); sub(/\.0$/, "", s); return s }
-    BEGIN { if (b >= 1e12) print dec(b / 1e12) " TB"; else if (b >= 1e9) print dec(b / 1e9) " GB"; else if (b >= 1e6) print dec(b / 1e6) " MB"; else if (b >= 1e3) print dec(b / 1e3) " kB"; else print b " bytes" }'
+  declare -F words_size >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
+  words_size "$(awk -v b="${1:-0}" 'function dec(x,   s) { if (x >= 10) return sprintf("%d", x + 0.5); s = sprintf("%.1f", x); sub(/\.0$/, "", s); return s }
+    BEGIN { if (b >= 1e12) print dec(b / 1e12) " TB"; else if (b >= 1e9) print dec(b / 1e9) " GB"; else if (b >= 1e6) print dec(b / 1e6) " MB"; else if (b >= 1e3) print dec(b / 1e3) " kB"; else print b " bytes" }')"
 }
 
 # movein_free: bytes free in this home.

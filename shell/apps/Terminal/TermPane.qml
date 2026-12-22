@@ -82,7 +82,7 @@ Item {
                 pane.told = b.index;
                 Quickshell.execDetached(["takumi", "notice", "term",
                     b.exit > 0 ? Words.tr("{command} failed", { command: b.command }) : Words.tr("{command} finished", { command: b.command }),
-                    (b.exit > 0 ? Words.tr("exit {code}", { code: b.exit }) + " · " : "") + Ink.span(b.ms)]);
+                    (b.exit > 0 ? Words.tr("exit {code}", { code: b.exit }) + " · " : "") + Ink.span(b.ms, Words)]);
             }
         }
     }
@@ -176,7 +176,7 @@ Item {
                     anchors { right: parent.right; rightMargin: Style.stepGroup; top: parent.top; topMargin: entry.modelData.promptY - entry.modelData.y + (view.cellHeight - height) / 2 }
                     text: entry.modelData.running ? Ink.clock(pane.now - entry.modelData.started)
                         : entry.failed ? Words.tr("exit {code}", { code: entry.modelData.exit })
-                        : Ink.span(entry.modelData.ms)
+                        : Ink.span(entry.modelData.ms, Words)
                     font.family: Style.monoFamily; font.pixelSize: Style.micro; font.features: { "tnum": 1, "liga": 0, "calt": 0 }
                     color: entry.modelData.running ? Theme.accentText : entry.failed ? Theme.dangerText
                         : Theme.withAlpha(Theme.foreground, entry.lit ? 1 : Style.textDim)
@@ -269,7 +269,7 @@ Item {
             id: pinRead
             anchors { right: parent.right; rightMargin: view.padding; verticalCenter: parent.verticalCenter }
             text: !pane.pinned ? "" : pane.pinned.running ? Ink.clock(pane.now - pane.pinned.started)
-                : pane.pinned.exit > 0 ? Words.tr("exit {code}", { code: pane.pinned.exit }) : Ink.span(pane.pinned.ms)
+                : pane.pinned.exit > 0 ? Words.tr("exit {code}", { code: pane.pinned.exit }) : Ink.span(pane.pinned.ms, Words)
             font.family: Style.monoFamily; font.pixelSize: Style.micro; font.features: { "tnum": 1, "liga": 0, "calt": 0 }
             color: pane.pinned && pane.pinned.running ? Theme.accentText : pane.pinned && pane.pinned.exit > 0 ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
         }

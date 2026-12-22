@@ -120,6 +120,7 @@ Scope {
 
     // --- Reading: an answer that is not a month never replaces one that was read. ---
     property bool again: false
+    property string reading: ""              // what the reading under way was asked for
     Process {
         id: reader
         stderr: StdioCollector { id: readerErr; onStreamFinished: if (store.readFailed) store.readWhy = (this.text || "").trim().split("\n")[0] }
@@ -135,22 +136,22 @@ Scope {
                     store.todayLong = v.today_long ?? "";
                     store.today = v.today ?? "";
                     store.format = v.format ?? "24h";
-                    store.agenda = v.agenda ?? [];
-                    store.reminders = v.reminders ?? [];
-                    store.calendars = v.calendars ?? [];
+                    // Read each minute: what is the same is left as it is, with the press or the keys that are on it.
+                    for (const what of ["agenda", "reminders", "calendars"])
+                        if (JSON.stringify(v[what] ?? []) !== JSON.stringify(store[what])) store[what] = v[what] ?? [];
                     store.repeats = v.choices ? v.choices.repeat ?? [] : [];
                     store.alerts = v.choices ? v.choices.alert ?? [] : [];
-                    store.month = v.month;
+                    if (JSON.stringify(v.month) !== JSON.stringify(store.month)) store.month = v.month;
                     if (store.repick || !here) store.chosen = v.month.pick;
-                    store.repick = false;
-                    store.asked = v.month.key;
+                    // Asked for another day meanwhile (an arrow held down): this month was on the way there
+                    if (store.asked === store.reading) { store.repick = false; store.asked = v.month.key; }
                     store.loaded = true; store.readFailed = false;
                 } else if (!store.loaded) { store.readFailed = true; store.readWhy = (readerErr.text || "").trim().split("\n")[0]; }
                 if (store.again) { store.again = false; store.read(); }
             }
         }
     }
-    function read() { if (reader.running) again = true; else reader.running = true; }
+    function read() { if (reader.running) again = true; else { reading = asked; reader.running = true; } }
     // The catalogue came after the first month did, or another language was picked: said again in it.
     Connections { target: Words; function onCodeChanged() { if (store.month) store.read(); } }
     // Another month, by the key the last one gave for it (prev, next), by a day in it, or the one today is in.
@@ -212,7 +213,12 @@ Scope {
         counter.command = ["takumi", "calendar", "list", "--from", year + "-01-01", "--to", year + "-12-31"];
         counter.running = true;
     }
-    function choose(date) { if (days.some(d => d.date === date)) chosen = date; else turn(date); }
+    function choose(date) { if (!repick && days.some(d => d.date === date)) chosen = date; else turn(date); }
+    // Some days on from the day chosen, or from the one being read for; a month being read has no day yet.
+    function walk(by) {
+        const from = repick ? asked : chosen;
+        if (/^\d{4}-\d\d-\d\d$/.test(from)) choose(shift(from, by));
+    }
 
     // Today moves on at midnight and reminders ring: the days are read again now and then.
     Timer {

@@ -8,6 +8,7 @@ import "../Parts"
 AppAction {
     id: verb
     property string glyph: ""
+    property real turn: 0                // the mark turned: 180 makes the chevron point back
     property string text: ""
     property string why: ""              // why it cannot run now
     implicitWidth: row.implicitWidth + Style.stepBlock * 2
@@ -23,6 +24,7 @@ AppAction {
             visible: verb.glyph !== ""
             anchors.verticalCenter: parent.verticalCenter
             glyph: verb.glyph
+            rotation: verb.turn
             size: Style.iconSmall
             color: Theme.withAlpha(verb.ink, verb.primary ? 1 : Style.textDim)
         }

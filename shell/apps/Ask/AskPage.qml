@@ -112,6 +112,7 @@ Item {
         model: page.store.runModel
         spacing: Style.stepRegionWide
         boundsBehavior: Flickable.StopAtBounds
+        Fades { view: list }
         header: Item { width: list.width; height: AskStyle.pad }
         // Follow the newest while you are at the bottom; reading further up, the view stays where you are.
         property bool following: true
@@ -190,20 +191,11 @@ Item {
         }
     }
 
-    // Fade partial lines at the scroll boundary. Leave the first request
-    // untouched when the transcript is at its beginning.
-    Rectangle {
-        anchors { left: list.left; right: list.right; top: list.top }
-        visible: list.visible && !list.atYBeginning && list.contentHeight > list.height
-        height: Style.stepRegion
-        gradient: Gradient {
-            GradientStop { position: 0; color: Theme.background }
-            GradientStop { position: 1; color: Theme.withAlpha(Theme.background, 0) }
-        }
-    }
-
     // Nothing asked yet.
     Flickable {
+        id: ideas
+        Follow { view: ideas }
+        Fades { view: ideas }
         anchors.fill: list
         visible: !page.needsSetup && list.count === 0 && !page.talkShown
         clip: true
@@ -232,6 +224,7 @@ Item {
                 Repeater {
                     model: [Words.tr("Turn on the night light and dim the screen to 40"), Words.tr("Make everything a little bigger"), Words.tr("Install Docker")]
                     delegate: Pressable {
+                        keyboard: true
                         required property string modelData
                         // A long example in a longer language wraps inside the page's width rather than run past it.
                         anchors.horizontalCenter: parent.horizontalCenter

@@ -146,9 +146,12 @@ Scope {
         selected = i;
     }
     function settle() { if (current) playhead = current.t; }
+    // The moment's button after this one, or before it; false past either end, where Tab goes on to the page's own.
     function nextAction(d) {
-        const n = current ? current.actions.length : 0;
-        if (n) action = (action + d + n) % n;
+        const to = action + d;
+        if (!current || to < 0 || to >= current.actions.length) return false;
+        action = to;
+        return true;
     }
 
     // Another day, at the same time of day.

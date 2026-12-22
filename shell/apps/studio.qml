@@ -38,7 +38,7 @@ ShellRoot {
         onVisibleChanged: if (!visible && !store.away) Qt.quit()
         // How many captures, and what they take, beside the name in the window's bar
         sentence: root.mode === "library" && store.captures.length > 0
-            ? Words.n(store.captures.length, "{n} capture", "{n} captures") + " · " + store.bytesWord(store.totalBytes) : ""
+            ? Words.n(store.captures.length, "{n} capture", "{n} captures") + " · " + Words.size(store.totalBytes) : ""
 
         FocusScope {
             id: keys
@@ -136,6 +136,7 @@ ShellRoot {
                     clip: true
                     model: store.days
                     boundsBehavior: Flickable.StopAtBounds
+                    Fades { view: shelf }
                     readonly property real inner: width - edge * 2
                     readonly property int columns: Math.max(1, Math.floor((inner + Style.stepGroup) / (Sizes.tileMin + Style.stepGroup)))
                     readonly property real tileWidth: Math.floor((inner - Style.stepGroup * (columns - 1)) / columns)
@@ -164,8 +165,6 @@ ShellRoot {
                         onRevealed: item => shelf.reveal(item)
                     }
                 }
-                // A soft fade where the list runs under the take row. Below, it runs to the window's edge.
-                EdgeShade { anchors { left: shelf.left; right: shelf.right; top: shelf.top } visible: shelf.contentY > 0 }
 
                 // The first listing failed: say so in place of an empty library, with the reason and Try again.
                 ReadFailed {

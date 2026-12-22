@@ -29,6 +29,8 @@ Popover {
         contentHeight: body.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        Follow { view: scroller }
+        Fades { view: scroller; ground: Theme.surface }
         interactive: contentHeight > height
         // The marks are Shapes, whose curve renderer draws past a clip: scrolled, the verbs are drawn into a layer of
         // the menu's own size, so none shows over the tools above it.

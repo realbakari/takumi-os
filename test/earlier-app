@@ -123,6 +123,8 @@ check "a file changed since the last backup shows by its own time" '[[ "$(jq -r 
 check "a file the backups already hold, hidden files and node_modules are not listed again" '! jq -r ".moments[].title" <<< "$now_day" | grep -qE "^(early.md|secret.txt|x.js)$"'
 check "the backups say where they are" '[[ "$(jq -r "[.sources.backups, .sources.place, .sources.backupWords] | join(\"|\")" <<< "$now_day")" == "on|Google Drive|Backed up 4 h ago to Google Drive" ]]'
 
+check "and in German" '[[ "$(TAKUMI_LANGUAGE=de takumi earlier day | jq -r ".sources.backupWords")" == "Gesichert vor 4 Std. auf Google Drive" ]]'
+
 # Messages, copies, app history and rooms.
 printf '[Desktop Entry]\nName=Firefox\nIcon=firefox\nStartupWMClass=firefox\nExec=firefox\n' > "$HOME/.local/share/applications/firefox.desktop"
 printf '[Desktop Entry]\nName=Mail\nIcon=org.gnome.Geary\nExec=geary\n[Desktop Action new]\nName=New message\n' > "$HOME/.local/share/applications/org.gnome.Geary.desktop"

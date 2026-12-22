@@ -21,8 +21,7 @@ Page {
     onGo: move.reach(cloud, "", "")
     onShown: { move.reachError = ""; picked = move.clouds.length === 1 ? move.clouds[0].id : picked; }
 
-    Column {
-        width: parent.width
+    EntryForm {
         spacing: Style.stepTight
         Label {
             visible: move.placesRead && move.clouds.length === 0

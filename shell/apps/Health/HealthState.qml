@@ -92,7 +92,7 @@ Item {
             needs: need.length,
             failed: list.filter(a => a.status === "failed").length,
             summary: need.length === 0 ? Words.tr("All good") : Words.n(need.length, "{n} thing needs you", "{n} things need you"),
-            first: need.length ? (String(need[0].line ?? "").toLowerCase().startsWith(String(need[0].title ?? "").toLowerCase()) ? need[0].line : Words.tr(need[0].title) + ": " + need[0].line) : ""
+            first: need.length ? (String(need[0].line ?? "").toLowerCase().includes(Words.tr(need[0].title ?? "").toLowerCase()) ? need[0].line : Words.tr("{name}: {why}", { name: Words.tr(need[0].title), why: need[0].line })) : ""
         };
         if (whole) { checkedAt = Date.now(); now = checkedAt; }
         if (!byId[selected]) selected = need.length ? need[0].id : (list.length ? list[0].id : "");

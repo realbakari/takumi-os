@@ -276,7 +276,7 @@ is("found by any word, accents and capitals aside", [F.matches(p, "emile ZOLA"),
 is("a number by its digits", [F.matches(p, "5551234"), F.matches(p, "(555) 123")], [true, true]);
 is("not found, and nothing typed", [F.matches(p, "zola nobody"), F.matches(p, "   ")], [false, true]);
 is("found through the hay the model keeps", F.matches({ hay: F.hay(p) }, "zola"), true);
-is("the time there", [F.timeAt(1796810400, 32400, false), F.timeAt(1796810400, 32400, true), F.timeAt(1796810400, -36000, true), F.timeAt(43200, 0, true), F.timeAt(1796810400, 19800, false)], ["19:00", "7:00 PM", "12:00 AM", "12:00 PM", "15:30"]);
+is("the time there", [F.timeAt(1796810400, 32400, false), F.timeAt(1796810400, 32400, true), F.timeAt(1796810400, -36000, true), F.timeAt(43200, 0, true), F.timeAt(1796810400, 19800, false)], ["19:00", "7:00\u00a0PM", "12:00\u00a0AM", "12:00\u00a0PM", "15:30"]);
 is("tomorrow there, yesterday there, the same day", [F.dayShift(1796810400 + 6 * 3600, 32400, 0), F.dayShift(1796810400, -39600, 0), F.dayShift(1796810400, 3600, 0)], [1, -1, 0]);
 is("an address for a link", [F.address("a@b.c"), F.address("a b@c"), F.address("a@b?subject=x"), F.address("")], [true, false, false, false]);
 is("the letters that stand for a person", [F.initials("Ana Silva"), F.initials("  émile  "), F.initials("Ana Maria da Silva"), F.initials(""), F.initials("山田 太郎")], ["AS", "É", "AS", "", "山太"]);

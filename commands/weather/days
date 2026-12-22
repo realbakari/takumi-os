@@ -36,5 +36,6 @@ if [[ $json == yes ]]; then
   F=$(clock_format) S=$(weather_shown && echo true || echo false) jq -c '. + {format: env.F, shown: (env.S == "true")}' <<< "$out"; exit 0
 fi
 T=$(words "{low}° to {high}°") R=$(words "{n}% rain") jq -r 'def put($k; $v): split("{" + $k + "}") | join($v | tostring);
-  "\(.place) \(.now.temp)° · \(.now.words)",
-  (.days[] | "\(.date)  \(.low as $l | .high as $h | env.T | put("low"; $l) | put("high"; $h))  \(.words)" + (if .rain >= 30 then " · " + (.rain as $r | env.R | put("n"; $r)) else "" end))' <<< "$out"
+  def degrees: . + 0 | tostring | sub("^-"; "−");
+  "\(.place) \(.now.temp | degrees)° · \(.now.words)",
+  (.days[] | "\(.date)  \(.low as $l | .high as $h | env.T | put("low"; $l | degrees) | put("high"; $h | degrees))  \(.words)" + (if .rain >= 30 then " · " + (.rain as $r | env.R | put("n"; $r)) else "" end))' <<< "$out"

@@ -124,7 +124,7 @@ Item {
                       value: hist.span(hist.stretch.battery) },
                     { what: Words.tr("Screen on"), value: hist.span(hist.stretch.screen) },
                     { what: Words.tr("Used"), value: [[hist.stretch.used, "%"]] },
-                    { what: Words.tr("Average draw"), value: hist.stretch.watts >= 0 ? [[hist.stretch.watts.toFixed(1), "W"]] : [] }
+                    { what: Words.tr("Average draw"), value: hist.stretch.watts >= 0 ? [[Words.figure(hist.stretch.watts, 1), "W"]] : [] }
                 ].filter(f => f.value.length > 0)
                 delegate: Figure {
                     required property var modelData
@@ -161,7 +161,7 @@ Item {
             Figure {
                 visible: hist.cell !== null && hist.cell.health >= 0
                 width: parent.width
-                what: hist.cell && hist.cell.wh >= 0 ? Words.tr("Health · holds {now} of {design} Wh", { now: hist.cell.wh.toFixed(1), design: hist.cell.design.toFixed(1) }) : Words.tr("Health")
+                what: hist.cell && hist.cell.wh >= 0 ? Words.tr("Health · holds {now} of {design} Wh", { now: Words.figure(hist.cell.wh, 1), design: Words.figure(hist.cell.design, 1) }) : Words.tr("Health")
                 figures: hist.cell ? [[hist.cell.health, "%"]] : []
             }
             Figure {

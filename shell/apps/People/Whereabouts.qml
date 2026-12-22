@@ -5,6 +5,7 @@
 // with no city at all is only counted. Nothing here is asked of anyone: the places come from the cities you
 // wrote, the time from this computer's clock.
 import QtQuick
+import Quickshell
 import "../Look"
 import "../Parts"
 import "../Clock/WorldData.js" as World
@@ -19,7 +20,7 @@ Item {
     signal picked(string id)
 
     // The places, gathered by city: first those with a time, by how far ahead they are; then the cities that
-    // give no time zone (zoneless), by name. { name, offset, diff, lat, lon, ids, names, dark, zoneless }
+    // give no time zone (zoneless), by name. { key, name, offset, diff, lat, lon, ids, names, dark, zoneless }
     readonly property var places: {
         const by = {}, out = [], lost = [], sub = Sun.subsolarPoint(store ? store.clock : 0);
         for (const p of people) {
@@ -30,7 +31,7 @@ Item {
             let at = by[key];
             if (!at) {
                 const where = timed ? (World.findCoords(p.city || "", "") || World.findCoords("", p.zone || "")) : null;
-                at = by[key] = { name: name, offset: timed ? p.offset : 0, diff: timed ? (p.diff || "") : "", lat: where ? where.lat : null, lon: where ? where.lon : null,
+                at = by[key] = { key: key, name: name, offset: timed ? p.offset : 0, diff: timed ? (p.diff || "") : "", lat: where ? where.lat : null, lon: where ? where.lon : null,
                                  ids: [], names: [], dark: where ? Sun.sunHeight(where.lat, where.lon, sub) < 0 : false, zoneless: !timed };
                 (timed ? out : lost).push(at);
             }
@@ -102,9 +103,10 @@ Item {
             Column {
                 width: lines.width
                 Repeater {
-                    model: view.places
+                    model: ScriptModel { values: view.places; objectProp: "key" }   // told again each minute: a place keeps its row
                     Pressable {
                         id: line
+                        keyboard: true
                         required property var modelData
                         width: lines.width; height: Sizes.row
                         accessibleName: [modelData.name, modelData.names.join(", "), modelData.zoneless ? Words.tr("no time zone") : ""].filter(b => b !== "").join(", ")

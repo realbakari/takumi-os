@@ -15,6 +15,8 @@ Flickable {
     contentWidth: width
     contentHeight: Math.max(height, capture ? body.height : 0)
     boundsBehavior: Flickable.StopAtBounds
+    Follow { view: pane }
+    Fades { view: pane }
     flickableDirection: Flickable.VerticalFlick
     function page(direction) {
         contentY = Math.max(0, Math.min(contentHeight - height, contentY + direction * Math.max(1, height - Sizes.verbHeight)));
@@ -29,17 +31,6 @@ Flickable {
         function onSelectedChanged() { pane.contentY = 0; }
         function onAskingChanged() { if (pane.library.asking) Qt.callLater(pane.revealEnd); }
         function onSaidChanged() { if (pane.library.said) Qt.callLater(pane.revealEnd); }
-    }
-    Connections {
-        target: pane.Window.window
-        function onActiveFocusItemChanged() {
-            const item = pane.Window.window?.activeFocusItem;
-            if (!item || (item.parent !== verbs && item.parent !== confirm)) return;
-            const top = item.mapToItem(pane.contentItem, 0, 0).y;
-            if (top < pane.contentY) pane.contentY = Math.max(0, top - Style.stepHair);
-            else if (top + item.height > pane.contentY + pane.height)
-                pane.contentY = Math.min(pane.contentHeight - pane.height, top + item.height + Style.stepHair - pane.height);
-        }
     }
 
     // Nothing yet: say how captures get here.
@@ -88,7 +79,7 @@ Flickable {
                 smooth: true
                 mipmap: true
             }
-            Pressable {
+            Pressable {   // keys: Enter
                 visible: !pane.picture
                 anchors.centerIn: parent
                 width: Style.space(48); height: width; radius: width / 2

@@ -7,6 +7,7 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; drive checks skipped)"; exit 0; }
 repo=$PWD; status=0
+nb=$'\xc2\xa0'   # a no-break space: a number and its unit stay on one line
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-drives.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_DRIVE_SETTLE=0
 mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR"
@@ -135,7 +136,7 @@ check "a card reader with no card shows nothing" '! grep -q "/dev/sdf" <<< "$v"'
 check "the whole drive and whether it powers off" '[[ "$(grep "^/dev/sdb1" <<< "$v" | field 10,13)" == "/dev/sdb${sep}yes" ]]'
 check "found by device, brand, label or name, any case" '[[ "$(lib drive_find sandisk | field 1) $(lib drive_find SDB1 | field 1) $(lib drive_find photos | field 1) $(lib drive_find "kingston 16 gb" | field 1)" == "/dev/sdb1 /dev/sdb1 /dev/sdd1 /dev/sde" ]]'
 check "never the internal disk" '[[ -z "$(lib drive_find nvme0n1p2)" && -z "$(lib drive_find takumi)" ]]'
-check "sizes as a Mac says them" '[[ "$(lib drive_human 40960000000) $(lib drive_human 7340000000) $(lib drive_human 800000000)" == "41 GB 7.3 GB 800 MB" ]]'
+check "sizes as a Mac says them" '[[ "$(lib drive_human 40960000000) $(lib drive_human 7340000000) $(lib drive_human 800000000)" == "41${nb}GB 7.3${nb}GB 800${nb}MB" ]]'
 check "the device for a udisks object" '[[ "$(lib drive_devname dm_2d0) $(lib drive_devname sdb1)" == "/dev/dm-0 /dev/sdb1" ]]'
 
 out=$(commands/drive/main)
@@ -144,7 +145,7 @@ check "the list as JSON" '[[ "$(commands/drive/main --json | jq -r "[.name, .sta
 
 r=$(rows drive)
 check "rows are JSON with an id, a title and a kind" '[[ -n "$r" ]] && jq -e "select(.id and .title and .kind) | true" <<< "$r" >/dev/null'
-check "each drive, saying how it is; Enter opens it in the Core" '[[ "$(jq -r "select(.id | startswith(\"drive:/\")) | .title + \" · \" + .subtitle" <<< "$r" | tr "\n" "|")" == "SanDisk 64 GB · 41 GB free · Enter opens it|SD card 32 GB · Locked · Enter asks for its password|Photos on WD 2 TB · Not open · Enter opens it|Backup on WD 2 TB · Not open · Enter opens it|Kingston 16 GB · Nothing Takumi can read · Enter shows how to erase it for use|" ]]'
+check "each drive, saying how it is; Enter opens it in the Core" '[[ "$(jq -r "select(.id | startswith(\"drive:/\")) | .title + \" · \" + .subtitle" <<< "$r" | tr "\n" "|")" == "SanDisk 64 GB · 41${nb}GB free · Enter opens it|SD card 32 GB · Locked · Enter asks for its password|Photos on WD 2 TB · Not open · Enter opens it|Backup on WD 2 TB · Not open · Enter opens it|Kingston 16 GB · Nothing Takumi can read · Enter shows how to erase it for use|" ]]'
 check "a blank drive: Enter asks the Core for the ways to erase it" '[[ "$(jq -c "select(.id == \"drive:/dev/sde\") | .run[-1]" <<< "$r")" == "\"format Kingston 16 GB\"" ]]'
 check "opening is a conversation with the open command" '[[ "$(jq -c "select(.id == \"drive:/dev/sdc1\") | [.converse, .run]" <<< "$r")" == "[true,[\"takumi\",\"drive\",\"open\",\"/dev/sdc1\"]]" ]]'
 check "one eject row per drive" '[[ "$(jq -r "select(.id | startswith(\"drive-eject:\")) | .title" <<< "$r" | tr "\n" "|")" == "Eject SanDisk 64 GB|Eject SD card 32 GB|Eject WD 2 TB|Eject Kingston 16 GB|" ]]'
@@ -153,7 +154,7 @@ f=$(rows "format kingston")
 check "erase rows: three ways, each asking twice in the Core" '[[ "$(jq -r "select(.id | startswith(\"drive-format:\")) | [.title, .risk, .converse] | map(tostring) | join(\"/\")" <<< "$f" | tr "\n" "|")" == "Format Kingston 16 GB for Mac, Windows and Linux/2/true|Format Kingston 16 GB for cameras and TVs/2/true|Format Kingston 16 GB for Linux only/2/true|" ]] && [[ "$(jq -c "select(.title | endswith(\"TVs\")) | .run" <<< "$f")" == "[\"takumi\",\"drive\",\"format\",\"/dev/sde\",\"fat32\"]" ]]'
 check "a drive's name finds it" '[[ "$(rows photos | jq -r .title)" == "Photos on WD 2 TB" ]]'
 check "eject finds the eject rows" '[[ "$(rows eject | jq -r .title | head -n 1)" == "Eject SanDisk 64 GB" ]]'
-check "what fills the disk, when Disk Usage is there" '[[ "$(rows "disk space" | jq -r .title)" == "What fills my disk" && "$(rows "what fills my disk" | jq -r .subtitle)" == "41 GB free on this computer · Disk Usage shows what takes the space" ]]'
+check "what fills the disk, when Disk Usage is there" '[[ "$(rows "disk space" | jq -r .title)" == "What fills my disk" && "$(rows "what fills my disk" | jq -r .subtitle)" == "41${nb}GB free on this computer · Disk Usage shows what takes the space" ]]'
 check "unrelated words and short ones: nothing" '[[ -z "$(rows firefox)" && -z "$(rows us)" ]]'
 printf '%s\n' "Samsung_SSD|||||false|1000204886016" > "$FAKE/drives"; printf '%s\n' "nvme0n1|/dev/nvme0n1|Samsung_SSD||||false|true|1000204886016||||||" > "$FAKE/blocks"
 check "nothing plugged in: says so" '[[ "$(rows usb | jq -r "select(.id | startswith(\"drive:\")) | .title" | head -n 1)" == "No drive plugged in" ]]'
@@ -225,7 +226,7 @@ M
 rc=0; commands/drive/watch >/dev/null 2>&1 || rc=$?
 check "the watch ends with udisks' monitor, for systemd to start it again" '[[ $rc -eq 1 ]]'
 check "at login, what is plugged in opens quietly, never asking" 'grep -qx "udisksctl mount -b /dev/sdd1 --no-user-interaction" "$FAKE/calls" && grep -qx "udisksctl mount -b /dev/sdd2 --no-user-interaction" "$FAKE/calls" && ! grep -q "Photos" "$FAKE/notices"'
-check "plugged in: opened, and the Core offers it" 'grep -qx "udisksctl mount -b /dev/sdg1 --no-user-interaction" "$FAKE/calls" && grep -qx -- "--open|$FAKE/media/STICK|usb|Lexar 128 GB|41 GB free · press to open|-1|8|" "$FAKE/notices"'
+check "plugged in: opened, and the Core offers it" 'grep -qx "udisksctl mount -b /dev/sdg1 --no-user-interaction" "$FAKE/calls" && grep -qx -- "--open|$FAKE/media/STICK|usb|Lexar 128 GB|41${nb}GB free · press to open|-1|8|" "$FAKE/notices"'
 check "closed in Files, then taken out: nothing to say" '! grep -q "SanDisk 64 GB was taken out" "$FAKE/notices"'
 check "taken out while still open: a word about ejecting first" 'grep -qx "warn|Lexar 128 GB was taken out while open|eject it first next time, so nothing is lost|-1|10|" "$FAKE/notices"'
 reset; echo wrongfs > "$FAKE/mount-mode"
@@ -279,7 +280,7 @@ check "images by their ending, compressed too" 'lib drive_is_image a.IMG.XZ && l
 said=$(talk 'kingston\nKingston\n' commands/drive/write "$t/img/raspios.img.xz")
 check "write: asks which, wants the name typed, writes it whole ($(tail -n 1 <<< "$said"))" '[[ "$said" == *"ask Write raspios.img.xz to which: SanDisk 64 GB, SD card 32 GB, WD 2 TB or Kingston 16 GB?"* && "$said" == *"ask Everything on Kingston 16 GB is erased and raspios.img.xz is written there. Type Kingston to go on"* && "$said" == *"done raspios.img.xz is on Kingston 16 GB. You can take it out"*"rc=0" && "$(cat "$FAKE/written-sde")" == IMAGE ]]'
 check "write: dd as root, to the whole drive, flushed" 'grep -q "^sudo -A dd of=/dev/sde bs=4M iflag=fullblock oflag=direct conv=fsync status=progress$" "$FAKE/calls" && grep -qx "udisksctl power-off -b /dev/sde" "$FAKE/calls"'
-check "write: how far it got, in notes" 'grep -q "^note Writing raspios.img.xz · 8.4 MB of 8.4 MB (100%)$" <<< "$said"'
+check "write: how far it got, in notes" 'grep -q "^note Writing raspios.img.xz · 8.4${nb}MB of 8.4${nb}MB (100%)$" <<< "$said"'
 reset
 said=$(talk 'nope\n' commands/drive/write "$t/img/arch.iso" SanDisk)
 check "a wrong name is asked again; no answer, nothing written ($(tail -n 1 <<< "$said"))" '[[ "$said" == *"wrong Type SanDisk, or Esc to stop"*"rc=3" ]] && ! grep -q "^dd " "$FAKE/calls" && ! grep -q "udisksctl unmount" "$FAKE/calls"'
@@ -287,7 +288,7 @@ said=$(talk 'SanDisk 64 GB\n' commands/drive/write "$t/img/arch.iso" sdb)
 check "the open stick is closed first, then written" '[[ "$said" == *"rc=0" ]] && grep -qx "udisksctl unmount -b /dev/sdb1" "$FAKE/calls" && [[ "$(cat "$FAKE/written-sdb")" == ISO ]]'
 reset; echo 99999999999 > "$FAKE/xz-size"
 said=$(talk '' commands/drive/write "$t/img/raspios.img.xz" kingston)
-check "an image bigger than the drive: said, nothing written" '[[ "$said" == *"raspios.img.xz needs 100 GB, and Kingston 16 GB holds 16 GB"*"rc=6" ]] && ! grep -q "^dd " "$FAKE/calls"'
+check "an image bigger than the drive: said, nothing written" '[[ "$said" == *"raspios.img.xz needs 100${nb}GB, and Kingston 16 GB holds 16${nb}GB"*"rc=6" ]] && ! grep -q "^dd " "$FAKE/calls"'
 reset; echo sde > "$FAKE/system"
 said=$(talk '' commands/drive/write "$t/img/arch.iso" kingston)
 check "a disk the computer runs from is never offered" '[[ "$said" == *"No USB drive or memory card called kingston"*"rc=5" ]]'
@@ -325,6 +326,7 @@ check "health: the disks are read as root, each with its own way in" 'grep -q "^
 echo '{"devices":[{"name":"/dev/nvme0","type":"nvme"},{"name":"/dev/sda","type":"sat"}]}' > "$FAKE/scan"
 said=$(talk '' commands/drive/health)
 check "health: each disk a note, a failing one is the last word, exit 4" '[[ "$said" == *"note Samsung SSD 980 1TB · Healthy"* && "$said" == *"done WDC WD10EZEX · Failing: copy what matters off it now · 31,000 hours"*"rc=4" ]]'
+check "health: --json keeps the figures, so the line can be said again in another language" '[[ "$(TAKUMI_LANGUAGE=de commands/drive/health --json 2>/dev/null | jq -c "[.verdict, .worn, .hours]" | tr "\n" " ")" == "[\"healthy\",2,1200] [\"failing\",null,31000] " && "$(TAKUMI_LANGUAGE=de commands/drive/health --json 2>/dev/null | jq -r .line | head -n 1)" == "Samsung SSD 980 1TB · Gesund · 2${nb}% abgenutzt · 1.200 Stunden" ]]'
 check "health: --json, one object per disk" '[[ "$(commands/drive/health --json 2>/dev/null | jq -r .verdict | tr "\n" " ")" == "healthy failing " ]]'
 check "health: one disk by name" '[[ "$(commands/drive/health nvme0n1 2>/dev/null | tail -n 1)" == "Samsung SSD 980 1TB · Healthy · 2% worn · 1,200 hours" ]]'
 rc=0; commands/drive/health sdz >/dev/null 2>&1 || rc=$?
@@ -375,7 +377,7 @@ said=$(talk 'yes\n' commands/drive/cloud add google)
 check "cloud add again: already there" '[[ "$said" == *"done Google Drive is already a folder in your home"* ]] && [[ $(grep -c "Google%20Drive" "$HOME/.config/gtk-3.0/bookmarks") -eq 1 ]]'
 mkdir -p "$HOME/.cache/takumi/cloud/google"; head -c 2000000 /dev/zero > "$HOME/.cache/takumi/cloud/google/kept"
 said=$(talk 'no\n' commands/drive/cloud remove google)
-check "cloud remove: unmounted, off, out of the sidebar; keeps the sign-in when told ($(tail -n 2 <<< "$said" | head -n 1))" '[[ "$said" == *"confirm Google Drive is disconnected. Also sign out and free the 2.0 MB kept on this computer? Changes not sent to Google Drive yet are lost"* && "$said" == *"rc=0" ]] && grep -qx "systemctl --user disable --now takumi-cloud@google.service" "$FAKE/calls" && ! grep -q Google "$HOME/.config/gtk-3.0/bookmarks" && [[ ! -d "$HOME/Google Drive" && -f "$HOME/.cache/takumi/cloud/google/kept" ]] && grep -q "^takumi-google " "$FAKE/remotes"'
+check "cloud remove: unmounted, off, out of the sidebar; keeps the sign-in when told ($(tail -n 2 <<< "$said" | head -n 1))" '[[ "$said" == *"confirm Google Drive is disconnected. Also sign out and free the 2.0${nb}MB kept on this computer? Changes not sent to Google Drive yet are lost"* && "$said" == *"rc=0" ]] && grep -qx "systemctl --user disable --now takumi-cloud@google.service" "$FAKE/calls" && ! grep -q Google "$HOME/.config/gtk-3.0/bookmarks" && [[ ! -d "$HOME/Google Drive" && -f "$HOME/.cache/takumi/cloud/google/kept" ]] && grep -q "^takumi-google " "$FAKE/remotes"'
 check "cloud list: signed in, not connected" '[[ "$(commands/drive/cloud list --json | jq -r "select(.id == \"google\") | .state")" == "signed in" ]]'
 said=$(talk 'yes\n' commands/drive/cloud remove google)
 check "cloud remove, yes: signed out and the copies freed" '[[ "$said" == *"done Google Drive is disconnected and signed out"* && ! -d "$HOME/.cache/takumi/cloud/google" ]] && ! grep -q "^takumi-google " "$FAKE/remotes"'

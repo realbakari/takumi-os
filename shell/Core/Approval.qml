@@ -220,8 +220,8 @@ Item {
                 color: Theme.foreground
                 font.family: face.reveal ? Style.monoFamily : Style.uiFamily
                 font.pixelSize: Style.title; font.weight: Font.Medium
-                selectionColor: Theme.accentTint(0.35)
-                cursorDelegate: Rectangle { width: 2; color: Theme.accent; visible: secret.cursorVisible && !face.approvals.busy }
+                selectionColor: Theme.accentTint(Style.fillSelection)
+                cursorDelegate: Caret {}
                 clip: true
                 // Wrong: the reason in the danger ink, the field's red hairline beside it (red text plus a hairline).
                 Label {

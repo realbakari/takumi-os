@@ -305,7 +305,7 @@ FocusScope {
                         readonly property bool last: index === crumbs.shown.length - 1
                         // The root is its own mark: no second slash after it.
                         Label { visible: crumb.index > 0 && crumbs.shown[crumb.index - 1].path !== "/"; anchors.verticalCenter: parent.verticalCenter; text: "/"; dim: Style.textFaint; font.family: Style.monoFamily; font.pixelSize: Style.caption }
-                        Pressable {
+                        Pressable {   // keys: Backspace goes up, Ctrl+L takes a folder's name
                             width: crumbWords.width + Style.stepItem * 2
                             height: Sizes.crumb
                             radius: Style.slotRadius
@@ -437,7 +437,7 @@ FocusScope {
             }
             // Emptying the Trash: the one act that cannot be taken back, so it is held, not pressed. The fill shows how
             // long is left; letting go before it is full does nothing. Shift+Delete held does the same from the keys.
-            Pressable {
+            Pressable {   // keys: Shift+Delete held
                 id: emptier
                 anchors { right: parent.right; bottom: parent.bottom }
                 visible: news.job === null && page.store.inTrash && page.store.items.length > 0
@@ -494,13 +494,13 @@ FocusScope {
                             border.width: Style.hairline; border.color: Theme.tint(Style.lineHair * 2)
                         }
                         Label { text: parent.modelData.lang; font.pixelSize: Style.micro; dim: Style.textDim }
-                        Label { text: (parent.modelData.share * 100).toFixed(1) + "%"; font.pixelSize: Style.micro; font.family: Style.monoFamily; dim: Style.textFaint }
+                        Label { text: Words.percent(parent.modelData.share * 100, 1); font.pixelSize: Style.micro; font.family: Style.monoFamily; dim: Style.textFaint }
                     }
                 }
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: languages.n > 0 && languages.rest > 0
-                    text: Words.tr("Other") + " " + (languages.rest * 100).toFixed(1) + "%"
+                    text: Words.tr("Other") + " " + Words.percent(languages.rest * 100, 1)
                     font.pixelSize: Style.micro
                     dim: Style.textFaint
                 }

@@ -6,6 +6,7 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; display checks skipped)"; exit 0; }
 repo=$PWD; status=0
+nb=$'\xc2\xa0'   # a no-break space: a number and its unit stay on one line
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-display.XXXXXX"); trap 'pkill -f "$t/bin/wlsunset" 2>/dev/null || true; rm -rf "${t:?}"' EXIT
 export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_BACKLIGHT=$t/backlight TAKUMI_DISPLAY_KEEP=1
 mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$TAKUMI_BACKLIGHT"
@@ -229,14 +230,14 @@ laptop='[{"name":"eDP-1","make":"BOE","model":"0x0BCA","current_mode":1,"modes":
 reset "$laptop"
 check "modes: the most pixels first, then the fastest" '[[ "$(lib display_modes eDP-1 | tr "\t\n" ",|")" == "2560x1600,165000,1,0|2560x1600,60000,0,1|1920x1200,59950,0,0|" ]]'
 r=$(commands/palette/display display)
-check "a faster rate is offered" '[[ "$(jq -r "select(.id == \"display:smoother:eDP-1\") | .title" <<< "$r")" == "Smoother motion: 165 Hz" ]]'
+check "a faster rate is offered" '[[ "$(jq -r "select(.id == \"display:smoother:eDP-1\") | .title" <<< "$r")" == "Smoother motion: 165${nb}Hz" ]]'
 said=$(talk 'yes\n' commands/display/mode smoother)
-check "smoother: kept on yes ($said)" '[[ "$said" == *"done The built-in screen at 2560 × 1600, 165 Hz"*"rc=0" ]] && grep -qx "niri msg output eDP-1 mode 2560x1600@165.000" "$FAKE/calls"'
+check "smoother: kept on yes ($said)" '[[ "$said" == *"done The built-in screen at 2560 × 1600, 165${nb}Hz"*"rc=0" ]] && grep -qx "niri msg output eDP-1 mode 2560x1600@165.000" "$FAKE/calls"'
 check "its own mode is not written down" '! grep -q "mode " "$HOME/.config/niri/takumi/outputs.kdl"'
 said=$(talk '' commands/display/mode smoother)
 check "as smooth as it goes ($said)" '[[ "$said" == *"done The built-in screen is as smooth as it goes"* ]]'
 said=$(talk 'yes\n' commands/display/mode 1920x1200)
-check "a size by name, at its rate ($said)" '[[ "$said" == *"1920 × 1200, 59.95 Hz"*"rc=0" ]] && grep -q "^    mode \"1920x1200@59.950\"" "$HOME/.config/niri/takumi/outputs.kdl"'
+check "a size by name, at its rate ($said)" '[[ "$said" == *"1920 × 1200, 59.95${nb}Hz"*"rc=0" ]] && grep -q "^    mode \"1920x1200@59.950\"" "$HOME/.config/niri/takumi/outputs.kdl"'
 r=$(commands/palette/display display)
 check "back to its own size is offered" '[[ "$(jq -r "select(.id == \"display:native:eDP-1\") | .title" <<< "$r")" == "Back to its full resolution (2560 × 1600)" ]]'
 said=$(talk '' commands/display/mode native)

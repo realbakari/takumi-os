@@ -987,12 +987,12 @@ Item {
             color: Theme.foreground
             font.family: Style.uiFamily; font.pixelSize: Style.heading; font.weight: Font.Medium; font.letterSpacing: Style.heading * Style.tracking(Style.heading)
             renderType: Text.NativeRendering
-            selectionColor: Theme.accentTint(0.35)
+            selectionColor: Theme.accentTint(Style.fillSelection)
             selectedTextColor: Theme.foreground
             // The words start a caret's width in, the placeholder's too, and the caret stands on the boundary: before
             // the first letter when the field is empty, so neither covers the other.
-            leftPadding: 3                      // the caret's 2 px and one more
-            cursorDelegate: Rectangle { width: 2; color: Theme.accent; visible: field.cursorVisible; transform: Translate { x: -1 } }
+            leftPadding: Style.stepHair + 1     // the caret and one more
+            cursorDelegate: Caret { astride: true }
             clip: true
             onTextChanged: { pane.armed = ""; pane.pinnedId = ""; pane.card = null; pane.stripIndex = -1; }
             Label { anchors.fill: parent; anchors.leftMargin: field.leftPadding; text: Words.tr("Search, or ask anything"); dim: Style.textDim; visible: !field.text && !field.preeditText; font: field.font }
@@ -1084,10 +1084,10 @@ Item {
             font.family: pane.reveal ? Style.monoFamily : Style.uiFamily
             font.pixelSize: Style.heading; font.weight: Font.Medium; font.letterSpacing: Style.heading * Style.tracking(Style.heading)
             renderType: Text.NativeRendering
-            selectionColor: Theme.accentTint(0.35)
+            selectionColor: Theme.accentTint(Style.fillSelection)
             selectedTextColor: Theme.foreground
-            leftPadding: 3                      // as the query's: the caret before the first letter (field above)
-            cursorDelegate: Rectangle { width: 2; color: Theme.accent; visible: answer.cursorVisible && answer.typing; transform: Translate { x: -1 } }
+            leftPadding: Style.stepHair + 1     // as the query's: the caret before the first letter (field above)
+            cursorDelegate: Caret { astride: true }
             clip: true
             onTextChanged: if (pane.talk && pane.talk.tone === "error" && pane.talk.step) pane.talk = Object.assign({}, pane.talk, { tone: "", note: "" })
             Label {

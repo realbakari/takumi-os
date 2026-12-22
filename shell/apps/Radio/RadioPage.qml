@@ -25,7 +25,7 @@ Item {
         const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
         return Math.round(12742 * Math.asin(Math.min(1, Math.sqrt(h))));
     }
-    function thousands(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+    function thousands(n) { return Words.count(n); }
     // Day or night where the station is, from where the sun stands now.
     function sky(s) {
         if (!s || s.lat === null || s.lat === undefined) return "";
@@ -198,8 +198,8 @@ Item {
         function reveal() {
             const row = position >= 0 ? stations.itemAt(position) : null;
             if (!row) return;
-            if (row.y < offset) offset = row.y;
-            else if (row.y + row.height + Style.stepBlock > offset + height) offset = Math.min(most, row.y + row.height + Style.stepBlock - height);
+            if (row.y - Style.fadeEdge < offset) offset = Math.max(0, row.y - Style.fadeEdge);
+            else if (row.y + row.height + Style.fadeEdge > offset + height) offset = Math.min(most, row.y + row.height + Style.fadeEdge - height);
         }
         function focusRetry() { retryButton.forceActiveFocus(); }
         function activate() {
@@ -213,6 +213,7 @@ Item {
         Keys.onEnterPressed: event => { if (!event.isAutoRepeat) activate(); }
         Keys.onEscapePressed: page.clearSearch()
         Travel { at: list.offset; room: list.most; onMoved: to => list.offset = to }
+        Fades { view: list; above: list.offset; below: list.most - list.offset }
         Column {
             visible: list.entries.length === 0 && list.empty !== ""
             x: list.reach
@@ -248,7 +249,7 @@ Item {
                             : page.store.country !== "" ? Words.tr("Most listened to near here") : Words.tr("Most listened to in the world")
                     }
                     // Inset by the focus ring's gap, so the list's clip leaves the ring whole.
-                    Pressable {
+                    Pressable {   // keys: Up and Down, then Enter
                         x: Style.focusGap
                         width: parent.width - Style.focusGap * 2
                         height: Sizes.row

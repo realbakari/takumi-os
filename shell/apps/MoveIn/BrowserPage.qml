@@ -29,8 +29,7 @@ Page {
         else move.page = "what";
     }
 
-    Column {
-        width: parent.width
+    EntryForm {
         spacing: Style.stepGroup
         // What was found.
         Repeater {

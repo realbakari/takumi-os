@@ -2,6 +2,7 @@
 // keeps the kind. Enter keeps it, Escape or pressing elsewhere leaves the name as it was.
 import QtQuick
 import "../Look"
+import "../Parts"
 
 Rectangle {
     id: rename
@@ -22,8 +23,9 @@ Rectangle {
         horizontalAlignment: rename.centred ? TextInput.AlignHCenter : TextInput.AlignLeft
         clip: true
         color: Theme.foreground
-        selectionColor: Theme.accentTint(Style.fillTileOn)
+        selectionColor: Theme.accentTint(Style.fillSelection)
         selectedTextColor: Theme.foreground
+        cursorDelegate: Caret {}
         selectByMouse: true
         font.family: Style.uiFamily
         font.pixelSize: Style.body

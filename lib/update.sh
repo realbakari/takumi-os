@@ -268,7 +268,9 @@ update_unlisted() {
 
 # update_human <KiB>: "4.2 GB", "310 MB", "under 1 MB".
 update_human() {
-  awk -v k="${1:-0}" 'BEGIN { if (k >= 1048576) printf "%.1f GB\n", k / 1048576; else if (k >= 1024) printf "%d MB\n", k / 1024; else print "under 1 MB" }'
+  declare -F words_size >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
+  if (( ${1:-0} < 1024 )); then words "under 1 MB"; return 0; fi
+  words_size "$(awk -v k="${1:-0}" 'BEGIN { if (k >= 1048576) printf "%.1f GB\n", k / 1048576; else printf "%d MB\n", k / 1024 }')"
 }
 
 # update_tally <log> [1]: pacman's own lines counted: packages in all, downloaded, installed, how much to download

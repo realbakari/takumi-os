@@ -72,6 +72,7 @@ Sheet {
         border.width: Style.hairline; border.color: Theme.tint(Style.lineHair)
         Flickable {
             id: lines
+            Fades { view: lines }
             anchors { fill: parent; margins: Style.stepGroup }
             clip: true
             contentWidth: shown.implicitWidth; contentHeight: shown.implicitHeight

@@ -51,13 +51,16 @@ connected over Bluetooth, a microphone, an app that plays music or video, an app
 
 A fader sets its level when it is let go, so a drag is one change and one notice. Space plays or pauses, M
 mutes the output. Left and right adjust a focused fader by five points, or one with Shift.
-Home and End set zero or 100. While dragging, graph refreshes wait to replace the rows.
+Home and End set zero or 100. Tab goes to everything a press does: each fader, mute and Test, every output
+and microphone (Enter uses it) and the media keys' buttons. An app or a device keeps its row while the graph
+is read again, so the keys stay on the fader they were on. While dragging, graph refreshes wait to replace the rows.
 App and device actions carry the serial from the displayed graph so a reused PipeWire ID
 cannot silently select a replacement in the command’s next reading.
 
 A window too narrow for three columns puts the trace on top, the apps and the outputs side by side under
 it, and who listens under the microphones; the foot grows to hold them, and the apps above end at its rule.
-A very short trace does not name its lines. The window goes no smaller than 480 by 680, where all of it still fits.
+A very short trace does not name its lines. The window goes no smaller than 480 by 680, where all of it still
+fits; on a screen too short for that, or with larger text, the page moves instead.
 
 ## How it reads
 

@@ -225,12 +225,6 @@ pulse_members() {
     }' <<< "$look"
 }
 
-# A count of bytes in words: "412 MB", "3.2 GB".
-pulse_bytes() {
-  awk -v b="$1" 'BEGIN { split("B KB MB GB TB", u, " "); i = 1; while (b >= 1000 && i < 5) { b /= 1024; i++ }
-                         if (i > 3 && b < 10) printf "%.1f %s\n", b, u[i]; else printf "%.0f %s\n", b, u[i] }'
-}
-
 # What pulse_read said, for a person: a sentence, then a line a program that is doing something or holding a lot.
 pulse_said() {
   jq -r '

@@ -15,8 +15,8 @@ Item {
     function key(event) {
         if (!ready) return false;
         const n = ps.notes.length;
-        if (event.key === Qt.Key_Down) { chosen = Math.min(n - 1, chosen + 1); list.positionViewAtIndex(chosen, ListView.Contain); return true; }
-        if (event.key === Qt.Key_Up) { chosen = Math.max(0, chosen - 1); list.positionViewAtIndex(chosen, ListView.Contain); return true; }
+        if (event.key === Qt.Key_Down) { chosen = Math.min(n - 1, chosen + 1); noteFollow.row(chosen); return true; }
+        if (event.key === Qt.Key_Up) { chosen = Math.max(0, chosen - 1); noteFollow.row(chosen); return true; }
         if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) {
             const note = ps.notes[Math.min(chosen, n - 1)];
             if (note && note.dismissable) ps.dismiss(note.id);
@@ -66,6 +66,8 @@ Item {
         clip: true
         spacing: Style.rowGap
         boundsBehavior: Flickable.StopAtBounds
+        Follow { id: noteFollow; view: list }
+        Fades { view: list }
         model: page.ps ? page.ps.notes : []
         delegate: NoteRow {
             required property var modelData

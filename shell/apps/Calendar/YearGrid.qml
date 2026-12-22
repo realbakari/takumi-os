@@ -34,6 +34,8 @@ Item {
     readonly property real rowGap: fitGap >= Style.stepGroup ? Math.min(Style.stepRegion, fitGap) : Style.stepRegion
     readonly property real pitch: monthHeight + rowGap
     readonly property real tall: down * monthHeight + (down - 1) * rowGap
+    // How much of the year shows from there, clear of the fade below while the year goes on
+    function seen(from) { return from + height - (from + height < tall - 1 ? Style.fadeEdge : 0); }
     // A row of months, scrolled to: its names just clear of the fade above them
     function snap(row) { return row <= 0 ? 0 : row * pitch - Style.fadeEdge; }
     // The chosen day's month, whole: where it starts and ends in the year
@@ -50,7 +52,7 @@ Item {
         const s = span();
         if (!s) return 0;
         let k = 0;
-        while (k < s.row && snap(k) + height < s.bottom) k++;
+        while (k < s.row && seen(snap(k)) < s.bottom) k++;
         return snap(k);
     }
     readonly property real room: Math.max(0, tall - height, rest)
@@ -60,7 +62,7 @@ Item {
     function reveal() {
         offset = Math.min(offset, room);
         const s = span();
-        if (!s || (s.top >= offset + (offset > 0 ? Style.fadeEdge : 0) && s.bottom <= offset + height)) return;
+        if (!s || (s.top >= offset + (offset > 0 ? Style.fadeEdge : 0) && s.bottom <= seen(offset))) return;
         offset = rest;
     }
     onYearChanged: Qt.callLater(reveal)
@@ -95,7 +97,7 @@ Item {
                 width: grid.monthWidth
                 height: grid.monthHeight
 
-                Pressable {
+                Pressable {   // keys: the arrows, then Enter
                     x: -Style.stepItem
                     width: monthName.implicitWidth + Style.stepItem * 2
                     height: Sizes.yearName
@@ -179,7 +181,6 @@ Item {
             }
         }
     }
-    // A soft fade where the months run under the line above them
-    EdgeShade { width: parent.width; visible: grid.offset > 0 }
+    Fades { view: grid; above: grid.offset; below: grid.tall - grid.height - grid.offset }
     Travel { at: grid.offset; room: grid.room; onMoved: to => grid.offset = to }
 }

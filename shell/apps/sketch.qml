@@ -252,6 +252,7 @@ ShellRoot {
                 anchors { right: parent.right; top: parent.top; margins: Sizes.edge }
                 Pressable {
                     id: useButton
+                    keyboard: true
                     width: useRow.implicitWidth + Style.stepBlock * 2 - Style.stepTight
                     height: Sizes.tool
                     radius: Style.buttonRadius
@@ -299,6 +300,7 @@ ShellRoot {
                 visible: board.zoomPercent !== 100
                 anchors { left: parent.left; bottom: parent.bottom; margins: Sizes.edge }
                 Pressable {
+                    keyboard: true
                     width: zoomWords.implicitWidth + Style.stepBlock * 2
                     height: Sizes.tool
                     radius: Style.buttonRadius

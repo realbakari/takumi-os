@@ -40,7 +40,7 @@ Item {
 
     function read() { if (!reader.running) reader.running = true; }
     function title(n) { const m = models.find(x => x.name === n); return m ? m.title : n; }
-    function gb(v) { return (Math.round(v * 10) / 10) + " GB"; }
+    function gb(v) { return Words.tr("{n} GB", { n: Words.figure(Math.round(v * 10) / 10) }); }
     function at(v, w) { return Math.round(Math.max(0, Math.min(1, Math.log10(Math.max(v, 1)) / Math.log10(most))) * w); }
 
     onVisibleChanged: if (visible) read()

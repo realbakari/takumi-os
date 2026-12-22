@@ -21,11 +21,11 @@ function fromEnv(takumi, language, all, messages, lang) {
 }
 
 // Whether a number takes a language's "one" form. Japanese and Chinese have only "other"; French and
-// Portuguese (Brazil) count 0 as one (CLDR).
+// Portuguese (Brazil) count everything under two as one: "0 heure", "1,5 heure" (CLDR).
 function isOne(code, n) {
     const c = String(code || ""), m = Math.abs(Number(n));
     if (/^(ja|zh)(_|$)/.test(c)) return false;
-    if (/^fr(_|$)/.test(c) || c === "pt_BR") return m === 0 || m === 1;
+    if (/^fr(_|$)/.test(c) || c === "pt_BR") return m < 2;
     return m === 1;
 }
 
@@ -34,6 +34,9 @@ function fill(text, args) {
     if (!args) return String(text);
     return String(text).replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (all, k) => args[k] === undefined || args[k] === null ? all : String(args[k]));
 }
+
+// A number already in its decimals, with the mark the formats in use put before them: "1.5", "1,5".
+function figure(text, point) { return String(text).replace(".", point === "," ? "," : "."); }
 
 // The sentence in the catalogue's language, or the English one.
 function tr(catalog, text, args) {

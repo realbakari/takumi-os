@@ -22,7 +22,7 @@ secs=${TAKUMI_SPEED_SECONDS:-10}
 state="$HOME/.local/state/takumi/speed.txt"; mkdir -p "${state%/*}"
 
 # Mbit/s from bytes a second: whole numbers from 10 up, one decimal below.
-mbit() { awk -v b="$1" 'BEGIN { m = b * 8 / 1000000; if (m >= 10) printf "%d", m + 0.5; else printf "%.1f", m }'; }
+mbit() { words_figure "$(awk -v b="$1" 'BEGIN { m = b * 8 / 1000000; if (m >= 10) printf "%d", m + 0.5; else printf "%.1f", m }')"; }
 
 # The time an answer takes: the quickest of five connections (TCP handshake, after the name is looked up).
 core_note "Measuring how quickly the internet answers"

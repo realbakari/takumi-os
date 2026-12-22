@@ -48,11 +48,12 @@ function when(s, how, now, tr) {
     return ago === 0 ? tr("at {time}", a) : ago === 1 ? tr("yesterday at {time}", a) : tr("on {date} at {time}", a);
 }
 
-function gb(kb) { return (kb / 1048576).toFixed(1); }
-function mb(bytes) { return bytes >= 1073741824 ? [(bytes / 1073741824).toFixed(1), "GB"] : [String(Math.round(bytes / 1048576 * 10) / 10), "MB"]; }
+// A figure with its decimals; the window hands in the shell's own (Words.figure), which knows how the language writes it.
+function plain(v, places) { return places === undefined ? String(v) : Number(v).toFixed(places); }
+function mb(bytes, tr, figure) { return bytes >= 1073741824 ? [figure(bytes / 1073741824, 1), tr("GB")] : [figure(Math.round(bytes / 1048576 * 10) / 10), tr("MB")]; }
 
 // The whole system, from `takumi system --json`.
-function system(v, tr) {
+function system(v, tr, figure) {
     var failed = v.failed || [];
     var used = v.memory && v.memory.total > 0 ? v.memory.total - v.memory.available : -1;
     var line = tr("Running for {time}", { time: uptime(v.up || 0, tr) });
@@ -60,8 +61,8 @@ function system(v, tr) {
     // What failed is said on a line of its own, in red; the rest stays dim, since it is not the failure.
     var alert = failed.length === 1 ? tr("Stopped by a failure: {name}", { name: failed[0].unit.replace(/\.service$/, "") })
         : failed.length > 1 ? tr("{n} services stopped by a failure", { n: failed.length }) : "";
-    var figures = [{ label: tr("Load, {n} cores", { n: v.cores || 1 }), value: (v.load || [0])[0].toFixed(2), unit: "" }];
-    if (used >= 0) figures.push({ label: tr("In use of {n} GB", { n: gb(v.memory.total) }), value: gb(used), unit: "GB" });
+    var figures = [{ label: tr("Load, {n} cores", { n: v.cores || 1 }), value: figure((v.load || [0])[0], 2), unit: "" }];
+    if (used >= 0) figures.push({ label: tr("In use of {n} GB", { n: figure(v.memory.total / 1048576, 1) }), value: figure(used / 1048576, 1), unit: tr("GB") });
     figures.push({ label: tr("Errors this boot"), value: String(v.errors || 0), unit: "" });
     var verbs = failed.slice(0, 2).map(function (f) {
         return verb(tr("Restart {name}", { name: f.unit.replace(/\.service$/, "") }), "restart", tr("Restart {name}", { name: f.unit }),
@@ -75,7 +76,7 @@ function system(v, tr) {
 }
 
 // One service, from `takumi system service <name> --json`.
-function service(v, tr) {
+function service(v, tr, figure) {
     var scope = "--" + (v.scope || "system"), u = v.unit || "";
     var word = v.state === "failed" ? tr("failed") : v.state === "active" ? (v.sub === "running" ? tr("running") : tr("on"))
         : v.state === "activating" ? tr("starting") : tr("off");
@@ -95,7 +96,7 @@ function service(v, tr) {
     }
     else line = starts;
     var figures = [];
-    if (v.memory !== null && v.memory !== undefined && v.state === "active") { var m = mb(v.memory); figures.push({ label: tr("Memory"), value: m[0], unit: m[1] }); }
+    if (v.memory !== null && v.memory !== undefined && v.state === "active") { var m = mb(v.memory, tr, figure); figures.push({ label: tr("Memory"), value: m[0], unit: m[1] }); }
     if (v.restarts > 0) figures.push({ label: tr("Restarts"), value: String(v.restarts), unit: "" });
     var verbs = [];
     function act(text, said, glyph, what) { verbs.push(verb(tr(text), glyph, tr(said, { name: u }), ["system", what, u, scope])); }
@@ -110,14 +111,16 @@ function service(v, tr) {
     }];
 }
 
-// The areas a reading draws from what its reader printed; tr(text, args) says a sentence in the person's language.
-function areas(line, text, tr) {
+// The areas a reading draws from what its reader printed; tr(text, args) says a sentence in the person's language, and
+// figure(number, places) writes a number as it does.
+function areas(line, text, tr, figure) {
     tr = tr || fill;
+    figure = figure || plain;
     var v;
     try { v = JSON.parse(text); } catch (e) { return []; }
     var argv = command(line);
     if (!argv || !v || typeof v !== "object") return [];
-    return argv[2] === "service" ? service(v, tr) : system(v, tr);
+    return argv[2] === "service" ? service(v, tr, figure) : system(v, tr, figure);
 }
 
 if (typeof module !== "undefined") module.exports = { command: command, areas: areas, when: when };

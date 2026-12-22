@@ -23,7 +23,7 @@ Rectangle {
         const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
         return (h > 0 ? h + ":" + String(m).padStart(2, "0") : String(m)) + ":" + String(x).padStart(2, "0");
     }
-    function bytes(n) { return Number(n).toLocaleString(Qt.locale(), "f", 0); }
+    function bytes(n) { return Words.count(n); }
 
     property bool beside: true   // beside the folder in Files: a hairline between them; alone in a window, none
     Rectangle { visible: peek.beside; anchors { left: parent.left; top: parent.top; bottom: parent.bottom } width: Style.hairline; color: Theme.tint(Style.lineHair) }
@@ -107,6 +107,7 @@ Rectangle {
         // An archive: what it holds, as bsdtar lists it, each name with its size. Nothing is taken out.
         ListView {
             id: held
+            Fades { view: held; ground: peek.color }
             anchors.fill: parent
             visible: peek.holds
             model: peek.holds ? peek.d.entries : []
