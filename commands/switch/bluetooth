@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Turn Bluetooth on or off
+usage: [on|off]
+example: takumi switch bluetooth off
 risk: 0
-undo: switch bluetooth
+undo: said
 title: Bluetooth
 words: bluetooth headphones airpods
 glyph: bt
@@ -10,5 +12,19 @@ ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/bluetooth.sh" ]] && { . "$l/bluetooth.sh"; break; }; done
 declare -F bt_present >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
-if ! bt_present; then takumi notice bt "No Bluetooth here" "This computer has no Bluetooth adapter, or its service is off"; exit 1; fi
-if bt_on; then bt_ctl power off >/dev/null; takumi notice bt "Bluetooth off"; else bt_ctl power on >/dev/null; takumi notice bt "Bluetooth on"; fi
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/undo.sh" ]] && { . "$l/undo.sh"; break; }; done
+# Without a word it switches: off when on, on when off. Exit status: 0 done · 1 no Bluetooth here · 2 usage.
+if ! bt_present; then
+  takumi notice bt "No Bluetooth here" "This computer has no Bluetooth adapter, or its service is off"
+  echo "This computer has no Bluetooth adapter, or its service is off" >&2; exit 1
+fi
+was=off; if bt_on; then was=on; fi
+case "${1:-}" in
+  on | off) want=$1 ;;
+  "") if [[ $was == on ]]; then want=off; else want=on; fi ;;
+  *) echo "usage: takumi switch bluetooth [on|off]" >&2; exit 2 ;;
+esac
+[[ $want == "$was" ]] || ! declare -F undo_note >/dev/null || undo_note switch bluetooth "$was"   # the way back (lib/undo.sh)
+bt_ctl power "$want" >/dev/null
+takumi notice bt "Bluetooth $want"
+echo "Bluetooth $want"

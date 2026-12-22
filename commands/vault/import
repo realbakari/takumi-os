@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Bring a sealed copy of a Vault into this one
 usage: [--key-on-stdin] <file>
+example: takumi vault import ~/Documents/vault.age
 risk: 1
 ABOUT
 set -euo pipefail

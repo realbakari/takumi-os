@@ -133,7 +133,7 @@ Hands uses the assistant's engine and key when that is Anthropic or OpenAI
 
 | Engine | Uses |
 |---|---|
-| `anthropic` | Claude's computer-use tool on the Messages API, with Takumi's tools beside it |
+| `anthropic` | Claude's computer-use tool on the Messages API, with Takumi's tools beside it, found by [tool search](intent.md) |
 | `openai` | OpenAI's computer-use tool on the Responses API, with Takumi's tools beside it |
 
 A model on this computer cannot see and press fast enough yet, and Claude
@@ -240,7 +240,7 @@ the VM's GTK 3 window), and niri's window list (`see.glance()`, one `niri msg`
 call) or the focused window (`see.focus_now()`, one call, before every batch of
 keys). A part that moved by at most 32 pixels is still the one planned on; a
 window that moved by more than 2 is not. What changed goes back to the model
-as "Not done: … look again", and the rest of that turn is not done either.
+as "Not done: … Plan again from the new screenshot", and the rest of that turn is not done either.
 
 **A held act** keeps your yes as the exact act (`fp()` in the engine: the
 part's id, role and name, or the window and point, the keys, or a hash of the

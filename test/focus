@@ -54,6 +54,8 @@ state() { takumi focus state | jq -r "$1"; }
 # shellcheck source=lib/clock.sh
 . "$repo/lib/clock.sh"
 
+# Do not disturb takes on or off: asked for what it already is, it stays (switching would undo it).
+check "do not disturb: on stays on, off stays off, alone it switches, with the way back" '[[ "$(takumi switch dnd on; takumi switch dnd on; TAKUMI_UNDO_FILE=$t/undo takumi switch dnd off; takumi switch dnd off)" == $'"'"'Do not disturb on\nDo not disturb on\nDo not disturb off\nDo not disturb off'"'"' ]] && [[ "$(cat "$t/undo")" == "takumi switch dnd on" && ! -e "$dnd" ]] && takumi switch dnd >/dev/null && [[ -e "$dnd" ]] && takumi switch dnd >/dev/null && [[ ! -e "$dnd" ]]'
 # --- Nothing on ---
 check "no session: none" '[[ "$(state .state)" == none ]]'
 check "an empty week: seven days from Monday, today marked, nothing focused" '[[ "$(takumi focus week | jq -r "[(.days | length), .days[0].day, .days[0].name, (.days[] | select(.today) | .day), .total] | map(tostring) | join(\"|\")")" == "7|2026-12-07|Mon|2026-12-09|0" ]]'
@@ -105,6 +107,23 @@ out=$(takumi focus draft)
 check "the draft is one line ($out)" '[[ "$out" == "Wrote the intro and fixed two references" ]]'
 check "sent: the intention, the minutes, the session's own windows; nothing from before it, no copies" 'grep -q "Intention: Draft the intro" "$FAKE/claude-in" && grep -q "Minutes focused: 50" "$FAKE/claude-in" && grep -q "30 min · Text Editor · intro.md" "$FAKE/claude-in" && grep -q "20 min · Firefox · References" "$FAKE/claude-in" && ! grep -q "Bank statement" "$FAKE/claude-in" && ! grep -q "secret" "$FAKE/claude-in"'
 check "Claude Code runs without tools or a kept session" 'grep -q -- "--tools  --system-prompt-file" "$FAKE/claude-args" || grep -q -- "--no-session-persistence" "$FAKE/claude-args"'
+# The same through an Anthropic key: room for the model's thinking, and no half answer offered as a line.
+fake curl '
+while (( $# )); do case "$1" in -o) out=$2; shift ;; --data-binary) cp "${2#@}" "$FAKE/body"; shift ;; esac; shift; done
+cat > /dev/null; cat "$FAKE/reply" > "$out"; printf 200'
+mkdir -p "$HOME/.local/state/takumi/intent/keys"; echo sk-ant-test > "$HOME/.local/state/takumi/intent/keys/anthropic"
+printf 'engine = "anthropic"\n' > "$HOME/.config/takumi/intent.toml"
+echo '{"content":[{"type":"thinking","thinking":"","signature":"s"},{"type":"text","text":"Wrote the intro"}],"stop_reason":"end_turn"}' > "$FAKE/reply"
+out=$(takumi focus draft)
+check "with a key: the line without the thinking; low effort and room to think ($out)" '[[ "$out" == "Wrote the intro" && "$(jq -c "[.max_tokens, .output_config.effort]" "$FAKE/body")" == "[16000,\"low\"]" ]]'
+echo '{"content":[{"type":"text","text":"Wrote the"}],"stop_reason":"max_tokens"}' > "$FAKE/reply"
+check "a cut answer is not offered" 'rc=0; out=$(takumi focus draft 2>"$t/err") || rc=$?; [[ $rc == 1 && -z "$out" ]] && grep -q "cut short" "$t/err"'
+echo '{"content":[],"stop_reason":"refusal"}' > "$FAKE/reply"
+check "a declined one says so" 'rc=0; takumi focus draft >/dev/null 2>"$t/err" || rc=$?; [[ $rc == 6 ]] && grep -q "declined" "$t/err"'
+printf 'engine = "anthropic"\nmodel = "claude-haiku-4-5"\n' > "$HOME/.config/takumi/intent.toml"
+echo '{"content":[{"type":"text","text":"Wrote the intro"}],"stop_reason":"end_turn"}' > "$FAKE/reply"; takumi focus draft >/dev/null
+check "Haiku 4.5 is sent no effort, which it refuses" '[[ "$(jq "has(\"output_config\")" "$FAKE/body")" == false ]]'
+printf 'engine = "claude"\n' > "$HOME/.config/takumi/intent.toml"
 check "nothing is kept until the person keeps it" '[[ "$(cut -f4 "$log")" == "" ]]'
 check "kept: the outcome in its line, the session closed" '[[ "$(takumi focus note "Wrote the intro")" == Kept ]] && [[ "$(cut -f4 "$log")" == "Wrote the intro" ]] && [[ "$(state .state)" == none ]] && [[ ! -e "$XDG_RUNTIME_DIR/takumi-focus" ]]'
 check "the week counts it on Wednesday" '[[ "$(takumi focus week | jq -r "[(.days[2].minutes), .total, .recent[0].outcome] | map(tostring) | join(\"|\")")" == "50|50|Wrote the intro" ]]'

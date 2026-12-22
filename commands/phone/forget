@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Forget a paired phone; it needs pairing again to connect
 usage: [--to phone]
+example: takumi phone forget --to "Pixel 8"
 risk: 1
 title: Forget this phone
 words: phone forget unpair remove disconnect iphone android mobile

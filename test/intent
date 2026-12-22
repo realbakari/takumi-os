@@ -175,8 +175,13 @@ check "anthropic plan: exact lines, the secret-printing command dropped ($plan)"
 b=$(body 1)
 check "the request: opus 5.5, effort set, fallbacks, no thinking or temperature" '[[ "$(jq -c "[.model, .output_config.effort, .fallbacks, has(\"thinking\"), has(\"temperature\"), .tool_choice.type, .max_tokens]" <<< "$b")" == "[\"claude-opus-5-5\",\"low\",\"default\",false,false,\"auto\",16000]" ]]'
 check "the headers: API version and the fallback beta" 'jq -e "index(\"anthropic-version: 2026-10-21\") and index(\"anthropic-beta: server-side-fallback-2026-07-01\")" <<< "$(tail -n 1 "$FAKE/curl.args")" >/dev/null'
-check "tools: one per command, args a list, risk in the description, no secrets offered" '[[ "$(jq -c "[.tools[].name] | sort" <<< "$b")" == "[\"display_brightness\",\"display_scale\",\"install_main\",\"power_restart\",\"room_prune\",\"switch_bluetooth\",\"switch_dnd\",\"uninstall_main\"]" ]] && jq -e ".tools[] | select(.name == \"install_main\") | (.description | contains(\"Risk 1\")) and .input_schema.properties.args.type == \"array\"" <<< "$b" >/dev/null'
+check "tools: one per command, args a list, risk in the description, no secrets offered" '[[ "$(jq -c "[.tools[].name] | sort" <<< "$b")" == "[\"display_brightness\",\"display_scale\",\"install_main\",\"power_restart\",\"room_prune\",\"switch_bluetooth\",\"switch_dnd\",\"tool_search_tool_bm25\",\"uninstall_main\"]" ]] && jq -e "[.tools[] | select(.input_schema) | .defer_loading] | all" <<< "$b" >/dev/null && jq -e ".tools[] | select(.name == \"install_main\") | (.description | contains(\"Risk 1\")) and .input_schema.properties.args.type == \"array\"" <<< "$b" >/dev/null'
 check "the system prompt is cached" '[[ "$(jq -r ".system[0].cache_control.type" <<< "$b")" == ephemeral ]]'
+echo "200 $turn2" > "$FAKE/replies.end"
+pause='{"id":"msg_0","type":"message","role":"assistant","model":"claude-opus-5-5","content":[{"type":"server_tool_use","id":"srvtoolu_1","name":"tool_search_tool_bm25","input":{"query":"bluetooth"}}],"stop_reason":"pause_turn"}'
+sent=$(wc -l < "$FAKE/curl.bodies"); { echo "200 $pause"; cat "$FAKE/replies.end"; } > "$FAKE/replies"
+plan=$("$repo/commands/intent/main" --plan "is bluetooth off")
+check "a turn that paused while it searched goes on where it stopped ($plan)" '[[ "$plan" == "[]" && "$(body $((sent + 2)) | jq -c "[(.messages | length), .messages[-1].role, .messages[-1].content[0].type]")" == "[2,\"assistant\",\"server_tool_use\"]" ]]'
 check "a plan writes nothing down" '[[ ! -f "$state/transcript.jsonl" ]]'
 echo "000" > "$FAKE/replies"
 rc=0; out=$("$repo/commands/intent/main" --plan "turn off bluetooth" 2>/dev/null) || rc=$?
@@ -418,6 +423,7 @@ check "initialize: the client's version kept, tools offered" '[[ "$(r 1 | jq -c 
 check "initialize: an unknown version gets ours" '[[ "$(mcp "$(init 2099-01-01)" | jq -r .result.protocolVersion)" == 2025-11-25 ]]'
 check "ping" '[[ "$(r "\"p\"" | jq -c .result)" == "{}" ]]'
 check "tools/list: the same tools, with an args list and the risk" '[[ "$(r 2 | jq -c "[.result.tools[].name] | sort")" == "[\"display_brightness\",\"display_scale\",\"install_main\",\"power_restart\",\"room_prune\",\"switch_bluetooth\",\"switch_dnd\",\"uninstall_main\"]" ]] && r 2 | jq -e ".result.tools[] | select(.name == \"room_prune\") | (.description | contains(\"Risk 2\")) and .inputSchema.required == [\"args\"]" >/dev/null'
+check "tools/list: a risky tool says the person is asked first, not that it never runs" 'r 2 | jq -e ".result.tools[] | select(.name == \"install_main\") | .description | contains(\"asked on their screen first\") and (contains(\"never runs\") | not)" >/dev/null'
 check "tools/call risk 0 runs and answers what it printed" '[[ "$(r 3 | jq -c "[.result.content[0].text, .result.isError]")" == "[\"Bluetooth is off\",false]" ]]'
 check "tools/call risk 1 answers the exact line and runs nothing" '[[ "$(r 4 | jq -r .result.content[0].text)" == "needs the person'"'"'s approval: takumi install docker" && "$(cat "$FAKE/ran")" == "switch bluetooth " ]]'
 check "an unknown tool is an error" '[[ "$(r 5 | jq -c .error.code)" == -32602 ]]'

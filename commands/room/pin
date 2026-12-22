@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Keep a room from ever being deleted
 usage: <name> [--unpin]
+example: takumi room pin 20261201-083000
 risk: 1
 sudo: yes
 interactive: yes

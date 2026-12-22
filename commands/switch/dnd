@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Hold notices until you are ready
+usage: [on|off]
+example: takumi switch dnd on
 risk: 0
-undo: switch dnd
+undo: said
 title: Do not disturb
 words: dnd quiet focus notifications
 glyph: moon
@@ -10,5 +12,16 @@ ABOUT
 set -euo pipefail
 # The shell's notification server holds messages while the flag exists (shell/Sources/Notices.qml).
 f="$HOME/.local/state/takumi/dnd"
-if [[ -f "$f" ]]; then rm -f "$f"; takumi notice moon "Do not disturb off"; else mkdir -p "${f%/*}"; touch "$f"; takumi notice moon "Do not disturb on" "only urgent messages show"; fi
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/undo.sh" ]] && { . "$l/undo.sh"; break; }; done
+# Without a word it switches: off when on, on when off. Exit status: 0 done · 2 usage.
+was=off; [[ ! -f "$f" ]] || was=on
+case "${1:-}" in
+  on | off) want=$1 ;;
+  "") if [[ $was == on ]]; then want=off; else want=on; fi ;;
+  *) echo "usage: takumi switch dnd [on|off]" >&2; exit 2 ;;
+esac
+[[ $want == "$was" ]] || ! declare -F undo_note >/dev/null || undo_note switch dnd "$was"   # the way back (lib/undo.sh)
+if [[ $want == off ]]; then rm -f "$f"; takumi notice moon "Do not disturb off"
+else mkdir -p "${f%/*}"; touch "$f"; takumi notice moon "Do not disturb on" "only urgent messages show"; fi
+echo "Do not disturb $want"
 command -v qs >/dev/null && qs -c takumi ipc --any-display call notices dnd >/dev/null 2>&1 || true

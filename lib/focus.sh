@@ -425,11 +425,19 @@ focus_draft() {
     key=$(intent_key "$engine") || { intent_ready "$engine"; return $?; }
     model=$(intent_model)
     if [[ "$engine" == anthropic ]]; then
+      # Thinking counts toward max_tokens and cannot be turned off on the newest models, so one line needs far more
+      # room than its words. Haiku 4.5 takes no effort.
       jq -cn --arg model "$model" --rawfile s "$intent_tmp/system.txt" --rawfile u "$intent_tmp/request" \
-        '{model: $model, max_tokens: 200, system: $s, messages: [{role: "user", content: $u}]}' > "$intent_tmp/body.json"
+        '{model: $model, max_tokens: 16000, system: $s, messages: [{role: "user", content: $u}]}
+         + (if $model | startswith("claude-haiku-4") then {} else {output_config: {effort: "low"}} end)' > "$intent_tmp/body.json"
       intent_request "x-api-key: $key" POST https://api.anthropic.com/v1/messages "$intent_tmp/body.json" \
         -H "content-type: application/json" -H "anthropic-version: 2026-10-21"
       [[ "$intent_status" == 200 ]] || { intent_trouble "$engine"; return $?; }
+      # A cut or declined answer is not a line to offer.
+      case "$(jq -r '.stop_reason // ""' "$intent_tmp/answer" 2>/dev/null || true)" in
+        refusal) intent_why="The model declined that request."; return 6 ;;
+        max_tokens | model_context_window_exceeded) intent_why="The model's answer was cut short."; return 1 ;;
+      esac
       intent_text=$(jq -r '[.content[]? | select(.type == "text") | .text] | join(" ")' "$intent_tmp/answer" 2>/dev/null || true)
     else
       base=$(intent_get endpoint); base=${base:-https://api.openai.com/v1}

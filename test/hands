@@ -314,7 +314,7 @@ now '{parts: [.parts[] | select(.id != "p2")]}'
 begin "$press_bold"
 takumi hands tell "make it bold" >/dev/null
 check "a part gone since the look is not pressed" 'said_done && ! acts | grep -q "\"part\""'
-check "the model is told it is gone, and to look again" 'sent "select(.results) | .results[0].text" | grep -q "p2 (Bold) is no longer on the screen. Nothing was done; look again"'
+check "the model is told it is gone, and to plan again from what it is sent" 'sent "select(.results) | .results[0].text" | grep -q "p2 (Bold) is no longer on the screen. Nothing was done. Plan again from the new screenshot"'
 end
 now '{parts: (.parts | map(if .id == "p2" then .x = 900 else . end))}'
 begin "$press_bold"
@@ -341,7 +341,7 @@ click_bold='{"acts": [{"kind": "computer", "name": "click", "input": {"x": 60, "
 now '{windows: (.windows | map(.x = 300))}'
 begin "$click_bold"
 takumi hands tell "press bold" >/dev/null
-check "a click whose window moved is not done, nor what came after it" 'said_done && ! acts | grep -q "\"press\"\|\"part\"" && sent "select(.results) | .results[0].text" | grep -q "the window in front moved or changed size since the look" && sent "select(.results) | .results[1].text" | grep -q "screen changed since the look"'
+check "a click whose window moved is not done, nor what came after it" 'said_done && ! acts | grep -q "\"press\"\|\"part\"" && sent "select(.results) | .results[0].text" | grep -q "the window in front moved or changed size since the look" && sent "select(.results) | .results[1].text" | grep -q "Not done: the screen changed since you planned this. Plan again"'
 end
 now '{windows: (.windows | map(.focused = false) + [{id: 2, app_id: "foot", title: "Terminal", focused: true, output: "eDP-1", x: 0, y: 0, w: 1920, h: 1200}])}'
 begin "$click_bold"
@@ -541,6 +541,8 @@ ok("anthropic: headers", h["x-api-key"] == "sk-ant-x" and h["anthropic-version"]
 ok("anthropic: the computer use toolset, no name, no display size", b["tools"][0]["type"] == "computer_toolset_20260801" and "name" not in b["tools"][0]
    and b["tools"][0]["configs"]["zoom"] == {"enabled": False} and "display_width_px" not in b["tools"][0])
 ok("anthropic: Hands' tools and Takumi's beside it", [x["name"] for x in b["tools"][1:4]] == ["part_press", "part_fill", "part_choose"] and b["tools"][-1]["name"] == "theme_set")
+ok("anthropic: Takumi's commands are searched, Hands' own tools are not", b["tools"][-2]["name"] == "tool_search_tool_bm25" and b["tools"][-1]["defer_loading"] is True
+   and "defer_loading" not in b["tools"][1] and "searching your tools" in b["system"][0]["text"])
 ok("anthropic: model, effort, adaptive thinking with updates, cached system", b["model"] == "claude-opus-5-5" and b["output_config"] == {"effort": "medium"}
    and b["thinking"] == {"type": "adaptive", "display": "updates"} and b["system"][0]["cache_control"] == {"type": "ephemeral"} and b["tool_choice"] == {"type": "auto"})
 ok("anthropic: no sampling settings", not any(k in b for k in ("temperature", "top_p", "top_k")))
@@ -569,6 +571,17 @@ sent = []
 models.Anthropic("k", "claude-haiku-5-5", [], transport=transport, effort="low").turn()
 ok("anthropic: the fastest pace, Haiku, thinks without the updates beta", "anthropic-beta" not in sent[0][1] and sent[0][2]["thinking"] == {"type": "adaptive"}
    and sent[0][2]["output_config"] == {"effort": "low"} and sent[0][2]["tools"][0]["type"] == "computer_toolset_20260801")
+sent = []
+models.Anthropic("k", "claude-opus-5", [], transport=transport).turn()
+ok("anthropic: a model without progress notes is not asked for them", "anthropic-beta" not in sent[0][1] and sent[0][2]["thinking"] == {"type": "adaptive"})
+paused = [{"content": [{"type": "server_tool_use", "id": "srvtoolu_1", "name": "tool_search_tool_bm25", "input": {"query": "theme"}}], "stop_reason": "pause_turn"}, answer]
+sent = []
+def pausing(url, headers, body):
+    sent.append(json.loads(body))
+    return 200, json.dumps(paused[min(len(sent), 2) - 1]).encode()
+p = models.Anthropic("k", "claude-opus-5-5", takumi, transport=pausing)
+p.begin("make it ember", {"text": "Screen eDP-1", "png": png})
+ok("anthropic: a turn that paused to search goes on where it stopped", p.turn().text == "On it." and len(sent) == 2 and sent[1]["messages"][-1] == {"role": "assistant", "content": paused[0]["content"]})
 def refuse(url, headers, body): return 200, json.dumps({"content": [], "stop_reason": "refusal"}).encode()
 def denied(url, headers, body): return 401, b'{"error": {"type": "authentication_error", "message": "invalid x-api-key"}}'
 ok("anthropic: a refusal", models.Anthropic("k", "m", [], transport=refuse).turn().stop == "refusal")

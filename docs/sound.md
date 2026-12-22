@@ -194,7 +194,7 @@ takumi audio output <name|id|next> [serial]    send sound to an output; "hdmi" f
 takumi audio input <name|id|next> [serial]     use a microphone
 takumi audio volume <0-100|up|down|mute|unmute> [--fine|--max|--min|--on]
                                                mute turns muting over (the mute key); mute --on only mutes
-takumi audio mic <mute|unmute|toggle>          the microphone in use
+takumi audio mic [mute|unmute|toggle]          the microphone in use; alone, the other of the two
 takumi audio app <stream id> <0-100|mute|unmute> [serial]  one app's own volume
 takumi audio player [next|previous|<name>]     which app the media keys control; alone, the list
 takumi audio media <play-pause|next|previous|forward|back|pause-all>

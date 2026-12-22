@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Start a chosen room from now on
 usage: <name>
+example: takumi room use 20261201-083000
 risk: 2
 sudo: yes
 interactive: yes

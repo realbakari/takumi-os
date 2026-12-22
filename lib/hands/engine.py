@@ -739,7 +739,7 @@ class Engine:
         return self.stale(act, "The screen kept changing while the person was asked.")
 
     def stale(self, act, text: str) -> dict:
-        return self.result(act, ("Not done: %s Nothing was done; look again before going on." % text.strip()).replace("  ", " "),
+        return self.result(act, ("Not done: %s Nothing was done. Plan again from the new screenshot and parts." % text.strip()).replace("  ", " "),
                            error=True, stale=True)
 
     # --- Just before an act: is it still what was planned? ---
@@ -884,13 +884,13 @@ class Engine:
             if k == "teach":
                 return self.do_teach(act)
         except TookOver:
-            return self.result(act, "Not done: the person took over in the middle of it. Look again before going on.",
+            return self.result(act, "Not done: the person took over in the middle of it. Plan again from the new screenshot and parts.",
                                error=True, took_over=True)
         except FocusMoved:
             sent = " %d batch%s of it had gone out before; nothing more was sent." % (self.batches, "" if self.batches == 1 else "es") \
                 if self.batches else " Nothing of it was sent."
             return self.result(act, "Not done: the window in front changed before the keys were sent, so they would have "
-                                    "gone to another window.%s Look again before going on." % sent, error=True, stale=True)
+                                    "gone to another window.%s Plan again from the new screenshot and parts." % sent, error=True, stale=True)
         except Exception as e:  # an act that breaks is told to the model, never the end of Hands
             if type(e).__name__ == "Unavailable":   # act.Unavailable: no pointer device here, no wtype
                 if not self.unavailable_said:
@@ -913,10 +913,11 @@ class Engine:
             x, y = self.to_shot(*self.hands.where())
             return self.result(act, "X=%d, Y=%d" % (x, y))
         if n == "wait":
-            end = time.time() + min(float(i.get("seconds", 1) or 1), 10)
+            asked = float(i.get("seconds", 1) or 1)
+            end = time.time() + min(asked, 10)
             while time.time() < end and not self.stopping:
                 time.sleep(0.05)
-            return self.result(act, "OK")
+            return self.result(act, "OK" if asked <= 10 else "Waited 10 seconds, the most in one go. Wait again if it needs longer.")
         if n == "unsupported":
             return self.result(act, "Hands cannot do %s; use another action." % i.get("member", "that"), error=True)
         have_xy = i.get("x") is not None and i.get("y") is not None
@@ -1043,7 +1044,7 @@ class Engine:
         text = act["input"].get("text")
         p = self.part(pid)
         if not p:
-            return self.result(act, "There is no part %s on the screen now; look again." % pid, error=True)
+            return self.result(act, "There is no part %s on the screen now. Use an id from the new list of parts." % pid, error=True)
         name = str(p.get("name", "")) or pid
         app = self.app()
         held = False
@@ -1329,12 +1330,12 @@ class Engine:
                 new = self.heard(self.read_inbox())
                 if new:
                     said += new
-                    abort = "Not done: the person said something new first. Read it, and look again."
+                    abort = "Not done: the person said something new first. Read it, then plan again from the new screenshot and parts."
             if not abort and self.touched():
                 resumed = self.pause()
                 said += resumed
                 abort = "Not done: Hands was stopped." if self.stopping else \
-                    "Not done: the person took over for a moment. Look again before going on."
+                    "Not done: the person took over for a moment. Plan again from the new screenshot and parts."
             if not abort and act.get("call") in group_no:
                 abort = "Not done: the person said no."
             if abort:
@@ -1361,7 +1362,7 @@ class Engine:
             if r.get("took_over"):
                 said += self.pause()
                 abort = "Not done: Hands was stopped." if self.stopping else \
-                    "Not done: the person took over for a moment. Look again before going on."
+                    "Not done: the person took over for a moment. Plan again from the new screenshot and parts."
                 continue
             if r.get("asked"):
                 asked = True
@@ -1370,7 +1371,7 @@ class Engine:
             if r.get("refused"):
                 abort = "Not done: an earlier step was refused."
             elif r.get("stale"):
-                abort = "Not done: the screen changed since the look. Look again first."
+                abort = "Not done: the screen changed since you planned this. Plan again from the new screenshot and parts."
             elif r.get("no"):
                 abort = "Not done: the person said no to an earlier step."
             elif r.get("error") and act.get("kind") == "computer":
@@ -1379,7 +1380,7 @@ class Engine:
             said = self.wait_for_press()
             for r in taught:
                 r["text"] = ("The person said something instead of pressing; read it." if said else
-                             "The person pressed something. Look at the screen now: show the next step, or say it is done.")
+                             "The person pressed something; the new screenshot shows what it did. Show the next step, or say it is done.")
         return results, said, asked
 
     def conf_speed_changed(self) -> bool:

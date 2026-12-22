@@ -19,6 +19,7 @@ printf '%s\n' "$*" >> "$FAKE/calls"
 a=" $* "
 case "$a" in
   *" radio wifi on "*) echo enabled > "$FAKE/radio" ;;
+  *" radio wifi off "*) echo disabled > "$FAKE/radio" ;;
   *" radio wifi "*) cat "$FAKE/radio" ;;
   *" -f TYPE,STATE device "*) cat "$FAKE/devices" ;;
   *" -f CONNECTIVITY general "*) cat "$FAKE/connectivity" ;;
@@ -108,6 +109,7 @@ check "the calculator's answer survives the query filter" '[[ "$(commands/palett
 echo portal > "$FAKE/connectivity"
 check "a sign-in page in the way" '[[ "$(rows wifi | jq -r "select(.title == \"Takumi Home\") | .subtitle + \"|\" + (.run | join(\" \"))")" == "Connected · sign in to use the internet|takumi wifi signin" ]]'
 echo disabled > "$FAKE/radio"
+check "the switch takes on or off: off stays off, on again, alone it switches, with the way back" '[[ "$(takumi switch wifi off; TAKUMI_UNDO_FILE=$t/undo takumi switch wifi on; takumi switch wifi on; takumi switch wifi)" == $'"'"'Wi-Fi off\nWi-Fi on\nWi-Fi on\nWi-Fi off'"'"' ]] && [[ "$(cat "$t/undo")" == "takumi switch wifi off" ]]'
 check "Wi-Fi off: one row turns it on" '[[ "$(rows wifi | jq -r .title)" == "Turn Wi-Fi on" ]]'
 printf 'ethernet:connected\n' > "$FAKE/devices"
 check "no Wi-Fi here" '[[ "$(rows wifi | jq -r ".title + \"|\" + .subtitle")" == "No Wi-Fi on this computer|Connected by cable" ]]'

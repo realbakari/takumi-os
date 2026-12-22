@@ -225,7 +225,7 @@ takumi wifi hotspot [on|off] [--card]  a network of this computer's own; none: w
 takumi dns [network|cloudflare|quad9|adguard|google]   who looks up names, on every network
 takumi wifi signin [--auto]            open a hotel or café sign-in page
 takumi wifi country                    the country whose Wi-Fi rules are in use, and why
-takumi switch wifi                     the radio, on or off
+takumi switch wifi [on|off]            the radio; alone, the other of the two
 ```
 
 `takumi wifi join` is a conversation (`lib/core.sh`): in the Core it asks for

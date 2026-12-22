@@ -361,7 +361,7 @@ JS
     console.log(["night light", "turn on high contrast", "glass off", "health", "battery", "screenshot", "files",
       "how much space is free", "install docker", "turn off bluetooth", "restore my files from last week and then email them"].map(said).join("|"));
   ' "$t/instant.js" "$t/manifest.json")
-  check "Instant.js names a command only when the words already do, risk 0 and a choice at most ($got)" '[[ "$got" == "takumi switch nightlight|takumi switch contrast on|takumi switch glass off|takumi health|takumi health battery|takumi screen shot|takumi files|-|-|-|-" ]]'
+  check "Instant.js names a command only when the words already do, risk 0 and a choice at most ($got)" '[[ "$got" == "takumi switch nightlight|takumi switch contrast on|takumi switch glass off|takumi health|takumi health battery|takumi screen shot|takumi files|-|-|takumi switch bluetooth off|-" ]]'
   got=$("$node_bin" -e 'const i = require(process.argv[1]); console.log(JSON.stringify(["", "[on|off]", "[--json] [a|b|c...]", "<name>", "[place] [--json]", "[--with <app id>] <file…>"].map(i.choicesOf)));' "$t/instant.js")
   check "Instant.js reads a usage: choices, nothing needed, or more than a choice ($got)" '[[ "$got" == "[[],[\"on\",\"off\"],[\"a\",\"b\",\"c\"],null,[],null]" ]]'
   got=$("$node_bin" -e '

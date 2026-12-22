@@ -308,7 +308,7 @@ change could not be put back.
 
 Each change Ask makes is written down beside the line that puts it back
 (`lib/undo.sh`): the inverse its command declares in its ABOUT block
-(`undo: switch bluetooth`, a toggle that undoes itself), or the one it says as
+(`undo: switch nightlight`, a toggle that undoes itself), or the one it says as
 it runs (`undo: said`: `takumi switch glass` notes the state it had), or
 `never` for one that cannot be taken back (a text sent, the computer turned
 off). A change is a run that worked and that you approved, or one whose
@@ -405,7 +405,11 @@ servers are only Takumi's.
 **The Anthropic API**: `POST /v1/messages` over curl with
 `anthropic-version: 2026-10-21`, `max_tokens` 16000, `tool_choice` auto, and
 the effort set (`output_config`: low for a plan, medium for an answer);
-thinking is left to the model. The system prompt is cached. With
+thinking is left to the model. The tools go with
+[tool search](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool):
+every command is sent, marked `defer_loading`, and Claude loads only those it
+finds; a turn that pauses while it searches is sent back, five times at most.
+The other engines are given every command. The system prompt is cached. With
 `fallbacks: "default"` and the `server-side-fallback-2026-07-01` beta, a
 request the model declines is answered by Anthropic's fallback model in the
 same call. The whole answer, thinking included, goes back each round, and
@@ -426,10 +430,13 @@ plan tries once.
 `initialize` (the client's protocol version when it is 2025-11-25,
 2025-06-18, 2025-03-26 or 2024-11-05, else 2025-11-25),
 `notifications/initialized`, `ping`, `tools/list` and `tools/call`. The tools
-and the rule are the ones above: risk 0 runs with nothing to answer, and what
-it printed is the result; risk 1 and 2 answer "needs the person's approval:
-<the exact takumi line>" and run nothing. `TAKUMI_MCP_ALLOW_RISK=1` in the
-server's environment runs them too, for a client that asks you itself.
+are the ones above: risk 0 runs with nothing to answer, and what it printed is
+the result. Risk 1 and 2 are asked as one card in the Core: after a yes the
+command runs and its output is the result; after a no, or five minutes with no
+answer, nothing runs and the client is told. With no shell to ask, the answer
+is "needs the person's approval: <the exact takumi line>" and nothing runs.
+Each tool's description says the same. `TAKUMI_MCP_ALLOW_RISK=1` in the
+server's environment runs them without asking, for a client that asks you itself.
 Outside `takumi intent ask`, what the server ran or was asked for goes in the
 transcript.
 

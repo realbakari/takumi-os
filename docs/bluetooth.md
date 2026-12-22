@@ -21,7 +21,7 @@ it expects and asks whether the device shows the same.
 | Paired | connects, in the Core (`takumi bluetooth connect`) |
 | Nearby | pairs, in the Core (`takumi bluetooth pair`) |
 | Forget … | asks, then forgets it (`takumi bluetooth forget`) |
-| Turn Bluetooth on / off | `takumi switch bluetooth` |
+| Turn Bluetooth on / off | `takumi switch bluetooth on`, or `off` |
 
 Nearby devices that only have an address, no name, are left out: they are
 someone else's watch or a television across the street.

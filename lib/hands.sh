@@ -259,7 +259,7 @@ hands_bridge() {
   case "$verb" in
     key) intent_key "$1" ;;
     manifest) intent_manifest | jq -c 'map(select(.group != "hands"))' ;;
-    tools) intent_tools "$1" "$(cat "$2")" ;;
+    tools) intent_tools "$1" "$(cat "$2")" hands ;;
     check) intent_call "$(cat "$2")" "$1" "$(cat)" ;;
     run)
       local call rc=0 out argv="[]"

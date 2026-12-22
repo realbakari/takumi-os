@@ -107,7 +107,7 @@ while IFS= read -r msg || [[ -n "$msg" ]]; do
                     capabilities: {tools: {listChanged: false}},
                     serverInfo: {name: "takumi", title: "Takumi", version: $version},
                     instructions: ("Takumi\u0027s own commands, one tool each (\($n) of them). Risk 0 tools run at once. "
-                      + "Risk 1 and 2 tools need the person\u0027s approval: they answer with the exact takumi line instead of running.")}}' <<< "$msg")" ;;
+                      + "Risk 1 and 2 tools need the person\u0027s approval; each tool\u0027s description says how it is asked and what comes back.")}}' <<< "$msg")" ;;
     ping) answer "$id" '{"result":{}}' ;;
     tools/list) answer "$id" "$(jq -c '{result: {tools: .}}' <<< "$tools")" ;;
     tools/call) call_tool "$id" "$msg" ;;

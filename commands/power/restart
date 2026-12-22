@@ -3,7 +3,7 @@
 summary: Close every app, then restart the computer, or restart into its firmware settings
 risk: 1
 undo: never
-usage: takumi power restart [firmware|--can-firmware]
+usage: [firmware|--can-firmware]
 example: takumi power restart firmware
 title: Restart
 words: reboot restart uefi bios firmware setup

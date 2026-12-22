@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Mute or unmute the microphone in use; with no word, the other of the two
-usage: <mute|unmute|toggle>
+usage: [mute|unmute|toggle]
 example: takumi audio mic mute
 risk: 0
 ABOUT
@@ -12,7 +12,7 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do 
 declare -F audio_level >/dev/null || { echo "takumi: the sound library is missing" >&2; exit 1; }
 case "${1:-toggle}" in
   mute) v=1 ;; unmute) v=0 ;; toggle) v=toggle ;;
-  *) echo "usage: takumi audio mic <mute|unmute|toggle>" >&2; exit 2 ;;
+  *) echo "usage: takumi audio mic [mute|unmute|toggle]" >&2; exit 2 ;;
 esac
 if ! audio_level source >/dev/null; then
   wpctl status >/dev/null 2>&1 || audio_fail 1 "Sound is not running"

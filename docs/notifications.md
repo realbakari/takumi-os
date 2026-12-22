@@ -173,7 +173,7 @@ takumi debug crash --follow        what takumi-crash.service runs: a notice for 
                                    and one for the apps the memory closed
 takumi debug                       a debug report in one file, for whoever is helping
 takumi debug share                 the report as a secret gist on your GitHub, after a yes
-takumi switch dnd                  hold messages, or show them again
+takumi switch dnd [on|off]         hold messages, or show them again; alone, the other of the two
 ```
 
 `takumi debug share` ("Share a debug report" in the Palette) makes the report

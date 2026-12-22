@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Sound: Studio quality or Balanced, at once and kept; with no word, the one in use
-usage: <studio|balanced>
+usage: [studio|balanced]
 example: takumi audio quality studio
 risk: 0
 ABOUT
@@ -14,7 +14,7 @@ case "${1:-}" in
   '') echo "Sound: $(audio_quality_name "$(audio_quality_now)")"; exit 0 ;;
   studio) detail="songs at their own sample rate, a short delay" ;;
   balanced) detail="one sample rate, a longer buffer, less battery" ;;
-  *) echo "usage: takumi audio quality <studio|balanced>" >&2; exit 2 ;;
+  *) echo "usage: takumi audio quality [studio|balanced]" >&2; exit 2 ;;
 esac
 audio_quality_set "$1"
 takumi notice vol "Sound: $(audio_quality_name "$1")" "$detail" >/dev/null 2>&1 || true

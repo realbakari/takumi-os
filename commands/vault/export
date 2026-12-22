@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Write a sealed copy of your whole Vault to one file, to keep or to carry to another computer
 usage: [file]
+example: takumi vault export ~/Documents/vault.age
 risk: 1
 ABOUT
 set -euo pipefail

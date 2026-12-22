@@ -41,6 +41,8 @@ Takumi OS is one repository that becomes an operating system. Read
 `bin/` the router, `commands/` every command, `lib/` shared bash, `install/` the
 installer and package lists, `config/` what a home starts with, `default/`
 Takumi's system files, `etc/` settings added to `/etc`, `shell/` the Quickshell
-desktop (Sky, Core, Lock), `native/` the little C++ Takumi builds (the terminal's
-engine), `themes/`, `migrations/`, `guide/` for people, `docs/` for people
-changing Takumi, `test/`.
+desktop (Sky, Core, Lock, Hands, Setup) and, in `shell/apps/`, the windows of
+Takumi's own apps, `native/` the little C++ Takumi builds (the terminal's
+engine), `themes/`, `migrations/`, `packaging/` the Arch packages, `preview/` a
+picture of the design, `guide/` for people, `docs/` for people changing Takumi,
+`test/`.
