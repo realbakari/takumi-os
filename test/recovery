@@ -330,7 +330,12 @@ touch "$TAKUMI_TOP/@rooms/20261105-000000/boot/intel-ucode.img" "$TAKUMI_TOP/@ro
 rooms rooms_write_entry 20261105-000000 "" >/dev/null 2>&1; img=$(uki_of "$e/loader/entries/takumi-20261105-000000.conf")
 check "microcode goes in before the initramfs, and the room's own systemd-stub is used" \
   '[[ $(grep -n -- "--initrd=.*intel-ucode.img" "$img" | cut -d: -f1) -lt $(grep -n -- "--initrd=.*initramfs-linux.img" "$img" | cut -d: -f1) ]] && grep -q -- "--stub=$TAKUMI_TOP/@rooms/20261105-000000/usr/lib/systemd/boot/efi/linux" "$img"'
-rm -f "$t/bin/ukify"; hash -r; rc=0; out=$(rooms rooms_boot_ready) || rc=$?
+# This computer may have a ukify of its own (Takumi's do): the check sees every program beside it but that one.
+rm -f "$t/bin/ukify"; hash -r; without=$PATH
+if own=$(command -v ukify); then
+  mkdir "$t/others"; ln -s "$(dirname "$own")"/* "$t/others/"; rm "$t/others/ukify"; without="$t/bin:$repo/bin:$t/others"
+fi
+rc=0; out=$(PATH=$without rooms rooms_boot_ready) || rc=$?
 check "Secure Boot without ukify: no update is built, and why ($out)" '[[ $rc -eq 1 && "$out" == "ukify (systemd-ukify), which makes each system one signed image for Secure Boot, is not installed" ]]'
 rm -f "$t/bin/ukify" "$t/bin/sbctl" "$t/bin/btrfs" "$t/bin/mountpoint" "$t/bin/sed"; rm -rf "$TAKUMI_TOP" "$e" "$t/sbctl"; mkdir -p "$e/loader/entries"; hash -r
 rm -rf "$TAKUMI_STATE"; mkdir -p "$TAKUMI_STATE"; rm -f "$FAKE/current"
