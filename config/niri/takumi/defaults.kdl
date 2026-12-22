@@ -99,11 +99,16 @@ layout {
 include optional=true "gaps.kdl"
 
 // Let applications retain their own header controls.
+// Super+O shows your work (docs/the-strip.md): four workspaces to a screen, with room beside them for their names and
+// for what an agent is doing. The shell draws those by this zoom (Look/Style.qml workZoom): change both or neither.
 overview {
+    zoom 0.22
     workspace-shadow {
         off
     }
 }
+// takumi switch work off: niri's own overview, at its own size. Missing until then.
+include optional=true "overview.kdl"
 screenshot-path "~/Pictures/Screenshots/%Y-%m-%d %H-%M-%S.png"
 hotkey-overlay { skip-at-startup; }
 // When niri cannot read its settings, the Core says so in Takumi's words (shell.qml), so niri's own banner is off.

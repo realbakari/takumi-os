@@ -29,6 +29,8 @@ asked=""
 gone() { rm -f "$fifo"; [[ -z "$asked" ]] || shell_call -c takumi approvals gone "$fifo" >/dev/null 2>&1 || true; }
 rm -f "$fifo"; mkfifo -m 600 "$fifo"; trap gone EXIT; trap 'exit 1' INT TERM HUP
 asked=yes                                        # before the call: stopped while it is on its way, it is taken back too
+# Whose question it is, first, so the card can stand beside that agent's own windows (shell/Core/Work.qml).
+[[ -z "${TAKUMI_AGENT_SESSION:-}" ]] || shell_call -c takumi approvals agentFrom "$fifo" "$TAKUMI_AGENT_SESSION" >/dev/null 2>&1 || true
 shell_call -c takumi approvals agentAsk "$fifo" "$who" "$title" "$line" "$grantable" >/dev/null 2>&1 || { asked=""; exit 3; }
 # Opened for reading and writing so the wait can time out even while nobody has opened it to write.
 exec 3<>"$fifo"

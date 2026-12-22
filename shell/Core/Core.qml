@@ -23,13 +23,14 @@ PanelWindow {
     required property var notices
 
     required property string output
-    readonly property bool approving: approvals.active && core.target() === output
+    readonly property bool approving: approvals.active && core.target() === output && core.workAsks !== output
     readonly property bool open: !approving && core.openOn !== "" && core.openOn === output
     // Talking with you (Core/Voice.qml, Sources/Companion.qml): over the capsule and its notices, under the Palette.
     readonly property var companion: core.companion ?? null
     readonly property bool voicing: !approving && !open && !!companion && companion.active && core.target() === output
     readonly property bool noticing: !approving && core.noticeActive && !open && !voicing && core.target() === output
     readonly property string view: open ? core.view : ""
+    property alias owner: rest             // what the shell's other surfaces ask about agents and the names of apps
     onApprovingChanged: if (approving) { Qt.callLater(() => approval.focusField()); trace.play(); }
     onViewChanged: if (open || view !== "") trace.play()
     onOpenChanged: if (open) trace.play()
@@ -70,7 +71,9 @@ PanelWindow {
         return !!size && size[0] >= width - Style.niriGap * 2 - 1;
     }
     // Overview also takes the capsule offscreen, but must leave the strip layout intact.
-    readonly property bool withdrawn: hidden || (niri.overviewOpen && resting)
+    // Over your work (Core/Work.qml) it stays, whatever window is in front: it says where you are and what the time is.
+    readonly property bool overWork: Style.workView && niri.overviewOpen && !Style.coreTucked
+    readonly property bool withdrawn: !overWork && (hidden || (niri.overviewOpen && resting))
     // An app is capturing the microphone, the camera or the screen (the same reading as Rest's privacy mark).
     // While the Core is away its mark stays: a small pill at the same edge (keptMark, below).
     readonly property bool capturing: (poll.micInUse && !poll.dictating) || poll.cameraInUse || poll.videoUnclassified
@@ -472,7 +475,7 @@ PanelWindow {
 
     // The right button on one of the strip's marks: that window's menu, above its mark (below it at the top). Anything else taking
     // the capsule (the Core opening, a notice, a question) puts it away.
-    readonly property bool resting: !win.open && !win.noticing && !win.approving && !win.voicing && !win.hidden
+    readonly property bool resting: !win.open && !win.noticing && !win.approving && !win.voicing && (!win.hidden || win.overWork)
     onRestingChanged: if (!resting) rest.closeMenu()
     Connections { target: win.niri; function onOverviewOpenChanged() { if (win.niri.overviewOpen) rest.closeMenu(); } }
     WindowMenu {

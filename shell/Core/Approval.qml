@@ -34,10 +34,14 @@ Item {
     readonly property bool handing: approvals.kind === "hands"
     readonly property bool plainPair: confirming || sharing || choosing || handing   // two answers and no takumi line
     // An answer from the pair of buttons: the agent's once, always or no, or the keyring's yes or no.
-    // Hands' question comes while you may be typing: an Enter in its first moment (Style.answerGuard) is not a yes.
-    property double handsShown: 0
+    // Hands' question and an agent's come while you may be typing: an Enter in its first moment (Style.answerGuard) is
+    // not a yes.
+    property double askedAt: 0
+    readonly property string agentAsks: approvals.agentFifo
+    onAgentAsksChanged: if (agentAsks !== "") askedAt = Date.now()
+    Component.onCompleted: askedAt = Date.now()
     function answer(how) {
-        if (handing && how === "once" && Date.now() - handsShown < Style.answerGuard) return;
+        if ((handing || approvals.kind === "agent") && how === "once" && Date.now() - askedAt < Style.answerGuard) return;
         if (handing) approvals.handsAnswer(how === "once");
         else if (sharing) approvals.shared(how === "once" ? sharePick.picked : []);
         else if (choosing) approvals.chosen(how === "once" ? appPick.picked : "");
@@ -294,7 +298,7 @@ Item {
             tick.restart();
             if (!Style.reduceMotion) { run.duration = seconds * 1000; run.restart(); }
         }
-        onQuestionChanged: { if (question !== "") face.handsShown = Date.now(); begin(); }
+        onQuestionChanged: { if (question !== "") face.askedAt = Date.now(); begin(); }
         onSecondsChanged: begin()
     }
     Timer {

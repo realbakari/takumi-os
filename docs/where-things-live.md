@@ -175,6 +175,7 @@ default/app-faces/takumi-earlier.svg             /usr/share/takumi/app-faces/   
 default/systemd/user/takumi-activity.service     /usr/lib/systemd/user/           app history, once a minute
 ~/.local/state/takumi/activity.tsv               app history: the app and window in front each minute, 14 days, yours alone, never backed up
 ~/.local/state/takumi/desks.jsonl                how the windows stood, when it changed; kept and let go like app history
+~/.local/state/takumi/work-today.json            today's minutes by workspace, for Super+O; started afresh each day
 ~/.local/state/takumi/clipboard-times.tsv        when each copy was kept
 ~/.local/state/takumi/earlier/                   what each backup changed, read once: snapshots.tsv, backups.tsv, indexed
 ~/.config/takumi/app-history-off                 app history turned off
@@ -468,7 +469,8 @@ See [radio.md](radio.md).
 lib/agents.sh                                 /usr/share/takumi/lib/               sessions written, ended ones dropped, an agent's window found
 $XDG_RUNTIME_DIR/takumi/agents/<session>.json one running agent: who, where, since when, working, waiting or idle, its window
 $XDG_RUNTIME_DIR/takumi/agents/claude-hooks.json  the hooks Claude Code is started with (takumi agent run)
-$XDG_RUNTIME_DIR/takumi/agents.json           every running agent, newest first, for the rings in the Core at rest
+$XDG_RUNTIME_DIR/takumi/agents.json           every running agent, newest first, for the rings in the Core at rest and your work (Super+O): its steps, what it did, files changed
+$XDG_RUNTIME_DIR/takumi/agents/<session>.changed  how many files its last turn changed
 ```
 
 See [development.md](development.md#agents-report-back).

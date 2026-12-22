@@ -109,18 +109,19 @@ ok("another window closing leaves focus where it is", niri.focusedWindowId === 8
 {
   const lines = read("shell/Core/Core.qml").split("\n");
   const binding = name => block(lines, after(lines, 0, new RegExp(" " + name + ": "))).split(/: (.*)/s)[1];
-  const hidden = binding("hidden"), resting = binding("resting"), withdrawn = binding("withdrawn");
+  const hidden = binding("hidden"), resting = binding("resting"), withdrawn = binding("withdrawn"), overWork = binding("overWork");
   const blur = binding("BackgroundEffect.blurRegion"), margin = binding("edgeMargin");
   const check = new Function("niri", "output", "Style", "Theme", "noticing", "open", `
     const approving = false, voicing = false, width = 1366, height = 52, glass = {};
     const hidden = (() => ${hidden})();
-    const win = { approving, voicing, noticing, open, hidden };
+    const overWork = ${overWork};
+    const win = { approving, voicing, noticing, open, hidden, overWork };
     const resting = ${resting};
     win.withdrawn = ${withdrawn};
     return { effect: !!(${blur}), offscreen: (${margin}) < 0, hidden };
   `);
   oneLiners(niriSrc, ["focusedWindow"], niri, {});
-  const style = { glow: true, gap: 10, niriGap: 10, coreTucked: false };
+  const style = { glow: true, gap: 10, niriGap: 10, coreTucked: false, workView: false };
   const theme = { glassAllowed: true };
   const state = (output = "eDP-1", noticing = false, open = false) => check(niri, output, style, theme, noticing, open);
   const absent = () => state().offscreen && !state().effect;
@@ -134,6 +135,12 @@ ok("another window closing leaves focus where it is", niri.focusedWindowId === 8
   ok("restoring the browser brings back the capsule and blur", !state().offscreen && state().effect);
   feed({OverviewOpenedOrClosed: {is_open: true}});
   ok("overview clears blur without reclaiming the layout gap", absent() && !state().hidden);
+  style.workView = true;
+  ok("over your work the capsule stays, and the layout gap with it", !state().offscreen && state().effect && !state().hidden);
+  feed({ WindowOpenedOrChanged: { window: {id: 8, workspace_id: 1, is_focused: true, is_fullscreen: true} } });
+  ok("over your work it stays for a full-screen window too, and takes no room back from it", !state().offscreen && state().hidden);
+  feed({ WindowOpenedOrChanged: { window: {id: 8, workspace_id: 1, is_focused: true, layout: {tile_size: [700, 720]}} } });
+  style.workView = false;
   feed({OverviewOpenedOrClosed: {is_open: false}});
   style.coreTucked = true;
   ok("whole screen mode also clears blur", absent());

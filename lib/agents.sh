@@ -7,11 +7,25 @@
 # call takumi agent report as it goes. agents.json beside them is every live session, newest first, written
 # whole after each change: the Core at rest watches it (shell/Core/Rest.qml). A session whose process has
 # ended is dropped the next time anything is written. Nothing here leaves the computer.
+# A session also carries, while it lives and only here: plan, the agent's own list of steps as its hook hands them
+# over ([{id, text, now, state}], state is pending, in_progress or completed); did, the last commands and files of
+# this turn, as the ledger words them; and files, how many files its last finished turn changed (Core/Work.qml).
 
 agents_dir="${XDG_RUNTIME_DIR:-$HOME/.cache}/takumi/agents"
 agents_summary="${XDG_RUNTIME_DIR:-$HOME/.cache}/takumi/agents.json"
 
 agents_now() { printf '%s' "${TAKUMI_NOW:-$(date +%s)}"; }
+# agents_locked <function> [arguments]: one writer of a session at a time. Claude Code runs a hook for each of
+# several tools at once, and each reads the session, changes it and writes it. A lock left by a killed hook is
+# taken over after two seconds, so no agent is held up.
+agents_locked() {
+  local lock="$agents_dir/.lock" tries=0 rc=0
+  mkdir -p "$agents_dir"
+  until mkdir "$lock" 2>/dev/null; do tries=$((tries + 1)); (( tries < 40 )) || break; sleep 0.05; done
+  "$@" || rc=$?
+  rmdir "$lock" 2>/dev/null || true
+  return "$rc"
+}
 agents_alive() { [[ -n "$1" && "$1" != 0 ]] && kill -0 "$1" 2>/dev/null; }
 
 # agents_label <agent>: its name as a person says it.
@@ -20,15 +34,22 @@ agents_label() { case "$1" in claude) echo "Claude Code" ;; codex) echo "Codex" 
 # agents_write <session> <json>: one session's file, whole, then the summary.
 agents_write() {
   mkdir -p "$agents_dir"
-  printf '%s\n' "$2" > "$agents_dir/$1.json.tmp" && mv -f "$agents_dir/$1.json.tmp" "$agents_dir/$1.json"
+  agents_put "$agents_dir/$1.json" "$2"
   agents_sum
+}
+# agents_put <file> <what>: the file whole, through a name of this writer's own: a turn's count is written in the
+# background while you may ask for the list.
+agents_put() {
+  local new
+  new=$(mktemp "$1.XXXXXX") || return 1
+  printf '%s\n' "$2" > "$new" && mv -f "$new" "$1" || { rm -f "$new"; return 1; }
 }
 
 # agents_sum: agents.json from the live sessions; the files of ended ones go. Each carries the grants it holds
 # now (agents_grant): [{command, until, from}], until "task" for the rest of its turn or a time in seconds, from
 # when you said so (0 for a grant from before that was kept), for the ring that shows the time left.
 agents_sum() {
-  local f pid out="" one grants='[]'
+  local f pid out="" one changed grants='[]'
   mkdir -p "$agents_dir"
   if [[ -s "${agents_grants:-}" ]]; then
     grants=$(jq -Rsc 'split("\n") | map(select(length > 0) | split("\t")
@@ -39,14 +60,41 @@ agents_sum() {
     pid=$(jq -r '.pid // 0' "$f" 2>/dev/null || echo 0)
     # In the Pen the agent's own process is in another pid space: the Core outside drops ended ones.
     if [[ -n "${TAKUMI_PEN:-}" ]] || agents_alive "$pid"; then
-      one=$(jq -c --argjson g "$grants" --argjson now "$(agents_now)" '. as $s
+      changed=$(cat "${f%.json}.changed" 2>/dev/null || true); [[ "$changed" =~ ^[0-9]+$ ]] || changed=0
+      one=$(jq -c --argjson g "$grants" --argjson now "$(agents_now)" --argjson files "$changed" '. as $s
         | . + {grants: [$g[] | select(.agent == $s.agent)
             | if .until == ("turn:" + ($s.session | tostring)) then {command, until: "task", from}
               elif (.until | test("^[0-9]+$")) and (.until | tonumber) > $now then {command, until: (.until | tonumber), from}
-              else empty end]}' "$f" 2>/dev/null) && out+="$one"$'\n'
-    else rm -f "$f"; fi
+              else empty end], files: $files}' "$f" 2>/dev/null) && out+="$one"$'\n'
+    else rm -f "$f" "${f%.json}.changed"; fi
   done
-  printf '%s' "$out" | jq -sc 'sort_by(-.since)' > "$agents_summary.tmp" && mv -f "$agents_summary.tmp" "$agents_summary"
+  agents_put "$agents_summary" "$(printf '%s' "$out" | jq -sc 'sort_by(-.since)')"
+}
+
+# agents_stepped <session json> <what the tool hook sent> <what it did, as the ledger words it, or nothing>: the
+# session after a tool ran. A tool that ran means the agent is working again, whatever it had asked. Its list of steps
+# comes from Claude Code's own (TaskCreate and TaskUpdate, or TodoWrite in older versions:
+# https://code.claude.com/docs/en/agent-sdk/todo-tracking); twelve at most, a line each.
+agents_stepped() {
+  jq -c --argjson i "$2" --arg did "$3" --argjson now "$(agents_now)" '
+    def line: tostring | gsub("[[:cntrl:]]+"; " ") | .[0:120];
+    ($i.tool_name // "") as $t | ($i.tool_input // {}) as $in | (.plan // []) as $plan
+    | (if .state == "waiting" then .state = "working" | .changed = $now else . end)
+    | (if $did == "" then . else .did = (((.did // []) + [$did])[-4:]) end)
+    | if $t == "TodoWrite" then
+        .plan = [($in.todos // [])[:12] | to_entries[] | {id: (.key + 1 | tostring), text: (.value.content // "" | line),
+          now: (.value.activeForm // "" | line), state: (.value.status // "pending")}]
+      elif $t == "TaskCreate" then
+        (($i.tool_response | objects | .task.id) // ([$plan[].id | tonumber? // 0] | (max // 0) + 1) | tostring) as $id
+        | .plan = ([$plan[] | select(.id != $id)] + [{id: $id, text: ($in.subject // "" | line), now: ($in.activeForm // "" | line), state: "pending"}]
+                   | sort_by(.id | tonumber? // 0) | .[-12:])
+      elif $t == "TaskUpdate" then
+        ($in.taskId // $in.task_id // $in.id // "" | tostring) as $id
+        | .plan = [$plan[] | if .id != $id then . elif $in.status == "deleted" then empty
+            else .state = ($in.status // .state) | .text = (if $in.subject then ($in.subject | line) else .text end)
+              | .now = (if $in.activeForm then ($in.activeForm | line) else .now end) end]
+      else . end
+    | (if .plan then .plan |= map(select(.text != "")) else . end)' <<< "$1"
 }
 
 agents_sum_if_live() { if [[ -d "$agents_dir" ]]; then agents_sum 2>/dev/null || true; fi; return 0; }   # after a grant changes

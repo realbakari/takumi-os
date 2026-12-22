@@ -23,7 +23,8 @@ back, Escape cancels and releasing the modifier commits the selection.
   `Super+scroll`. The focused column is always fully on screen.
 - Workspaces are strips stacked vertically. `Super+Up/Down` on the edge of a
   column moves between them. `Super+1..9` jumps.
-- `Super+O` opens the Overview: every workspace, every column, zoomed out.
+- `Super+O` opens the Overview: every workspace, every column, zoomed out,
+  with what each one is about beside it ([Your work](#your-work)).
   So does the pointer at the very top-left corner of a screen (a hot corner,
   below).
 - The Core, the status capsule, floats at the bottom centre (or the top
@@ -104,7 +105,7 @@ chose is kept in two lists of your own, `~/.config/takumi/workspaces` and
 
 `qs -c takumi ipc call core spaces` toggles the map. The Core button opens
 it on its own screen. Right-clicking that button or pressing O in the map
-uses the compositor’s Overview. The resting Core slides away while the overview is open. `shell/Look/Atlas.js` groups live windows
+uses the compositor’s Overview ([Your work](#your-work)). `shell/Look/Atlas.js` groups live windows
 by output workspace, column and row. It draws proportions from tile sizes,
 including stacks in tabbed columns. Floats have cards only. The map omits
 minimised windows and requires no screenshots.
@@ -117,6 +118,52 @@ the source window, active workspace and destination output before resolving
 the destination number. The compositor accepts a number or name, so lookup
 and submission are separate operations. A successful command triggers the
 notice. Esc backs out without sending an action.
+
+## Your work
+
+`Super+O` is the desktop by what you are doing rather than by app. It is
+niri's own overview, four workspaces to a screen (`overview { zoom 0.22 }` in
+`defaults.kdl`), so every window in it is live and everything niri does there
+still works: a press on a window goes to it, a drag moves it to another
+workspace, the wheel and the arrows walk, Enter and Esc close. Over it
+`shell/Core/Work.qml` draws the words, on niri's top layer; only its names,
+its cards and a headline that leads somewhere take the pointer. The Sky puts
+the theme's background at 62 % over the picture meanwhile (`Style.workDim`),
+and the capsule stays.
+
+| On it | What it says | From |
+|---|---|---|
+| The headline | the date, how many workspaces hold something, and the one thing that matters most: what waits for you, else who is at work, else where you are. A press shows that workspace | `Work.lead` |
+| A name | the workspace's own (`takumi window name`), else the folder its agent works in, else the apps in it. A press goes there | niri, `agents.json` |
+| Under it | "You are here", what its agent is doing and at which step, when it finished and how many files it changed, the time you gave it today | `agents.json`, `work-today.json` |
+| **Put the files back** | the agent's last turn turned back (`takumi agent back`), after its own question | [development.md](development.md#agents-watched) |
+| **Give it a name** | only where you are, while it has none | `takumi window name` |
+| A card on the right | an agent at work: its own steps, done, under way and next; without a list, the last two things it ran or changed. One that asked in its own window: **Answer it** goes there | `agents.json` |
+| An amber card | an agent's question for Takumi, with the same answers as in the Core ([approvals.md](approvals.md#an-agents-request)) | the approval card |
+
+A workspace that holds only what you minimised is called Minimised; the empty
+one at the end says a window can be dragged there. Workspaces keep niri's
+order, so `Super+1` to `9` stay true: what waits is said first by the headline
+and in the waiting colour, not moved to the top.
+
+**Where the words stand** is worked out, not measured: niri does not tell a
+client where it draws its overview. `shell/Look/Work.js` repeats its
+arithmetic (`frame`, `slide`; links in the file), checked against niri 26.04,
+and `Style.workZoom` must be the zoom in `defaults.kdl` (`test/window`
+compares them). While two fingers slide between workspaces niri says nothing
+until they lift, so the words follow then. niri does not say either how far a
+strip is scrolled: where it could reach under the names, the ground comes up
+behind them.
+
+**The time given today** is counted by app history's recorder, a minute at a
+time, in `~/.local/state/takumi/work-today.json`: `{day, m: {"n:<name>" or
+"i:<id>@<niri's socket>": minutes}}`. Only today's is kept, it is never backed
+up, and it is off and forgotten with app history ([earlier.md](earlier.md)).
+
+While the screen is shared, names, folders and steps are left out and a
+question stays in the Core. `takumi switch work off` leaves niri's plain
+overview: `overview = "plain"` in `shell.toml`, and `overview.kdl` with its
+zoom.
 
 ## Window menu
 
@@ -260,7 +307,7 @@ takumi/overrides.kdl       yours. Empty on a fresh install. Never overwritten.
 `defaults.kdl` includes, where each belongs and with `optional=true` (missing
 until you choose), the small files the commands write whole: `accessibility.kdl`,
 `input.kdl`, `tablet.kdl` ([laptop-keys.md](laptop-keys.md)), `corners.kdl`,
-`motion.kdl`, `workspaces.kdl` and `places.kdl`, and the theme's
+`motion.kdl`, `overview.kdl`, `workspaces.kdl` and `places.kdl`, and the theme's
 `niri-theme.kdl` and `niri-glass.kdl` ([look.md](look.md)). Includes are
 positional in niri: a later one overrides an earlier setting, and its window
 rules land where the include line is.

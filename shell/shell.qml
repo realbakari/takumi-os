@@ -33,7 +33,9 @@ ShellRoot {
             // The handle over the floating window you are in (Core/Handle.qml, docs/the-strip.md).
             Handle { screen: perScreen.modelData; output: perScreen.modelData.name; niri: niriService; core: coreState }
             Scrim { screen: perScreen.modelData; output: perScreen.modelData.name; core: coreState }
-            Core  { screen: perScreen.modelData; output: perScreen.modelData.name; niri: niriService; poll: pollService; core: coreState; approvals: approvalsService; notices: noticesService }
+            // Your work, over niri's overview (Core/Work.qml, docs/the-strip.md).
+            Work { screen: perScreen.modelData; output: perScreen.modelData.name; niri: niriService; core: coreState; approvals: approvalsService; owner: theCore.owner }
+            Core  { id: theCore; screen: perScreen.modelData; output: perScreen.modelData.name; niri: niriService; poll: pollService; core: coreState; approvals: approvalsService; notices: noticesService }
             Farewell { screen: perScreen.modelData; going: root.leaving; how: root.leavingHow }
             Screensaver { screen: perScreen.modelData; poll: pollService; shown: root.resting; onDismissed: root.resting = false }
             // What Hands draws, above every window, never taking a press (Hands/Overlay.qml, docs/hands.md).
@@ -133,6 +135,7 @@ ShellRoot {
         function askFrom(fifo: string, why: string, who: string, what: string): void { approvalsService.ask(fifo, why, who, what); }
         // agentAsk: an AI agent wants to run one of Takumi's commands that changes something (takumi agent ask).
         function agentAsk(fifo: string, who: string, title: string, line: string, grantable: string): void { approvalsService.agentAsk(fifo, who, title, line, grantable); }
+        function agentFrom(fifo: string, session: string): void { approvalsService.agentFrom = { fifo: fifo, session: session }; }
         function askWith(fifo: string, title: string, detail: string, hint: string, failed: string, name: string): void { approvalsService.askWith(fifo, title, detail, hint, failed, name); }
         function confirm(fifo: string, title: string, detail: string, yes: string): void { approvalsService.confirm(fifo, title, detail, yes); }
         function access(fifo: string, glyph: string, title: string): void { approvalsService.access(fifo, glyph, title); }

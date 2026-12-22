@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What Super+O shows, on or off: your work, each workspace with its name, what an agent there is doing and what waits for you; off leaves the plain overview
+usage: [on|off]
+example: takumi switch work off
+risk: 0
+undo: said
+title: Your work in the overview
+words: work overview workspaces mission control expose names agents under way plain super o
+glyph: apps
+ABOUT
+set -euo pipefail
+# Two things change together: the shell reads overview from ~/.config/takumi/shell.toml, watched (shell/Core/Work.qml),
+# and niri the size of the workspaces from overview.kdl, which defaults.kdl includes (docs/the-strip.md, "Your
+# work"). On is the default and needs neither. Without a word it switches over. Exit status: 0 done · 2 usage.
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/window.sh" ]] && { . "$l/window.sh"; . "$l/undo.sh"; break; }; done
+declare -F window_write >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+shell_toml="$HOME/.config/takumi/shell.toml"
+now=on
+grep -qE '^overview[[:space:]]*=[[:space:]]*"plain"' "$shell_toml" 2>/dev/null && now=off
+case "${1:-}" in
+  on | off) want=$1 ;;
+  "") if [[ $now == on ]]; then want=off; else want=on; fi ;;
+  *) echo "usage: takumi switch work [on|off]" >&2; exit 2 ;;
+esac
+[[ $want == "$now" ]] || undo_note switch work "$now"   # the way back, for the record of what an agent or Ask changed (lib/undo.sh)
+mkdir -p "${shell_toml%/*}"
+if [[ $want == off ]]; then
+  printf 'overview {\n    zoom 0.5\n}\n' | window_write "$window_overview" "The plain overview (takumi switch work off, docs/the-strip.md). Written whole by that command."
+else rm -f "$window_overview"; fi
+window_reload
+# Only the overview line changes; the rest of the file is yours.
+tmp=$(mktemp "$shell_toml.XXXXXX")
+grep -v '^overview[[:space:]]*=' "$shell_toml" > "$tmp" 2>/dev/null || true
+[[ $want == on ]] || echo 'overview = "plain"' >> "$tmp"
+mv "$tmp" "$shell_toml"
+if [[ $want == on ]]; then say="Super+O shows your work"; else say="Super+O shows the plain overview"; fi
+takumi notice apps "$say" >/dev/null 2>&1 || true
+echo "$say"

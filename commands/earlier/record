@@ -12,6 +12,7 @@ set -euo pipefail
 # and the assistant is never given it. takumi earlier apps off stops it. See docs/earlier.md.
 # Beside it, when they changed: how the windows of that workspace stood, in ~/.local/state/takumi/desks.jsonl, kept
 # and let go by the same rules, so the Horizon can put them back (lib/horizon.sh). A private window is not in it.
+# And how many minutes of today each workspace had, in work-today.json: today's alone (docs/the-strip.md, "Your work").
 here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; [[ -f "$l/horizon.sh" ]] && . "$l/horizon.sh"; break; }; done
 declare -F earlier_sample >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
@@ -25,7 +26,7 @@ while :; do
   line=$(earlier_sample || true)
   if [[ -n "$line" ]]; then
     printf '%s\n' "$line" >> "$earlier_activity"
-    if declare -F horizon_note >/dev/null; then horizon_note || true; fi
+    if declare -F horizon_note >/dev/null; then horizon_note || true; horizon_tally "$(niri msg --json workspaces 2>/dev/null)" || true; fi
   fi
   if (( $(earlier_now) - pruned >= 3600 )); then earlier_prune_activity; if declare -F horizon_prune >/dev/null; then horizon_prune || true; fi; pruned=$(earlier_now); fi
   [[ $once == no ]] || exit 0

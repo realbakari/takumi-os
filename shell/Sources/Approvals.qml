@@ -66,6 +66,8 @@ QtObject {
     property string agentTitle: ""
     property string agentLine: ""
     property bool agentGrantable: false
+    property var agentFrom: ({})           // whose question a FIFO's is: {fifo, session}, said just before it (takumi agent ask)
+    readonly property string agentSession: agentFifo !== "" && agentFrom.fifo === agentFifo ? agentFrom.session : ""
     // Every command's summary and undo line (takumi --manifest), read once, and again when an agent asks for one
     // it does not hold: the card says the act ("Claude Code wants to turn Bluetooth off") and whether Earlier can
     // put it back (AgentAct.js).

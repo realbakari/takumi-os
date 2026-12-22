@@ -163,6 +163,20 @@ rm -f "$FAKE/locked"
 printf '{"t":%s,"w":[{"app":"foot","title":"old"}]}\n' $(( now - 20 * 86400 )) | cat - "$desks" > "$desks.x" && mv "$desks.x" "$desks"
 takumi earlier record --once
 check "older than 14 days is let go" '! grep -q "\"old\"" "$desks"'
+# The minutes of today each workspace had, for Super+O (shell/Core/Work.qml).
+spent=$state/work-today.json; minutes() { jq -r "[.m | to_entries | sort_by(.key)[] | .key + \" \" + (.value | tostring)] | join(\"|\")" "$spent"; }
+rm -f "$spent"; cp "$FAKE/workspaces" "$t/spaces"
+printf '[{"id":11,"idx":1,"name":"Lisbon","is_focused":true},{"id":12,"idx":2,"name":null,"is_focused":false}]\n' > "$FAKE/workspaces"
+for m in 40 41 42; do TAKUMI_EARLIER_NOW=$(at "$today" "10:$m") takumi earlier record --once; done
+printf '[{"id":11,"idx":1,"name":"Lisbon","is_focused":false},{"id":12,"idx":2,"name":null,"is_focused":true}]\n' > "$FAKE/workspaces"
+NIRI_SOCKET=/run/user/1/niri.sock TAKUMI_EARLIER_NOW=$(at "$today" 10:43) takumi earlier record --once
+check "minutes by workspace: a name keeps its own, one without goes by niri's id ($(minutes))" '[[ "$(minutes)" == "i:12@niri.sock 1|n:Lisbon 3" ]]'
+touch "$FAKE/locked"; TAKUMI_EARLIER_NOW=$(at "$today" 10:44) takumi earlier record --once; rm -f "$FAKE/locked"
+check "none while locked" '[[ "$(minutes)" == "i:12@niri.sock 1|n:Lisbon 3" ]]'
+NIRI_SOCKET=/run/user/1/niri.sock TAKUMI_EARLIER_NOW=$(( $(at "$today" 10:44) + 86400 )) takumi earlier record --once
+check "a new day starts afresh" '[[ "$(minutes)" == "i:12@niri.sock 1" ]]'
+check "backups leave the minutes out" '( . lib/backup.sh; backup_excludes "$t/excludes" ) && grep -qx "$spent" "$t/excludes"'
+cp "$t/spaces" "$FAKE/workspaces"
 check "backups leave it out" '( . lib/backup.sh; backup_excludes "$t/excludes" ) && grep -qx "$desks" "$t/excludes"'
 check "only Earlier reads it" '! grep -rlE "desks\.jsonl|horizon_desks\b" commands lib shell | grep -vE "^(commands/earlier/|lib/horizon.sh|lib/backup.sh)"'
 

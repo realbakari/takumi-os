@@ -200,7 +200,9 @@ what was changed, and there is nothing to go back to.
 changed, in `~/.local/state/takumi/desks.jsonl`: `{t, w: [{app, title, col,
 row, wide, tall, float, front}]}`, the workspace in front, widths as shares of
 the screen. It follows app history in everything: only you can read it, 14
-days, never backed up, off with it and forgotten with it.
+days, never backed up, off with it and forgotten with it. The recorder also
+counts today's minutes for each workspace, in `work-today.json`, for
+[your work](the-strip.md#your-work); a new day starts it afresh.
 
 **Reading it over a picture.** Each theme says where its picture's line lies
 (`[meta] horizon`, [phase-themes.md](phase-themes.md)). The picture is sampled
@@ -297,6 +299,7 @@ default/systemd/user/takumi-activity.service   app history, started by takumi-se
 ~/.local/state/takumi/earlier/         snapshots.tsv, backups.tsv, indexed: the backups as read
 ~/.local/state/takumi/activity.tsv     app history
 ~/.local/state/takumi/desks.jsonl      how the windows stood, when it changed
+~/.local/state/takumi/work-today.json  today's minutes by workspace
 ~/.local/state/takumi/clipboard-times.tsv   when each copy was kept
 ~/.config/takumi/app-history-off       app history is off
 ```

@@ -197,7 +197,12 @@ the last word is yes: risk 1, a named agent, and not a line that runs a command 
 morning**) and **Allow once**. Enter allows once, Esc says no. Nothing is
 allowed for ever. The answer, `once`, `task`, `tonight` or `no`, goes back through the FIFO by
 the same writer as a password; askpass's `gone` takes the card away when the
-asking ends. See [development.md](development.md#agents-watched).
+asking ends. An Enter in the card's first 600 ms (`Style.answerGuard`) is not a
+yes: you may have been typing. While your work is open (`Super+O`) the card
+stands beside that agent's own windows instead
+([the-strip.md](the-strip.md#your-work)): `approvals agentFrom <fifo> <session>`,
+called first, says whose it is. When that cannot be told, or its workspace is
+out of sight, it stays in the Core. See [development.md](development.md#agents-watched).
 
 ## Hands' question
 

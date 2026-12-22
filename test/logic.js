@@ -321,5 +321,44 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
   check("an app with no window open, or no name at all: none", M.senderWindow(ws, "Slack", "com.slack.Slack") === null && M.senderWindow(ws, "", "") === null && M.senderWindow(null, "x", "y") === null);
 }
 
+// Your work over niri's overview (Core/Work.qml): the numbers were measured on niri 26.04 in the VM.
+{
+  const W = load("shell/Look/Work.js"), like = (a, b, d) => Math.abs(a - b) <= d;
+  const f = W.frame(1440, 900, 1, 0.22);
+  check("four to a screen where niri draws them", f.w === 317 && f.h === 198 && f.pitch === 218 && like(f.x, 561, 1) && f.y === 351 && W.top(f, 0, 1) === 133);
+  const q = W.frame(1536, 864, 1.25, 0.22);
+  check("whole device pixels at 1.25", like(q.w * 1.25 % 1, 0, 1e-6) && like(q.pitch * 1.25 % 1, 0, 1e-6));
+  let at = 0, v = 0, t = 0, high = 0;
+  for (; t < 2; t += 1 / 60) { const s = W.slide(0, 0, 1, t); at = s.at; high = Math.max(high, at); if (s.done) break; }
+  check("the slide arrives within half a second and never swings past", at === 1 && t < 0.5 && high <= 1);
+  const half = W.slide(0, 0, 1, 0.05), on = W.slide(half.at, half.v, 2, 0);
+  check("turned round halfway it goes on from where it is, as fast", near(on.at, half.at) && near(on.v, half.v));
+
+  const ws = (id, name, active, win) => ({ id, idx: id, name, is_active: !!active, active_window_id: win ?? null });
+  const wn = (id, space, col, app) => ({ id, workspace_id: space, app_id: app, layout: { pos_in_scrolling_layout: [col, 1], tile_size: [700, 800] } });
+  const ag = (session, state, window, dir, more) => Object.assign({ session, name: "Claude Code", state, window, dir, changed: 1 }, more);
+  const spaces = [ws(1, "Lisbon", false, 3), ws(2, null, true, 4), ws(3, null), ws(4, null)];
+  const wins = [wn(1, 1, 2, "B"), wn(2, 1, 1, "A"), wn(3, 1, 3, "A"), wn(4, 2, 1, "T"), wn(5, 3, 1, "C")];
+  const agents = [ag("a", "waiting", 1, "/h/Work/lisbon"), ag("b", "working", 4, "/h/Work/site"), ag("c", "idle", 4, "/h/Work/old")];
+  const mins = { "n:Lisbon": 3, "i:2@s": 5, "i:2@other": 9 };
+  const b = W.bands(spaces, wins, [5], agents, null, mins, "/h", "s", w => w.app_id);
+  check("a band a workspace: work, minimised, the empty one", b.map(x => x.kind).join() === "work,work,aside,fresh" && b[2].aside === 1);
+  check("a name of yours, else the agent's folder", b[0].name === "Lisbon" && b[0].yours && b[1].name === "Site" && !b[1].yours && b[1].known);
+  check("the apps once each, in the order they stand", b[0].apps.join() === "A,B");
+  check("the busiest agent speaks for it", b[1].agent.session === "b" && b[1].others === 1);
+  check("minutes by name and by this niri's id alone", b[0].minutes === 3 && b[1].minutes === 5);
+  check("a strip reaches as far as the columns before the one in use", b[0].reach === 1420 && b[3].reach === 0);
+  check("a long name is cut after a word, a short one is whole", W.brief("Moving house and everything else", 24) === "Moving house and…" && W.brief("Lisbon", 24) === "Lisbon" && W.brief("x".repeat(30), 24).length === 25);
+  check("your home and ~/Work name nothing", W.folder("/h", "/h") === "" && W.folder("/h/Work/", "/h") === "" && W.folder("/h/x/", "/h") === "X");
+  check("what waits is said first", W.lead(b).why === "waits" && W.lead(b).band.id === 1);
+  const c = W.bands(spaces, wins, [5], agents, { session: "b" }, null, "/h", "s", w => w.app_id);
+  check("a question on the card before one in its own window", c[1].asking && W.lead(c).band.id === 2 && W.lead(c).many === 2);
+  check("then an agent at work, then where you are", W.lead(b.slice(1)).why === "works" && W.lead(W.bands(spaces, wins, [], [], null, null, "/h", "s", w => w.app_id)).band.id === 2 && W.lead([]).band === null);
+  check("whose question: its session, else the only one of that name, else nobody's", W.asker(agents, "c", "").session === "c" && W.asker(agents, "", "Claude Code") === null && W.asker(agents.slice(0, 1), "", "Claude Code").session === "a" && W.asker(agents, "gone", "Claude Code") === null);
+  const plan = [..."ccipppp"].map((s, i) => ({ text: String(i + 1), state: { c: "completed", i: "in_progress", p: "pending" }[s] }));
+  check("four steps: the one under way with what was before and comes next", W.steps(plan, 4).map(s => s.text).join("") === "1234" && W.reached(plan) === 3 && W.done(plan) === 2);
+  check("the last step under way stays in sight, a short or missing plan is whole", W.steps(plan.map((s, i) => ({ text: s.text, state: i < 6 ? "completed" : "in_progress" })), 4).map(s => s.text).join("") === "4567" && W.steps(plan.slice(0, 2), 4).length === 2 && W.steps(undefined, 4).length === 0 && W.reached([]) === 0);
+}
+
 console.log("   " + n + " checks, " + failed + " failed");
 process.exit(failed ? 1 : 0);

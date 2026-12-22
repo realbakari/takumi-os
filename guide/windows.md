@@ -106,8 +106,22 @@ its place.
 
 ## See everything at once
 
-`Super+O` opens the overview: every workspace and every window, zoomed out,
-against the sky. Press `Super+O` again to close it.
+`Super+O` shows your work: every workspace with its windows, live, and beside
+each one what it is about. The line at the top says how many things are under
+way and what waits for you. Press `Super+O` again to close it.
+
+- Press a window to go to it, or a name to go to that workspace. Drag a window
+  to another workspace to move it there.
+- **You are here** marks the workspace you are on, with the time you gave it
+  today.
+- An AI agent at work shows its steps on the right. When it asks you
+  something, the question stands there in amber, and you can answer it.
+- When an agent has finished, **Put the files back** undoes what its last turn
+  changed.
+- **Give it a name** names the workspace you are on, such as "Lisbon".
+
+To have the plain overview instead, type `your work` in the Palette and turn it
+off.
 
 The pointer pushed into the top-left corner of the screen opens it too, like
 a hot corner on a Mac. Type `hot corner` to choose another corner, or none.

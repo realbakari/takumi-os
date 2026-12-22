@@ -32,6 +32,7 @@ Look/Icons.js         one stroke icon set, 24 grid, paths only: Hugeicons' free 
 Look/Sky.js           the sky painter (the preview paints the same scene)
 Look/Rank.js          the Palette's ranking, plain JavaScript that test/logic checks with node
 Look/Arc.js           where a minute of the day sits on Today's arc, checked the same way
+Look/Work.js          your work over niri's overview: where each workspace is drawn, what it is about, what is said first; checked the same way
 Look/Strip.js         the strip's marks in the Core at rest, which ones fit, and where a window can move; checked the same way
 Look/Messages.js      Everything today's list: today's messages from this session and the history file, by app; checked the same way
 Look/Hold.js          whether a press of Super+Space is a tap or the key held to talk, checked by test/companion
@@ -46,7 +47,7 @@ Parts/                Label, Icon, SignalIcon, Emblem, AppIcon (every app's icon
                       Face (the emblem as the companion's face: its breath, its wave, its moods), Shimmer (the light along the edge while Intent thinks)
 Hands/                Hands working the computer with you (docs/hands.md): HandsState.qml (a singleton: state.json, draw.json and ask.json watched, the answer and touched files, the idle monitor), Overlay.qml (a layer per screen above everything, taking no input), Drawing.qml (words, labels, rings, arrows, lists, sketches, its pointer), checked by test/hands-shell
 Sky/                  Sky.qml (background layer surface), SkyCanvas.qml (the painting), Horizon.qml (your day along the line, on an empty workspace; ../Look/Horizon.js places it), Daylight.qml (the clock there instead, on a small screen or when chosen), Screensaver.qml
-Core/                 Core.qml, Rest.qml, Segment.qml, Notice.qml, Voice.qml (the Core talking with you), Open.qml, ResultRow.qml, Providers.qml, Card.qml, Scrim.qml,
+Core/                 Core.qml, Work.qml (your work, over niri's overview), Rest.qml, Segment.qml, Notice.qml, Voice.qml (the Core talking with you), Open.qml, ResultRow.qml, Providers.qml, Card.qml, Scrim.qml,
                       AppGrid.qml (the app row and the grid of every app), ThemeGrid.qml (visual theme gallery with live phase preview),
                       EmojiGrid.qml (visual emoji grid), KeysSheet.qml (native shortcut cheat sheet), SoundDeck.qml (in-Core
                       PipeWire output/input switcher and per-app stream mixer; SoundName.js gives a device its short name, checked by test/sound), DisplayDeck.qml (the screens' map, dragged to arrange), BatteryHistory.qml (the battery's last day, last sleep, health and charge limit, in Quick settings), Figure.qml (a figure and its unit),
@@ -167,8 +168,10 @@ Rest details:
 - **Numbers** are measured against their widest value ("100%") so the
   capsule never shifts as they change.
 - When the focused column fills the strip (maximized or fullscreen), the
-  Core slides past its edge and gives its space back. Overview also hides
-  the resting Core, keeping the existing layout. Both clear the input and
+  Core slides past its edge and gives its space back. Over your work
+  (`Super+O`, [the-strip.md](the-strip.md#your-work)) it stays, whatever
+  window is in front, without taking room back; niri's plain overview hides
+  it and keeps the layout. Hidden, it clears its input and
   blur regions immediately. The blur follows the moving capsule on return.
 
 Notices replace popups and the on-screen display. Any command can send one:

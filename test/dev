@@ -323,7 +323,37 @@ check "ledger: in words, who and what ($(head -n 1 <<< "$out"))" '[[ "$out" == *
 check "ledger --json: one object an event" '[[ "$(takumi agent ledger all --agent claude --json | jq -r "map(select(.kind == \"tool\")) | length")" == 2 ]]'
 mkdir -p "$HOME/.local/bin"; printf '#!/bin/sh\nprintf "claude %%s\\n" "$*" >> "$FAKE/calls"\n' | fake "$HOME/.local/bin/claude"
 (cd "$w" && takumi agent run claude) >/dev/null 2>&1 || true
-check "run: Claude Code's hooks send its shell commands and edits to the ledger" '[[ "$(jq -r ".hooks.PostToolUse[0].matcher + \" \" + .hooks.PostToolUse[0].hooks[0].command" "$agents/claude-hooks.json")" == "Bash|Write|Edit|MultiEdit|NotebookEdit takumi agent report tool" ]]'
+check "run: Claude Code's hooks send its shell commands and edits to the ledger" '[[ "$(jq -r ".hooks.PostToolUse[0].matcher + \" \" + .hooks.PostToolUse[0].hooks[0].command" "$agents/claude-hooks.json")" == "Bash|Write|Edit|MultiEdit|NotebookEdit|TodoWrite|TaskCreate|TaskUpdate takumi agent report tool" ]]'
+check "run: only a notice that asks you something is waiting: not the one a minute after it finished" '[[ "$(jq -r ".hooks.Notification[0].matcher" "$agents/claude-hooks.json")" == *permission_prompt* ]] && ! grep -q idle_prompt "$agents/claude-hooks.json"'
+
+# What the desktop shows of a session (shell/Core/Work.qml): its steps, what it did last, the files its turn changed.
+s2() { jq -r "$1" "$agents/s2.json"; }
+rm -f "$agents"/*.json
+printf '{"session":"s2","agent":"claude","name":"Claude Code","pid":%s,"dir":"%s","since":1000,"state":"idle","changed":1000,"window":null}\n' "$live" "$w" > "$agents/s2.json"
+tool() { printf '%s' "$1" | TAKUMI_AGENT_SESSION=s2 takumi agent report tool; }
+for i in 1 2 3; do tool "{\"tool_name\":\"TaskCreate\",\"tool_input\":{\"subject\":\"Step $i\",\"activeForm\":\"Doing $i\"},\"tool_response\":{\"task\":{\"id\":\"$i\"}}}" & done
+for j in $(jobs -p); do [[ "$j" == "$live" ]] || wait "$j"; done
+check "steps: three made at once are all kept, in order ($(s2 "[.plan[].text] | join(\", \")"))" '[[ "$(s2 "[.plan[] | .text + \"/\" + .now + \"/\" + .state] | join(\"|\")")" == "Step 1/Doing 1/pending|Step 2/Doing 2/pending|Step 3/Doing 3/pending" ]]'
+tool '{"tool_name":"TaskUpdate","tool_input":{"taskId":"1","status":"completed"}}'; tool '{"tool_name":"TaskUpdate","tool_input":{"taskId":"2","status":"in_progress"}}'
+tool '{"tool_name":"TaskUpdate","tool_input":{"taskId":"3","status":"deleted"}}'; tool '{"tool_name":"TaskUpdate","tool_input":{"taskId":"9","status":"completed"}}'
+check "steps: done, under way and taken away" '[[ "$(s2 "[.plan[].state] | join(\"|\")")" == "completed|in_progress" ]]'
+tool '{"tool_name":"TodoWrite","tool_input":{"todos":[{"content":"One\nline","status":"completed","activeForm":""},{"content":"Two","status":"in_progress","activeForm":"Doing two"}]}}'
+check "steps: an older version's whole list replaces them, a line each" '[[ "$(s2 "[.plan[] | .text + \"/\" + .state] | join(\"|\")")" == "One line/completed|Two/in_progress" ]]'
+tool 'not json'
+check "steps: what cannot be read changes nothing" '[[ "$(s2 ".plan | length")" == 2 ]]'
+report() { PATH="$G:$PATH" TAKUMI_AGENT_SESSION=s2 takumi agent report "$1"; }
+report waiting; check "a question in its own window: waiting" '[[ "$(s2 .state)" == waiting ]]'
+tool '{"tool_name":"Bash","tool_input":{"command":"npm test"}}'
+check "a tool that ran means you answered: at work again, and what it ran is said" '[[ "$(s2 ".state + \" \" + .did[-1]")" == "working ran: npm test" ]]'
+until_files() { for _ in $(seq 1 40); do [[ "$(jq -r ".[0].files" "$agents.json" 2>/dev/null)" != "$1" ]] || return 0; sleep 0.1; done; return 1; }
+report idle; report working; sleep 1; printf 'more\n' > "$w/a.txt"; printf 'x\n' > "$w/z.txt"; report idle
+check "a finished turn says how many files it changed" 'until_files 2'
+report working
+check "a new prompt: that count and what it did go, steps not finished stay" 'until_files 0 && [[ "$(s2 "(.did | length | tostring) + \" \" + (.plan | length | tostring)")" == "0 2" ]]'
+for _ in 1 2 3 4 5 6; do takumi agent list --json > /dev/null 2>> "$t/list-errors" & done
+for j in $(jobs -p); do [[ "$j" == "$live" ]] || wait "$j" || true; done
+check "six writers of the summary at once: no one trips over another, and nothing is left" '[[ ! -s "$t/list-errors" && "$(jq length "$agents.json")" == 1 ]] && ! ls "$agents".json.* "$agents"/*.json.* >/dev/null 2>&1'
+check "no lock is left behind" '[[ ! -e "$agents/.lock" ]]'
 kill "$live" 2>/dev/null; wait "$live" 2>/dev/null || true
 
 # The Core's card (takumi agent ask) against a fake shell that answers through the FIFO it is given.
@@ -332,6 +362,7 @@ fake "$BIN/qs" <<'FAKE'
 printf 'qs %s\n' "$*" >> "$FAKE/calls"
 [ -f "$FAKE/no-shell" ] && exit 1
 case "$7" in
+  agentFrom) printf '%s|%s\n' "$8" "$9" > "$FAKE/from" ;;
   agentAsk) f=$8; printf '%s|%s|%s|%s\n' "$9" "${10}" "${11}" "${12}" > "$FAKE/card"; a=$(cat "$FAKE/answer" 2>/dev/null)
     # The real qs ends once the call is answered: nothing it leaves behind may hold its output open.
     { [ "$a" = silent ] || { sleep 0.2; printf '%s\n' "$a" > "$f"; }; } >/dev/null 2>&1 & ;;
@@ -342,6 +373,10 @@ ask() { local rc=0; TAKUMI_AGENT=claude TAKUMI_AGENT_SESSION=${ask_session:-} TA
 echo once > "$FAKE/answer"
 check "ask: allowed once, the card says who, what for and the exact line, with grants offered" '[[ "$(ask 1 "wifi off" "Turn Wi-Fi off" takumi wifi off)" == 0 && "$(cat "$FAKE/card")" == "Claude Code|Turn Wi-Fi off|takumi wifi off|yes" && ! -s "$HOME/.config/takumi/agent-grants" ]]'
 check "ask --once: a yes for that line alone, no grant offered or kept" '[[ "$(ask --once 1 "terminal open" Terminal takumi terminal open -- id)" == 0 && "$(cat "$FAKE/card")" == "Claude Code|Terminal|takumi terminal open -- id|no" && ! -s "$HOME/.config/takumi/agent-grants" ]]'
+rm -f "$FAKE/from"; ask 1 "wifi off" "Turn Wi-Fi off" takumi wifi off >/dev/null
+check "ask: outside a session it does not say whose it is" '[[ ! -e "$FAKE/from" ]]'
+( ask_session=s2; ask 1 "wifi off" "Turn Wi-Fi off" takumi wifi off >/dev/null )
+check "ask: the card is told which session asks" '[[ "$(cut -d"|" -f2 "$FAKE/from")" == s2 ]]'
 echo no > "$FAKE/answer"
 check "ask: no is 4" '[[ "$(ask 1 "wifi off" "Turn Wi-Fi off" takumi wifi off)" == 4 ]]'
 echo tonight > "$FAKE/answer"

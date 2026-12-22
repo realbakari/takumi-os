@@ -9,6 +9,7 @@
 #   ~/.config/takumi/workspaces  one name a line   -> workspaces.kdl  (takumi window name)
 #   ~/.config/takumi/places      app-id <TAB> name -> places.kdl      (takumi window place)
 #   corners.kdl  the corners that open the overview (takumi window corner)
+#   overview.kdl the plain overview's size, while your work is off in it (takumi switch work)
 #   tablet.kdl   the screen a drawing tablet draws on (takumi keys tablet)
 #   ~/.config/takumi/see-through  one app id a line -> see-through.kdl (takumi window see-through)
 # niri's own rules (its wiki, Configuration: Named Workspaces, Window Rules, Gestures, Input):
@@ -19,6 +20,7 @@ window_names_kdl="$window_dir/workspaces.kdl"
 window_places_kdl="$window_dir/places.kdl"
 window_corners="$window_dir/corners.kdl"
 window_tablet="$window_dir/tablet.kdl"
+window_overview="$window_dir/overview.kdl"
 window_names_list="$HOME/.config/takumi/workspaces"
 window_places_list="$HOME/.config/takumi/places"
 window_clear_kdl="$window_dir/see-through.kdl"

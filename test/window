@@ -125,6 +125,13 @@ look=$HOME/.local/state/takumi/look
 takumi theme render ion day >/dev/null 2>&1 || true
 check "off by default: no blur, solid apps" '[[ -f "$look/niri-glass.kdl" ]] && ! grep -q "blur true" "$look/niri-glass.kdl" && grep -qx "alpha=1.0" "$look/foot-theme.ini"'
 check "on: blur behind windows, apps see-through" '[[ "$(run switch glass on)" == "0|Glass on" ]] && grep -q "blur true" "$look/niri-glass.kdl" && grep -qx "alpha=0.86" "$look/foot-theme.ini" && [[ "$(cat "$HOME/.config/takumi/glass")" == on ]]'
+# Your work in the overview (takumi switch work, shell/Core/Work.qml): the shell's line and niri's size change together.
+toml=$HOME/.config/takumi/shell.toml; mkdir -p "${toml%/*}"; cp "$toml" "$t/toml" 2>/dev/null || : > "$t/toml"; printf 'sky_day = true\n' > "$toml"
+check "your work off: the plain overview, at its own size" '[[ "$(run switch work off)" == "0|Super+O shows the plain overview" ]] && grep -qx "overview = \"plain\"" "$toml" && grep -qx "sky_day = true" "$toml" && grep -q "zoom 0.5" "$k/overview.kdl"'
+check "no word switches over, and nothing of it is left" '[[ "$(run switch work)" == "0|Super+O shows your work" ]] && [[ "$(cat "$toml")" == "sky_day = true" && ! -e "$k/overview.kdl" ]]'
+check "another word: 2" '[[ "$(run switch work maybe)" == 2* ]]'
+check "the shell draws by niri's own zoom" '[[ "$(sed -nE "s/^    zoom ([0-9.]+).*/\1/p" config/niri/takumi/defaults.kdl)" == "$(sed -nE "s/.*workZoom: +([0-9.]+).*/\1/p" shell/Look/Style.qml)" ]]'
+cp "$t/toml" "$toml"
 check "no word switches over" '[[ "$(run switch glass)" == "0|Glass off" ]] && ! grep -q "blur true" "$look/niri-glass.kdl"'
 echo kuro > "$HOME/.config/takumi/theme"
 check "high contrast stays solid, and says so" '[[ "$(run switch glass on)" == "0|Glass is on for your other themes; high contrast stays solid" ]] && ! grep -q "blur true" "$look/niri-glass.kdl"'

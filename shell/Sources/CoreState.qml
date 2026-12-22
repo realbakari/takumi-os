@@ -14,6 +14,8 @@ QtObject {
     property string query: ""              // what the field starts with when it opens (a topic: "wifi", "power")
     property string view: ""               // "" Palette, "quick", "today", "keys", "sound", "display", "network", "cockpit"
 
+    property string workAsks: ""           // the screen where your work shows an agent's question beside its windows (Core/Work.qml)
+
     function target() { return niri.focusedOutput || (Quickshell.screens.length ? Quickshell.screens[0].name : ""); }
     function toggle() { if (openOn) openOn = ""; else { view = ""; openOn = target(); } }
     function show() { view = ""; openOn = target(); }

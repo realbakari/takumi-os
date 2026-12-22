@@ -17,6 +17,14 @@ PanelWindow {
     WlrLayershell.namespace: "takumi-sky"
     color: Theme.background
     SkyCanvas { id: painting; anchors.fill: parent; niri: sky.niri; output: sky.output; poll: sky.poll }
+    // Your work over the Sky (Core/Work.qml): the ground comes up, so the names read on any picture.
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.background
+        opacity: !!sky.niri && sky.niri.overviewOpen && Style.workView ? Style.workDim : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: Style.enter } }
+    }
     // An empty strip shows your day: the Horizon where there is room for it, else the clock over the day's rail (a
     // small or upright screen, or takumi switch horizon off).
     readonly property bool bare: !!workspace && !niri.overviewOpen && !Style.coreTucked && core.openOn !== output

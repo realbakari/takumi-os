@@ -13,7 +13,10 @@ declare -F agents_write >/dev/null && declare -F apps_agent_bin >/dev/null || { 
 # session's process is the agent's own: when it ends, the session ends. The agent is told to call
 # takumi agent report as it works, each its own way, and none of its own settings are touched:
 #   Claude Code   --settings with hooks (https://code.claude.com/docs/en/hooks): a prompt sent is working,
-#                 Notification (a question, or waiting for input) is waiting, Stop is idle
+#                 Notification is waiting, but only for one that asks you something: Claude Code also sends one a
+#                 minute after it finished, which is no question. Stop is idle. Its list of steps is asked for
+#                 (CLAUDE_CODE_ENABLE_TODO_TOOLS, https://code.claude.com/docs/en/tools-reference), so the desktop
+#                 can say which step it is on (docs/the-strip.md, "Your work"); a value of your own is kept
 #   Codex         -c notify=… (its config's notify program, https://github.com/openai/codex/blob/main/docs/config.md):
 #                 each finished turn is idle
 #   OpenCode      no hooks yet: the Core shows it while it runs, working until it ends
@@ -43,12 +46,13 @@ agents_write "$session" "$(jq -cn --arg s "$session" --arg a "$a" --arg n "$(age
 hooks=()
 case "$a" in
   claude)
+    export CLAUDE_CODE_ENABLE_TODO_TOOLS="${CLAUDE_CODE_ENABLE_TODO_TOOLS:-1}"
     settings="$agents_dir/claude-hooks.json"
     jq -n '{hooks: {
       UserPromptSubmit: [{hooks: [{type: "command", command: "takumi agent report working"}]}],
-      Notification: [{hooks: [{type: "command", command: "takumi agent report waiting"}]}],
+      Notification: [{matcher: "permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input", hooks: [{type: "command", command: "takumi agent report waiting"}]}],
       Stop: [{hooks: [{type: "command", command: "takumi agent report idle"}]}],
-      PostToolUse: [{matcher: "Bash|Write|Edit|MultiEdit|NotebookEdit", hooks: [{type: "command", command: "takumi agent report tool"}]}]}}' > "$settings"
+      PostToolUse: [{matcher: "Bash|Write|Edit|MultiEdit|NotebookEdit|TodoWrite|TaskCreate|TaskUpdate", hooks: [{type: "command", command: "takumi agent report tool"}]}]}}' > "$settings"
     hooks=(--settings "$settings")
     if [[ "${TAKUMI_AGENT_TOOLS:-on}" != off ]]; then
       printf '%s\n' '{"mcpServers": {"takumi": {"args": ["mcp", "serve"], "command": "takumi"}}}' > "$agents_dir/claude-mcp.json"

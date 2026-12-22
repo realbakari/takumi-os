@@ -123,7 +123,7 @@ snapshot. After each backup, while the disk is still open, `takumi earlier
 index` reads which files it changed, so Earlier can offer their versions by
 the hour ([earlier.md](earlier.md)). App history
 (`~/.local/state/takumi/activity.tsv`, and how the windows stood, `desks.jsonl`
-beside it) is never backed up.
+and `work-today.json` beside it) is never backed up.
 
 `takumi-backup.service` runs `takumi backup now --auto` with low priority, for
 the timer, for the disk, and for "Back up now", which leaves a note in

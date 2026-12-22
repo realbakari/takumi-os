@@ -128,7 +128,7 @@ are changed, and nothing leaves the computer.
 
 | Agent | How it reports | States |
 |---|---|---|
-| Claude Code | `--settings` with [hooks](https://code.claude.com/docs/en/hooks): a prompt sent, a notification, a stop | working, waiting, idle |
+| Claude Code | `--settings` with [hooks](https://code.claude.com/docs/en/hooks): a prompt sent, a notification that asks you something, a tool that ran, a stop | working, waiting, idle, and its steps |
 | Codex | `-c notify=…`, its [notify program](https://github.com/openai/codex/blob/main/docs/config.md) | idle after each turn |
 | OpenCode | no hooks yet | working while it runs |
 
@@ -143,7 +143,20 @@ for how long and what it may run ("may run takumi wifi off without asking
 until 20:30, 3 h left"); a press goes to its window. When an agent asks you something, or finishes a turn of a
 minute or more (`TAKUMI_AGENT_LONG`, in seconds), and its window is not the
 one you are in, a notice says so once, and pressing it brings that window
-forward. `takumi agent list` says the same at a terminal. A session whose
+forward. `takumi agent list` says the same at a terminal.
+
+Claude Code's `Notification` hook takes only the kinds that ask something: it
+also sends one a minute after it finished, which is no question. A tool that
+ran after one means you answered, so the session is at work again.
+
+A session also carries what `Super+O` shows beside its workspace
+([the-strip.md](the-strip.md#your-work)), only while it runs and only in
+`agents.json`: `plan`, its own list of steps (its
+[task tools](https://code.claude.com/docs/en/agent-sdk/todo-tracking), asked for
+with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` unless you set it), twelve at most;
+`did`, the last four commands and files of this turn; `files`, how many files
+its last finished turn changed. Hooks that run at once take turns
+(`agents_locked`). Codex and OpenCode give no steps. A session whose
 process has ended is dropped the next time anything is written.
 
 ## Agents, watched

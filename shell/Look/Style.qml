@@ -124,6 +124,11 @@ Singleton {
     readonly property int restMarks:      7           // marks the capsule holds before the rest are counted at its ends
     readonly property int menuWidth:      space(280)  // a window's menu above its mark
     readonly property int menuRow:        space(36)
+    readonly property real workZoom:      0.22       // niri's overview zoom: the same number as in defaults.kdl (Core/Work.qml)
+    readonly property int workNames:      space(236)  // the names beside the workspaces
+    readonly property int workCard:       space(360)  // an agent's steps, on the other side
+    readonly property int workTop:        space(32)   // over the headline
+    readonly property real workDim:       0.62        // the ground over the Sky while your work shows
     readonly property int handleHeight:   space(36)   // a floating window's handle, in the gap above it (Core/Handle.qml)
     readonly property int handleControl:  space(24)   // its controls: inset 6 px, so their curve matches the bar's
     readonly property int handleWords:    space(220)
@@ -317,6 +322,9 @@ Singleton {
     // What an empty strip shows: your day as the Horizon (Sky/Horizon.qml), or the clock alone (shell.toml:
     // sky_day = "clock", takumi switch horizon).
     property bool skyHorizon: true
+    // Super+O shows your work: every workspace with its name, what the agent in it is doing and what waits for you
+    // (Core/Work.qml), or niri's overview alone (shell.toml: overview = "plain", takumi switch work).
+    property bool workView: true
     // The whole screen for the windows (shell.toml: core_tucked = true, takumi window full): the Core keeps out of
     // sight and keeps no room, and comes back only to say something or when Super+Space opens it.
     property bool coreTucked: false
@@ -409,6 +417,8 @@ Singleton {
             coreTop = !!cp && cp[1] === "top";
             const sd = text.match(/^sky_day\s*=\s*"(horizon|clock)"/m);
             skyHorizon = !sd || sd[1] === "horizon";
+            const ov = text.match(/^overview\s*=\s*"(work|plain)"/m);
+            workView = !ov || ov[1] === "work";
             const ct = text.match(/^core_tucked\s*=\s*(true|false)/m);
             coreTucked = !!ct && ct[1] === "true";
         } catch (e) { console.warn("shell.toml:", e); }

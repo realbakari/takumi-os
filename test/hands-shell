@@ -71,7 +71,7 @@ check "the Core holding the keyboard is told to it" 'has shell/shell.qml "Bindin
 # ---- The question: through the approval card, with its countdown, Enter yes and Esc no, written to answer.
 check "Hands' question is a kind of approval" 'has $a "handsAsk ? \"hands\"" && has $a "kind === \"hands\" ? String(handsAsk.question"'
 check "Esc says no" 'has $a "if (kind === \"hands\") { handsAnswer(false); return; }"'
-check "Enter is yes, and not in the question's first moment" 'has $c "if (handing) approvals.handsAnswer(how === \"once\");" && has $c "Date.now() - handsShown < Style.answerGuard"'
+check "Enter is yes, and not in the question's first moment" 'has $c "if (handing) approvals.handsAnswer(how === \"once\");" && has $c "Date.now() - askedAt < Style.answerGuard"'
 check "Hands' own words for yes and no" 'has $c "face.approvals.handsYes" && has $c "face.approvals.handsNo"'
 check "a countdown ring and the seconds, only when countdown > 0" 'has $c "PathAngleArc" && has $c "sweepAngle: -360 * countdown.share" && has $c "readonly property bool running: face.handing && seconds > 0 && remaining > 0"'
 check "the ring steps by the second with Reduce Motion" 'has $c "if (!Style.reduceMotion) { run.duration = seconds * 1000; run.restart(); }"'

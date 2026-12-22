@@ -17,7 +17,7 @@ declare -F agents_write >/dev/null || { echo "takumi: the Takumi libraries are m
 # agent is never held up by Takumi.
 #
 # tool (Claude Code's PostToolUse hook, its input on stdin): a shell command it ran or a file it wrote or edited
-# goes into the ledger (lib/agents.sh); what it only read does not. A turn's start (working) and end (idle)
+# goes into the ledger (lib/agents.sh); what it only read does not. Its own list of steps goes with the session. A turn's start (working) and end (idle)
 # snapshot the folder it works in, so takumi agent back can turn it back.
 state=${1:-}
 case "$state" in working|waiting|idle|tool) ;; *) echo "usage: takumi agent report <working|waiting|idle|tool>" >&2; exit 0 ;; esac
@@ -30,6 +30,15 @@ if [[ "$state" == tool ]]; then
       elif ($t | test("^(Write|Edit|MultiEdit|NotebookEdit)$")) then ($t | ascii_downcase) + ": " + ($i.file_path // $i.notebook_path // "")
       else empty end' <<< "$input" 2>/dev/null || true)
   [[ -z "$what" ]] || agents_note "$(jq -r .agent "$agents_dir/$session.json")" "$(jq -r '.cwd // empty' <<< "$input" 2>/dev/null || pwd)" tool "$what" ""
+  # The session's own steps and what it did last, for the desktop by what you are doing (shell/Core/Work.qml).
+  what=$(agents_clean "$what")
+  step() {
+    local was next
+    was=$(cat "$agents_dir/$session.json" 2>/dev/null) || return 0
+    next=$(agents_stepped "$was" "$input" "$what" 2>/dev/null) || return 0
+    [[ -z "$next" || "$next" == "$was" ]] || agents_write "$session" "$next"
+  }
+  agents_locked step || true
   exit 0
 fi
 
@@ -38,15 +47,26 @@ old=$(cat "$f"); now=$(agents_now)
 was=$(jq -r .state <<< "$old"); changed=$(jq -r .changed <<< "$old"); pid=$(jq -r .pid <<< "$old")
 window=$(jq -r '.window // empty' <<< "$old")
 [[ -n "$window" ]] || window=$(agents_window "$pid")
-agents_write "$session" "$(jq -c --arg s "$state" --argjson t "$now" --arg w "$window" \
-  '.changed = (if .state == $s then .changed else $t end) | .state = $s | .window = (if $w == "" then null else ($w | tonumber) end)' <<< "$old")"
+# A new prompt starts afresh: what the last turn did goes, and its list of steps too once every one was done.
+[[ "$state" != working || "$was" != idle ]] || rm -f "$agents_dir/$session.changed"
+state_now() {
+  agents_write "$session" "$(jq -c --arg s "$state" --argjson t "$now" --arg w "$window" \
+    '(if $s == "working" and .state == "idle" then .did = [] | .plan = (if (.plan // []) | all(.state == "completed") then [] else .plan end) else . end)
+     | .changed = (if .state == $s then .changed else $t end) | .state = $s | .window = (if $w == "" then null else ($w | tonumber) end)' "$f")"
+}
+agents_locked state_now || true
 
 # A turn's end ends what you allowed "for this task" (lib/agents.sh), and grants whose time has passed.
 [[ "$state" == idle && "$was" != idle ]] && agents_ungrant_turn "$session"
 # The folder as the turn starts and as it ends (lib/agents.sh): in the background, so the agent never waits.
 if [[ "$state" != "$was" && ( "$state" == working || "$state" == idle ) ]]; then
   label=$([[ "$state" == working ]] && echo "turn started" || echo "turn ended")
-  ( c=$(agents_snapshot "$(jq -r .dir <<< "$old")" "$(jq -r .agent <<< "$old")" "$label"); [[ -z "$c" ]] || agents_note "$(jq -r .agent <<< "$old")" "$(jq -r .dir <<< "$old")" turn "$label" "${c:0:12}" ) </dev/null >/dev/null 2>&1 &
+  ( c=$(agents_snapshot "$(jq -r .dir <<< "$old")" "$(jq -r .agent <<< "$old")" "$label"); [[ -z "$c" ]] || agents_note "$(jq -r .agent <<< "$old")" "$(jq -r .dir <<< "$old")" turn "$label" "${c:0:12}"
+    # How many files the turn changed: its end against its start.
+    if [[ "$state" == idle ]]; then
+      if [[ -n "$c" ]]; then agents_turns "$(jq -r .dir <<< "$old")" | head -n 1 | cut -f5 > "$agents_dir/$session.changed" || true; else rm -f "$agents_dir/$session.changed"; fi
+      agents_locked agents_sum
+    fi ) </dev/null >/dev/null 2>&1 &
 fi
 [[ "$state" != "$was" ]] || exit 0
 name=$(jq -r .name <<< "$old"); where=$(agents_where "$(jq -r .dir <<< "$old")")

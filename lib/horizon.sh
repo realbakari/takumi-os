@@ -41,6 +41,24 @@ horizon_note() {
   [[ -n "$last" ]] && jq -en --argjson a "$now" --argjson b "$last" '$a.w == $b.w' >/dev/null 2>&1 && return 0
   printf '%s\n' "$now" >> "$horizon_desks"
 }
+
+# --- Where the day went, by workspace ---
+
+# horizon_tally <workspaces JSON>: one more minute today on the workspace in use, in ~/.local/state/takumi/work-today.json:
+# {day, m: {key: minutes}}. A named workspace is "n:<name>"; one without a name is "i:<id>@<niri's socket>", since niri
+# gives ids anew each time it starts. Only today's are kept: a new day starts the file afresh. The recorder calls it
+# with the same rules as app history (nothing while locked or off), and shell/Core/Work.qml reads it.
+horizon_today="$HOME/.local/state/takumi/work-today.json"
+horizon_tally() {
+  local key old='{}' day
+  key=$(jq -r --arg s "${NIRI_SOCKET##*/}" 'first(.[] | select(.is_focused == true)) | if (.name // "") != "" then "n:" + .name else "i:" + (.id | tostring) + "@" + $s end' <<< "$1" 2>/dev/null) || return 0
+  [[ -n "$key" ]] || return 0
+  day=$(earlier_fmt "$(earlier_now)" %Y-%m-%d)
+  [[ ! -s "$horizon_today" ]] || old=$(cat "$horizon_today")
+  jq -cn --arg o "$old" --arg d "$day" --arg k "$key" '(($o | fromjson?) // {}) as $o
+    | (if $o.day == $d and ($o.m | type) == "object" then $o.m else {} end) as $m | {day: $d, m: ($m + {($k): (($m[$k] // 0) + 1)})}' \
+    > "$horizon_today.new" 2>/dev/null && mv "$horizon_today.new" "$horizon_today"
+}
 horizon_prune() {
   [[ -f "$horizon_desks" ]] || return 0
   jq -cR --argjson cut $(( $(earlier_now) - earlier_keep_days * 86400 )) 'fromjson? | select(.t >= $cut)' "$horizon_desks" > "$horizon_desks.new" &&

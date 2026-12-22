@@ -22,7 +22,7 @@ case "${1:-status}" in
     systemctl --user stop takumi-activity.service >/dev/null 2>&1 || true
     echo "App history is off; what it noted stays until you forget it" ;;
   forget)
-    rm -f "$earlier_activity" "$earlier_activity.new" "${horizon_desks:-$earlier_activity}" "${horizon_desks:-$earlier_activity}.new"
+    rm -f "$earlier_activity" "$earlier_activity.new" "${horizon_desks:-$earlier_activity}" "${horizon_desks:-$earlier_activity}.new" "${horizon_today:-$earlier_activity}"
     echo "App history forgotten" ;;
   status)
     n=0; [[ -f "$earlier_activity" ]] && n=$(wc -l < "$earlier_activity" | tr -d ' ')
