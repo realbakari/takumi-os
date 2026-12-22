@@ -53,7 +53,7 @@ ListView {
             anchors { left: parent.left; leftMargin: Style.space(8); verticalCenter: parent.verticalCenter }
             size: Style.space(24)
             name: pick.nameOf(row.modelData)
-            source: { const e = pick.entry(row.modelData); return e && e.icon ? Quickshell.iconPath(e.icon, true) : ""; }
+            source: Faces.iconOf(row.modelData, pick.entry(row.modelData))
         }
         Label {
             anchors { left: icon.right; leftMargin: Style.space(12); right: last.left; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }

@@ -27,21 +27,14 @@ Item {
 
     PageHead {
         id: head
-        anchors.left: parent.left
-        anchors.right: dismissAll.visible ? dismissAll.left : parent.right
-        anchors.rightMargin: dismissAll.visible ? Style.stepBlock : 0
-        anchors.top: parent.top
-        title: Words.tr("Notifications")
+        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Sizes.pad; rightMargin: Sizes.pad; topMargin: Style.stepBlock }
+        ps: page.ps
         note: page.ready ? Words.n(page.ps.notes.length, "{n} on the phone", "{n} on the phone") : ""
-    }
-    Button {
-        id: dismissAll
-        anchors.right: parent.right
-        anchors.verticalCenter: head.verticalCenter
-        visible: page.ready && page.ps.notes.filter(n => n.dismissable).length > 1
-        glyph: "cross"
-        text: Words.tr("Dismiss all")
-        onClicked: page.ps.dismissAll()
+        Button {
+            visible: page.ready && page.ps.notes.filter(n => n.dismissable).length > 1
+            text: Words.tr("Dismiss all")
+            onClicked: page.ps.dismissAll()
+        }
     }
 
     Why {
@@ -67,11 +60,9 @@ Item {
     ListView {
         id: list
         visible: page.ready
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: head.bottom
-        anchors.topMargin: Style.stepGroup
-        anchors.bottom: parent.bottom
+        anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom }
+        anchors { leftMargin: Sizes.pad - Style.stepItem; rightMargin: Sizes.pad - Style.stepItem; topMargin: Style.stepItem }
+        bottomMargin: Style.stepRegion
         clip: true
         spacing: Style.rowGap
         boundsBehavior: Flickable.StopAtBounds

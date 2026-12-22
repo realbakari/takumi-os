@@ -14,58 +14,25 @@ from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickView
 from PySide6.QtTest import QTest
 
+import standins
+
 
 def stage(folder):
-    for name in ("Look", "Parts", "Core", "Sky", "Files", "Ask", "Shared", "Quickshell/Io", "Quickshell/Widgets"):
+    for name in ("Core", "Sky"):
         (folder / name).mkdir(parents=True)
-    for name in ("Look/Style.qml Look/Theme.qml Look/qmldir Look/Sky.js Look/Icons.js "
-                 "Core/AppGrid.qml Core/ThemeGrid.qml Sky/SkyCanvas.qml").split():
+    for name in ("Core/AppGrid.qml", "Core/ThemeGrid.qml", "Sky/SkyCanvas.qml"):
         copyfile(Path("shell") / name, folder / name)
-    copytree("shell/Parts", folder / "Parts", dirs_exist_ok=True)
-    copytree("shell/apps/Files", folder / "Files", dirs_exist_ok=True)
+    copytree("shell/Look", folder / "Look")
+    copytree("shell/Parts", folder / "Parts")
+    copytree("shell/apps/Files", folder / "Files")
     copyfile("test/chooser.qml", folder / "ChooserTest.qml")
     copyfile("test/files-window.qml", folder / "FilesTest.qml")
-    copytree("shell/apps/Ask", folder / "Ask", dirs_exist_ok=True)
-    copytree("shell/apps/Shared", folder / "Shared", dirs_exist_ok=True)
+    copytree("shell/apps/Ask", folder / "Ask")
+    copytree("shell/apps/Shared", folder / "Shared")
     copyfile("test/ask-window.qml", folder / "AskTest.qml")
     copyfile("test/appwindow.qml", folder / "AppWindowTest.qml")
     copyfile("test/selection.qml", folder / "Selection.qml")
-    for part in ("Words.qml", "Words.js", "Dates.js", "shadow-near.png", "shadow-far.png"):
-        copyfile(Path("shell/Look") / part, folder / "Look" / part)
-    mocks = {
-        "Singleton": "Item {}",
-        "Quickshell": 'QtObject { property string shellDir; property bool watchFiles; function env(s) { return "" } }',
-        "Io/FileView": """QtObject {
-            property string path
-            property bool printErrors
-            property bool watchChanges
-            property bool blockLoading
-            signal fileChanged()
-            signal loaded()
-            signal loadFailed()
-            function reload() {}
-        }""",
-        "Io/Process": """QtObject {
-            property bool running
-            property bool stdinEnabled
-            property var environment
-            function write(line) {}
-            property var command
-            property QtObject stdout
-            property QtObject stderr
-            signal started()
-            signal exited(int code)
-        }""",
-        "Io/SplitParser": "QtObject { signal read(string line) }",
-        "Io/StdioCollector": "QtObject { property string text; signal streamFinished() }",
-        "Widgets/ClippingRectangle": "Rectangle { clip: true }",
-    }
-    for name, source in mocks.items():
-        path = folder / "Quickshell" / (name + ".qml")
-        singleton = name == "Quickshell"
-        path.write_text(("pragma Singleton\n" if singleton else "") + "import QtQuick\n" + source)
-        with (path.parent / "qmldir").open("a") as types:
-            types.write(("singleton " if singleton else "") + f"{path.stem} 1.0 {path.name}\n")
+    standins.write(folder)
 
 
 def check(folder):

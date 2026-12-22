@@ -9,12 +9,11 @@ Singleton {
     readonly property int windowWidth:  Style.space(1120)
     readonly property int windowHeight: Style.space(760)
     readonly property int pad:          Style.stepRegionWide   // the window's margin
-    readonly property int stackBelow:   Style.space(860)       // narrower than this, one column
+    readonly property int stackBelow:   Style.space(780)       // narrower than this, one column
     readonly property real playingShare: 0.34                  // of the page's width: what plays, and what comes next
     readonly property int cover:        Style.space(260)       // the playing album's picture, at most
     readonly property int tile:         Style.space(148)       // an album in the grid
     readonly property int row:          Style.space(44)        // a song
-    readonly property int field:        Style.space(40)        // the line to type on
     readonly property int verb:         Style.space(34)        // a button's height
     readonly property int track:        Style.space(3)         // the line of where the song is
     readonly property int dot:          Style.space(6)

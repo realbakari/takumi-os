@@ -203,13 +203,18 @@ writes one file, `~/.local/state/takumi/debug-<date>-<time>.txt`, says where
 it is, and Enter copies its path. It holds Takumi's version and Linux's, the
 computer's model and firmware version (`/sys/class/dmi/id`), the kernel
 command line, the room in use, how the last update went (its room's record in
-`/var/lib/takumi/state` and the end of `update.log`), the theme and phase,
-the versions of niri, Quickshell, keyd and foot, free memory and swap, the
-last crash or the last apps closed to free memory (what `takumi debug crash`
-prints), a hardware trial run for the report ([hardware.md](hardware.md)),
-what the kernel says (below), `takumi doctor`'s report if it ran in the last day, the last 200 journal lines
-at warning level or worse for this boot (the firewall's are counted, not
-listed), and the last 200 of your own journal. A line that holds `password=`, `passphrase=`, `token=`,
+`/var/lib/takumi/state` and the end of the last one that was made,
+`update-made.log`), the theme and phase,
+the versions of niri, Quickshell, keyd and foot, how long the start took and
+what it waited for, free memory and swap, what drawing the desktop has cost
+the processor since it started ([shell.md](shell.md), Motion), the last crash
+or the last apps closed to free memory (what `takumi debug crash` prints), a
+hardware trial run for the report ([hardware.md](hardware.md)), what the kernel
+says (below), the doctor's last report with how old it is, the last 200 journal
+lines at warning level or worse for this boot (the firewall's are counted, not
+listed), and the last 200 of your own journal. Lines that say the same thing
+again are one line with how often and when last, so a timer that runs every two
+minutes pushes nothing out. A line that holds `password=`, `passphrase=`, `token=`,
 `key=`, `secret=`, `psk=` or `Authorization:` is replaced whole by a line
 saying it was left out. Nothing is uploaded: the file stays until you send
 it.

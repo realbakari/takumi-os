@@ -165,11 +165,11 @@ Item {
         const s = Math.max(Sizes.ageFrom, clock - t);
         return Math.max(0, Math.min(1, Math.log(s / Sizes.ageFrom) / Math.log(Sizes.ageTo / Sizes.ageFrom)));
     }
-    // When, as a reading: "now", "12 min", "14:02", "Yesterday 14:02", "Mon 14:02", "12 Mar", "12 Mar 2024".
+    // When, as a reading: "now", "12 min ago", "14:02", "Yesterday 14:02", "Mon 14:02", "12 Mar", "12 Mar 2024".
     function when(t) {
         const s = clock - t;
         if (s < 60) return Words.tr("now");
-        if (s < 3600) return Words.tr("{n} min", { n: Math.floor(s / 60) });
+        if (s < 3600) return Words.tr("{n} min ago", { n: Math.floor(s / 60) });
         const d = new Date(t * 1000), now = new Date(clock * 1000);
         const midnight = new Date(now); midnight.setHours(0, 0, 0, 0);
         const hm = Style.formatTime(d);
@@ -196,7 +196,7 @@ Item {
         command: ["takumi", "files", "trashed"]
         stdout: StdioCollector { onStreamFinished: { try { store.trashed = JSON.parse(text); } catch (e) { store.trashed = ({}); } } }
     }
-    function exactly(t) { return Words.date(new Date(t * 1000), "d MMMM yyyy, hh:mm:ss"); }
+    function exactly(t) { const d = new Date(t * 1000); return Words.date(d, "d MMMM yyyy") + ", " + Style.formatTime(d, true); }
     function kindWords(k, lang) {
         if (lang) return k === "code" ? Words.tr("{lang} code", { lang: lang }) : lang;
         switch (k) {

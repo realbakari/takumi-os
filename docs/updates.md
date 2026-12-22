@@ -18,9 +18,10 @@ it once in the Core, and the bar keeps saying it until you act.
 
 ## The Updates window
 
-`takumi update open` (the bar's door, or "See what the update changes" in the
-Palette) opens one window that follows an update from start to end
-(`shell/apps/updates.qml`, `shell/apps/Updates/`):
+**Updates** among the apps (`takumi update open`; the bar's door and the
+Palette's "See what the update changes" open it too) is one window that
+follows an update from start to end (`shell/apps/updates.qml`,
+`shell/apps/Updates/`). Its bar says when Takumi last looked:
 
 - **Waiting.** The count is the large number, with a line of what is in it
   ("Takumi itself · 4 apps · the kernel · 12 libraries and tools") and one

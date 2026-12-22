@@ -182,10 +182,13 @@ check "the strip takes no input and no keyboard, keeps its band for itself, and 
 reset
 mfile=$HOME/.config/niri/takumi/motion.kdl; toml=$HOME/.config/takumi/shell.toml
 mkdir -p "${toml%/*}"; printf 'font_size = 16\nreduce_motion = false\n' > "$toml"
+export TAKUMI_GREETER_DIR=$t/greeter; mkdir -p "$t/greeter"      # the login screen's copy (lib/greeter.sh)
 res=$(run commands/switch/motion)
 check "on, the row turns them off: niri and the shell ($res)" '[[ "$res" == "0|Animations off" ]] && grep -qx "animations { off; }" "$mfile" && grep -qx "reduce_motion = true" "$toml" && grep -qx "font_size = 16" "$toml" && [[ $(grep -c reduce_motion "$toml") -eq 1 ]]'
 res=$(run commands/switch/motion)
 check "off, back on: the file goes, the shell moves again ($res)" '[[ "$res" == "0|Animations on" && ! -e "$mfile" ]] && grep -qx "reduce_motion = false" "$toml" && grep -qx "font_size = 16" "$toml"'
+check "the login screen is told each time" 'grep -qx "reduce_motion = false" "$t/greeter/shell.toml" && takumi switch motion off >/dev/null && grep -qx "reduce_motion = true" "$t/greeter/shell.toml"'
+unset TAKUMI_GREETER_DIR
 res=$(run commands/switch/motion on); res2=$(run commands/switch/motion slow)
 check "on twice is on; a wrong word: 2 ($res)" '[[ "$res" == "0|Animations on" && ! -e "$mfile" && "$res2" == 2\|* ]]'
 

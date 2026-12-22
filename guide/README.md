@@ -4,9 +4,10 @@ For people arriving from a Mac or a Windows PC. Every page is something you
 can do without a terminal; where a `takumi` command is shown, the same thing
 is a row in the Palette (`Super+Space`).
 
-The empty Palette has two rows for finding your way: **Settings**, which
+The empty Palette has a tile for finding your way: **Settings**, which
 lists the topics (Wi-Fi, Sound, Displays…) when you do not know the word to
-type, and **Help**, which opens this guide.
+type. The last topic is **Help**, which opens this guide; typing `help` does
+too.
 
 ## Start here
 

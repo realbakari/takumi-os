@@ -42,7 +42,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: Style.caption
-                color: view.paused ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim)
+                color: view.paused ? Theme.waitingText : Theme.withAlpha(Theme.foreground, Style.textDim)
                 text: !view.store ? ""
                     : view.paused ? Words.tr("Paused · the time waits for you")
                     : Words.tr("left of {length} · ends at {time}", { length: view.store.minutesWords(view.session.minutes ?? 0), time: view.store.hm(view.session.ends ?? 0) })
@@ -89,13 +89,11 @@ Item {
                 onClicked: view.store.end()
             }
         }
-        Label {
+        Centred {
             width: parent.width
             visible: view.store && view.store.failed
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
             font.pixelSize: Style.caption
-            color: Theme.danger
+            color: Theme.dangerText
             text: view.store ? view.store.said : ""
         }
     }

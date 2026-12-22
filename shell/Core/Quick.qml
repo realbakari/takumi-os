@@ -18,7 +18,7 @@ FocusScope {
     required property var poll
     property var niri: null
     property bool active: false
-    implicitWidth: Style.quickWidth
+    implicitWidth: Style.deckWidth
     implicitHeight: column.implicitHeight + 2 * Style.stepBlock
 
     property var st: ({})
@@ -121,7 +121,7 @@ FocusScope {
         width: parent.width - 2 * Style.stepBlock
         spacing: Style.stepGroup
 
-        // What the computer is running on, then Everything today, the cockpit, lock and power: four discs of one shape.
+        // What the computer is running on, then Everything today, Ask and agents, lock and power: four discs of one shape.
         Item {
             width: parent.width; height: Math.max(Style.space(38), headWords.implicitHeight)
             Column {
@@ -164,7 +164,7 @@ FocusScope {
                 }
                 Pressable {
                     width: Style.space(36); height: width; radius: width / 2
-                    accessibleName: Words.tr("Intent Cockpit"); raised: true; rim: false
+                    accessibleName: Words.tr("Ask and agents"); raised: true; rim: false
                     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
                     onClicked: quick.core.cockpit()
                     Icon { anchors.centerIn: parent; name: "pulse"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, 0.85) }
@@ -289,7 +289,7 @@ FocusScope {
                     label: Words.tr("Volume")
                     value: quick.poll.volume
                     // The output by its short name ("Speakers", not "MacBook Pro Speakers" cut short): SoundName.js.
-                    detail: quick.poll.muted ? Words.tr("Muted") : (SoundName.shortName(quick.st.output, "out") || label)
+                    detail: quick.poll.muted ? Words.tr("Muted") : (Words.tr(SoundName.shortName(quick.st.output, "out")) || label)
                     onMoved: v => { quick.wantVolume = v; if (!levelTimer.running) levelTimer.start(); }
                     onIconClicked: { Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]); pollSoon.restart(); }
                 }
@@ -416,7 +416,7 @@ FocusScope {
                         Label {
                             width: parent.width; font.pixelSize: Style.caption
                             text: way.isArmed ? way.modelData.again : way.modelData.detail
-                            color: way.isArmed ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textMicro)
+                            color: way.isArmed ? Theme.waitingText : Theme.withAlpha(Theme.foreground, Style.textMicro)
                         }
                     }
                 }
@@ -464,7 +464,7 @@ FocusScope {
                             anchors.verticalCenter: parent.verticalCenter; text: cap.modelData.label; font.pixelSize: Style.caption
                             width: Math.min(implicitWidth, cap.width - Style.iconSmall - Style.space(5) - Style.space(8))
                             fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro
-                            color: cap.stop ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim)
+                            color: cap.stop ? Theme.waitingText : Theme.withAlpha(Theme.foreground, Style.textDim)
                         }
                     }
                 }

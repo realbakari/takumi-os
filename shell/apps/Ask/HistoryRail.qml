@@ -34,45 +34,18 @@ Rectangle {
         else dismiss();
     }
 
-    Rectangle {
-        id: field
+    FindBox {
+        id: query
+        compact: true
         anchors { top: parent.top; left: parent.left; right: hide.left; margins: Style.stepGroup; rightMargin: Style.stepTight }
-        height: Style.space(34)
-        radius: Style.stepItem
-        color: Theme.tint(Style.fillTile)
-        border.width: Style.hairline
-        border.color: query.activeFocus ? Theme.accent : Theme.tint(Style.lineHair)
-        Icon {
-            id: glass
-            anchors { left: parent.left; leftMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-            name: "search"; size: Style.iconSmall; color: Theme.foreground
-            opacity: Style.textDim
-        }
-        MouseArea { anchors.fill: parent; onClicked: rail.search() }
-        TextInput {
-            id: query
-            anchors { left: glass.right; right: parent.right; margins: Style.stepItem; verticalCenter: parent.verticalCenter }
-            clip: true
-            font.family: Style.uiFamily
-            font.pixelSize: Style.body
-            color: Theme.foreground
-            selectionColor: Theme.accent
-            selectedTextColor: Theme.accentInk
-            Accessible.name: Words.tr("Search")
-            onTextChanged: results.positionViewAtBeginning()
-            onAccepted: if (rail.matches.length) rail.jump(rail.matches[0].id)
-            Label {
-                width: parent.width
-                visible: !query.text && !query.preeditText
-                text: Words.tr("Search")
-                dim: Style.textDim
-            }
-        }
+        hint: Words.tr("Search")
+        onTextChanged: results.positionViewAtBeginning()
+        onAccepted: if (rail.matches.length) rail.jump(rail.matches[0].id)
     }
     AppAction {
         id: hide
-        anchors { right: parent.right; rightMargin: Style.stepItem; verticalCenter: field.verticalCenter }
-        width: field.height; height: width
+        anchors { right: parent.right; rightMargin: Style.stepItem; verticalCenter: query.verticalCenter }
+        width: query.height; height: width
         flat: true
         accessibleName: Words.tr("Hide") + " · " + Words.tr("Earlier")
         onClicked: rail.dismiss()
@@ -80,7 +53,7 @@ Rectangle {
     }
     ListView {
         id: results
-        anchors { top: field.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; margins: Style.stepItem }
+        anchors { top: query.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; margins: Style.stepItem }
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: rail.matches

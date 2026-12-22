@@ -41,7 +41,7 @@ Item {
         if (sh.alive && (sh.busy || (mode !== "sandbox" && sh.hasChildren()))) { ask.visible = true; stopButton.forceActiveFocus(); }
         else pane.leave();
     }
-    function openSearch() { search.visible = true; field.forceActiveFocus(); field.selectAll(); }
+    function openSearch() { search.visible = true; field.take(); field.selectAll(); }
     function closeSearch() { search.visible = false; view.search = ""; focusScreen(); }
     function jump(direction) {
         const i = view.blockNear(direction);
@@ -185,9 +185,22 @@ Item {
         }
     }
 
+    // The view is a picture of its rows. It begins and ends on the screen's own pixels: on a screen between two whole
+    // scales (1.25) it would otherwise lie part of a pixel off, and every letter would be softened.
+    readonly property string place: [width, height, x, y, ledger.width, rail.width, header.height, ask.visible ? ask.height : 0, view.pixelRatio].join(" ")
+    onPlaceChanged: Qt.callLater(seat)
+    property rect off: Qt.rect(0, 0, 0, 0)        // left and top, then right and foot
+    function seat() {
+        const k = view.pixelRatio, whole = v => Math.abs(v * k - Math.round(v * k)) < 0.001;
+        const next = v => whole(v) ? 0 : (Math.ceil(v * k) - v * k) / k;
+        const left = room => { for (let w = Math.floor(room); w > room - 21; w--) if (whole(w)) return room - w; return 0; };
+        const at = pane.mapToItem(null, ledger.width, header.height), x = next(at.x), y = next(at.y);
+        off = Qt.rect(x, y, left(width - ledger.width - rail.width - x), left(height - header.height - (ask.visible ? ask.height : 0) - y));
+    }
     TerminalView {
         id: view
-        anchors { left: ledger.right; right: rail.left; top: header.bottom; bottom: ask.visible ? ask.top : parent.bottom }
+        anchors { left: ledger.right; right: rail.left; top: header.bottom; bottom: ask.visible ? ask.top : parent.bottom
+                  leftMargin: pane.off.x; topMargin: pane.off.y; rightMargin: pane.off.width; bottomMargin: pane.off.height }
         session: sh
         focus: pane.current
         fontFamily: Style.monoFamily
@@ -348,39 +361,29 @@ Item {
         visible: false
         anchors { top: header.bottom; right: rail.left; margins: Style.stepGroup }
         width: Math.min(parent.width - 2 * Style.stepGroup, Sizes.fieldWidth)
-        height: Sizes.field
-        radius: Style.slotRadius
+        height: field.height
+        radius: Style.buttonRadius
         color: Theme.surface
-        border.width: Style.hairline; border.color: Theme.tint(Style.lineHair)
-        TextInput {
+        FindBox {
             id: field
-            anchors { left: parent.left; right: count.left; leftMargin: Style.stepGroup; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-            font.family: Style.monoFamily; font.features: { "liga": 0, "calt": 0 }; font.pixelSize: Style.caption
-            color: Theme.foreground
-            selectionColor: Theme.withAlpha(Theme.accent, Sizes.selection)
-            selectedTextColor: Theme.foreground
-            clip: true
-            Accessible.name: Words.tr("Find in the terminal")
+            width: parent.width
+            compact: true
+            mono: true
+            hint: Words.tr("Find")
+            named: Words.tr("Find in the terminal")
+            spared: count.text === "" ? 0 : count.implicitWidth + Style.stepItem
             onTextChanged: view.search = text
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Escape) { pane.closeSearch(); event.accepted = true; }
                 else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { view.findNext(event.modifiers & Qt.ShiftModifier ? 1 : -1); event.accepted = true; }
             }
-            Text {
-                textFormat: Text.PlainText   // what programs and folders say is never read as markup
-                visible: !field.text
-                text: Words.tr("Find")
-                font: field.font
-                color: Theme.withAlpha(Theme.foreground, Style.textFaint)
+            Label {
+                id: count
+                anchors { right: parent.right; rightMargin: Style.fieldCompact; verticalCenter: parent.verticalCenter }
+                text: field.text === "" ? "" : view.found === 0 ? Words.tr("none") : Words.tr("{at} of {n}", { at: view.foundAt, n: view.found })
+                font.pixelSize: Style.micro; font.features: { "tnum": 1 }
+                color: view.found === 0 ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
             }
-        }
-        Text {
-            textFormat: Text.PlainText   // what programs and folders say is never read as markup
-            id: count
-            anchors { right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-            text: field.text === "" ? "" : view.found === 0 ? Words.tr("none") : Words.tr("{at} of {n}", { at: view.foundAt, n: view.found })
-            font.family: Style.monoFamily; font.pixelSize: Style.micro; font.features: { "tnum": 1, "liga": 0, "calt": 0 }
-            color: field.text !== "" && view.found === 0 ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
         }
     }
 
@@ -393,13 +396,13 @@ Item {
             anchors.centerIn: parent
             width: Math.min(parent.width - 2 * Style.stepBlock, Sizes.fieldWidth)
             spacing: Style.stepGroup
-            Label {
-                width: parent.width; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
+            Centred {
+                width: parent.width
                 text: Words.tr("{program} could not be started", { program: pane.run.length ? pane.run[0] : (Quickshell.env("SHELL") || "bash") })
                 color: Theme.dangerText
             }
-            Label {
-                width: parent.width; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
+            Centred {
+                width: parent.width
                 text: pane.mode === "sandbox" ? Words.tr("The sandbox needs bubblewrap (bwrap).") : Words.tr("It is not installed, or it is not a program.")
                 font.pixelSize: Style.caption; dim: Style.textDim
             }

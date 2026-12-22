@@ -59,60 +59,16 @@ Item {
     readonly property var window: workspace && workspace.active_window_id != null
         ? niri.windows.find(w => w.id === workspace.active_window_id) ?? null : null
     readonly property var app: window ? entryOf(appOf(window.app_id, window.title)) : null
-    // Takumi's own app icons (lib/theme.sh draws them into icons/Takumi): the Core at rest shows the same
-    // one the Palette does. Qt reads its icon theme once at start, so the files are named here directly;
-    // the list is read again whenever the theme is applied, which redraws them.
-    readonly property string ownIconDir: Quickshell.env("HOME") + "/.local/share/icons/Takumi/scalable/apps"
-    property var ownIcons: ({})
-    Process {
-        id: ownIconList
-        running: true
-        command: ["ls", rest.ownIconDir]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const found = {};
-                for (const f of this.text.split("\n")) if (f.endsWith(".svg")) found[f.slice(0, -4)] = true;
-                rest.ownIcons = found;
-            }
-        }
-    }
-    Connections { target: Theme; function onIconRevisionChanged() { if (!ownIconList.running) ownIconList.running = true; } }
-    // An app's icon, found as the Palette's app grid finds it: Takumi's own drawing, else the icon its .desktop
-    // file names, else one named like the app; "" when the icon theme has none (a name it lacks draws a
-    // checkerboard, so iconPath is asked to check).
-    // Takumi's own apps (shell/apps) are Quickshell windows: niri knows them all as org.quickshell. Each is its
-    // takumi-*.desktop entry whose Name is the window's title, so the capsule names it and draws its own face.
-    function appOf(appId, title) {
-        if (appId !== "org.quickshell" || !title) return appId ?? "";
-        const name = title === "Drop-down" ? "Terminal" : title;   // the terminal's other window (takumi window drop)
-        for (const e of DesktopEntries.applications.values) if (e.id.startsWith("takumi-") && e.name === name) return e.id;
-        return appId;
-    }
-    function entryOf(appId) { return appId ? (DesktopEntries.byId(appId) ?? DesktopEntries.heuristicLookup(appId)) : null; }
-    function iconFor(appId, entry) {
-        const e = entry === undefined ? entryOf(appId) : entry;
-        // The theme's revision rides along so a redrawn icon is read again, not taken from the picture cache.
-        for (const n of [e?.icon ?? "", appId ?? ""]) if (n && ownIcons[n]) return "file://" + ownIconDir + "/" + n + ".svg";
-        if (e?.icon) return Quickshell.iconPath(e.icon, true);
-        return appId ? Quickshell.iconPath(appId, true) : "";
-    }
+    // Whose window it is, its icon and its name are asked of Look/Faces.qml, as the Palette and Earlier ask it.
+    function appOf(appId, title) { return Faces.appOf(appId, title); }
+    function entryOf(appId) { return Faces.entryOf(appId); }
+    function iconFor(appId, entry) { return Faces.iconOf(appId, entry); }
+    function nameFor(appId, entry) { return Faces.nameOf(appId, entry); }
     readonly property string appIconSource: iconFor(appOf(window?.app_id, window?.title), app)
-    // Takumi's own word for an app it ships whose name means nothing to a newcomer.
-    readonly property var ownNames: ({ "foot": "Terminal", "footclient": "Terminal" })
-    function nameFor(appId, entry) {
-        const e = entry === undefined ? entryOf(appId) : entry;
-        if (ownNames[appId ?? ""]) return Words.tr(ownNames[appId]);
-        return (String(e?.id ?? "").startsWith("takumi-") ? Words.tr(e.name) : e?.name) ?? plainId(appId);   // others name themselves
-    }
-    // An app with no .desktop file to name it: the last part of its id, capitalised ("org.mozilla.firefox" is
-    // Firefox, its mark F), never the reverse-domain id itself.
-    function plainId(appId) {
-        const last = String(appId ?? "").split(".").filter(p => p !== "").pop() ?? "";
-        const words = last.replace(/[-_]+/g, " ").trim();
-        return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
-    }
     readonly property string appName: nameFor(appOf(window?.app_id, window?.title), app)
+    // Takumi's own windows are titled for the system to know them by ("Choose in Files"), so only the app is said.
     readonly property string title: {
+        if (window?.app_id === "org.quickshell") return "";
         let t = (window?.title ?? "").trim();
         const cut = Math.max(t.lastIndexOf(" — "), t.lastIndexOf(" - "));
         if (cut > 0 && appName && t.slice(cut + 3).toLowerCase().includes(appName.toLowerCase())) t = t.slice(0, cut);
@@ -191,8 +147,8 @@ Item {
     function homeShort(d) { const h = Quickshell.env("HOME"); return h && d.startsWith(h) ? "~" + d.slice(h.length) : d; }
     function agentFor(s) {
         if (s < 60) return Words.tr("under a minute");
-        if (s < 3600) return Math.floor(s / 60) + " min";
-        return Math.floor(s / 3600) + " h " + Math.floor(s % 3600 / 60) + " min";
+        if (s < 3600) return Words.tr("{n} min", { n: Math.floor(s / 60) });
+        return Words.tr("{h} h {m} min", { h: Math.floor(s / 3600), m: Math.floor(s % 3600 / 60) });
     }
     // What an agent may run without asking (lib/agents.sh, agents_sum): grants for the rest of its turn ("task"),
     // or until a time ("Until tonight"). The clock that counts them down ticks once a minute, only while one of
@@ -253,7 +209,7 @@ Item {
     }
     // The word above a workspace's slot (Look/Strip.js): its name or number, and how many windows it holds.
     function windowsOn(id) { return Strip.held(niri.windows, id); }
-    function spaceWords(ws, held) { return Strip.spaceWords(ws, held); }
+    function spaceWords(ws, held) { return Strip.spaceWords(ws, held, Words); }
     // What is playing, or paused with a song still in it.
     readonly property var player: {
         const ps = Mpris.players.values;
@@ -284,7 +240,7 @@ Item {
 
     // One thing moves at a time. When several live states are true, the most important one gets the motion
     // and the rest hold still: a recording, then dictation, then a conversation working, then a VPN
-    // connecting, then the song. The emblem breathes only when none of them moves.
+    // connecting, then the song. With none of them nothing moves, and the screen is not drawn again.
     readonly property string speaking: poll.recording ? "recording"
         : poll.dictating ? "dictating"
         : working !== "" ? "working"
@@ -316,14 +272,13 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Style.space(4)
 
-        // The emblem opens the Core and gives a little when pressed. It is the companion's face, and it
-        // breathes, very slowly, while nothing else at rest is moving (Parts/Face.qml, docs/voice.md).
+        // The emblem opens the Core and gives a little when pressed. It is the companion's face (Parts/Face.qml,
+        // docs/voice.md), still until it is called.
         Item {
             anchors.verticalCenter: parent.verticalCenter
             width: Style.emblemCore; height: Style.emblemCore
             Face {
                 anchors.centerIn: parent
-                breathing: rest.speaking === ""
                 size: Style.emblemCore
                 scale: emblemArea.pressed ? Style.press : 1
                 Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
@@ -351,6 +306,7 @@ Item {
             hint: Words.tr("Search {app} · right-click for this window", { app: rest.appName })
             onHoveredChanged: { if (menuOn) rest.menuHover(hovered); else rest.hover(appSeg, hovered); }
             onClicked: { rest.closeMenu(); rest.searchRequested(rest.appName); }
+            asks: true
             onRightClicked: if (mark) rest.openMenu(mark, appSeg)
             AppIcon {
                 anchors.verticalCenter: parent.verticalCenter
@@ -453,11 +409,11 @@ Item {
                         readonly property bool menuOn: rest.menuMark !== null && rest.menuMark.windowId === markCell.mk.windowId
                         readonly property string hint: {
                             const m = markCell.mk, t = (m.title || "").trim();
-                            return [name || "A window", t && t.toLowerCase() !== name.toLowerCase() ? t : "",
-                                    m.floating ? "floating" : m.count > 1 ? m.count + " in this column" : ""].filter(s => s).join(" · ");
+                            return [name || Words.tr("A window"), t && t.toLowerCase() !== name.toLowerCase() ? t : "",
+                                    m.floating ? Words.tr("floating") : m.count > 1 ? Words.tr("{n} in this column", { n: m.count }) : ""].filter(s => s).join(" · ");
                         }
                         Accessible.role: Accessible.Button
-                        Accessible.name: hint + (markCell.mk.focused ? ", current" : "")
+                        Accessible.name: markCell.mk.focused ? Words.tr("{name}, current", { name: hint }) : hint
                         Accessible.onPressAction: rest.niri.focusWindow(markCell.mk.windowId)
                         anchors.verticalCenter: parent.verticalCenter
                         width: Style.restMark; height: Style.restMark; radius: Style.slotRadius
@@ -482,17 +438,18 @@ Item {
                             // The windows you are not in step back a little; the one you are in is whole.
                             opacity: markCell.mk.focused || markArea.containsMouse ? 1 : Style.markRest
                         }
-                        MouseArea {
+                        PressArea {
                             id: markArea
                             anchors.fill: parent
                             scale: 1 / mark.scale
                             hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                             onContainsMouseChanged: { if (mark.menuOn) rest.menuHover(containsMouse); else rest.hover(mark, containsMouse); }
+                            onAsked: rest.openMenu(markCell.mk, mark)
                             onClicked: mouse => {
                                 const m = markCell.mk;
-                                if (mouse.button === Qt.RightButton) rest.openMenu(m, mark);
-                                else if (mouse.button === Qt.MiddleButton) rest.act("close", m, null);
+                                if (mouse.button === Qt.RightButton) return;
+                                if (mouse.button === Qt.MiddleButton) rest.act("close", m, null);
                                 else { rest.closeMenu(); rest.niri.focusWindow(m.windowId); }
                             }
                         }
@@ -535,6 +492,7 @@ Item {
                 if (rest.niri.overviewOpen) rest.niri.action(["toggle-overview"]);
                 else rest.showMap(-1);
             }
+            asks: true
             onRightClicked: rest.niri.action(["toggle-overview"])
             Icon { anchors.verticalCenter: parent.verticalCenter; name: "strip"; size: Style.restIcon; color: Theme.foreground }
             Label {
@@ -569,7 +527,7 @@ Item {
                     readonly property int held: rest.windowsOn(modelData.id)
                     readonly property string hint: rest.spaceWords(modelData, held)
                     Accessible.role: Accessible.Button
-                    Accessible.name: hint + (modelData.is_active ? ", current" : "")
+                    Accessible.name: modelData.is_active ? Words.tr("{name}, current", { name: hint }) : hint
                     Accessible.onPressAction: rest.niri.focusWorkspace(modelData.idx)
                     anchors.verticalCenter: parent.verticalCenter
                     // A number is a round slot; a name is a capsule as wide as its word.
@@ -683,25 +641,28 @@ Item {
                 width: Style.restIcon; height: Style.restIcon
                 Icon { visible: !rest.player?.isPlaying; name: "play"; size: Style.restIcon; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
                 Row {
+                    // Four steps a second, not a glide: music plays for hours, and each change draws the screen again.
+                    id: bars
                     visible: !!rest.player?.isPlaying
                     anchors.centerIn: parent
                     height: Style.space(14)
                     spacing: Style.space(2.5)
+                    property int step: 0
+                    readonly property var steps: [[0.55, 1, 0.7], [0.8, 0.6, 0.45], [0.4, 0.85, 1], [0.65, 0.5, 0.8],
+                                                  [1, 0.75, 0.4], [0.7, 0.95, 0.6], [0.45, 0.65, 0.9], [0.9, 0.45, 0.55]]
+                    Timer {
+                        interval: 250; repeat: true
+                        running: rest.visible && rest.speaking === "media" && Style.continuousMotion
+                        onTriggered: bars.step = (bars.step + 1) % bars.steps.length
+                    }
                     Repeater {
-                        model: [0.55, 1.0, 0.7]
+                        model: 3
                         delegate: Rectangle {
-                            required property real modelData
                             required property int index
                             anchors.bottom: parent.bottom
                             width: Style.space(3); radius: width / 2
-                            height: parent.height * modelData
+                            height: Math.round(parent.height * bars.steps[bars.step][index])
                             color: Theme.withAlpha(Theme.foreground, Style.textDim)
-                            SequentialAnimation on height {
-                                running: rest.speaking === "media" && Style.continuousMotion
-                                loops: Animation.Infinite
-                                NumberAnimation { to: Style.space(14) * (0.25 + 0.2 * index); duration: 260 + index * 90; easing.type: Easing.InOutSine }
-                                NumberAnimation { to: Style.space(14) * (1.0 - 0.15 * index); duration: 300 + index * 70; easing.type: Easing.InOutSine }
-                            }
                         }
                     }
                 }
@@ -744,6 +705,7 @@ Item {
                     if (!modelData.onlyMenu) { modelData.activate(); return; }
                     if (modelData.hasMenu) { const p = tray.mapToItem(null, 0, 0); modelData.display(QsWindow.window, p.x, p.y); }
                 }
+                asks: modelData.hasMenu
                 onRightClicked: if (modelData.hasMenu) { const p = tray.mapToItem(null, 0, 0); modelData.display(QsWindow.window, p.x, p.y); }
                 IconImage { anchors.verticalCenter: parent.verticalCenter; implicitSize: Style.restIcon; source: tray.modelData.icon }
             }
@@ -755,13 +717,13 @@ Item {
             id: shareSeg
             visible: rest.niri.sharing && rest.poll.remote === 0
             pad: Style.space(9)
-            hint: rest.niri.shareWords + " · press to choose what it shows, or stop"
+            hint: rest.niri.shareWords + " · " + Words.tr("press to choose what it shows, or stop")
             onHoveredChanged: rest.hover(shareSeg, hovered)
             onClicked: rest.searchRequested("screen sharing")
             Icon { anchors.verticalCenter: parent.verticalCenter; name: "display"; size: Style.restIcon; color: Theme.waiting }
-            Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; color: Theme.waiting; text: Words.tr("Sharing") }
+            Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; color: Theme.waitingText; text: Words.tr("Sharing") }
         }
-        // A recording in progress: an amber mark that breathes and how long it has run. A press stops it.
+        // A recording in progress: an amber mark that beats with its seconds, and how long it has run. A press stops it.
         Segment {
             id: recSeg
             visible: rest.poll.recording
@@ -775,16 +737,13 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Style.space(10); height: width; radius: width / 2
                 color: Theme.waiting
-                SequentialAnimation on opacity {
-                    running: rest.speaking === "recording" && Style.continuousMotion; loops: Animation.Infinite
-                    NumberAnimation { to: 0.35; duration: Style.breathe; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: 1; duration: Style.breathe; easing.type: Easing.InOutSine }
-                }
+                opacity: Style.continuousMotion && recTime.secs % 2 ? 0.45 : 1
+                Behavior on opacity { NumberAnimation { duration: Style.recolor } }
             }
             Label {
                 id: recTime
                 anchors.verticalCenter: parent.verticalCenter
-                font.pixelSize: Style.restText; color: Theme.waiting
+                font.pixelSize: Style.restText; color: Theme.waitingText
                 property real nowSecs: Date.now() / 1000
                 readonly property int secs: Math.max(0, Math.floor(nowSecs - rest.poll.recordingSince))
                 text: Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0")
@@ -808,7 +767,7 @@ Item {
         Segment {
             id: workSeg
             visible: rest.working !== ""
-            hint: (rest.workingTitle ? rest.workingTitle + " · " : "") + rest.working + " · press to see"
+            hint: (rest.workingTitle ? rest.workingTitle + " · " : "") + rest.working + " · " + Words.tr("press to see")
             onHoveredChanged: rest.hover(workSeg, hovered)
             onClicked: rest.openRequested()
             Item {
@@ -916,7 +875,7 @@ Item {
             id: driveSeg
             visible: rest.poll.driveOpen !== ""
             pad: Style.space(9)
-            hint: rest.poll.driveOpen + " is open · press to eject it"
+            hint: Words.tr("{name} is open · press to eject it", { name: rest.poll.driveOpen })
             onHoveredChanged: rest.hover(driveSeg, hovered)
             onClicked: rest.searchRequested("eject")
             Icon { anchors.verticalCenter: parent.verticalCenter; name: "usb"; size: Style.restIcon; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
@@ -926,7 +885,7 @@ Item {
             id: layoutSeg
             visible: rest.niri.layouts.length > 1
             pad: Style.space(9)
-            hint: rest.niri.layout + " · press for the next layout"
+            hint: rest.niri.layout + " · " + Words.tr("press for the next layout")
             onHoveredChanged: rest.hover(layoutSeg, hovered)
             onClicked: rest.niri.nextLayout()
             Label { anchors.verticalCenter: parent.verticalCenter; text: rest.niri.layoutShort(rest.niri.layout); font.pixelSize: Style.restSmall; font.weight: Font.DemiBold; dim: Style.textDim }

@@ -1,5 +1,5 @@
-// A person's page. Their face, large (their photo, or their initials), beside their name, with the two things
-// that can be done with a photo; when their city is known, the time there, the one large number on the page, with
+// A person's page. Their face, large (their photo, or their initials), beside their name (Edit changes both); when
+// their city is known, the time there, the one large number on the page, with
 // how far ahead it is; then what is kept of them, each with what can be done with it; then the verbs for the
 // person as a whole. Removing asks first, in place. Nothing here is typed into: while it is the only page on
 // show it holds the keys itself, so the search field behind it takes none.
@@ -51,6 +51,7 @@ Item {
                     photoAt: view.person ? (view.person.photoAt ?? "") : ""
                 }
                 Column {
+                    anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - face.width - parent.spacing
                     spacing: Style.stepTight
                     Label {
@@ -67,23 +68,6 @@ Item {
                         dim: Style.textDim
                         wrapMode: Text.Wrap
                         maximumLineCount: 2
-                    }
-                    Flow {
-                        width: parent.width
-                        spacing: Style.stepSnug
-                        Verb {
-                            small: true
-                            text: Words.tr("Choose a photo")
-                            enabled: view.idle
-                            onClicked: view.store.photo(view.person.id)
-                        }
-                        Verb {
-                            small: true
-                            visible: face.photo !== ""
-                            text: Words.tr("Take the photo off")
-                            enabled: view.idle
-                            onClicked: view.store.photoOff(view.person.id)
-                        }
                     }
                 }
             }
@@ -236,7 +220,7 @@ Item {
                     wrapMode: Text.Wrap
                     elide: Text.ElideNone
                     font.pixelSize: Style.caption
-                    color: view.store && view.store.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+                    color: view.store && view.store.failed ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
                     text: view.store && ["save", "pin", "export", "email", "copy", "remove", "photo"].indexOf(view.store.saidBy) >= 0 ? view.store.said : ""
                 }
             }

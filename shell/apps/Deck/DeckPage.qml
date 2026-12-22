@@ -78,28 +78,22 @@ Item {
             anchors { top: playingHead.bottom; topMargin: Style.stepItem }
             width: parent.width
             visible: page.store && page.store.loaded && page.store.playing.length === 0
-            text: Words.tr("No app is playing. One that starts shows here with its own fader.")
+            text: Words.tr("An app that plays shows here, with its own fader.")
         }
-        // More apps than fit scroll under the wheel or two fingers, and stop at the ends.
+        // More apps than fit scroll, and stop at the ends.
         Item {
             id: strips
-            anchors { top: playingHead.bottom; topMargin: Style.stepItem; left: parent.left; right: parent.right; bottom: parent.bottom }
+            anchors { top: playingHead.bottom; topMargin: Style.stepItem; left: parent.left; right: parent.right; rightMargin: -Style.stepItem; bottom: parent.bottom }
             property real contentY: 0
             readonly property real room: Math.max(0, stripColumn.height - height)
             onRoomChanged: contentY = Math.min(contentY, room)
             clip: true
             // Drawing on the CPU (a VM), clip does not hold a strip's mute glyph (a Shape) back: a layer does.
             layer.enabled: GraphicsInfo.api === GraphicsInfo.Software
-            WheelHandler {
-                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onWheel: event => {
-                    const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;
-                    strips.contentY = Math.max(0, Math.min(strips.room, strips.contentY - d));
-                }
-            }
+            Travel { at: strips.contentY; room: strips.room; onMoved: to => strips.contentY = to }
             Column {
                 id: stripColumn
-                width: parent.width
+                width: parent.width - Style.stepItem      // room for a mute's light at the right
                 y: -strips.contentY
                 Repeater {
                     model: page.store ? page.store.playing : []
@@ -157,7 +151,7 @@ Item {
                         }
                         Act {
                             id: hush
-                            anchors { right: parent.right; top: what.bottom; topMargin: -Style.stepHair }
+                            anchors { right: parent.right; rightMargin: -Style.stepItem; top: what.bottom; topMargin: -Style.stepHair }
                             glyph: strip.modelData.muted ? "mute" : "vol"
                             accessibleName: strip.modelData.muted ? Words.tr("Unmute {app}", { app: strip.modelData.app }) : Words.tr("Mute {app}", { app: strip.modelData.app })
                             onClicked: page.store.act(["app", String(strip.modelData.id), strip.modelData.muted ? "unmute" : "mute", String(strip.modelData.serial)])
@@ -214,32 +208,27 @@ Item {
                 visible: well.shows
                 store: page.store
             }
-            // Where the lines fall, named in a margin of their own left of the trace, each on its line. The lines
-            // are the same above and below the centre and −6 sits too near −12 to name both on one side, so each
-            // half is read from the centre out, louder towards the edge: −24 then −6 above, −24 then −12 below.
+            // Where the lines fall, named in a margin of their own left of the trace, each on its line. The lower
+            // half mirrors the upper, so the upper alone is named; −12 is too near −6 for a name between them.
             Repeater {
-                model: [{ db: Sizes.marks[2], up: true }, { db: Sizes.marks[0], up: true },
-                        { db: Sizes.marks[2], up: false }, { db: Sizes.marks[1], up: false }]
+                model: [Sizes.marks[2], Sizes.marks[0]]
                 Label {
-                    required property var modelData
-                    readonly property real reach: (trace.height / 2 - Style.stepTight) * (1 - modelData.db / Sizes.floor)
+                    required property real modelData
+                    readonly property real reach: (trace.height / 2 - Style.stepTight) * (1 - modelData / Sizes.floor)
                     width: Sizes.scaleGutter - Style.stepSnug
                     x: 0
-                    y: Math.round(trace.y + trace.height / 2 + (modelData.up ? -reach : reach) - height / 2)
+                    y: Math.round(trace.y + trace.height / 2 - reach - height / 2)
                     visible: well.shows && trace.height >= Style.space(96)   // a very short trace has no room to name them
                     horizontalAlignment: Text.AlignRight
-                    text: String(modelData.db).replace("-", "−")
+                    text: String(modelData).replace("-", "−")
                     micro: true
                     font.family: Style.monoFamily
                     dim: Style.textFaint
                 }
             }
-            Label {
+            Centred {
                 anchors.centerIn: parent
                 width: Math.min(parent.width - Style.stepRegion * 2, implicitWidth)
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WordWrap
-                elide: Text.ElideNone
                 visible: text !== ""
                 font.pixelSize: Style.caption
                 // No output waits on you to plug one in or connect it: amber. The rest is quiet.
@@ -319,7 +308,7 @@ Item {
                     }
                     Act {
                         id: outHush
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        anchors { right: parent.right; rightMargin: -Style.stepItem; verticalCenter: parent.verticalCenter }   // its glyph on the edge
                         readonly property bool hushed: page.store && page.store.out ? page.store.out.muted : false
                         glyph: hushed ? "mute" : "vol"
                         accessibleName: hushed ? Words.tr("Unmute") : Words.tr("Mute")
@@ -344,23 +333,17 @@ Item {
             visible: page.store && page.store.loaded && page.store.outputs.length === 0
             text: Words.tr("No speakers or headphones. Plug some in, or connect them over Bluetooth, and they show here.")
         }
-        // Short of room (a narrow, low window), the outputs scroll under the wheel, as the apps' strips do.
+        // Short of room (a narrow, low window), the outputs scroll, as the apps' strips do.
         Item {
             id: outs
-            anchors { top: outHead.bottom; topMargin: Style.stepItem; left: parent.left; right: parent.right; bottom: parent.bottom }
+            anchors { top: outHead.bottom; topMargin: Style.stepTight; left: parent.left; right: parent.right; leftMargin: -Style.stepItem; rightMargin: -Style.stepItem; bottom: parent.bottom }
             property real contentY: 0
             readonly property real room: Math.max(0, outColumn.height - height)
             onRoomChanged: contentY = Math.min(contentY, room)
             clip: true
             // Drawing on the CPU (a VM), clip does not hold an output's glyph (a Shape) back: a layer does.
             layer.enabled: GraphicsInfo.api === GraphicsInfo.Software
-            WheelHandler {
-                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onWheel: event => {
-                    const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;
-                    outs.contentY = Math.max(0, Math.min(outs.room, outs.contentY - d));
-                }
-            }
+            Travel { at: outs.contentY; room: outs.room; onMoved: to => outs.contentY = to }
             Column {
                 id: outColumn
                 width: parent.width
@@ -376,7 +359,7 @@ Item {
                         onClicked: if (!modelData.default) page.store.act(["output", String(modelData.id), String(modelData.serial)])
                         Rectangle {
                             id: here
-                            anchors { left: parent.left; leftMargin: Style.stepSnug; verticalCenter: parent.verticalCenter }
+                            anchors { left: parent.left; leftMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
                             width: Sizes.dot; height: Sizes.dot; radius: Sizes.dot / 2
                             color: outRow.modelData.default ? Theme.accent : "transparent"
                             border.width: outRow.modelData.default ? 0 : Style.hairline
@@ -395,8 +378,8 @@ Item {
                                 width: parent.width
                                 text: outRow.modelData.plain
                                 font.pixelSize: Style.body
-                                font.weight: outRow.modelData.default ? Font.DemiBold : Font.Medium
-                                color: outRow.modelData.default ? Theme.accent : Theme.foreground
+                                font.weight: Font.Medium
+                                dim: outRow.modelData.default ? 1 : Style.textDim
                                 elide: Text.ElideRight
                             }
                             Label {
@@ -410,7 +393,7 @@ Item {
                         }
                         Label {
                             id: outLevel
-                            anchors { right: parent.right; rightMargin: Style.stepSnug; verticalCenter: parent.verticalCenter }
+                            anchors { right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
                             text: outRow.modelData.muted ? Words.tr("muted") : outRow.modelData.percent + "%"
                             font.pixelSize: Style.caption
                             dim: Style.textDim
@@ -470,11 +453,11 @@ Item {
             anchors { top: micHead.bottom; topMargin: Style.stepItem }
             width: parent.width
             visible: page.store && page.store.loaded && page.store.inputs.length === 0
-            text: Words.tr("No microphone. One you plug in or connect shows here, with its mute.")
+            text: Words.tr("No microphone. Plug one in or connect it, and it shows here.")
         }
         Column {
             id: micColumn
-            anchors { top: micHead.bottom; topMargin: Style.stepItem; left: parent.left; right: parent.right }
+            anchors { top: micHead.bottom; topMargin: Style.stepItem; left: parent.left; right: parent.right; leftMargin: -Style.stepItem; rightMargin: -Style.stepItem }
             Repeater {
                 model: page.store ? page.store.inputs.slice(0, 3) : []
                 Pressable {
@@ -486,7 +469,7 @@ Item {
                     onClicked: if (!modelData.default) page.store.act(["input", String(modelData.id), String(modelData.serial)])
                     Icon {
                         id: micGlyph
-                        anchors { left: parent.left; leftMargin: Style.stepSnug; verticalCenter: parent.verticalCenter }
+                        anchors { left: parent.left; leftMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
                         name: micRow.modelData.muted ? "micOff" : "mic"
                         size: Style.icon
                         color: Theme.withAlpha(Theme.foreground, micRow.modelData.default ? 1 : Style.textFaint)
@@ -500,7 +483,7 @@ Item {
                     }
                     Label {
                         id: micLevel
-                        anchors { right: parent.right; rightMargin: Style.stepSnug; verticalCenter: parent.verticalCenter }
+                        anchors { right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
                         text: micRow.modelData.muted ? Words.tr("muted") : micRow.modelData.percent + "%"
                         font.pixelSize: Style.caption
                         dim: Style.textDim
@@ -511,7 +494,7 @@ Item {
         // While the microphone is tested: how loud it hears you, on the trace's decibel scale, and for how long.
         Column {
             id: micTest
-            anchors { top: micColumn.bottom; topMargin: Style.stepItem; left: parent.left; leftMargin: Style.stepSnug; right: parent.right; rightMargin: Style.stepSnug }
+            anchors { top: micColumn.bottom; topMargin: Style.stepItem; left: parent.left; right: parent.right }
             visible: page.store !== null && page.store.micTesting
             spacing: Style.stepTight
             Rectangle {
@@ -548,7 +531,7 @@ Item {
             anchors { top: playerHead.bottom; topMargin: Style.stepItem }
             width: parent.width
             visible: page.store && page.store.loaded && playerBox.now === null
-            text: Words.tr("Nothing for them to play or pause. An app that plays music or video shows here.")
+            text: Words.tr("An app that plays music or video shows here.")
         }
         Column {
             anchors { top: playerHead.bottom; topMargin: Style.stepItem; left: parent.left; right: parent.right }
@@ -591,7 +574,7 @@ Item {
             anchors { top: earHead.bottom; topMargin: Style.stepItem }
             width: parent.width
             visible: page.store && page.store.loaded && page.store.listening.length === 0
-            text: Words.tr("No app is listening. One that uses a microphone shows here while it does.")
+            text: Words.tr("An app that listens shows here while it does.")
         }
         Column {
             id: earColumn

@@ -89,7 +89,8 @@ FocusScope {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: Style.setupButton
-        Button { visible: page.back !== ""; text: page.back; anchors.left: parent.left; onClicked: page.goBack() }
+        // A word that stands on the page's edge, like the rest; its light reaches past it.
+        Button { id: backWord; visible: page.back !== ""; text: page.back; x: -Math.round((width - implicitText) / 2); onClicked: page.goBack() }
         Row {
             anchors.right: parent.right
             spacing: Style.stepItem
@@ -101,7 +102,7 @@ FocusScope {
                 // A longer language takes two lines rather than cut the reason short.
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
-                color: page.reasonFails ? Theme.danger : page.reasonWaits ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim)
+                color: page.reasonFails ? Theme.dangerText : page.reasonWaits ? Theme.waitingText : Theme.withAlpha(Theme.foreground, Style.textDim)
                 font.pixelSize: Style.caption
                 font.weight: Font.Normal
                 horizontalAlignment: Text.AlignRight

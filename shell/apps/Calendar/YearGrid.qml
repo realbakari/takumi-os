@@ -180,21 +180,6 @@ Item {
         }
     }
     // A soft fade where the months run under the line above them
-    Rectangle {
-        width: parent.width
-        height: Style.fadeEdge
-        visible: grid.offset > 0
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Theme.background }
-            GradientStop { position: 1.0; color: Theme.withAlpha(Theme.background, 0) }
-        }
-    }
-    WheelHandler {
-        enabled: grid.room > 0
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        onWheel: event => {
-            const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;
-            grid.offset = Math.max(0, Math.min(grid.room, grid.offset - d));
-        }
-    }
+    EdgeShade { width: parent.width; visible: grid.offset > 0 }
+    Travel { at: grid.offset; room: grid.room; onMoved: to => grid.offset = to }
 }

@@ -240,9 +240,10 @@ Item {
         }
         Label {
             width: parent.width
+            wrapMode: Text.Wrap
+            elide: Text.ElideNone
             font.pixelSize: Style.caption
             font.features: { "tnum": 1 }   // the UI face fits the narrow side; its figures still keep their width
-            wrapMode: Text.WordWrap
             horizontalAlignment: side.compact ? Text.AlignHCenter : Text.AlignLeft
             dim: Style.textDim
             text: foot.disk ? Words.tr("{free} free of {size}", { free: side.store.size(foot.disk.free).replace(/ /g, "\u00a0"), size: side.store.size(foot.disk.size).replace(/ /g, "\u00a0") }) : ""

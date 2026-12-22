@@ -12,8 +12,8 @@ Today.
 In Clock, open World and press the lock beside your local time. The three
 previews use your current hour format. Use Left or Right to compare them,
 Enter to apply one, or Escape to close without changing the clock.
-The choice applies to your next lock screen. The shared login screen keeps
-its original lettering. The command is `takumi clock face light`, `bold` or
+The choice applies to your next lock screen, and to the sign-in screen, which
+follows your clock's face and format ([shell.md](shell.md)). The command is `takumi clock face light`, `bold` or
 `digital`. Other clock settings leave the saved face in place.
 
 ### In the Palette
@@ -62,9 +62,11 @@ Today keeps the month and the day as they were, and adds what is around them:
 - **The month**: a day with anything in Calendar on it has a dot (your events,
   the calendars you follow, birthdays, reminders). A press on a day lists its
   things under the month, read from `takumi calendar list --month`.
-- **Earlier**: what your apps said, as before, in the room that is left. The
-  Core's surface is `Style.coreSurface` tall, so with clocks and three things
-  coming up the earlier messages make way; they never push Today past it.
+- **Earlier**: what your apps said, the last three different messages, in the
+  room that is left. Today is never taller than the Core's surface or the
+  screen: the day, the month and what is coming up go first, and on a small
+  screen or with large text the earlier messages make way, then the clocks for
+  other cities, then the day's light.
 
 Times follow the clock's format. Today reads `takumi clock today` (one JSON
 line) when it opens and every half minute while it is open, and keeps the last
@@ -74,7 +76,9 @@ the time anywhere from the computer's own clock.
 ### In Clock
 
 Clock is a window of its own (`takumi clock open`, `shell/apps/clock.qml`; type "clock" and choose the app).
-Its first page is the time here, large, and under it the world as it is lit at that moment:
+`takumi clock open timer` (or `world`, `stopwatch`, `weather`) opens it at that page, or turns an open one to it.
+Its first page is the time here, large, with the world as it is lit at that moment beside it, or under it in a
+narrow window, so a laptop's screen has room for every city under both:
 
 - **The map** is Natural Earth's 1:110m land outline (public domain,
   [naturalearthdata.com](https://www.naturalearthdata.com/downloads/110m-physical-vectors/)), kept as points
@@ -106,8 +110,9 @@ the list under the map is your other cities, and you put them in the order you l
 - **With the pointer**: rest on a city and a handle of six dots shows at its left. Take it and the row lifts
   a little and follows the pointer while the others slide out of its way (220 ms; with Reduce Motion they
   step at once); let go and it lands there. Held near the top or bottom of the list, the list scrolls.
-  Esc while dragging puts it back where it was. The up and down buttons beside a city move it a place,
-  with the same slide.
+  Esc while dragging puts it back where it was. The up and down buttons and the cross stand before a city's
+  time only while the row is in use (the pointer is on it, or the keys or a finger chose it), with the same
+  slide; at rest the list is only times.
 - **With a screen reader**: each city's row says its time and how to move it, and holds **Move earlier**
   and **Move later** buttons.
 
@@ -124,6 +129,7 @@ The field keeps what you typed until the city is added, so a name that is not fo
 
 The next two
 pages are a timer, which is `takumi timer` and so counts down in Today too, and a stopwatch with laps.
+The timer's minutes stand between a − and a + that take one away or add one, with the usual lengths beside them.
 While a timer runs, the presets, the length and the label rest, and every running timer is listed with
 its own **Stop** (`takumi timer stop <number>`), so stopping one leaves the others.
 On the stopwatch page, Space starts or pauses, L records a lap while running, and R resets
@@ -142,7 +148,8 @@ says why in red and stays until you dismiss it.
 when, so it reads from the top:
 
 - **Now**: the temperature, the sky, and one sentence saying what changes next and at what hour ("Light rain
-  until about 11:00. Gusts up to 48 km/h."), then the day's high and low and what it feels like, with why.
+  until about 11:00. Gusts up to 48 km/h."), then the day's high and low, and what it feels like, with why,
+  when that is not what it is.
 - **The next 24 hours** as one drawing: the temperature as a line through every hour, the chance of rain as
   bars under it and the night as shade behind it. Labels show the local time and sky every three hours,
   or every six when the window is narrow.
@@ -230,7 +237,15 @@ restart only happens while network time is on.
 
 `takumi clock format 12h|24h` keeps the choice as `format` in
 `~/.config/takumi/clock.toml`. Without it, the clock follows your language
-(en_US reads the 12-hour clock). Today watches the file and changes at once.
+(en_US reads the 12-hour clock). Everything that says a time follows it, and at
+once: the bar, Today, the apps, the messages, a routine's schedule, and the
+login screen, which has a copy of that line (`lib/greeter.sh`, [shell.md](shell.md#the-login-screen)).
+
+One place writes a time for each side: `Style.formatTime` in the shell, and in
+the commands `clock_hm <epoch>`, `clock_say <HH:MM>` for a time of day that is
+kept as text, and `clock_col <epoch>` for a column, where "2:05 PM" ends under
+"10:30 AM" (`lib/clock.sh`). A line that must take the same room at every hour
+measures the widest one, not the one it shows.
 
 ## Reminders and timers
 
@@ -281,7 +296,10 @@ older than three hours, it is not shown.
 The line is the place, the temperature, what the sky is doing, and what comes
 later: "rain later" when it is dry now and rain is 60% likely within six hours,
 else the warmest or coolest of the next six hours when it is 2 or 3 degrees
-away ("24° later"). Degrees are Celsius, or Fahrenheit where the language says
+away ("24° later"). It is said in your language, and so are the sentences and
+words of the Weather page (`weather_words` and `weather_says` in
+`lib/weather.sh`): they are worked out as the answer is kept, so changing the
+language asks once more. Degrees are Celsius, or Fahrenheit where the language says
 so (the United States and a few others) or `units = "fahrenheit"` asks.
 
 `takumi weather tokyo` asks about another place once and keeps nothing.

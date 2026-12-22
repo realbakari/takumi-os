@@ -21,7 +21,7 @@ done
 forget=no; case "$ql" in *forget*|*remove*|*unpair*) forget=yes; topic=yes ;; esac
 if [[ $topic == no ]]; then palette_short "$q" && exit 0; fi
 if ! bt_present; then
-  [[ $topic == yes ]] && jq -cn '{id:"bt:none", title:"No Bluetooth here", subtitle:"This computer has no Bluetooth adapter, or its service is off", glyph:"bt", kind:"Bluetooth", run:["true"], score:0.9}'
+  [[ $topic == yes ]] && jq -cn '{id:"bt:none", title:"No Bluetooth here", subtitle:"No Bluetooth adapter found, or its service is off", glyph:"bt", kind:"Bluetooth", run:["true"], score:0.9}'
   exit 0
 fi
 if ! bt_on; then

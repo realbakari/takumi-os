@@ -16,7 +16,7 @@ Column {
     function take() { search.take(); }
     spacing: Style.stepTight
 
-    FocusField {
+    FindBox {
         id: search
         width: parent.width
         hint: picker.apps.length ? Words.tr("Find an app by its name") : Words.tr("Reading your apps…")
@@ -30,10 +30,18 @@ Column {
             height: Sizes.appRow
             accessibleName: Words.tr("Add {app}", { app: modelData.name })
             onClicked: { picker.picked(modelData); search.clear(); }
+            AppIcon {
+                id: face
+                anchors { left: parent.left; leftMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                size: Sizes.appIcon
+                name: modelData.name
+                source: Faces.iconOf(modelData.id, Faces.entryOf(modelData.id))
+            }
             Label {
-                anchors.left: parent.left
-                anchors.leftMargin: Style.space(14)
+                anchors.left: face.right
+                anchors.leftMargin: Style.stepGroup
                 anchors.right: addWord.left
+                anchors.rightMargin: Style.stepGroup
                 anchors.verticalCenter: parent.verticalCenter
                 text: modelData.name
             }

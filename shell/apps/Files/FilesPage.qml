@@ -39,6 +39,7 @@ FocusScope {
     readonly property string sentence: store ? chosenSaid() || said() : ""
     readonly property Component barActions: Component {
         ToolGroup {
+            boxed: false        // in the window's bar, as flat as its own buttons
             visible: !page.store.inTrash || !!page.store.historyTarget
             Step {
                 glyph: "history"
@@ -48,8 +49,9 @@ FocusScope {
                 onClicked: page.store.showingHistory ? page.store.closeHistory() : page.store.showHistory()
             }
             Step {
-                glyph: page.store.seeking ? "cross" : "search"
+                glyph: "search"              // washed while it is open: a cross here would sit beside the one that closes the window
                 visible: !page.store.inTrash
+                selected: page.store.seeking
                 accessibleName: page.store.seeking ? Words.tr("Close search") : Words.tr("Find below this folder")
                 onClicked: page.store.seeking ? page.store.endSeek() : page.store.startSeek()
             }
@@ -60,10 +62,11 @@ FocusScope {
     // at each size, including when a narrow window hides the lens labels.
     component ToolGroup: Rectangle {
         default property alias controls: tools.data
+        property bool boxed: true
         width: tools.implicitWidth + Style.stepHair * 2
         height: Sizes.segment + Style.stepHair * 2
         radius: Style.slotRadius + Style.stepHair
-        color: Theme.tint(Style.fillTile)
+        color: boxed ? Theme.tint(Style.fillTile) : "transparent"
         Row {
             id: tools
             anchors.centerIn: parent
@@ -249,7 +252,7 @@ FocusScope {
                 y: (Sizes.bar - height) / 2
                 Step { glyph: "chevron"; rotation: 180; can: page.store.back.length > 0; enabled: can; accessibleName: Words.tr("Back"); onClicked: page.store.goBack() }
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: Style.hairline; height: Style.iconSmall; color: Theme.tint(Style.lineHair) }
-                Step { glyph: "chevron"; can: page.store.forth.length > 0; enabled: can; accessibleName: Words.tr("On"); onClicked: page.store.goForth() }
+                Step { glyph: "chevron"; can: page.store.forth.length > 0; enabled: can; accessibleName: Words.tr("Forward"); onClicked: page.store.goForth() }
             }
             // The path, a step a folder; the one you are in is not a step but where you are. Where the bar is short
             // the folders between give way to one "…" step (to the deepest of them), from the outside in: the first
@@ -316,83 +319,41 @@ FocusScope {
                 }
             }
             // Ctrl+L: the path typed. ~ is home; Enter goes, Escape leaves it as it was.
-            Rectangle {
-                anchors { left: crumbs.left; right: crumbs.right; verticalCenter: parent.verticalCenter }
-                height: Sizes.field
+            TypeBox {
+                id: pathField
+                anchors { left: crumbs.left; right: bar.right; verticalCenter: parent.verticalCenter }
                 visible: page.store.typingPath
-                radius: Math.min(height / 2, Style.fieldRadius)
-                color: Theme.tint(Style.fillField)
-                border.width: Style.hairline
-                border.color: Theme.accent
-                TextInput {
-                    id: pathField
-                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Style.stepItem; rightMargin: Style.stepItem }
-                    clip: true
-                    color: Theme.foreground
-                    selectionColor: Theme.accentTint(Style.fillTileOn)
-                    selectedTextColor: Theme.foreground
-                    font.family: Style.monoFamily
-                    font.pixelSize: Style.caption
-                    Accessible.role: Accessible.EditableText
-                    Accessible.name: Words.tr("Go to a folder")
-                    Keys.onPressed: e => {
-                        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { const t = text.trim(); page.store.typingPath = false; if (t !== "") page.store.go(t, ""); e.accepted = true; }
-                        else if (e.key === Qt.Key_Escape) { page.store.typingPath = false; e.accepted = true; }
-                        else if (e.key === Qt.Key_Tab) { page.complete(); e.accepted = true; }
-                    }
-                    onActiveFocusChanged: if (!activeFocus) page.store.typingPath = false
+                compact: true
+                mono: true
+                tabs: false                  // Tab completes the folder's name
+                named: Words.tr("Go to a folder")
+                Keys.onPressed: e => {
+                    if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { const t = text.trim(); page.store.typingPath = false; if (t !== "") page.store.go(t, ""); e.accepted = true; }
+                    else if (e.key === Qt.Key_Escape) { page.store.typingPath = false; e.accepted = true; }
+                    else if (e.key === Qt.Key_Tab) { page.complete(); e.accepted = true; }
                 }
+                onActiveChanged: if (!active) page.store.typingPath = false
             }
             // Ctrl+F: words to find below this folder. The keys stay here: the arrows walk what is found, Enter opens
             // it, Shift+Enter shows it in its folder, Escape comes back to the folder.
-            Rectangle {
-                anchors { left: crumbs.left; right: crumbs.right; verticalCenter: parent.verticalCenter }
-                height: Sizes.field
+            FindBox {
+                id: seekField
+                anchors { left: crumbs.left; right: bar.right; verticalCenter: parent.verticalCenter }
                 visible: page.store.seeking
-                radius: height / 2
-                color: Theme.tint(Style.fillField)
-                border.width: Style.hairline
-                border.color: Theme.accent
-                Icon {
-                    id: seekGlyph
-                    anchors { left: parent.left; leftMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-                    name: "search"
-                    size: Style.iconSmall
-                    color: Theme.withAlpha(Theme.foreground, Style.textDim)
-                }
-                TextInput {
-                    id: seekField
-                    anchors { left: seekGlyph.right; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Style.stepSnug; rightMargin: Style.stepItem }
-                    clip: true
-                    color: Theme.foreground
-                    selectionColor: Theme.accentTint(Style.fillTileOn)
-                    selectedTextColor: Theme.foreground
-                    font.family: Style.uiFamily
-                    font.pixelSize: Style.caption
-                    Accessible.role: Accessible.EditableText
-                    Accessible.name: seekHint.text
-                    onTextChanged: if (page.store.seeking) page.store.seek(text)
-                    Keys.onPressed: e => {
-                        const s = page.store, shift = (e.modifiers & Qt.ShiftModifier) !== 0, many = Math.max(1, Math.floor(found.height / Sizes.foundRow));
-                        if (e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { e.accepted = true; return; }
-                        if (e.key === Qt.Key_Escape) s.endSeek();
-                        else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && shift) s.revealFound(s.foundAt);
-                        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) s.openFound(s.foundAt);
-                        else if (e.key === Qt.Key_Down) s.walkFound(1);
-                        else if (e.key === Qt.Key_Up) s.walkFound(-1);
-                        else if (e.key === Qt.Key_PageDown) s.walkFound(many);
-                        else if (e.key === Qt.Key_PageUp) s.walkFound(-many);
-                        else return;
-                        e.accepted = true;
-                    }
-                    Label {
-                        id: seekHint
-                        anchors.fill: parent
-                        visible: seekField.text === ""
-                        text: Words.tr("Find by name in {name} and below", { name: page.store.placeName(page.store.folder) })
-                        font.pixelSize: Style.caption
-                        dim: Style.textFaint
-                    }
+                compact: true
+                hint: Words.tr("Find by name in {name} and below", { name: page.store.placeName(page.store.folder) })
+                onTextChanged: if (page.store.seeking) page.store.seek(text)
+                Keys.onPressed: e => {
+                    const s = page.store, shift = (e.modifiers & Qt.ShiftModifier) !== 0, many = Math.max(1, Math.floor(found.height / Sizes.foundRow));
+                    if (e.key === Qt.Key_Escape) s.endSeek();
+                    else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && shift) s.revealFound(s.foundAt);
+                    else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) s.openFound(s.foundAt);
+                    else if (e.key === Qt.Key_Down) s.walkFound(1);
+                    else if (e.key === Qt.Key_Up) s.walkFound(-1);
+                    else if (e.key === Qt.Key_PageDown) s.walkFound(many);
+                    else if (e.key === Qt.Key_PageUp) s.walkFound(-many);
+                    else return;
+                    e.accepted = true;
                 }
             }
             // The lenses, and the orders. Where the bar is short the three orders are one step that says the order
@@ -468,7 +429,7 @@ FocusScope {
                     y: latest.stacked ? message.height + Style.stepHair : 0
                     width: Math.min(implicitWidth, parent.width)
                     height: latest.stacked ? implicitHeight : Sizes.job
-                    text: page.store.last ? Style.formatTime(new Date(page.store.last.when * 1000)) + (page.store.undos.length ? "  ·  " + Words.tr("Ctrl+Z takes it back") : "") : ""
+                    text: page.store.last ? Style.formatTime(new Date(page.store.last.when * 1000)) + (page.store.undos.length ? " · " + Words.tr("Ctrl+Z takes it back") : "") : ""
                     font.pixelSize: Style.caption
                     font.family: Style.monoFamily
                     dim: Style.textDim
@@ -506,7 +467,7 @@ FocusScope {
                     anchors.centerIn: parent
                     text: emptier.held > 0 ? Words.tr("Keep holding to empty it for good") : Words.tr("Hold to empty the Trash")
                     font.pixelSize: Style.caption
-                    color: emptier.held > 0 ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+                    color: emptier.held > 0 ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
                 }
             }
             // The languages here, by bytes, the way GitHub's Linguist shows a repository: one bar of their shares,
@@ -622,18 +583,14 @@ FocusScope {
                 width: Math.min(parent.width - Style.stepRegionWide * 2, Sizes.peekWidth)
                 spacing: Style.stepItem
                 visible: !page.store.seeking && (page.store.loaded && page.store.view.length === 0 || page.store.problem !== "")
-                Label {
+                Centred {
                     width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WordWrap
                     font.pixelSize: Style.subtitle
                     text: page.store.problem !== "" ? page.store.problem : page.store.inTrash ? Words.tr("Nothing in the Trash")
                         : page.store.items.length > 0 ? Words.tr("Only hidden items here") : Words.tr("Nothing here yet")
                 }
-                Label {
+                Centred {
                     width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WordWrap
                     font.pixelSize: Style.caption
                     dim: Style.textFaint
                     visible: page.store.problem === ""
@@ -707,7 +664,7 @@ FocusScope {
                 spacing: Style.stepTight
                 Label {
                     width: parent.width
-                    text: Words.tr("Earlier versions") + "  ·  " + page.store.historyTarget.replace(/^.*\//, "")
+                    text: Words.tr("Earlier versions") + " · " + page.store.historyTarget.replace(/^.*\//, "")
                     elide: Text.ElideMiddle
                     font.pixelSize: Style.caption
                     dim: Style.textDim

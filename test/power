@@ -58,6 +58,7 @@ fake df 'printf "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev
 fake sudo 'printf "sudo %s|%s\n" "$*" "${TAKUMI_SUDO_WHY:-}" >> "$FAKE/calls"; [ -e "$FAKE/sudo-refuses" ] && exit 1
 while [ $# -gt 0 ]; do case "$1" in -A|-k|-S|-n) shift ;; -p) shift 2 ;; *) break ;; esac; done; exec "$@"'
 fake brightnessctl 'printf "brightnessctl %s\n" "$*" >> "$FAKE/calls"; d=""; while [ $# -gt 0 ]; do case "$1" in -d) d=$2; shift 2 ;; set) echo "$2" > "$TAKUMI_LEDS/$d/brightness" 2>/dev/null; shift 2 ;; *) shift ;; esac; done; exit 0'
+fake bluetoothctl :   # says nothing: a real one waits for its service for ever
 fake wpctl 'if [ -e "$FAKE/mic-muted" ]; then echo "Volume: 1.00 [MUTED]"; else echo "Volume: 1.00"; fi'
 fake pactl 'case "$1" in info) exit 0 ;; subscribe) [ -f "$FAKE/events" ] && . "$FAKE/events" ;; esac'
 fake niri 'printf "niri %s\n" "$*" >> "$FAKE/calls"'
@@ -261,6 +262,7 @@ printf '4\tmpv\tvideo\n' >> "$XDG_RUNTIME_DIR/takumi-held"
 check "three apps: the first and how many more" '[[ "$(lib power_held_words)" == "Chromium and 2 more" ]]'
 check "the Palette names them and the first reason" '[[ "$(commands/palette/power awake | jq -c "select(.id == \"power:held\") | [.title, .subtitle]")" == "[\"Kept awake by Chromium and 2 more\",\"Video Wake Lock · the screen does not lock or sleep while they ask\"]" ]]'
 check "the Core marks it (switch state)" '[[ "$(commands/switch/state | jq -r .held)" == "Chromium and 2 more" ]]'
+check "a Bluetooth service that says nothing leaves its tile without an answer, and the rest as it is" '[[ "$(commands/switch/state | jq -c "[.bt, .held]")" == "[\"\",\"Chromium and 2 more\"]" ]]'
 : > "$XDG_RUNTIME_DIR/takumi-held"
 idle=$(commands/power/idle --print | tr "\n" "|")
 check "they let go: the timeouts are back" '[[ "$idle" == "swayidle|-w|timeout|540|"* ]] && [[ -z "$(lib power_held_words)" ]]'

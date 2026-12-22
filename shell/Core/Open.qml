@@ -22,6 +22,7 @@ Item {
     required property var core
     required property string output
     property bool active: false
+    property int most: Style.coreOpenMax   // the room it has on this screen (Core.qml)
     // The Core rests at the top (takumi switch capsule): the field leads at the top and everything follows below it.
     readonly property bool fromTop: Style.coreTop
     // The capsule at the top: the field, the plan, the app row and a card move to the top edge, each under the one
@@ -102,7 +103,7 @@ Item {
     readonly property var stripApps: {
         const h = providers.history, pick = id => { const i = everyday.indexOf(String(id).replace(/^app:/, "")); return i < 0 ? 99 : i; };
         const most = apps.slice().sort((a, b) => ((h[b.id] ?? 0) - (h[a.id] ?? 0)) || (pick(a.id) - pick(b.id)));
-        return most.slice(0, Style.appColumns - 1).concat([{ id: "apps:all", title: "All apps", glyph: "apps" }]);
+        return most.slice(0, Style.appColumns - 2).concat([{ id: "apps:settings", title: Words.tr("Settings"), glyph: "toggle" }, { id: "apps:all", title: Words.tr("All apps"), glyph: "apps" }]);
     }
     readonly property bool browsing: !talk && !card && ["apps", "all apps", "applications", "my apps"].includes(field.text.trim().toLowerCase())
     readonly property string trimmedQuery: field.text.trim().toLowerCase()
@@ -165,6 +166,7 @@ Item {
     function openApp(app) {
         if (!app) return;
         if (app.id === "apps:all") { field.text = "apps"; return; }
+        if (app.id === "apps:settings") { field.text = "settings"; field.cursorPosition = field.text.length; home(); return; }
         providers.remember(app.id);
         launch(app.run);
         pane.core.close();
@@ -184,14 +186,14 @@ Item {
         Hardware: "This computer", Time: "Time", Reminder: "Reminders", Timer: "Timers", Weather: "Weather",
         Update: "Updates", Defaults: "Default apps", Reader: "Accessibility", Backup: "Backups", Phone: "Your phone",
         Nearby: "Nearby", VPN: "VPN", Firewall: "Firewall", Printer: "Printers", Scanner: "Scanners", Drive: "Drives",
-        Font: "Fonts", Window: "Open windows", Intent: "Ask", Start: "Start here", Find: "Find your way", Topic: "Settings",
+        Font: "Fonts", Window: "Open windows", Intent: "Ask", Start: "Start here", Find: "Find your way", Again: "Pick up again", Topic: "Settings",
         Privacy: "App permissions"
     })
     function grouped(rows) {
         // Declutter "Ask Intent" when real matches already exist, unless Intent has a previewed multi-word plan.
         const hasReal = rows.some(r => r.kind !== "Intent");
         const clean = hasReal && providers.plan.length === 0 ? rows.filter(r => r.kind !== "Intent") : rows;
-        if (clean.length < 2) return clean;
+        if (clean.length < 2 && trimmedQuery !== "") return clean;   // one answer needs no name over it; what the empty Palette gives does
         // The names are said in the person's language (Words), as every word they read.
         const name = r => r.group ? String(r.group) : Words.tr(sectionNames[r.kind] ?? (r.kind || "More"));
         const out = [];
@@ -251,10 +253,10 @@ Item {
         return detailed ? Style.rowHeight : Style.rowHeightCompact;
     }
     readonly property int wantedHeight: {
-        if (card) return Math.min(Style.coreOpenMax, Style.space(16) + cardView.implicitHeight + Style.field + Style.gap);
-        if (browsing) return Math.min(Style.coreOpenMax, Style.space(16) + browseHead.height + Math.max(1, Math.ceil(apps.length / Style.appColumns)) * Style.appCell + Style.field + Style.gap);
-        if (browsingThemes) return Math.min(Style.coreOpenMax, Style.space(16) + themeHead.height + Math.max(1, Math.ceil(galleryThemes.length / themeGrid.columns)) * themeGrid.cellHeight + Style.field + Style.gap);
-        if (browsingEmoji) return Math.min(Style.coreOpenMax, Style.space(16) + emojiHead.height + Math.max(1, Math.ceil(emojiItems.length / Style.emojiColumns)) * Style.emojiCell + Style.field + Style.gap);
+        if (card) return Math.min(most, Style.space(16) + cardView.implicitHeight + Style.field + Style.gap);
+        if (browsing) return Math.min(most, Style.space(16) + browseHead.height + Math.max(1, Math.ceil(apps.length / Style.appColumns)) * Style.appCellFull + Style.field + Style.gap);
+        if (browsingThemes) return Math.min(most, Style.space(16) + themeHead.height + Math.max(1, Math.ceil(galleryThemes.length / themeGrid.columns)) * themeGrid.cellHeight + Style.field + Style.gap);
+        if (browsingEmoji) return Math.min(most, Style.space(16) + emojiHead.height + Math.max(1, Math.ceil(emojiItems.length / Style.emojiColumns)) * Style.emojiCell + Style.field + Style.gap);
         const n = list.count, plan = planRow.visible, stripHeight = showStrip ? Style.appCell + Style.space(6) : 0;
         if (n === 0) return Math.max(Style.coreOpenMin, Style.space(16) + stripHeight + (emptyHint.visible ? emptyHint.implicitHeight + Style.space(36) : 0) + Style.field + Style.gap);
         const rowsHeight = talk ? talkRowHeight + Style.rowGap + (thread.visible ? thread.height + Style.space(4) : 0)
@@ -263,16 +265,16 @@ Item {
         const h = Style.space(16) + rowsHeight + stripHeight + (plan ? Style.planRow : 0) + Style.field + Style.gap;
         // At rest, stop at a whole result instead of exposing the first few
         // pixels of the next title. Scrolling remains continuous.
-        if (!talk && h > Style.coreOpenMax) {
+        if (!talk && h > most) {
             let used = h - rowsHeight, complete = 0;
             for (const r of shownRows) {
                 used += rowHeightOf(r) + Style.rowGap;
-                if (used > Style.coreOpenMax) break;
+                if (used > most) break;
                 if (!r.header) complete = used;
             }
             if (complete > 0) return complete;
         }
-        return Math.min(Style.coreOpenMax, h);
+        return Math.min(most, h);
     }
 
     Providers { id: providers; niri: pane.niri; query: field.text }
@@ -439,7 +441,7 @@ Item {
         case "note": t.step = null; t.note = rest; t.tone = "busy"; break;
         case "wrong": t.step = null; t.note = rest; t.tone = "error"; if (!Style.reduceMotion) shake.restart(); break;
         case "done": t.step = null; t.done = rest; break;
-        case "card": t.step = null; try { t.card = JSON.parse(rest); } catch (e) { t.note = "That did not work"; } break;
+        case "card": t.step = null; try { t.card = JSON.parse(rest); } catch (e) { t.note = Words.tr("That did not work"); } break;
         // "progress 3 8 Touch the sensor": 3 tries of 8 counted (0 of: not known). The same count again, before it
         // is complete, is a try that did not count: misses goes up and the drawing shakes once (Fingerprint.qml).
         case "progress": {
@@ -577,7 +579,7 @@ Item {
             onStreamFinished: {
                 if (!pane.card) return;
                 try { pane.card = JSON.parse(this.text); }
-                catch (e) { pane.card = Object.assign({}, pane.card, { detail: "That did not work" }); }
+                catch (e) { pane.card = Object.assign({}, pane.card, { detail: Words.tr("That did not work") }); }
             }
         }
     }
@@ -599,17 +601,12 @@ Item {
         clip: true
         model: pane.shownRows
         currentIndex: 0
-        // The light starts at the icon. The rail tracks key repeats without waiting for a transition.
+        // One even wash, and the rail as its mark: a slope this faint is a handful of colours, and each shows as a
+        // stripe. It follows key repeats without waiting for a transition.
         highlight: Rectangle {
             radius: Style.rowRadius
             visible: pane.stripIndex < 0 && !(pane.shownRows[list.currentIndex]?.header ?? false)
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                // A faint wash, 10% of the accent at the icon to 6% (light, not loud): the rail is the mark.
-                GradientStop { position: 0; color: Theme.accentTint(Style.fillSelected) }
-                GradientStop { position: 0.58; color: Theme.accentTint(Style.fillField) }
-                GradientStop { position: 1; color: Theme.tint(Style.fillField) }
-            }
+            color: Theme.accentTint(Style.fillSelected)
             border.width: Style.hairline
             border.color: Theme.accentTint(Style.lineHair)
             Rectangle {
@@ -630,6 +627,7 @@ Item {
             onHeightChanged: if (pane.talk) pane.talkRowHeight = height
             Component.onCompleted: if (pane.talk) pane.talkRowHeight = height
             entering: pane.opening && !pane.searching
+            inSight: height > 0 && !pane.talk ? Math.max(0, 1 - Math.max(list.contentY - y, y + height - list.contentY - list.height, 0) / height) : 1
             compact: !pane.searching
             current: index === list.currentIndex && pane.stripIndex < 0
             counted: list.visibleArea.heightRatio < 1
@@ -643,18 +641,7 @@ Item {
         }
     }
 
-    // visibleArea follows the content origin, including the bottom-up list's negative scroll offsets.
-    Rectangle {
-        visible: list.visible && !pane.talk && list.visibleArea.heightRatio < 1 && list.count > 0
-        anchors.right: parent.right
-        anchors.rightMargin: Style.stepTight
-        width: Style.hairline * 2
-        height: Math.min(list.height, Math.max(Style.stepRegion, list.height * list.visibleArea.heightRatio))
-        y: list.y + Math.max(0, Math.min(list.height - height, list.height * list.visibleArea.yPosition))
-        radius: Style.hairline
-        color: list.moving ? Theme.accent : Theme.tint(Style.rimTop)
-        Behavior on color { ColorAnimation { duration: Style.recolor } }
-    }
+    ListRail { flick: list; visible: list.visible && !pane.talk && list.visibleArea.heightRatio < 1 && list.count > 0 }
 
     // The steps a conversation has taken, oldest at the top, joined by a line that runs down into the row
     // that says what it is doing now.
@@ -716,7 +703,7 @@ Item {
             id: browseCount
             anchors { left: browseTitle.right; leftMargin: Style.stepItem; baseline: browseTitle.baseline }
             text: pane.appsRead ? pane.apps.length : ""
-            font.pixelSize: Style.micro; color: Theme.accent
+            font.pixelSize: Style.caption; dim: Style.textFaint
         }
         Label {
             anchors { right: parent.right; baseline: browseTitle.baseline }
@@ -728,11 +715,13 @@ Item {
         id: browse
         visible: pane.browsing
         anchors { left: parent.left; right: parent.right; top: browseHead.bottom; bottom: pane.fromTop ? parent.bottom : fieldBox.top; leftMargin: Style.space(10); rightMargin: Style.space(10); bottomMargin: Style.space(pane.fromTop ? 10 : 6) }
+        full: true
         apps: pane.browsing ? pane.apps : []
         onOpened: app => pane.openApp(app)
         onPointed: i => currentIndex = i
         onAppsChanged: currentIndex = apps.length ? 0 : -1
     }
+    ListRail { flick: browse }
 
     // One filter over the theme gallery: its word, and a number or mark beside it, dimmer (themeHead).
     component Pill: Pressable {
@@ -765,7 +754,9 @@ Item {
         visible: pane.browsingThemes
         anchors { left: parent.left; right: parent.right; top: pane.fromTop ? fieldBox.bottom : parent.top; leftMargin: Style.stepBlock + Style.stepHair; rightMargin: Style.stepBlock + Style.stepHair }
         readonly property bool stacked: modes.implicitWidth + phases.implicitWidth + Style.stepBlock > width
-        height: stacked ? 2 * Style.themePill + 3 * Style.stepItem : Style.themeHead
+        // At the panel's top it stands as far in as at its sides; under the field, a small step below it.
+        readonly property int lead: pane.fromTop ? Style.stepItem : Style.stepBlock + Style.stepHair
+        height: lead + Style.themePill + (stacked ? Style.stepItem + Style.themePill : 0) + Style.stepSnug
 
         Rectangle {
             anchors { fill: modes; margins: -Style.stepHair }
@@ -781,7 +772,7 @@ Item {
         Row {
             id: modes
             x: themeHead.stacked ? Math.round((parent.width - width) / 2) : 0
-            y: Style.stepItem
+            y: themeHead.lead
             spacing: Style.stepHair
             Repeater {
                 model: [{ id: "all", label: Words.tr("All") }, { id: "dark", label: Words.tr("Dark") }, { id: "light", label: Words.tr("Light") }]
@@ -799,7 +790,7 @@ Item {
         Row {
             id: phases
             x: themeHead.stacked ? Math.round((parent.width - width) / 2) : parent.width - width
-            y: parent.height - Style.stepItem - height
+            y: themeHead.lead + (themeHead.stacked ? Style.themePill + Style.stepItem : 0)
             spacing: Style.stepHair
             // The chosen pill is what you chose: Auto while the sky follows the clock, or the phase you pinned. A
             // small mark sits under the phase showing now, so Auto never repeats its name. Resting on a phase shows
@@ -964,14 +955,8 @@ Item {
         readonly property bool editing: pane.active && (pane.talk ? answer.activeFocus && answer.typing : field.activeFocus)
         readonly property color light: failed ? Theme.danger : Theme.accent
         // The field has focus the whole time the Palette is open, so its lit look is its everyday look: light, not
-        // loud. A hairline of the accent at the strength of the capsule's own lit rim, a wash of it under the
-        // emblem in the 4 to 10% band, and the caret say where you type. A failed step speaks up in red.
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Theme.withAlpha(fieldBox.light, fieldBox.failed ? Style.fillTileOn : Style.fillSelected) }
-            GradientStop { position: 0.36; color: Theme.tint(Style.fillField) }
-            GradientStop { position: 1; color: Theme.tint(Style.fillHover) }
-        }
+        // loud. One even fill, a hairline of the accent and the caret say where you type. A failed step speaks up in red.
+        color: failed ? Theme.withAlpha(Theme.danger, Style.fillSelected) : Theme.tint(Style.fillField)
         border.width: Style.hairline
         border.color: failed ? Theme.danger : editing ? Theme.accentTint(Style.rimTop) : Theme.tint(Style.lineHair)
         Behavior on border.color { ColorAnimation { duration: Style.recolor } }
@@ -1135,12 +1120,12 @@ Item {
             anchors { right: parent.right; rightMargin: Style.space(14); verticalCenter: parent.verticalCenter }
             width: escLabel.implicitWidth + Style.stepBlock; height: Style.emblemCore
             radius: height / 2
-            // A key, quiet but legible: no fill at rest, which would darken what its word stands on; its outline
-            // at 3:1 on the field (Theme.keyEdge, fitted per theme) and its word at the dim text level, 4.5:1.
-            color: keyArea.pressed ? Theme.tint(Style.fillPressed) : keyArea.containsMouse ? Theme.accentTint(Style.fillSelected) : "transparent"
+            // A key, quiet but legible: at rest its word alone, at the dim text level, 4.5:1. Its outline comes with
+            // the pointer; Show and Hide, which only a secret has, keep theirs.
+            color: keyArea.pressed ? Theme.tint(Style.fillPressed) : keyArea.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
             Behavior on color { ColorAnimation { duration: Style.recolor } }
             border.width: Style.hairline
-            border.color: esc.showHide || keyArea.containsMouse ? Theme.accentTint(Math.max(0.4, Theme.keyEdge)) : Theme.tint(Theme.keyEdge)
+            border.color: esc.showHide ? Theme.accentTint(Math.max(0.4, Theme.keyEdge)) : keyArea.containsMouse ? Theme.tint(Theme.keyEdge) : "transparent"
             Behavior on border.color { ColorAnimation { duration: Style.recolor } }
             Accessible.role: Accessible.Button
             Accessible.name: escLabel.text

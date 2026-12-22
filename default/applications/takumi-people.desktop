@@ -2,10 +2,10 @@
 Type=Application
 Name=People
 GenericName=The people you keep
-Comment=Names, emails and numbers, the time where each person is, their birthdays, and vCard files in and out
+Comment=Names, numbers, birthdays, and the time where each person is
 Exec=takumi people open
 Icon=takumi-people
 Terminal=false
 Categories=Office;ContactManagement;
-Keywords=people;contacts;address book;friends;family;colleagues;phone number;email address;birthday;birthdays;vcard;vcf;
+Keywords=people;contacts;address book;friends;family;colleagues;phone number;email address;birthday;birthdays;vcard;vcf;time zone;
 StartupNotify=false

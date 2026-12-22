@@ -12,6 +12,7 @@ Singleton {
     readonly property real mapShare:    0.56                 // how much of the window's height the map may take
     readonly property int readouts:     Style.space(80)      // the row of counts under the map
     readonly property int readout:      Style.space(128)     // one count's width
+    readonly property int find:         Style.space(200)     // the line that finds a program
     readonly property int trendHeight:  Style.space(40)
     readonly property int rowHeight:    Style.space(52)      // a program: its name and where it reaches
     readonly property int lineHeight:   Style.space(24)      // one connection, one door, one line of the log

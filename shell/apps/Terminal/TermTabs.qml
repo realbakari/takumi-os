@@ -61,7 +61,8 @@ Row {
                 Text {
                     textFormat: Text.PlainText   // what programs and folders say is never read as markup
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: bar.tabs.length > 1 && (area.containsMouse || closeArea.containsMouse)
+                    visible: bar.tabs.length > 1
+                    opacity: tab.isFront || area.containsMouse || closeArea.containsMouse ? 1 : 0   // it keeps its room: no tab moves under the pointer
                     text: "×"
                     font.family: Style.uiFamily; font.pixelSize: Style.caption
                     color: closeArea.containsMouse ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)

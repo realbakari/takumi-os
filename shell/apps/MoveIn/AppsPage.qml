@@ -100,7 +100,7 @@ Page {
                 }
                 Label {
                     width: parent.width
-                    text: app.modelData.here + (app.modelData.why ? "  ·  " + app.modelData.why : "")
+                    text: app.modelData.here + (app.modelData.why ? " · " + app.modelData.why : "")
                     font.pixelSize: Style.body
                 }
             }
@@ -128,8 +128,8 @@ Page {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !getButton.visible
                     text: app.got === "failed" ? Words.tr("Could not get it") : app.got === "getting" ? Words.tr("Getting") : app.got === "waiting" ? Words.tr("Next")
-                        : app.modelData.how === "ships" ? Words.tr("Here already") : app.here && app.modelData.how !== "none" ? Words.tr("Here") : ""
-                    color: app.got === "failed" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+                        : app.modelData.how === "ships" || app.here && app.modelData.how !== "none" ? Words.tr("Here already") : ""
+                    color: app.got === "failed" ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
                     font.pixelSize: Style.caption
                 }
             }

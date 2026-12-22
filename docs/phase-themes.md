@@ -51,6 +51,10 @@ accent     = "#3fb6e0"
 ```
 
 A theme with no `[phase.*]` tables is a static theme and is perfectly valid.
+`contrast = "high"` in `[meta]` asks for more of everything Takumi works out
+from the palette: every word at 7:1 instead of 4.5:1, lines you can see (3:1),
+and windows that stay solid. Kuro and Shiro say so
+([accessibility.md](accessibility.md#high-contrast)).
 
 Your own themes live in `~/.config/takumi/themes/<name>/`, shaped the same,
 and win over Takumi's of the same name. `takumi theme from <picture>` makes
@@ -118,10 +122,13 @@ schedule, so one file controls both.
   in contrast between the text and faint; `{{key_edge}}`, the least alpha,
   from 0.30, at which a line of the text reads at 3:1 on a field (the text's
   5% wash over the background or the surface), the outline of a key such as
-  the Palette's Esc; and `{{text_accent}}`,
+  the Palette's Esc; `{{line_hair}}`, the alpha of a hairline, 0.11; and
+  `{{text_accent}}`,
   `{{text_danger}}` and `{{text_waiting}}`, the accent, red and amber as text
   (a link, a red "Remove", an amber "Battery · 18%"),
-  moved toward the text only as far as it takes to read at 4.5:1. A file is replaced only when
+  moved toward the text only as far as it takes to read at 4.5:1. In a theme
+  that asks for high contrast the words' 4.5:1 is 7:1, the key's outline is at
+  4.5:1 and a hairline at 3:1 (0.36 in Kuro, 0.43 in Shiro). A file is replaced only when
   its text changes, so apps that watch one are not woken at every phase
 - the `sky` symlink: the picture you chose with `takumi theme sky`, else
   `skies/<phase>.*` (image extensions only) if the theme has one, else

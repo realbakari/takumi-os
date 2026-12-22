@@ -123,7 +123,7 @@ echo connected:full > "$FAKE/net"; echo "u 1" > "$FAKE/metered"; TAKUMI_NOW=$lat
 echo "u 3" > "$FAKE/metered"; TAKUMI_NOW=$later takumi update check --auto
 check "metered, set or guessed (a phone's hotspot): not looked" '[[ $(calls checkupdates) -eq 0 ]]'
 echo "u 4" > "$FAKE/metered"; TAKUMI_NOW=$later takumi update check --auto
-check "a day on, online, not metered: looked, and said once" '[[ $(calls checkupdates) -eq 1 && "$(json .checked)" == "$later" ]] && [[ "$(cat "$FAKE/notify")" == "-a|Takumi|-i|system-software-update|-A|default=Update|Updates are ready: 3|Press to update|" ]]'
+check "a day on, online, not metered: looked, and said once" '[[ $(calls checkupdates) -eq 1 && "$(json .checked)" == "$later" ]] && [[ "$(cat "$FAKE/notify")" == "-a|Takumi|-i|takumi-updates|-A|default=Update|Updates are ready: 3|Press to update|" ]]'
 jq -c '.checked = 0' "$state/updates.json" > "$t/u" && mv "$t/u" "$state/updates.json"
 TAKUMI_NOW=$((later + 3600)) takumi update check --auto
 check "looked again the same day: not said again" '[[ $(calls checkupdates) -eq 2 && $(grep -c . "$FAKE/notify") -eq 1 ]]'
@@ -320,7 +320,9 @@ PY
     env -u NO_COLOR TERM=xterm-256color python3 "$t/at-terminal.py" "$@" > "$t/seen" 2>&1 || true; }
   esc=$(printf '\033'); shown_again() { [[ "$(grep -o "$esc\[?25[hl]" "$t/seen" | tail -n 1)" == *h ]]; }
   reset
+  mkdir -p "$state"; printf 'room 20261220-101500 copied from 20261210-090000\nthe last one that made a system\n' > "$state/update.log"
   at_terminal 'Prepare it?=y\n' 'Restart now?=n\n'
+  check "the log of the last update that made a system is kept beside this one's (takumi debug shows both)" 'grep -qx "the last one that made a system" "$state/update-made.log" && ! grep -q "the last one that made a system" "$state/update.log"'
   check "drawn: what changes, then the steps in place, a line that fills and what it is on" 'grep -q "2 updates are waiting" "$t/seen" && grep -q "Preparing a new system" "$t/seen" && grep -q "1 of 2 downloaded · 61 MB" "$t/seen" && grep -q "Ready to restart" "$t/seen"'
   check "drawn: the lines pacman prints go to the log only" '! grep -q "Retrieving packages" "$t/seen" && grep -q "Retrieving packages" "$state/update.log"'
   check "drawn: the cursor is given back, and a No leaves it for the next start" 'shown_again && grep -q "starts the next time you restart" "$t/at-terminal.py.words" && [[ "$(calls "systemctl reboot")" == 0 ]]'
@@ -335,6 +337,12 @@ PY
 fi
 reset; takumi update check >/dev/null
 check "the Palette opens Updates while updates wait" '[[ "$(takumi palette time update | jq -r "select(.id == \"update:open\") | .run | join(\" \")")" == "takumi update open" ]] || [[ ! -s "$state/updates.json" ]]'
+
+# The window.
+w="shell/apps/updates.qml shell/apps/Updates"
+check "the window's work is Takumi's own commands" '[[ -z "$(grep -rhoE "(command: |execDetached\(|start\()\[\"[a-z-]+\"" $w | grep -oE "\"[a-z-]+\"" | sort -u | grep -vxE "\"(takumi|xdg-open|qs)\"")" ]] && ! grep -rqE "\"(sh|bash|sudo|pacman)\"" $w'
+check "its app entry opens it, its icon is there, and the Palette has it once" 'grep -qx "Exec=takumi update open" default/applications/takumi-updates.desktop && [[ -f default/app-faces/takumi-updates.svg ]] && grep -qx "hidden: yes" commands/update/open'
+check "how many wait is said once in it" '[[ "$(grep -rhoE "Words.trn?\(\"\{n\} updates?( waiting| wait)?" $w | sort -u | wc -l | tr -d " ")" -le 1 ]]'
 
 echo "   $n update checks against fake checkupdates, NetworkManager and systemd"
 exit $status

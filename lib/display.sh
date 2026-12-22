@@ -7,6 +7,7 @@
 # whole to ~/.config/niri/takumi/outputs.kdl, which niri includes and watches. Text size and the night
 # light live in ~/.config/takumi/display.toml, written whole too, so the file always reads the same.
 
+declare -F greeter_reading >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/greeter.sh"
 display_config="$HOME/.config/takumi/display.toml"
 display_outputs="$HOME/.config/niri/takumi/outputs.kdl"
 display_shell="$HOME/.config/takumi/shell.toml"
@@ -180,14 +181,22 @@ display_keys() {
 # display_layout <logical width>: the column widths a screen that wide gets, as lines for its output block, or
 # nothing. niri reads a layout inside an output block (since 25.11,
 # https://github.com/niri-wm/niri/wiki/Configuration:-Outputs), and only from the block that screen is kept in,
-# so a wide screen is kept even when you changed nothing on it (display_fit). The defaults in defaults.kdl
-# (half the screen, presets of a third, a half and two thirds) suit a laptop; on a wider screen a half is a
-# wide window and moving between apps means long slides along the strip:
-#   2400 logical pixels and wider (a 27-inch 1440p screen, a 4K one at 150%): a quarter joins the presets
+# so such a screen is kept even when you changed nothing on it (display_fit). The defaults in defaults.kdl
+# (half the screen, presets of a third, a half and two thirds) suit most laptops. On a small one a half is too
+# narrow for a web page or an app's list beside its page; on a wide one it is a wide window, and moving between
+# apps means long slides along the strip:
+#   under 1500 logical pixels (1366 by 768, 1440 by 900): windows open at two thirds, the next one looking in from
+#     the side, and the presets are a half, two thirds and the whole screen
+#   2400 and wider (a 27-inch 1440p screen, a 4K one at 150%): a quarter joins the presets
 #   3200 and wider (an ultrawide, a 4K screen at 100%): windows open at a third, and a quarter joins the presets
-display_wide=2400 display_very_wide=3200
+display_small=1500 display_wide=2400 display_very_wide=3200
 display_layout() {
   local w=${1:-0}
+  if (( w > 0 && w < display_small )); then
+    printf '    layout {\n        default-column-width { proportion 0.66667; }\n'
+    printf '        preset-column-widths {\n            proportion 0.5\n            proportion 0.66667\n            proportion 1.0\n        }\n    }\n'
+    return 0
+  fi
   (( w >= display_wide )) || return 0
   printf '    layout {\n'
   (( w >= display_very_wide )) && printf '        default-column-width { proportion 0.33333; }\n'
@@ -301,6 +310,7 @@ display_set_text() {
   awk -v n="$1" '/^font_size[[:space:]]*=/ { print "font_size = " n; seen = 1; next } { print } END { if (!seen) print "font_size = " n }' \
     "$display_shell" > "$display_shell.tmp"
   mv "$display_shell.tmp" "$display_shell"
+  greeter_reading
   command -v gsettings >/dev/null && gsettings set org.gnome.desktop.interface text-scaling-factor "$(awk -v n="$1" 'BEGIN { printf "%.2f", n / 13 }')" 2>/dev/null || true
 }
 

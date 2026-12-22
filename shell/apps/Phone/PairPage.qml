@@ -63,10 +63,8 @@ Item {
                     font.pixelSize: Style.heading
                     font.weight: Font.DemiBold
                 }
-                Label {
+                Centred {
                     width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
                     text: Words.tr("Its texts, notifications and photos here, files and the clipboard both ways, and a ring when it is lost. Through KDE Connect, on your own network, with nothing in between.")
                     dim: Style.textDim
                     font.pixelSize: Style.body
@@ -102,7 +100,7 @@ Item {
                             anchors.leftMargin: Style.stepGroup
                             anchors.right: parent.right
                             spacing: Style.stepHair
-                            Label { width: parent.width; text: modelData.title; font.pixelSize: Style.subtitle; topPadding: Style.stepTight }
+                            Label { width: parent.width; text: modelData.title; font.pixelSize: Style.subtitle; topPadding: Style.stepTight; wrapMode: Text.Wrap }
                             Label { width: parent.width; text: modelData.detail; dim: Style.textFaint; font.pixelSize: Style.body; wrapMode: Text.Wrap }
                         }
                     }
@@ -124,19 +122,17 @@ Item {
                     tracked: false; font.letterSpacing: Sizes.code * 0.06
                     Accessible.name: Words.tr("The code: {code}", { code: page.code.split("").join(" ") })
                 }
-                Label {
+                Centred {
                     width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
                     text: !page.q ? "" : page.code !== "" ? page.q.prompt.replace(new RegExp(page.code, "i"), Words.tr("this code")) : page.q.prompt
                     font.pixelSize: Style.title
                 }
-                Field {
+                TypeBox {
                     id: which
                     visible: !!page.q && page.q.kind === "ask"
                     width: parent.width
                     hint: Words.tr("The phone’s name, or its first letters")
-                    onSubmitted: words => { talk.reply(words); which.value = ""; }
+                    onAccepted: { talk.reply(text); text = ""; }
                 }
                 Row {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -148,7 +144,7 @@ Item {
                         : page.code !== "" ? Words.tr("The codes match")
                         : /^Install|Install it\?/.test(page.q.prompt) ? Words.tr("Install") : /Accept/.test(page.q.prompt) ? Words.tr("I tapped Accept") : Words.tr("Go ahead")
                         onClicked: {
-                            if (page.q.kind === "ask") { talk.reply(which.value); which.value = ""; }
+                            if (page.q.kind === "ask") { talk.reply(which.text); which.text = ""; }
                             else talk.reply("yes");
                         }
                     }
@@ -165,13 +161,11 @@ Item {
                 visible: !page.q
                 width: parent.width
                 spacing: Style.stepBlock
-                Label {
+                Centred {
                     width: parent.width
                     visible: text !== ""
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
                     text: talk.live ? talk.note : talk.ended ? talk.said : ""
-                    color: page.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+                    color: page.failed ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
                     font.pixelSize: Style.body
                 }
                 Button {

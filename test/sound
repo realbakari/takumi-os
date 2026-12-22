@@ -119,6 +119,8 @@ cp "$FAKE/dump.json" "$t/dump.orig"
 reset
 devs=$(lib audio_devices < "$FAKE/dump.json")
 check "outputs first, the one in use first, plain names" '[[ "$(jq -r .plain <<< "$devs" | tr "\n" "|")" == "Speakers|Bluetooth: WH-1000XM4|HDMI 1|Built-in microphone|" ]]'
+de=$(TAKUMI_LANGUAGE=de bash -c '. lib/audio.sh; audio_dump | audio_devices')
+check "in the person's language: what Takumi calls a device, never a device's own name, and either word finds it ($(jq -r .plain <<< "$de" | tr "\n" "|"))" '[[ "$(jq -r .plain <<< "$de" | tr "\n" "|")" == "Lautsprecher|Bluetooth: WH-1000XM4|HDMI 1|Eingebautes Mikrofon|" && "$(jq -r .glyph <<< "$de" | tr "\n" "|")" == "$(jq -r .glyph <<< "$devs" | tr "\n" "|")" ]] && for q in Lautsprecher speakers laut; do [[ "$(bash -c ". lib/audio.sh; audio_find out $q" <<< "$de" | jq -r .called)" == Speakers ]] || exit 1; done'
 check "volumes as a person reads them" '[[ "$(jq -r "select(.dir == \"out\") | .percent" <<< "$devs" | tr "\n" " ")" == "60 50 100 " ]]'
 check "the sink PipeWire makes up is no output" '[[ "$devs" != *auto_null* ]]'
 check "a Bluetooth codec in words" '[[ "$(jq -r "select(.bluetooth) | .short + \" · \" + .codecWords" <<< "$devs")" == "WH-1000XM4 · AAC · good quality" ]]'

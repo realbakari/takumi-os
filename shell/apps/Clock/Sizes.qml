@@ -19,12 +19,13 @@ Singleton {
     readonly property int ribbonWideH:    Style.space(64)
     readonly property int mapHeight:      Style.space(188)
     readonly property int mapWideH:       Style.space(264)
-    readonly property int cityRowHeight:  Style.space(64)
+    readonly property int besideAbove:    Style.space(720)   // from this width the map stands beside the time here
+    readonly property int mapBeside:      Style.space(640)   // and is this wide at most
+    readonly property int cityRowHeight:  Style.space(56)
     readonly property int miniBarWidth:   Style.space(120)
     readonly property int miniBarWideW:   Style.space(220)
     readonly property int miniBarHeight:  Style.space(4)
     readonly property int chipHeight:     Style.space(28)
-    readonly property int fieldHeight:    Style.space(38)
     readonly property int dialSize:       Style.space(248)
     readonly property int dialSizeWide:   Style.space(300)
     readonly property int dialLeast:      Style.space(160)   // in a short window, no smaller: its figures still read

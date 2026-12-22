@@ -55,7 +55,8 @@ Item {
             Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(0.08) }
             // Its week number, faint, in the corner no day uses: a reading, never a call to look.
             Label {
-                anchors { right: parent.right; top: parent.top; rightMargin: Style.stepItem; topMargin: Style.stepTight }
+                anchors { right: parent.right; rightMargin: Style.stepItem }
+                y: Style.stepHair + Style.stepTight + Math.round((Sizes.todayDisc - height) / 2)   // on the days' own line
                 z: 1   // over the day's wash
                 // Its ISO 8601 week, as the command says (takumi calendar list --month); in a cell too short for a line it
                 // keeps clear of the last day's dot, and is left out where the two do not fit side by side
@@ -140,7 +141,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     size: Style.micro
                                     name: thing.dotted ? "calendar" : thing.modelData.mark
-                                    color: Theme.muted
+                                    color: Theme.withAlpha(Theme.foreground, Style.textDim)
                                 }
                                 Text {
                                     id: thingTime

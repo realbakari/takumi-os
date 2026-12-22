@@ -67,7 +67,6 @@ Column {
         }
         Label {
             visible: parent.said.length === 0
-            x: Style.stepGroup
             text: Words.tr("A new version of Takumi’s desktop and commands")
             color: Theme.withAlpha(Theme.foreground, Style.textDim)
         }
@@ -97,8 +96,9 @@ Column {
                     id: fold
                     visible: group.modelData.id === "underneath"
                     flat: true
+                    pad: Style.stepItem
                     height: Sizes.act - Style.stepItem
-                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    anchors { right: parent.right; rightMargin: -pad; verticalCenter: parent.verticalCenter }   // its word on the versions' edge
                     words: list.openUnderneath ? Words.tr("Fold") : Words.tr("Show them")
                     onClicked: list.openUnderneath = !list.openUnderneath
                 }

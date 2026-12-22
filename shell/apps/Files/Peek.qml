@@ -154,10 +154,8 @@ Rectangle {
                 item: peek.d ? { name: peek.d.path.replace(/^.*\//, ""), kind: peek.k, mark: peek.d.mark, tint: peek.d.tint } : null
                 side: Sizes.thumb
             }
-            Label {
+            Centred {
                 width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WordWrap
                 font.pixelSize: Style.caption
                 dim: Style.textFaint
                 text: !peek.d ? "" : peek.d.unreadable ? Words.tr("It cannot be read: it may have gone, or not be yours to read")

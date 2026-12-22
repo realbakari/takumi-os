@@ -53,17 +53,13 @@ Flickable {
                 anchors.horizontalCenter: parent.horizontalCenter
                 Icon { name: "history"; size: Style.icon; visible: empty.inside(this, empty.contentY) }
             }
-            Label {
+            Centred {
                 width: parent.width
-                horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: Style.title
-                wrapMode: Text.Wrap
                 text: empty.heading
             }
-            Label {
+            Centred {
                 width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
                 font.pixelSize: Style.body
                 dim: Style.textDim
                 visible: !empty.narrowed

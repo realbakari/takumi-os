@@ -95,6 +95,9 @@ check "pulse says it" '[[ "$(takumi pulse | head -n 1)" == "The computer is rest
 check "pulse --json is one reading" 'takumi pulse --json | jq -e ".programs | length == 12" >/dev/null'
 check "watch gives a line a reading" '[[ "$(takumi pulse watch | jq -r .cores)" == "4" ]]'
 check "pulse takes no other word (2)" 'rc=0; takumi pulse now >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+sleep 0 & gone=$!; wait "$gone"; mkdir "$TMPDIR/takumi-pulse.$gone.aaaaaa" "$TMPDIR/takumi-pulse.$$.bbbbbb"; takumi pulse watch >/dev/null
+check "what a closed window's reader left is taken away by the next, a running one's is not, and watch leaves nothing" '[[ "$(cd "$TMPDIR" && ls -d takumi-pulse.*)" == "takumi-pulse.$$.bbbbbb" ]]'
+rmdir "$TMPDIR/takumi-pulse.$$.bbbbbb"
 check "watch and open take no words (2)" 'rc=0; takumi pulse watch now >/dev/null 2>&1 || rc=$?; rd=0; takumi pulse open now >/dev/null 2>&1 || rd=$?; (( rc == 2 && rd == 2 ))'
 check "quit needs an id (2)" 'rc=0; takumi pulse quit >/dev/null 2>&1 || rc=$?; rd=0; takumi pulse quit firefox >/dev/null 2>&1 || rd=$?; (( rc == 2 && rd == 2 ))'
 : > "$t/killed"

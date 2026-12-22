@@ -1,8 +1,10 @@
+//@ pragma NativeTextRendering
 // Clock & World Time: live 24-hour solar horizon scrubbing, world cities seeded from Today,
 // precision timer wired to `takumi timer`, and a centisecond chronometer.
 // A standalone Quickshell window (qs -p, started by takumi clock open).
 //
-//   qs -p <this file> ipc call clock front   refreshes cities/timers and brings the window forward
+//   qs -p <this file> ipc call clock front        refreshes cities/timers and brings the window forward
+//   qs -p <this file> ipc call clock page weather   the same, at one of its four pages
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -22,6 +24,7 @@ ShellRoot {
             win.visible = true;
             clockModel.refresh();
         }
+        function page(which: string): void { root.show(which); front(); }
     }
 
     AppWindow {
@@ -76,9 +79,9 @@ ShellRoot {
         }
     }
 
+    function show(which) { if (["world", "timer", "stopwatch", "weather"].includes(which)) page.mode = which; }
     Component.onCompleted: {
-        const at = Quickshell.env("TAKUMI_CLOCK_PAGE") || "";
-        if (["timer", "stopwatch", "weather"].indexOf(at) >= 0) page.mode = at;
+        show(Quickshell.env("TAKUMI_CLOCK_PAGE") || "");
         page.forceActiveFocus();
     }
 }

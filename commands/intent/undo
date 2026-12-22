@@ -9,7 +9,7 @@ words: undo put back revert reverse take back ask assistant intent changed setti
 glyph: history
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/intent.sh" ]] && { . "$l/intent.sh"; . "$l/undo.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/intent.sh" ]] && { . "$l/intent.sh"; . "$l/clock.sh"; . "$l/undo.sh"; break; }; done
 declare -F undo_words >/dev/null && declare -F intent_log >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 command -v jq >/dev/null || { echo "takumi: undo needs jq" >&2; exit 1; }
 # Each change Ask made is in its transcript beside the takumi line that puts it back (lib/undo.sh: the command's
@@ -40,11 +40,12 @@ today=$(jq -c --argjson f "$from" 'map(select(.t >= $f)) | to_entries | map(.val
 if [[ -z "$pick" ]]; then
   if [[ -n "$json" ]]; then printf '%s\n' "$today"; exit 0; fi
   [[ "$(jq length <<< "$today")" != 0 ]] || { echo "Ask has changed nothing today"; exit 0; }
+  clock_fmt=$(clock_format)
   # One line a conversation (c, its number, time, request), then one a change (l, what ran, its state, its inverse).
   jq -r '.[] | "c\t\(.number)\t\(.t)\t\(.request | gsub("\\s+"; " ") | .[0:70])", (.changes[] | "l\t\(.ran)\t\(.state)\t\(.undo)")' <<< "$today" |
     while IFS=$'\t' read -r kind a b c; do
       if [[ "$kind" == c ]]; then
-        printf '%2s  %s  %s\n' "$a" "$(date -d "@$b" +%H:%M 2>/dev/null || date -r "$b" +%H:%M)" "$c"
+        printf '%2s  %s  %s\n' "$a" "$(clock_col "$b")" "$c"
         continue
       fi
       what=$a state=$b undo=$c

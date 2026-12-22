@@ -136,6 +136,12 @@ check "no word switches over" '[[ "$(run switch glass)" == "0|Glass off" ]] && !
 echo kuro > "$HOME/.config/takumi/theme"
 check "high contrast stays solid, and says so" '[[ "$(run switch glass on)" == "0|Glass is on for your other themes; high contrast stays solid" ]] && ! grep -q "blur true" "$look/niri-glass.kdl"'
 
+mkdir -p "$HOME/.config/takumi/themes/clear"; sed '/^\[meta\]/a\
+contrast = "high"
+' "$repo/themes/ion/theme.toml" > "$HOME/.config/takumi/themes/clear/theme.toml"; echo clear > "$HOME/.config/takumi/theme"
+check "so does a theme of yours that says it is one" '[[ "$(run switch glass on)" == "0|Glass is on for your other themes; high contrast stays solid" ]] && ! grep -q "blur true" "$look/niri-glass.kdl"'
+rm -rf "$HOME/.config/takumi/themes/clear"
+
 # --- The Palette's rows.
 reset
 rows=$(takumi palette windows "windows" 2>/dev/null)
@@ -213,7 +219,7 @@ check "it is kept out of the Palette and the manifest" '! takumi --manifest | jq
 # The marks the menu belongs to: each niri action the shell sends is one niri 26.04 has, with the flags it takes.
 sent=$(grep -ohE '"(focus-column-left|focus-column-right|focus-window|close-window|move-window-to-floating|move-window-to-tiling|move-window-to-workspace)"' shell/Core/Rest.qml shell/Sources/Niri.qml | sort -u | tr -d '"' | tr '\n' ' ')
 check "the marks scroll the strip and focus a window by niri's own actions ($sent)" '[[ "$sent" == "focus-column-left focus-column-right focus-window " ]]'
-check "a mark: a press focuses, the middle button closes, the right button opens the menu" 'grep -q "acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton" shell/Core/Rest.qml && grep -q "rest.act(\"close\", m, null)" shell/Core/Rest.qml && grep -q "rest.openMenu(m, mark)" shell/Core/Rest.qml'
+check "a mark: a press focuses, the middle button closes, the right button or a held finger opens the menu" 'grep -q "acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton" shell/Core/Rest.qml && grep -q "rest.act(\"close\", m, null)" shell/Core/Rest.qml && grep -q "onAsked: rest.openMenu(markCell.mk, mark)" shell/Core/Rest.qml'
 check "the menu teaches the keys only for the window you are in" 'grep -q "aside: menu.m?.focused ? \"Super+Q\" : \"Middle click\"" shell/Core/WindowMenu.qml && grep -q "Mod+Q { close-window; }" config/niri/takumi/defaults.kdl && grep -q "Mod+Ctrl+Up .*toggle-window-floating" config/niri/takumi/defaults.kdl'
 check "the handle shows only over the focused floating window, and acts only through takumi window act" 'grep -q "w.is_floating" shell/Core/Handle.qml && grep -q "niri.focusedWindowId" shell/Core/Handle.qml && grep -q "\"takumi\", \"window\", \"act\", verb" shell/Core/Handle.qml && grep -q "\"window\", \"act\", \"shift\"" shell/Core/Handle.qml && ! grep -q "\"niri\"" shell/Core/Handle.qml'
 check "the handle takes clicks only on itself, and is on every screen" 'grep -q "mask: Region { item: bar }" shell/Core/Handle.qml && grep -q "Handle { screen: perScreen.modelData" shell/shell.qml'

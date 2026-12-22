@@ -26,7 +26,7 @@ Page {
             if (form.contentHeight > form.height) {
                 form.contentY = 0;
                 tabs.itemAt(page.from === "windows" ? 0 : 1)?.forceActiveFocus();
-            } else computer.input.forceActiveFocus();
+            } else computer.take();
         });
     }
     Connections {
@@ -82,7 +82,7 @@ Page {
                     text: String(parent.index + 1)
                     font.family: Style.monoFamily
                     font.pixelSize: Style.body
-                    dim: Style.textFaint
+                    dim: Style.textDim
                     verticalAlignment: Text.AlignTop
                 }
                 Label {
@@ -114,13 +114,21 @@ Page {
                     chosen: modelData.state !== "open" && computer.text === modelData.host
                     onClicked: {
                         if (modelData.state === "open") move.reach(modelData, "", "");
-                        else { computer.text = modelData.host; user.input.forceActiveFocus(); }
+                        else { computer.text = modelData.host; user.take(); }
                     }
                 }
             }
         }
-        Field { id: computer; onTextChanged: password.clear(); hint: Words.tr("The computer’s name, like DESKTOP-4KQ2 or Miras-MacBook.local") }
-        Field { id: user; onTextChanged: password.clear(); hint: Words.tr("Your user name on it") }
-        Field { id: password; hint: Words.tr("Its password"); secret: true; onCorrected: page.move.reachError = "" }
+        TypeBox { id: computer; width: parent.width; onTextChanged: password.clear(); label: Words.tr("The computer’s name"); hint: page.from === "windows" ? "DESKTOP-4KQ2" : "Miras-MacBook.local" }
+        Grid {
+            id: account
+            readonly property real cell: columns === 2 ? (width - columnSpacing) / 2 : width
+            width: parent.width
+            columns: width >= Style.space(520) ? 2 : 1
+            columnSpacing: Style.stepItem
+            rowSpacing: Style.stepGroup
+            TypeBox { id: user; width: account.cell; onTextChanged: password.clear(); label: Words.tr("Your user name on it") }
+            TypeBox { id: password; width: account.cell; label: Words.tr("Its password"); secret: true; onCorrected: page.move.reachError = "" }
+        }
     }
 }

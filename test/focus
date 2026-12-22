@@ -128,7 +128,7 @@ check "nothing is kept until the person keeps it" '[[ "$(cut -f4 "$log")" == "" 
 check "kept: the outcome in its line, the session closed" '[[ "$(takumi focus note "Wrote the intro")" == Kept ]] && [[ "$(cut -f4 "$log")" == "Wrote the intro" ]] && [[ "$(state .state)" == none ]] && [[ ! -e "$XDG_RUNTIME_DIR/takumi-focus" ]]'
 check "the week counts it on Wednesday" '[[ "$(takumi focus week | jq -r "[(.days[2].minutes), .total, .recent[0].outcome] | map(tostring) | join(\"|\")")" == "50|50|Wrote the intro" ]]'
 check "the week counts its sessions, for the bar's sentence" '[[ "$(takumi focus week | jq -r .sessions)" == 1 ]]'
-check "the bar says the time left and this week, the editor refuses a taken name, the big time is display-tracked" 'grep -q "sentence: focusModel.sentence()" shell/apps/focus.qml && grep -q "There is already a kind called {kind}" shell/apps/Focus/KindEditor.qml && grep -q "Style.displayTracking" shell/apps/Focus/Amount.qml && [[ $(cat shell/apps/Focus/StartPage.qml shell/apps/Focus/KindEditor.qml | grep -c "radius: Style.buttonRadius") -eq 3 ]]'
+check "the bar says the time left and this week, the editor refuses a taken name, the big time is display-tracked" 'grep -q "sentence: focusModel.sentence()" shell/apps/focus.qml && grep -q "There is already a kind called {kind}" shell/apps/Focus/KindEditor.qml && grep -q "Style.displayTracking" shell/apps/Focus/Amount.qml && [[ $(cat shell/apps/Focus/StartPage.qml shell/apps/Focus/KindEditor.qml | grep -c "TypeBox {") -eq 5 ]]'
 rm -f "$HOME/.config/takumi/intent.toml"
 
 # --- A kind: its apps on the empty workspace, its look, who gets through; do not disturb was on before ---

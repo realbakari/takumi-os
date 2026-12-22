@@ -68,6 +68,9 @@ Singleton {
     readonly property int corePadRight:   space(18)
     readonly property int faceSpacing:    space(16)
     readonly property int field:          space(56)   // the Palette's query, the password field: what you type is the subject
+    readonly property int fieldHeight:    space(40)   // a line an app types on (Parts/TypeBox.qml)
+    readonly property int fieldCompact:   space(32)   // beside other controls
+    readonly property int fieldTall:      space(48)   // the one line a page is for, in larger type
     readonly property int fieldRadius:    space(14)   // concentric with coreOpenRadius (24) at 10 px inset
     readonly property int planRow:        space(36)
     readonly property int threadRow:      space(24)   // a step a conversation has taken, above its row
@@ -80,7 +83,8 @@ Singleton {
     readonly property int rowRadius:      space(12)   // concentric with coreOpenRadius (24) at 12 px inset
     readonly property int buttonRadius:   space(10)   // every text button (Parts/AppAction.qml); capsules are the Core's
     readonly property int iconSlot:       space(30)
-    readonly property int appCell:        space(88)  // an app tile on the empty Palette and in the grid of every app
+    readonly property int appCell:        space(76)  // an app tile on the empty Palette: its icon, its name, the same room over and under,
+    readonly property int appCellFull:    space(96)  // and in the grid of every app, where a long name has two lines
     readonly property int appIcon:        space(44)
     readonly property int appColumns:     6
     // Another maker's icon on Takumi's plate (Parts/AppIcon.qml): the plate's margin and corner, the same box as
@@ -94,7 +98,6 @@ Singleton {
     readonly property int plateSmall:     32
     readonly property int themeColumns:   3           // maximum columns in the theme gallery
     readonly property int themeChip:      space(8)
-    readonly property int themeHead:      space(42)   // the gallery's filters over it
     readonly property int themePill:      space(26)   // one filter: its word and its count
     readonly property int emojiColumns:   9           // visual Emoji picker grid
     readonly property int emojiCell:      space(62)
@@ -132,7 +135,6 @@ Singleton {
     readonly property int handleHeight:   space(36)   // a floating window's handle, in the gap above it (Core/Handle.qml)
     readonly property int handleControl:  space(24)   // its controls: inset 6 px, so their curve matches the bar's
     readonly property int handleWords:    space(220)
-    readonly property int messagesWidth:  space(460)  // Everything today: what apps said, by app
     readonly property int messageRow:     space(52)   // a message: its title and first line
     readonly property int emblemLock:     space(34)
     readonly property real emblemRadius:  0.28   // of its size
@@ -145,12 +147,10 @@ Singleton {
     readonly property int qrTile:         space(168)
     readonly property int qrRadius:       space(14)
     // Quick settings and Today, the Core's other two open shapes, and the word above the Core at rest.
-    readonly property int quickWidth:     space(420)
-    readonly property int todayWidth:     space(372)
-    readonly property int soundWidth:     space(440)  // in-Core PipeWire Sound & Media Deck
-    readonly property int displayWidth:   space(460)  // in-Core Spatial Display Studio
-    readonly property int netWidth:       space(440)  // in-Core Network & Bluetooth Deck
-    readonly property int cockpitWidth:   space(540)  // Intent & Agent Cockpit
+    readonly property int deckWidth:      space(440)  // every panel: Quick settings and the ones that grow from it, Everything today
+    readonly property int deckHead:       space(34)   // a panel's first line (Core/DeckHead.qml)
+    readonly property int deckButton:     space(28)   // its way back and its buttons (Core/DeckButton.qml)
+    readonly property int todayWidth:     space(372)  // Today, as wide as a month asks
     readonly property int canvasHeight:   space(168)  // the screens' map in the Display deck: room to drag one round another
     readonly property int historyHeight:  space(64)   // the battery's last day in Quick settings
     readonly property int solarHeight:    space(132)  // the day's arc in Today: its heading, the arc, the two times under it
@@ -210,7 +210,7 @@ Singleton {
     readonly property real fillSlotCurrent: 0.10  // the selected row's icon slot, of the accent
     readonly property real fillPressed:   0.10    // the press also scales, so it needs no stronger wash
     readonly property real markRest:      0.72    // the icon of a window you are not in, on the strip's marks
-    readonly property real lineHair:      0.11
+    readonly property real lineHair:      Theme.lineHair
     readonly property real lineHighlight: 0.07
     // Text over the background and the surface: secondary, the small labels, hints. Each theme and phase
     // fits them (theme_roles, lib/theme.sh) so every level reads at 4.5:1; micro is set apart by its size and
@@ -218,6 +218,7 @@ Singleton {
     readonly property real textDim:       Theme.textDim
     readonly property real textMicro:     Theme.textDim
     readonly property real textFaint:     Theme.textFaint
+    readonly property real textAway:      Theme.highContrast ? Theme.textFaint : 0.26   // a day of the month before or after: there, but not this month
     readonly property real scrim:         0.30
     readonly property real shadow:        0.45
     readonly property real signalOff:     0.22   // the unlit arcs of the Wi-Fi mark
@@ -341,12 +342,12 @@ Singleton {
     property int tzRevision: 0
     readonly property bool twelveHour: clockFormat !== "" ? clockFormat === "12h"
         : Qt.locale().timeFormat(Locale.ShortFormat).toLowerCase().includes("ap")
-    function formatTime(d) {
+    function formatTime(d, seconds) {
         void tzRevision;
         if (!d) return "";
-        const h = d.getHours(), m = d.getMinutes();
-        const pad = n => (n < 10 ? "0" : "") + n;
-        return twelveHour ? (((h + 11) % 12 + 1) + ":" + pad(m) + (h < 12 ? " AM" : " PM")) : (pad(h) + ":" + pad(m));
+        const h = d.getHours(), pad = n => (n < 10 ? "0" : "") + n;
+        const rest = ":" + pad(d.getMinutes()) + (seconds ? ":" + pad(d.getSeconds()) : "");
+        return twelveHour ? ((h + 11) % 12 + 1) + rest + (h < 12 ? " AM" : " PM") : pad(h) + rest;
     }
     function formatLockTime(d) {
         void tzRevision;
@@ -361,10 +362,11 @@ Singleton {
         return d.getHours() < 12 ? "AM" : "PM";
     }
     property FileView clockConfig: FileView {
-        path: Quickshell.env("HOME") + "/.config/takumi/clock.toml"
+        path: Quickshell.env("TAKUMI_CLOCK_FILE") || Quickshell.env("HOME") + "/.config/takumi/clock.toml"
         watchChanges: true
         printErrors: false
         blockLoading: true
+        Component.onCompleted: text()
         onFileChanged: reload()
         onLoaded: {
             const m = text().match(/^format\s*=\s*"(12h|24h)"/m);
@@ -392,11 +394,16 @@ Singleton {
         return true;
     }
 
-    // ~/.config/takumi/shell.toml, watched.
+    // ~/.config/takumi/shell.toml, watched (the login screen has a copy of a few of its lines, lib/greeter.sh).
     property FileView config: FileView {
-        path: Quickshell.env("HOME") + "/.config/takumi/shell.toml"
+        path: Quickshell.env("TAKUMI_SHELL_FILE") || Quickshell.env("HOME") + "/.config/takumi/shell.toml"
         watchChanges: true
         printErrors: false
+        // Read here and now (blockLoading, and text() asked for at once), so the first frame has your text size and your
+        // fonts: nothing jumps as a window opens. An icon resized between its first two frames is also one Qt's curve
+        // renderer never draws (docs/shell.md, Motion).
+        blockLoading: true
+        Component.onCompleted: text()
         onFileChanged: reload()
         onLoaded: style.apply(text())
         onLoadFailed: style.intentPreview = false

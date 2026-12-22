@@ -38,6 +38,12 @@ Item {
         const d = km(store.here, s);
         return d < 50 ? Words.tr("near") : thousands(d) + " km";
     }
+    // What a station plays, in words: the directory's tags also say how the sound is sent (hls, aac, 128 kbps),
+    // which is nobody's reason to listen.
+    function kinds(tags) {
+        return (tags || []).map(t => t.trim()).filter(t => t !== ""
+            && !/^(hls|m3u8?|pls|aac\+?|aacp|he-?aac|mp3|mpeg|ogg|opus|vorbis|flac|dash|icecast|shoutcast|stream(ing)?|live ?stream|hd|hq|stereo|mono|\d+ ?(k|kbps|kbit\/s|kb|khz))$/i.test(t));
+    }
     function far(s) {
         if (!s || !store.here || s.lat === null || s.lat === undefined) return "";
         const d = km(store.here, s);
@@ -164,8 +170,9 @@ Item {
         property string next: ""         // with nothing in it, the one thing to do next, as a button
         signal nextPressed()
         clip: true
+        readonly property int reach: Style.stepItem + Style.focusGap   // a row's light, and its focus ring, past the words' edge
         property real offset: 0
-        readonly property real most: Math.max(0, listColumn.height - height)
+        readonly property real most: Math.max(0, listColumn.height + Sizes.pad - height)
         property string picked: ""
         readonly property int position: picked ? entries.findIndex(e => e.s.id === picked) : -1
         activeFocusOnTab: activeFocus || entries.length > 0
@@ -192,7 +199,7 @@ Item {
             const row = position >= 0 ? stations.itemAt(position) : null;
             if (!row) return;
             if (row.y < offset) offset = row.y;
-            else if (row.y + row.height > offset + height) offset = Math.min(most, row.y + row.height - height);
+            else if (row.y + row.height + Style.stepBlock > offset + height) offset = Math.min(most, row.y + row.height + Style.stepBlock - height);
         }
         function focusRetry() { retryButton.forceActiveFocus(); }
         function activate() {
@@ -205,10 +212,11 @@ Item {
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) activate(); }
         Keys.onEnterPressed: event => { if (!event.isAutoRepeat) activate(); }
         Keys.onEscapePressed: page.clearSearch()
-        WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; onWheel: event => list.offset = Math.max(0, Math.min(list.most, list.offset - (event.pixelDelta.y || event.angleDelta.y / 2))) }
+        Travel { at: list.offset; room: list.most; onMoved: to => list.offset = to }
         Column {
             visible: list.entries.length === 0 && list.empty !== ""
-            width: parent.width
+            x: list.reach
+            width: parent.width - list.reach * 2
             spacing: Style.stepItem
             Note { width: parent.width; text: list.empty }
             Verb { id: retryButton; visible: list.again; words: Words.tr("Try again"); onClicked: page.store.retry() }
@@ -232,7 +240,8 @@ Item {
                     width: listColumn.width
                     Head {
                         visible: list.heads && entry.first
-                        topPadding: entry.index === 0 ? 0 : Style.stepGroup
+                        x: list.reach
+                        topPadding: entry.index === 0 ? 0 : Style.stepBlock
                         bottomPadding: Style.stepTight
                         text: entry.modelData.part === "kept" ? Words.tr("Kept") : entry.modelData.part === "heard" ? Words.tr("Heard lately")
                             : entry.modelData.part === "found" ? Words.tr("Found")
@@ -248,12 +257,25 @@ Item {
                         accessibleName: entry.s.name
                         onClicked: { list.picked = entry.s.id; list.forceActiveFocus(); list.activate(); }
                         FocusRing { shown: list.activeFocus && list.picked === entry.s.id }
-                        Rectangle { id: mark; x: Style.stepItem; anchors.verticalCenter: parent.verticalCenter; width: Sizes.dot; height: Sizes.dot; radius: Sizes.dot / 2
-                                    color: entry.on ? Theme.accent : "transparent"; border.width: entry.on ? 0 : Style.hairline
-                                    border.color: page.store.starting === entry.s.id ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textFaint) }
+                        // Before its name, only when there is something to say: the one playing, or (a ring) the one starting.
+                        Rectangle {
+                            id: mark
+                            readonly property bool starting: page.store.starting === entry.s.id
+                            visible: entry.on || starting
+                            x: Style.stepItem
+                            anchors.verticalCenter: stationName.verticalCenter
+                            width: Sizes.dot; height: Sizes.dot; radius: Sizes.dot / 2
+                            color: entry.on ? Theme.accent : "transparent"
+                            border.width: entry.on ? 0 : Style.hairline
+                            border.color: Theme.accent
+                        }
                         Label {
                             id: stationName
-                            anchors { left: mark.right; leftMargin: Style.stepItem; right: distance.left; rightMargin: Style.stepGroup; top: parent.top; topMargin: Style.stepTight }
+                            anchors {
+                                left: parent.left; leftMargin: Style.stepItem + (mark.visible ? Sizes.dot + Style.stepSnug : 0)
+                                right: distance.left; rightMargin: Style.stepGroup
+                                top: parent.top; topMargin: Math.round((Sizes.row - implicitHeight - stationWhat.implicitHeight) / 2)
+                            }
                             text: entry.s.name
                             font.pixelSize: Style.body
                             font.weight: Font.Medium
@@ -261,8 +283,9 @@ Item {
                             elide: Text.ElideRight
                         }
                         Label {
-                            anchors { left: stationName.left; right: stationName.right; top: stationName.bottom }
-                            text: [entry.s.place, entry.s.tags.slice(0, 3).join(", ")].filter(t => t !== "").join(" · ")
+                            id: stationWhat
+                            anchors { left: parent.left; leftMargin: Style.stepItem; right: stationName.right; top: stationName.bottom }
+                            text: [entry.s.place, page.kinds(entry.s.tags).slice(0, 3).join(", ")].filter(t => t !== "").join(" · ")
                             font.pixelSize: Style.caption
                             dim: Style.textFaint
                             elide: Text.ElideRight
@@ -299,7 +322,7 @@ Item {
         id: air
         anchors { left: parent.left; top: parent.top }
         width: page.wide ? Math.round((page.width - Style.stepRegionWide) * Sizes.airShare) : page.width
-        readonly property real words: airTop.height + airFoot.height + Style.stepGroup * 2
+        readonly property real words: airTop.height + (airFoot.height > 0 ? airFoot.height + Style.stepGroup * 2 : 0)
         // While nothing can be heard (no output, or muted) the level would be a flat line: it takes no room then.
         readonly property real sound: page.station === null || (now.quiet ?? "") !== "" ? 0
                                     : page.wide ? Math.max(Sizes.level, Math.min(Sizes.levelMost, world.height - words)) : Sizes.level
@@ -333,7 +356,7 @@ Item {
                     wrapMode: Text.WordWrap
                     text: page.station ? [page.station.place, page.far(page.station), page.sky(page.station)].filter(t => t !== "").join(" · ")
                                          + (page.station.placed === "country" ? Words.tr(" (its country’s middle)") : "")
-                                       : Words.tr("Choose a station on the tuner or in a list. It keeps playing with this window closed, and its volume is in the Audio Deck as Radio.")
+                                       : Words.tr("It keeps playing with this window closed, and its volume is in the Audio Deck.")
                 }
             }
             // On air but heard nowhere: no speakers or headphones to play on, or Radio muted in the Audio Deck. Said
@@ -410,10 +433,10 @@ Item {
             }
             Note {
                 width: parent.width
-                visible: page.station !== null && (page.station.tags.length > 0 || page.station.home !== "")
+                visible: text !== ""
                 elide: Text.ElideRight
                 wrapMode: Text.NoWrap
-                text: [page.station ? page.station.tags.join(", ") : "", page.station ? page.station.home.replace(/^https?:\/\//, "").replace(/\/$/, "") : ""].filter(t => t !== "").join(" · ")
+                text: [page.station ? page.kinds(page.station.tags).join(", ") : "", page.station ? page.station.home.replace(/^https?:\/\//, "").replace(/\/$/, "") : ""].filter(t => t !== "").join(" · ")
             }
         }
     }
@@ -450,8 +473,8 @@ Item {
     StationList {
         id: yours
         visible: page.wide
-        anchors { left: parent.left; top: tune.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
-        width: air.width
+        anchors { left: parent.left; leftMargin: -reach; top: tune.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
+        width: air.width + reach * 2
         entries: page.mine
         // Empty, it says what will gather here and offers the next step: the station most listened to near here.
         readonly property var first: page.store && page.store.near.length ? page.store.near[0] : null
@@ -465,48 +488,23 @@ Item {
         width: page.wide ? world.width : page.width
 
         // The line to type on.
-        Rectangle {
-            id: fieldBox
+        FindBox {
+            id: input
             width: parent.width
-            height: Sizes.field
-            radius: Style.fieldRadius
-            color: Theme.tint(input.activeFocus ? Style.fillSelected : Style.fillHover)
-            border.width: Style.hairline
-            border.color: input.activeFocus ? Theme.accent : Theme.tint(Style.lineHair)
-            Icon { id: lens; anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter } name: "search"; size: Style.icon; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
-            Text {
-                anchors { left: lens.right; leftMargin: Style.stepItem; right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-                visible: input.text === ""
-                text: Words.tr("A station, a genre or a place")
-                color: Theme.withAlpha(Theme.foreground, Style.textFaint)
-                font.family: Style.uiFamily
-                font.pixelSize: Style.body
-                elide: Text.ElideRight
+            most: 80
+            hint: Words.tr("A station, a genre or a place")
+            named: Words.tr("Find a station, genre or place")
+            onAccepted: { results.offset = 0; page.store.search(text); }
+            onTextChanged: if (text === "") { results.offset = 0; page.store.search(""); }
+            Keys.onDownPressed: {
+                if (results.entries.length) results.forceActiveFocus();
+                else if (results.again) results.focusRetry();
             }
-            TextInput {
-                id: input
-                anchors { left: lens.right; leftMargin: Style.stepItem; right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-                clip: true
-                color: Theme.foreground
-                selectionColor: Theme.accentTint(Style.fillSelected)
-                selectedTextColor: Theme.foreground
-                selectByMouse: true
-                maximumLength: 80
-                font.family: Style.uiFamily
-                font.pixelSize: Style.body
-                Accessible.name: Words.tr("Find a station, genre or place")
-                onAccepted: { results.offset = 0; page.store.search(text); }
-                Keys.onDownPressed: {
-                    if (results.entries.length) results.forceActiveFocus();
-                    else if (results.again) results.focusRetry();
-                }
-                onTextChanged: if (text === "") { results.offset = 0; page.store.search(""); }
-                Keys.onEscapePressed: { text = ""; focus = false; }
-            }
+            Keys.onEscapePressed: { text = ""; focus = false; }
         }
         StationList {
             id: results
-            anchors { left: parent.left; right: parent.right; top: fieldBox.bottom; topMargin: Style.stepGroup; bottom: parent.bottom }
+            anchors { left: parent.left; leftMargin: -reach; right: parent.right; rightMargin: -reach; top: input.bottom; topMargin: Style.stepGroup; bottom: parent.bottom }
             entries: page.wide ? page.theirs : page.rows
             heads: page.store !== null && (page.store.words === "" || !page.wide)
             empty: !page.store ? ""

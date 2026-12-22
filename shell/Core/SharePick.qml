@@ -60,13 +60,7 @@ Column {
         if (/^eDP|^LVDS|^DSI/.test(s.name)) return Words.tr("Built-in screen");
         return s.model || s.name;
     }
-    function appName(w) {
-        const id = w?.app_id ?? "";
-        if (id === "foot" || id === "footclient") return Words.tr("Terminal");
-        if (id === "org.quickshell") return "Takumi";
-        const e = id ? (DesktopEntries.byId(id) ?? DesktopEntries.heuristicLookup(id)) : null;
-        return e?.name ?? id;
-    }
+    function appName(w) { return Faces.nameOf(Faces.appOf(w?.app_id, w?.title)); }
     onChoicesChanged: if (!picked.every(c => choices.includes(c)) || !picked.length) reset()
     Connections { target: pick.approvals; function onShareFifoChanged() { if (pick.approvals.shareFifo !== "") pick.reset(); } }
 
@@ -167,7 +161,7 @@ Column {
                 anchors { left: parent.left; leftMargin: Style.space(8); verticalCenter: parent.verticalCenter }
                 size: Style.space(24)
                 name: pick.appName(row.modelData)
-                source: row.modelData.app_id && row.modelData.app_id !== "org.quickshell" ? Quickshell.iconPath(row.modelData.app_id, true) : ""
+                source: Faces.iconOf(Faces.appOf(row.modelData.app_id, row.modelData.title))
             }
             Label {
                 id: what

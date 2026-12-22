@@ -194,7 +194,7 @@ Item {
         if (c.seconds >= 0) parts.push(clock(c.seconds));
         if (c.w > 0) parts.push(c.w + " × " + c.h);
         parts.push(bytesWord(c.bytes));
-        return parts.join("  ·  ");
+        return parts.join(" · ");
     }
 
     // --- Doing ---

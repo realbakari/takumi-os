@@ -42,13 +42,10 @@ Item {
                 font.pixelSize: Style.subtitle
                 text: (page.session.intention ?? "") !== "" ? Words.tr("on {intention}", { intention: page.session.intention }) : Words.tr("of focus")
             }
-            Label {
+            Centred {
                 width: parent.width
-                horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: Style.caption
                 dim: Style.textDim
-                wrapMode: Text.WordWrap
-                elide: Text.ElideNone
                 text: page.session.dnd ? Words.tr("Do not disturb is on, as it was before") : Words.tr("Do not disturb is off; what came in is in Today")
             }
         }
@@ -63,10 +60,11 @@ Item {
                 wrapMode: Text.WordWrap
                 elide: Text.ElideNone
             }
-            FocusField {
+            TypeBox {
                 id: answer
                 width: parent.width
                 hint: Words.tr("One line, if you like")
+                most: 200
                 onAccepted: page.keep()
             }
             // Only with an engine set up; it says what leaves the computer before the press.
@@ -88,7 +86,7 @@ Item {
                         width: parent.width
                         wrapMode: Text.Wrap
                         font.pixelSize: Style.caption
-                        color: page.store && page.store.draftWhy !== "" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+                        color: page.store && page.store.draftWhy !== "" ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
                         text: page.store && page.store.draftWhy !== "" ? page.store.draftWhy
                             : page.asking ? Words.tr("Asking {name}…", { name: page.session.assistant })
                             : Words.n(Math.max(1, page.mins), "Sends what you meant to do and the windows in front during this minute to {assistant}. Nothing is kept until you keep it.", "Sends what you meant to do and the windows in front during these {n} minutes to {assistant}. Nothing is kept until you keep it.", { assistant: page.session.assistant })
@@ -107,13 +105,11 @@ Item {
                 onClicked: page.keep()
             }
         }
-        Label {
+        Centred {
             width: parent.width
             visible: page.store && page.store.failed
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
             font.pixelSize: Style.caption
-            color: Theme.danger
+            color: Theme.dangerText
             text: page.store ? page.store.said : ""
         }
     }

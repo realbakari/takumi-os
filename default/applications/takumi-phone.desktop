@@ -2,7 +2,7 @@
 Type=Application
 Name=Phone
 GenericName=Your phone, beside you
-Comment=Your phone's texts, notifications and photos here; send it files, share the clipboard, ring it when it is lost
+Comment=Your phone's texts, notifications and photos
 Exec=takumi phone open
 Icon=takumi-phone
 Terminal=false

@@ -4,6 +4,7 @@
 # commands/font/*; runs on bash 3.2 with any awk. See docs/phase-themes.md and docs/look.md.
 
 theme_lib_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+. "$theme_lib_dir/greeter.sh"
 theme_user_dir="$HOME/.config/takumi/themes"
 theme_look="$HOME/.local/state/takumi/look"
 theme_keys="accent background surface foreground muted red yellow green cyan blue magenta"
@@ -86,7 +87,8 @@ theme_meta() {
 
 # theme_merged <theme.toml> <phase>: key=value lines, the [palette] keys with [phase.<phase>] over them,
 # then mode, name, title (its [meta] title, else its name), phase, glass (true only when [meta] says glass = true) and,
-# when [meta] says where its picture has one, horizon (a share of the picture's height).
+# when [meta] says so, contrast (high: Kuro and Shiro, read by theme_roles) and horizon (where its picture has one, a
+# share of the picture's height).
 theme_merged() {
   awk -v phase="$2" '
     /^\[/ { sect = $0; gsub(/[][ ]/, "", sect); next }
@@ -100,6 +102,7 @@ theme_merged() {
     END {
       for (k in pal) printf "%s=%s\n", k, (k in ph ? ph[k] : pal[k])
       printf "mode=%s\nname=%s\ntitle=%s\nphase=%s\nglass=%s\n", meta["mode"], meta["name"], (meta["title"] != "" ? meta["title"] : meta["name"]), phase, (meta["glass"] == "true" ? "true" : "false")
+      if (meta["contrast"] == "high") printf "contrast=high\n"
       if (meta["horizon"] ~ /^0?\.[0-9]+$/) printf "horizon=%s\n", meta["horizon"]
     }' "$1"
 }
@@ -176,18 +179,21 @@ function clash(x, y,   c, h) {
 #   key_edge              the least alpha, from 0.30, at which a line of the text over a field (its 5% wash on
 #                         the background or the surface) reads at 3:1, fitted to 3.1 so the field's glass keeps
 #                         it at 3: the outline of a key that must be seen, as the Palette's Esc, and no stronger
+#   line_hair             the alpha of the shell's own hairlines: 0.11
+# A theme whose [meta] says contrast = "high" asks more of all of them: every word at 7:1 (faint ones too), a key's
+# outline at 4.5:1, and the hairlines round fields, buttons and cards at 3:1, so they are seen and not only sensed.
 theme_roles() {
   awk "$theme_awk"'
-    function onfill(f,   b, on, d) {
+    function onfill(f,   b, on, d, x) {
       b = ratio(bg, f) >= ratio(fg, f) ? bg : fg
       on = b
-      if (ratio(b, f) < 4.5) { d = lum(b) > lum(f) ? 1 : -1; on = refit(b, f, 4.5, d); if (ratio(on, f) < 4.5) on = refit(b, f, 4.5, -d) }
+      if (ratio(b, f) < least) { d = lum(b) > lum(f) ? 1 : -1; on = refit(b, f, least, d); if (ratio(on, f) < least) { x = refit(b, f, least, -d); on = ratio(x, f) > ratio(b, f) ? x : b } }
       return on
     }
     # A colour used as text (a link in the accent, a red "Remove", an amber "Battery · 18%"): the colour, moved toward the foreground
     # only as far as it takes to read at 4.5:1 on both the background and the surface.
     function astext(col,   t, x) {
-      for (t = 0; t <= 1; t += 0.02) { x = mixhex(fg, col, t); if (min(ratio(x, bg), ratio(x, sf)) >= 4.5) return x }
+      for (t = 0; t <= 1; t += 0.02) { x = mixhex(fg, col, t); if (min(ratio(x, bg), ratio(x, sf)) >= least) return x }
       return fg
     }
     function reads(a) { return min(ratio(mixhex(fg, bg, a), bg), ratio(mixhex(fg, sf, a), sf)) }
@@ -196,11 +202,13 @@ theme_roles() {
     { split($0, kv, "="); c[kv[1]] = kv[2] }
     END {
       bg = c["background"]; sf = c["surface"]; fg = c["foreground"]
-      for (faint = 0.59; faint < 1 && reads(faint) < 4.5; faint += 0.01) ;
-      want = sqrt(reads(1) * reads(faint)); if (want < 4.5) want = 4.5
+      high = c["contrast"] == "high"; least = high ? 7 : 4.5
+      for (faint = 0.59; faint < 1 && reads(faint) < least; faint += 0.01) ;
+      want = sqrt(reads(1) * reads(faint)); if (want < least) want = least
       for (dim = max(0.78, faint); dim < 1 && reads(dim) < want; dim += 0.01) ;
-      for (edge = 0.3; edge < 1 && edges(edge) < 3.1; edge += 0.01) ;   # 3:1 with room for the glass between
-      printf "on_accent=%s\non_danger=%s\nhairline=%s\ntext_dim=%.2f\ntext_faint=%.2f\nkey_edge=%.2f\ntext_accent=%s\ntext_danger=%s\ntext_waiting=%s\n", onfill(c["accent"]), onfill(c["red"]), mixhex(fg, bg, 0.14), min(dim, 1), min(faint, 1), min(edge, 1), astext(c["accent"]), astext(c["red"]), astext(c["yellow"])
+      for (edge = 0.3; edge < 1 && edges(edge) < (high ? 4.5 : 3.1); edge += 0.01) ;   # 3:1 with room for the glass between
+      line = 0.11; if (high) for (; line < 1 && reads(line) < 3; line += 0.01) ;
+      printf "on_accent=%s\non_danger=%s\nhairline=%s\ntext_dim=%.2f\ntext_faint=%.2f\nkey_edge=%.2f\nline_hair=%.2f\ntext_accent=%s\ntext_danger=%s\ntext_waiting=%s\n", onfill(c["accent"]), onfill(c["red"]), mixhex(fg, bg, high ? line : 0.14), min(dim, 1), min(faint, 1), min(edge, 1), line, astext(c["accent"]), astext(c["red"]), astext(c["yellow"])
     }'
 }
 
@@ -694,7 +702,7 @@ theme_folders() {
     rm -rf "$new"; return 1
   fi
   rm -rf "$theme_icon_dir.old"
-  theme_icons_changed=yes
+  theme_icons_changed=yes   # takumi theme apply tells running apps when anything was drawn anew
   printf '%s\n' "$colour"
 }
 
@@ -811,4 +819,5 @@ theme_sync_greeter() {
   wait "${made[@]}" || true
   theme_greeter_copy "$look/sky" "$g/sky" 2>/dev/null || true
   theme_greeter_copy "$HOME/.config/takumi/phase.toml" "$g/phase.toml" 2>/dev/null || true
+  greeter_reading
 }

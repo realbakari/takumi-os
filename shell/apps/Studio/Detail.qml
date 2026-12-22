@@ -55,9 +55,8 @@ Flickable {
             text: Words.tr("Nothing captured yet")
             font.pixelSize: Style.subtitle; font.weight: Font.DemiBold
         }
-        Label {
-            width: parent.width; horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap; elide: Text.ElideNone
+        Centred {
+            width: parent.width
             text: Words.tr("Take an area with Super+Shift+4, or press a button above. Screenshots and recordings land here, newest first.")
             dim: Style.textDim; font.pixelSize: Style.caption
         }
@@ -66,7 +65,7 @@ Flickable {
     Column {
         id: body
         visible: !!pane.capture
-        anchors { left: parent.left; right: parent.right; top: parent.top }
+        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Style.stepItem; rightMargin: Style.stepItem }
         spacing: Style.stepItem
 
         Item {
@@ -80,7 +79,10 @@ Flickable {
                 // A picture as itself (sharp at the pane's size); a video by its frame.
                 source: !pane.capture ? "" : pane.picture ? "file://" + pane.capture.path : pane.capture.thumb ? "file://" + pane.capture.thumb : ""
                 sourceSize.width: Math.round(preview.width * 2)
-                fillMode: Image.PreserveAspectFit
+                // Its whole picture; one of the pane's own shape, give or take a few points, fills it to the edges.
+                readonly property real off: implicitWidth > 0 && implicitHeight > 0 ? (implicitWidth / implicitHeight) / (width / height) : 0
+                fillMode: off > 0.95 && off < 1.05 ? Image.PreserveAspectCrop : Image.PreserveAspectFit
+                clip: fillMode === Image.PreserveAspectCrop
                 asynchronous: true
                 cache: false
                 smooth: true
@@ -135,9 +137,11 @@ Flickable {
 
         Item { width: 1; height: Style.stepTight }
 
+        // Their marks stand on the pane's edge, like its words; a verb's light reaches a little past them.
         Column {
             id: verbs
-            width: parent.width
+            x: -Style.stepItem
+            width: parent.width + Style.stepItem * 2
             spacing: Style.rowGap
             visible: pane.library && pane.library.asking === ""
             Verb { visible: pane.picture; glyph: "edit"; text: Words.tr("Mark up"); onClicked: pane.library.act("markup") }
@@ -164,19 +168,18 @@ Flickable {
                 text: pane.capture ? Words.tr("Move “{name}” to the Trash? Files can put it back.", { name: pane.library.name(pane.capture.path) }) : ""
                 font.pixelSize: Style.body
             }
-            Verb { glyph: "trash"; text: Words.tr("Move to Trash"); keys: "Enter"; danger: true; onClicked: pane.library.act("delete") }   // words: keys, as printed on them
-            Verb { glyph: "cross"; text: Words.tr("Keep it"); keys: "Esc"; onClicked: pane.library.asking = "" }   // words: keys, as printed on them
+            Verb { x: -Style.stepItem; width: parent.width + Style.stepItem * 2; glyph: "trash"; text: Words.tr("Move to Trash"); keys: "Enter"; danger: true; onClicked: pane.library.act("delete") }   // words: keys, as printed on them
+            Verb { x: -Style.stepItem; width: parent.width + Style.stepItem * 2; glyph: "cross"; text: Words.tr("Keep it"); keys: "Esc"; onClicked: pane.library.asking = "" }   // words: keys, as printed on them
         }
 
         // What the last verb said, under the verbs, so it never covers one.
         Label {
             visible: !!text
             width: parent.width
-            leftPadding: Style.stepGroup
             wrapMode: Text.WordWrap; elide: Text.ElideNone
             maximumLineCount: 3
             text: pane.library ? pane.library.said : ""
-            color: pane.library && pane.library.saidBad ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+            color: pane.library && pane.library.saidBad ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
             font.pixelSize: Style.caption
             opacity: text ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Style.fade } }
@@ -184,13 +187,11 @@ Flickable {
     }
 
     // Said with nothing selected (text copied from the screen into an empty library).
-    Label {
+    Centred {
         visible: !pane.capture
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        wrapMode: Text.WordWrap; elide: Text.ElideNone
-        horizontalAlignment: Text.AlignHCenter
         text: pane.library ? pane.library.said : ""
-        color: pane.library && pane.library.saidBad ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+        color: pane.library && pane.library.saidBad ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
         font.pixelSize: Style.caption
     }
 }

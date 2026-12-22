@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Calendar: your events, the calendars you follow, reminders and birthdays, month by month. A window of its own
 // (qs -p, started by takumi calendar open, which may name the page and the day to open on), never part of the
 // shell: it imports the shell's look and parts, not its Core or Sky. The commands (lib/calendar.sh) do the work;
@@ -53,7 +54,7 @@ ShellRoot {
                 elide: Text.ElideLeft
                 visible: !(page.writing && calendarModel.failed && calendarModel.saidBy === "save")
                 text: calendarModel.said
-                color: calendarModel.failed ? Theme.dangerText : Theme.muted
+                color: calendarModel.failed ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
                 textFormat: Text.PlainText
                 font.family: Style.uiFamily
                 font.pixelSize: Style.caption

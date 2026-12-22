@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print Palette rows for what you were working in last, to pick up again, as JSON lines
+usage: [query]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# The empty Palette's "Pick up again": up to three windows you spent five minutes or more in since yesterday morning,
+# the latest first, from the app history (lib/earlier.sh; off, there are none). One still open on another workspace is
+# gone to. One that was closed is there only when its document can be opened again by the app it was in, from what apps
+# write down as used (~/.local/share/recently-used.xbel): a row never promises a page it cannot bring back. What is on
+# the workspace in front of you is not repeated. The shell does not ask while the screen is shared. See docs/palette.md.
+[[ -z "${1:-}" ]] || exit 0
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/horizon.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/earlier.sh"; . "$l/horizon.sh"; break; }; done
+declare -F earlier_recent_file >/dev/null && command -v jq >/dev/null || exit 0
+earlier_apps_on && [[ -s "$earlier_activity" ]] || exit 0
+now=$(earlier_now); today=$(earlier_epoch "$(earlier_ymd "$now")" 00:00)
+windows=$(niri msg --json windows 2>/dev/null || true); [[ "$windows" == "["* ]] || windows='[]'
+apps=$(earlier_apps_json); [[ -n "$apps" ]] || apps='[]'
+# app <TAB> title <TAB> when last <TAB> minutes, the latest first.
+seen=$(awk -F'\t' -v a=$(( today - 86400 )) -v b="$now" '
+  $1 >= a && $1 <= b && $3 != "" { k = $2 "\t" $3; n[k]++; if ($1 > last[k]) last[k] = $1 }
+  END { for (k in n) if (n[k] >= 5) print last[k] "\t" n[k] "\t" k }' "$earlier_activity" | sort -t "$(printf '\t')" -k1,1nr | head -n 24)
+[[ -n "$seen" ]] || exit 0
+shown=0
+while IFS=$'\x1f' read -r last id name icon win place title; do
+  (( shown < 3 )) || break
+  file=""
+  if [[ "$win" == - ]]; then file=$(earlier_recent_file "$title"); [[ -n "$file" ]] || continue; title=${file##*/}; fi
+  when=$(clock_hm "$last"); (( last >= today )) || when=$(words "Yesterday {time}" time="$when")
+  jq -cn --arg id "$id" --arg t "$title" --arg n "$name" --arg i "$icon" --arg w "$win" --arg p "$place" --arg f "$file" --arg at "$when" --argjson k "$shown" '
+    {id: ("again:" + (if $w == "-" then $f else "win:" + $w end)), title: $t, brief: ([(if $n != $t then $n else empty end), (if $p != "" then $p else empty end)] | join(" · ")), aside: $at,
+     subtitle: ($n + " · " + $at), icon: $i, glyph: "history", kind: "Again", steady: true, score: (0.9 - $k * 0.001),
+     run: (if $w == "-" then ["gtk-launch", $id, $f] else ["niri", "msg", "action", "focus-window", "--id", $w] end)}'
+  shown=$((shown + 1))
+done < <(jq -Rrs --argjson apps "$apps" --argjson windows "$windows" --argjson spaces "$(niri msg --json workspaces 2>/dev/null || echo '[]')" --arg place "$(words "Workspace {n}" n="{n}")" "$horizon_jq_named"'
+  def bare($name): (capture("^(?<t>.*\\S)\\s+[-–—]\\s+(?<n>[^-–—]+)$") // null) as $m
+    | if $m != null and ($m.n | ascii_downcase | endswith($name | ascii_downcase | split(" ") | last)) then $m.t else . end;
+  ($windows | map(select(.is_focused == true) | .workspace_id) | first) as $front
+  | split("\n")[] | select(. != "") | split("\t") | . as [$last, $n, $app, $title]
+  | ($app | . as $a | named($a; $title)) as $who
+  | (first($windows[] | select(.app_id == $app and .title == $title)) // null) as $w
+  | select($w == null or $w.workspace_id != $front)
+  | select($w != null or $app != "org.quickshell")
+  | (first($spaces[] | select(.id == ($w.workspace_id // -1))) // null) as $s
+  | [$last, $who.id, $who.name, $who.icon, ($w.id // "-" | tostring),
+     (if $s == null then "" elif ($s.name // "") != "" then $s.name else ($place | sub("\\{n\\}"; ($s.idx | tostring))) end),
+     ($title | bare($who.name) | gsub("[\\n\\t]"; " "))] | map(tostring) | join("\u001f")' <<< "$seen")

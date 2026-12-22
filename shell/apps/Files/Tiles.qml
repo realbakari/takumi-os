@@ -119,15 +119,12 @@ Item {
             }
         }
 
-        MouseArea {
+        PressArea {
             z: -1
             width: grid.width
             height: Math.max(grid.height, grid.contentHeight)
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: m => {
-                tiles.store.clearSelection();
-                if (m.button === Qt.RightButton) { const p = mapToItem(null, m.x, m.y); tiles.menu(p.x, p.y); }
-            }
+            onClicked: tiles.store.clearSelection()
+            onAsked: (x, y) => { tiles.store.clearSelection(); const p = mapToItem(null, x, y); tiles.menu(p.x, p.y); }
         }
     }
 

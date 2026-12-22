@@ -8,7 +8,7 @@ ABOUT
 set -euo pipefail
 # Read from ~/.local/state/takumi/battery-history.tsv, which takumi power battery writes every two minutes
 # (lib/power.sh, power_history_json). --json is what Quick settings draws: the last 24 hours and the figures.
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; . "$l/clock.sh"; break; }; done
 declare -F power_history_json >/dev/null || { echo "takumi: the power library is missing" >&2; exit 1; }
 
 case "${1:-}" in

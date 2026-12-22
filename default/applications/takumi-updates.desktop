@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Updates
+GenericName=What an update changes, and what the last one brought
+Comment=What the waiting update changes, and what went in last
+Exec=takumi update open
+Icon=takumi-updates
+Terminal=false
+Categories=System;
+Keywords=update;updates;upgrade;software update;whats new;what's new;changes;new version;restart;packages;
+StartupNotify=false

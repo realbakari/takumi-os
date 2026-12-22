@@ -27,7 +27,7 @@ Column {
 
     Item {
         width: parent.width
-        height: Math.max(total.implicitHeight, weekWord.implicitHeight)
+        height: Math.max(total.implicitHeight, weekWord.implicitHeight, bars.empty ? promise.implicitHeight : 0)
         Label {
             id: weekWord
             anchors.left: parent.left
@@ -44,12 +44,14 @@ Column {
             size: Style.subtitle
         }
         Label {
+            id: promise
             anchors.left: weekWord.right
-            anchors.leftMargin: Style.stepItem
+            anchors.leftMargin: Style.stepBlock
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             visible: bars.empty
             horizontalAlignment: Text.AlignRight
+            wrapMode: Text.Wrap
             text: Words.tr("Each session you finish adds to its day here")
             font.pixelSize: Style.caption
             dim: Style.textDim

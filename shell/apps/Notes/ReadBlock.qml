@@ -123,7 +123,7 @@ Item {
         textFormat: part.kind === "table" ? Text.MarkdownText : Text.RichText
         wrapMode: Text.Wrap
         lineHeight: Sizes.leading
-        color: part.kind === "quote" ? Theme.muted
+        color: part.kind === "quote" ? Theme.withAlpha(Theme.foreground, Style.textDim)
              : part.kind === "task" && part.block.done ? Theme.withAlpha(Theme.foreground, Style.textDim) : Theme.foreground
         linkColor: Theme.accent
         font.family: Style.uiFamily

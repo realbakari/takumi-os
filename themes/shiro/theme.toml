@@ -4,6 +4,7 @@
 [meta]
 name = "shiro"
 mode = "light"
+contrast = "high"
 title = "Shiro"
 about = "high contrast on white, for the clearest reading"
 

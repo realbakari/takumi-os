@@ -15,8 +15,8 @@ declare -F bt_present >/dev/null || { echo "takumi: the Takumi libraries are mis
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/undo.sh" ]] && { . "$l/undo.sh"; break; }; done
 # Without a word it switches: off when on, on when off. Exit status: 0 done · 1 no Bluetooth here · 2 usage.
 if ! bt_present; then
-  takumi notice bt "No Bluetooth here" "This computer has no Bluetooth adapter, or its service is off"
-  echo "This computer has no Bluetooth adapter, or its service is off" >&2; exit 1
+  takumi notice bt "No Bluetooth here" "No Bluetooth adapter found, or its service is off"
+  echo "No Bluetooth adapter found, or its service is off" >&2; exit 1
 fi
 was=off; if bt_on; then was=on; fi
 case "${1:-}" in

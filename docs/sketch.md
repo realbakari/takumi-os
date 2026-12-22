@@ -19,7 +19,7 @@ said with a text button's (`Style.buttonRadius`):
 - **New**, **Recent** and **Paper** on the left. Recent opens a strip of the
   sketches in `~/Pictures/Sketches`, the last changed first; one opens where
   you left it, every part still editable. Paper opens a short menu: Plain,
-  Dots, Squares, Lines (see [The paper](#the-paper)).
+  Dots, Squares, Ruled (see [The paper](#the-paper)).
 - **The tools** in the middle: Choose and move (V), Pen (P), Highlighter (H),
   Eraser (E), Shapes (S), Words (T); four inks (1 to 4): black, and the
   theme's blue, green and violet deepened until they read on white paper,
@@ -141,7 +141,7 @@ happens to the file it came from.
 
 ### The paper
 
-Plain, Dots (a sketch's paper until one is chosen), Squares, or Lines, a line
+Plain, Dots (a sketch's paper until one is chosen), Squares, or Ruled, a line
 of writing apart, chosen from the Paper menu, the one in use marked in the
 accent. It is kept with the sketch and comes back when it opens; a new sketch
 takes the last one chosen. Changing it changes no ink, so it is not a step to

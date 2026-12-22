@@ -489,7 +489,7 @@ FocusScope {
                                     // The engine's reason is a sentence with its placeholders still in it ("No number is called {name}")
                                     text: !rowCol.res ? "" : (rowCol.res.ok ? rowCol.res.formatted : (wrong && rowCol.res.error ? Words.tr(rowCol.res.error, rowCol.res.args || {}) : ""))
                                     // The answer under the lines speaks for the current one; here it is only read again
-                                    color: wrong ? Theme.waiting : Theme.withAlpha(Theme.foreground, rowCol.isCurrent ? Style.textDim : Style.textFaint)
+                                    color: wrong ? Theme.waitingText : Theme.withAlpha(Theme.foreground, rowCol.isCurrent ? Style.textDim : Style.textFaint)
                                     font.family: wrong ? Style.uiFamily : Style.monoFamily
                                     font.pixelSize: wrong ? Style.caption : Style.body
                                     elide: Text.ElideLeft

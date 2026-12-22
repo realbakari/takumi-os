@@ -109,6 +109,29 @@ check "the installer builds it the same way and keeps why it failed" 'grep -q "t
 moved() { mkdir -p "$HOME/.config"; printf "$1" > "$HOME/.config/xdg-terminals.list"; bash migrations/20261222150000-one-terminal-everywhere.sh; tr '\n' ' ' < "$HOME/.config/xdg-terminals.list"; }
 check "a home that had chosen foot gets Takumi's terminal, another choice stays" '[[ "$(moved "foot.desktop\n")" == "takumi-terminal.desktop foot.desktop " && "$(moved "org.kde.konsole.desktop\nfoot.desktop\n")" == "org.kde.konsole.desktop foot.desktop " ]]'
 
+# Lines and boxes are drawn by the terminal: which way each goes, and how strong, is as Unicode names it.
+check "each line character has the arms its Unicode name says" 'python3 - native/terminal/src/boxes.cpp <<"P"
+import re, sys, unicodedata
+have = "".join(re.findall(r"\"([0-3]{4})\"", open(sys.argv[1]).read()))
+weight = {"LIGHT": "1", "HEAVY": "2", "SINGLE": "1", "DOUBLE": "3"}
+way = {"LEFT": [0], "UP": [1], "RIGHT": [2], "DOWN": [3], "HORIZONTAL": [0, 2], "VERTICAL": [1, 3]}
+want = ""
+for code in range(0x2500, 0x2580):
+    name = re.sub(r"BOX DRAWINGS |(TRIPLE|QUADRUPLE|DOUBLE) DASH |ARC ", "", unicodedata.name(chr(code)))
+    arms, first, now, open_ = ["0"] * 4, name.split()[0] in weight, "0", []
+    for part in [] if "DIAGONAL" in name else name.split(" AND "):
+        said = [weight[w] for w in part.split() if w in weight]
+        ways = [d for w in part.split() if w in way for d in way[w]]
+        now = said[0] if said else now
+        open_ += ways
+        if first or said:                       # "LIGHT DOWN AND RIGHT", or "DOWN LIGHT AND RIGHT HEAVY"
+            for d in open_: arms[d] = now
+            open_ = []
+    want += "".join(arms)
+sys.exit(want != have)
+P'
+check "every cell, ground and line of the terminal is on whole pixels, and so is the picture of them" 'grep -q "m_cw = qMax(qreal(1), whole(" native/terminal/src/view.cpp && grep -q "setLetterSpacing(QFont::AbsoluteSpacing, m_cw - " native/terminal/src/view.cpp && [[ $(sed -n "/^void View::paint/,/^}/p" native/terminal/src/view.cpp | grep -c "m_pad\b") -eq 0 ]] && grep -q "leftMargin: pane.off.x; topMargin: pane.off.y" shell/apps/Terminal/TermPane.qml'
+
 # The engine, where it can be built: its own checks, then the module.
 qmake=""; for q in qmake6 /usr/lib/qt6/bin/qmake6; do command -v "$q" >/dev/null 2>&1 && { qmake=$q; break; }; done
 if [[ -n "$qmake" ]] && command -v make >/dev/null && command -v c++ >/dev/null; then

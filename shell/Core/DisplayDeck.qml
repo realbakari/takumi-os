@@ -16,8 +16,9 @@ FocusScope {
     id: studio
     required property var core
     property bool active: false
-    implicitWidth: Style.displayWidth
-    implicitHeight: Math.min(Style.coreSurface, column.implicitHeight + Style.space(32))
+    property int most: Style.coreSurface   // the room it has on this screen (Core.qml)
+    implicitWidth: Style.deckWidth
+    implicitHeight: Math.min(most, column.implicitHeight + 2 * Style.stepBlock)
 
     property var outputs: []
     // Connector order can change while the deck is open.
@@ -209,7 +210,8 @@ FocusScope {
     }
 
     Keys.onPressed: event => {
-        if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace) { core.quick(); event.accepted = true; }
+        if (scroll.key(event)) event.accepted = true;
+        else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace) { core.quick(); event.accepted = true; }
         else if (event.key === Qt.Key_Left && outputs.length > 1) { picked = outputs[(selectedIndex + outputs.length - 1) % outputs.length].name; event.accepted = true; }
         else if (event.key === Qt.Key_Right && outputs.length > 1) { picked = outputs[(selectedIndex + 1) % outputs.length].name; event.accepted = true; }
         else if (event.text.length === 1 && event.text > " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
@@ -217,281 +219,263 @@ FocusScope {
         }
     }
 
-    Column {
-        id: column
-        x: Style.space(16); y: Style.space(16)
-        width: parent.width - Style.space(32)
-        spacing: Style.space(12)
-
-        Item {
-            width: parent.width; height: Style.space(34)
-            Row {
-                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                spacing: Style.space(10)
-                Pressable {
-                    width: Style.space(30); height: width; radius: width / 2
-                    accessibleName: Words.tr("Back to Quick settings"); raised: true; rim: false
-                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
-                    onClicked: studio.core.quick()
-                    Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; rotation: 180 }
-                }
-                Label { anchors.verticalCenter: parent.verticalCenter; text: Words.tr("Displays"); font.pixelSize: Style.heading; font.weight: Font.DemiBold }
-            }
-            Pressable {
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                width: moreLbl.implicitWidth + Style.space(18); height: Style.space(26); radius: height / 2
-                accessibleName: Words.tr("All display settings")
-                color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
-                onClicked: studio.core.search("display")
-                Label { id: moreLbl; anchors.centerIn: parent; text: Words.tr("Resolutions"); font.pixelSize: Style.caption; dim: Style.textDim }
-            }
-        }
-
-        // Extend or Mirror, with two screens or more: two halves of one capsule, the one in use lit.
-        ChoiceBar {
-            visible: studio.outputs.length > 1
-            Repeater {
-                id: modes
-                model: [
-                    { on: false, label: Words.tr("Extend"), hint: Words.tr("Each screen shows its own windows") },
-                    { on: true,  label: Words.tr("Mirror"), hint: Words.tr("The other screens show the built-in one") }
-                ]
-                delegate: Choice {
-                    required property var modelData
-                    required property int index
-                    readonly property bool inUse: (studio.mirror === "on") === modelData.on
-                    count: 2; chosen: inUse
-                    before: index > 0 ? modes.itemAt(index - 1) : null
-                    accessibleName: modelData.label + ". " + modelData.hint
-                    onClicked: studio.setMirror(modelData.on)
-                    Label { anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - Style.space(16)); fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro
-                            text: modelData.label; font.pixelSize: Style.caption; color: Theme.withAlpha(Theme.foreground, parent.inUse ? 1 : Style.textDim) }
-                }
-            }
-        }
-
-        // The map: every screen in proportion, where niri has it. Drag one to place it.
-        Rectangle {
-            id: stage
-            width: parent.width; height: Style.canvasHeight
-            radius: Style.tileRadius
-            color: Theme.tint(Style.fillField)
-            Bevel { radius: parent.radius; down: true }
-
-            readonly property real pad: Style.space(12)
-            readonly property real fit: Math.min((width - pad * 2) / studio.frame.spanX, (height - pad * 2) / studio.frame.spanY)
-            readonly property real offX: (width - studio.frame.spanX * fit) / 2
-            readonly property real offY: (height - studio.frame.spanY * fit) / 2
-            function mapX(x) { return offX + (x - studio.frame.minX) * fit; }
-            function mapY(y) { return offY + (y - studio.frame.minY) * fit; }
-            function worldX(x) { return Math.round((x - offX) / fit + studio.frame.minX); }
-            function worldY(y) { return Math.round((y - offY) / fit + studio.frame.minY); }
-
-            // Where the dragged screen will rest when let go.
-            Rectangle {
-                id: outline
-                readonly property var o: studio.outputs.find(s => s.name === studio.dragging) ?? null
-                visible: studio.landing !== null && o !== null
-                x: studio.landing ? stage.mapX(studio.landing.x) : 0
-                y: studio.landing ? stage.mapY(studio.landing.y) : 0
-                width: o ? o.w * stage.fit : 0; height: o ? o.h * stage.fit : 0
-                radius: Style.slotRadius
-                color: Theme.accentTint(Style.fillSelected)
-                border.width: Style.hairline; border.color: Theme.accentTint(Style.rimLit)
-            }
-
-            Repeater {
-                model: studio.outputs
-                delegate: Rectangle {
-                    id: mon
-                    required property var modelData
-                    required property int index
-                    readonly property bool cur: index === studio.selectedIndex
-                    readonly property bool tracking: studio.dragging === modelData.name
-                    readonly property bool held: tracking || studio.placing === modelData.name
-                    readonly property bool copy: studio.mirror === "on" && index > 0
-                    property real heldX: 0
-                    property real heldY: 0
-                    x: held ? heldX : stage.mapX(modelData.x)
-                    y: held ? heldY : stage.mapY(modelData.y)
-                    // Under the pointer it follows exactly. Let go, it settles onto the outline, or goes home
-                    // when there was no new place: one short move, none with reduced motion.
-                    Behavior on x { enabled: studio.settling === mon.modelData.name && !mon.tracking; NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove } }
-                    Behavior on y { enabled: studio.settling === mon.modelData.name && !mon.tracking; NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove } }
-                    z: held ? 2 : 1
-                    width: modelData.w * stage.fit; height: modelData.h * stage.fit
-                    radius: Style.slotRadius
-                    color: cur || held ? Theme.accentTint(Style.fillTileOn) : area.containsMouse ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
-                    Behavior on color { ColorAnimation { duration: Style.recolor } }
-                    Accessible.role: Accessible.Button
-                    Accessible.name: copy ? Words.tr("{screen}, {scale}%, shows the built-in screen", { screen: modelData.label, scale: modelData.scale })
-                                         : Words.tr("{screen}, {scale}%", { screen: modelData.label, scale: modelData.scale })
-                    Bevel { radius: parent.radius; down: area.pressed; lit: mon.cur; rim: false }   // the chosen screen alone has an outline
-                    Column {
-                        anchors.centerIn: parent; width: parent.width - Style.space(8); spacing: Style.space(2)
-                        Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: mon.modelData.label; font.pixelSize: Style.micro; color: Theme.foreground }
-                        Label {
-                            width: parent.width; horizontalAlignment: Text.AlignHCenter
-                            visible: mon.height > Style.space(44)
-                            text: mon.copy ? Words.tr("Shows the built-in") : mon.modelData.scale + "% · " + mon.modelData.hz + " Hz"
-                            font.pixelSize: Style.micro; dim: Style.textDim
-                        }
-                    }
-                    MouseArea {
-                        id: area
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: studio.canArrange ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.PointingHandCursor
-                        property point grab: Qt.point(0, 0)      // where in the screen it was taken
-                        property point from: Qt.point(0, 0)      // where on the map the press began
-                        onPressed: m => { studio.picked = mon.modelData.name; grab = Qt.point(m.x, m.y); from = mapToItem(stage, m.x, m.y); }
-                        onPositionChanged: m => {
-                            if (!pressed || !studio.canArrange) return;
-                            const p = mapToItem(stage, m.x, m.y);
-                            // A drag begins after a few pixels, so a click only chooses the screen.
-                            if (!mon.tracking) {
-                                if (Math.abs(p.x - from.x) + Math.abs(p.y - from.y) < Style.space(6)) return;
-                                mon.heldX = mon.x; mon.heldY = mon.y;
-                                studio.dragging = mon.modelData.name;
-                            }
-                            mon.heldX = Math.max(0, Math.min(stage.width - mon.width, p.x - grab.x));
-                            mon.heldY = Math.max(0, Math.min(stage.height - mon.height, p.y - grab.y));
-                            studio.landing = Place.place(studio.outputs, mon.modelData.name, stage.worldX(mon.heldX), stage.worldY(mon.heldY));
-                        }
-                        onReleased: {
-                            if (!mon.tracking) return;
-                            const g = studio.landing;
-                            studio.drop(mon.modelData);   // no longer tracking: the settle below animates
-                            if (g && studio.placing === mon.modelData.name) { mon.heldX = stage.mapX(g.x); mon.heldY = stage.mapY(g.y); }
-                        }
-                        onCanceled: { studio.dragging = ""; studio.landing = null; }
-                    }
-                }
-            }
-        }
-        Label {
-            visible: studio.outputs.length > 1
-            width: parent.width; horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-            text: studio.canArrange ? Words.tr("Drag a screen to where it stands on your desk") : Words.tr("Screens are placed while each shows its own")
-            font.pixelSize: Style.caption; dim: Style.textMicro
-        }
-
-        // The chosen screen: what it shows and how fast, and its brightness where it can say.
+    DeckScroll {
+        id: scroll
+        tall: column.implicitHeight + 2 * Style.stepBlock
         Column {
-            visible: studio.selectedOut !== null
-            width: parent.width; spacing: Style.space(6)
-            Label {
-                width: parent.width
-                text: studio.selectedOut ? [studio.selectedOut.label, studio.selectedOut.res, studio.selectedOut.hz + " Hz"].filter(w => w !== "").join(" · ") : ""
-                font.pixelSize: Style.caption; dim: Style.textDim
-            }
-            Level {
-                width: parent.width
-                visible: studio.bright >= 0
-                icon: "sun"
-                label: studio.selectedOut ? Words.tr("Brightness of {screen}", { screen: studio.selectedOut.label }) : Words.tr("Brightness")
-                value: Math.max(0, studio.bright)
-                onMoved: v => studio.setBright(v)
-            }
-        }
+            id: column
+            x: Style.stepBlock; y: Style.stepBlock
+            width: parent.width - 2 * Style.stepBlock
+            spacing: Style.stepGroup
 
-        // Scale presets for the selected monitor
-        Column {
-            visible: studio.selectedOut !== null
-            width: parent.width; spacing: Style.space(6)
-            Label { micro: true; text: Words.tr("Scale") }
+            DeckHead {
+                title: Words.tr("Displays"); back: Words.tr("Back to Quick settings")
+                onReturned: studio.core.quick()
+                DeckButton { text: Words.tr("Resolutions"); accessibleName: Words.tr("All display settings"); onClicked: studio.core.search("display") }
+            }
+
+            // Extend or Mirror, with two screens or more: two halves of one capsule, the one in use lit.
             ChoiceBar {
+                visible: studio.outputs.length > 1
                 Repeater {
-                    id: scales
-                    model: [100, 125, 150, 175, 200]
-                    delegate: Choice {
-                        required property int modelData
-                        required property int index
-                        readonly property bool activeScale: !!studio.selectedOut && studio.selectedOut.scale === modelData
-                        count: 5; chosen: activeScale
-                        before: index > 0 ? scales.itemAt(index - 1) : null
-                        accessibleName: Words.tr("Scale {n}%", { n: modelData })
-                        // Through takumi display scale, in the Core: the screen changes, then "Keep this?" with a
-                        // countdown, and it goes back by itself unless kept, as every size change does.
-                        onClicked: {
-                            if (!studio.selectedOut) return;
-                            studio.core.converse({ id: "display:scale:" + modelData, title: Words.tr("Make everything {n}%", { n: modelData }),
-                                                   subtitle: studio.selectedOut.label, icon: "display", kind: "Display", converse: true,
-                                                   run: ["takumi", "display", "scale", String(modelData), studio.selectedOut.name] });
-                        }
-                        Label { anchors.centerIn: parent; text: modelData + "%"; font.pixelSize: Style.caption; color: Theme.withAlpha(Theme.foreground, activeScale ? 1 : Style.textDim) }
-                    }
-                }
-            }
-        }
-
-        // The refresh rate at the size the chosen screen shows, when it offers more than one. Through takumi
-        // display mode in the Core: the screen changes, then "Keep this?", and it goes back unless kept.
-        Column {
-            visible: studio.selectedOut !== null && studio.selectedOut.rates.length > 1
-            width: parent.width; spacing: Style.space(6)
-            Label { micro: true; text: Words.tr("Refresh rate") }
-            ChoiceBar {
-                Repeater {
-                    id: rates
-                    model: studio.selectedOut ? studio.selectedOut.rates.slice(0, 5) : []
-                    delegate: Choice {
-                        required property int modelData
-                        required property int index
-                        readonly property bool inUse: !!studio.selectedOut && studio.selectedOut.hz === modelData
-                        count: rates.count; chosen: inUse
-                        before: index > 0 ? rates.itemAt(index - 1) : null
-                        accessibleName: Words.tr("{n} hertz", { n: modelData })
-                        onClicked: {
-                            if (!studio.selectedOut || inUse) return;
-                            studio.core.converse({ id: "display:hz:" + modelData, title: Words.tr("Refresh {n} times a second", { n: modelData }),
-                                                   subtitle: studio.selectedOut.label, icon: "display", kind: "Display", converse: true,
-                                                   run: ["takumi", "display", "mode", studio.selectedOut.size + "@" + modelData, studio.selectedOut.name] });
-                        }
-                        Row {
-                            anchors.centerIn: parent; spacing: Style.stepHair
-                            Label { text: String(modelData); font.pixelSize: Style.caption; elide: Text.ElideNone; color: Theme.withAlpha(Theme.foreground, parent.parent.inUse ? 1 : Style.textDim) }
-                            Label { text: "Hz"; font.pixelSize: Style.caption; elide: Text.ElideNone; dim: Style.textMicro }   // words: the unit, the same everywhere
-                        }
-                    }
-                }
-            }
-        }
-
-        // The same places from the keyboard: the chosen screen (or the second, when the first is chosen) beside
-        // the first one, through takumi display arrange, kept or put back the same way.
-        Column {
-            visible: studio.canArrange
-            width: parent.width; spacing: Style.space(6)
-            readonly property var target: studio.selectedIndex > 0 ? studio.selectedOut : (studio.outputs[1] ?? null)
-            Label { micro: true; text: parent.target ? Words.tr("Place · {screen}", { screen: parent.target.label }) : Words.tr("Place") }
-            ChoiceBar {
-                id: sides
-                Repeater {
-                    id: sideList
+                    id: modes
                     model: [
-                        { id: "left", label: Words.tr("Left") },
-                        { id: "right", label: Words.tr("Right") },
-                        { id: "above", label: Words.tr("Above") },
-                        { id: "below", label: Words.tr("Below") }
+                        { on: false, label: Words.tr("Extend"), hint: Words.tr("Each screen shows its own windows") },
+                        { on: true,  label: Words.tr("Mirror"), hint: Words.tr("The other screens show the built-in one") }
                     ]
                     delegate: Choice {
                         required property var modelData
                         required property int index
-                        count: 4
-                        before: index > 0 ? sideList.itemAt(index - 1) : null
-                        Accessible.checkable: false   // an act, not a choice that stays
-                        accessibleName: studio.sideWords(modelData.id, sides.parent.target ? sides.parent.target.label : Words.tr("the second screen"), true)
-                        onClicked: {
-                            const t = sides.parent.target;
-                            if (!t) return;
-                            studio.core.converse({ id: "display:arrange:" + modelData.id, title: studio.sideWords(modelData.id, t.label, false),
-                                                   icon: "display", kind: "Display", converse: true,
-                                                   run: ["takumi", "display", "arrange", modelData.id, t.name] });
+                        readonly property bool inUse: (studio.mirror === "on") === modelData.on
+                        count: 2; chosen: inUse
+                        before: index > 0 ? modes.itemAt(index - 1) : null
+                        accessibleName: modelData.label + ". " + modelData.hint
+                        onClicked: studio.setMirror(modelData.on)
+                        Label { anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - Style.space(16)); fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro
+                                text: modelData.label; font.pixelSize: Style.caption; color: Theme.withAlpha(Theme.foreground, parent.inUse ? 1 : Style.textDim) }
+                    }
+                }
+            }
+
+            // The map: every screen in proportion, where niri has it. Drag one to place it.
+            Rectangle {
+                id: stage
+                width: parent.width; height: Style.canvasHeight
+                radius: Style.tileRadius
+                color: Theme.tint(Style.fillField)
+                Bevel { radius: parent.radius; down: true }
+
+                readonly property real pad: Style.space(12)
+                readonly property real fit: Math.min((width - pad * 2) / studio.frame.spanX, (height - pad * 2) / studio.frame.spanY)
+                readonly property real offX: (width - studio.frame.spanX * fit) / 2
+                readonly property real offY: (height - studio.frame.spanY * fit) / 2
+                function mapX(x) { return offX + (x - studio.frame.minX) * fit; }
+                function mapY(y) { return offY + (y - studio.frame.minY) * fit; }
+                function worldX(x) { return Math.round((x - offX) / fit + studio.frame.minX); }
+                function worldY(y) { return Math.round((y - offY) / fit + studio.frame.minY); }
+
+                // Where the dragged screen will rest when let go.
+                Rectangle {
+                    id: outline
+                    readonly property var o: studio.outputs.find(s => s.name === studio.dragging) ?? null
+                    visible: studio.landing !== null && o !== null
+                    x: studio.landing ? stage.mapX(studio.landing.x) : 0
+                    y: studio.landing ? stage.mapY(studio.landing.y) : 0
+                    width: o ? o.w * stage.fit : 0; height: o ? o.h * stage.fit : 0
+                    radius: Style.slotRadius
+                    color: Theme.accentTint(Style.fillSelected)
+                    border.width: Style.hairline; border.color: Theme.accentTint(Style.rimLit)
+                }
+
+                Repeater {
+                    model: studio.outputs
+                    delegate: Rectangle {
+                        id: mon
+                        required property var modelData
+                        required property int index
+                        readonly property bool cur: index === studio.selectedIndex
+                        readonly property bool tracking: studio.dragging === modelData.name
+                        readonly property bool held: tracking || studio.placing === modelData.name
+                        readonly property bool copy: studio.mirror === "on" && index > 0
+                        property real heldX: 0
+                        property real heldY: 0
+                        x: held ? heldX : stage.mapX(modelData.x)
+                        y: held ? heldY : stage.mapY(modelData.y)
+                        // Under the pointer it follows exactly. Let go, it settles onto the outline, or goes home
+                        // when there was no new place: one short move, none with reduced motion.
+                        Behavior on x { enabled: studio.settling === mon.modelData.name && !mon.tracking; NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove } }
+                        Behavior on y { enabled: studio.settling === mon.modelData.name && !mon.tracking; NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove } }
+                        z: held ? 2 : 1
+                        width: modelData.w * stage.fit; height: modelData.h * stage.fit
+                        radius: Style.slotRadius
+                        color: cur || held ? Theme.accentTint(Style.fillTileOn) : area.containsMouse ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
+                        Behavior on color { ColorAnimation { duration: Style.recolor } }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: copy ? Words.tr("{screen}, {scale}%, shows the built-in screen", { screen: modelData.label, scale: modelData.scale })
+                                             : Words.tr("{screen}, {scale}%", { screen: modelData.label, scale: modelData.scale })
+                        Bevel { radius: parent.radius; down: area.pressed; lit: mon.cur; rim: false }   // the chosen screen alone has an outline
+                        Column {
+                            anchors.centerIn: parent; width: parent.width - Style.space(8); spacing: Style.space(2)
+                            Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: mon.modelData.label; font.pixelSize: Style.micro; color: Theme.foreground }
+                            Label {
+                                width: parent.width; horizontalAlignment: Text.AlignHCenter
+                                visible: mon.height > Style.space(44)
+                                text: mon.copy ? Words.tr("Shows the built-in") : mon.modelData.scale + "% · " + mon.modelData.hz + " Hz"
+                                font.pixelSize: Style.micro; dim: Style.textDim
+                            }
                         }
-                        Label { anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - Style.space(8)); fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro
-                                text: modelData.label; font.pixelSize: Style.caption }
+                        MouseArea {
+                            id: area
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            preventStealing: studio.canArrange   // a screen dragged on the map, not the page under it
+                            cursorShape: studio.canArrange ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.PointingHandCursor
+                            property point grab: Qt.point(0, 0)      // where in the screen it was taken
+                            property point from: Qt.point(0, 0)      // where on the map the press began
+                            onPressed: m => { studio.picked = mon.modelData.name; grab = Qt.point(m.x, m.y); from = mapToItem(stage, m.x, m.y); }
+                            onPositionChanged: m => {
+                                if (!pressed || !studio.canArrange) return;
+                                const p = mapToItem(stage, m.x, m.y);
+                                // A drag begins after a few pixels, so a click only chooses the screen.
+                                if (!mon.tracking) {
+                                    if (Math.abs(p.x - from.x) + Math.abs(p.y - from.y) < Style.space(6)) return;
+                                    mon.heldX = mon.x; mon.heldY = mon.y;
+                                    studio.dragging = mon.modelData.name;
+                                }
+                                mon.heldX = Math.max(0, Math.min(stage.width - mon.width, p.x - grab.x));
+                                mon.heldY = Math.max(0, Math.min(stage.height - mon.height, p.y - grab.y));
+                                studio.landing = Place.place(studio.outputs, mon.modelData.name, stage.worldX(mon.heldX), stage.worldY(mon.heldY));
+                            }
+                            onReleased: {
+                                if (!mon.tracking) return;
+                                const g = studio.landing;
+                                studio.drop(mon.modelData);   // no longer tracking: the settle below animates
+                                if (g && studio.placing === mon.modelData.name) { mon.heldX = stage.mapX(g.x); mon.heldY = stage.mapY(g.y); }
+                            }
+                            onCanceled: { studio.dragging = ""; studio.landing = null; }
+                        }
+                    }
+                }
+            }
+            Centred {
+                visible: studio.outputs.length > 1
+                width: parent.width
+                text: studio.canArrange ? Words.tr("Drag a screen to where it stands on your desk") : Words.tr("Screens are placed while each shows its own")
+                font.pixelSize: Style.caption; dim: Style.textMicro
+            }
+
+            // The chosen screen: what it shows and how fast, and its brightness where it can say.
+            Column {
+                visible: studio.selectedOut !== null
+                width: parent.width; spacing: Style.space(6)
+                DeckLabel { text: studio.selectedOut ? [studio.selectedOut.label, studio.selectedOut.res, studio.selectedOut.hz + " Hz"].filter(w => w !== "").join(" · ") : "" }
+                Level {
+                    width: parent.width
+                    visible: studio.bright >= 0
+                    icon: "sun"
+                    label: studio.selectedOut ? Words.tr("Brightness of {screen}", { screen: studio.selectedOut.label }) : Words.tr("Brightness")
+                    value: Math.max(0, studio.bright)
+                    onMoved: v => studio.setBright(v)
+                }
+            }
+
+            // Scale presets for the selected monitor
+            Column {
+                visible: studio.selectedOut !== null
+                width: parent.width; spacing: Style.space(6)
+                DeckLabel { micro: true; text: Words.tr("Scale") }
+                ChoiceBar {
+                    Repeater {
+                        id: scales
+                        model: [100, 125, 150, 175, 200]
+                        delegate: Choice {
+                            required property int modelData
+                            required property int index
+                            readonly property bool activeScale: !!studio.selectedOut && studio.selectedOut.scale === modelData
+                            count: 5; chosen: activeScale
+                            before: index > 0 ? scales.itemAt(index - 1) : null
+                            accessibleName: Words.tr("Scale {n}%", { n: modelData })
+                            // Through takumi display scale, in the Core: the screen changes, then "Keep this?" with a
+                            // countdown, and it goes back by itself unless kept, as every size change does.
+                            onClicked: {
+                                if (!studio.selectedOut) return;
+                                studio.core.converse({ id: "display:scale:" + modelData, title: Words.tr("Make everything {n}%", { n: modelData }),
+                                                       subtitle: studio.selectedOut.label, icon: "display", kind: "Display", converse: true,
+                                                       run: ["takumi", "display", "scale", String(modelData), studio.selectedOut.name] });
+                            }
+                            Label { anchors.centerIn: parent; text: modelData + "%"; font.pixelSize: Style.caption; color: Theme.withAlpha(Theme.foreground, activeScale ? 1 : Style.textDim) }
+                        }
+                    }
+                }
+            }
+
+            // The refresh rate at the size the chosen screen shows, when it offers more than one. Through takumi
+            // display mode in the Core: the screen changes, then "Keep this?", and it goes back unless kept.
+            Column {
+                visible: studio.selectedOut !== null && studio.selectedOut.rates.length > 1
+                width: parent.width; spacing: Style.space(6)
+                DeckLabel { micro: true; text: Words.tr("Refresh rate") }
+                ChoiceBar {
+                    Repeater {
+                        id: rates
+                        model: studio.selectedOut ? studio.selectedOut.rates.slice(0, 5) : []
+                        delegate: Choice {
+                            required property int modelData
+                            required property int index
+                            readonly property bool inUse: !!studio.selectedOut && studio.selectedOut.hz === modelData
+                            count: rates.count; chosen: inUse
+                            before: index > 0 ? rates.itemAt(index - 1) : null
+                            accessibleName: Words.tr("{n} hertz", { n: modelData })
+                            onClicked: {
+                                if (!studio.selectedOut || inUse) return;
+                                studio.core.converse({ id: "display:hz:" + modelData, title: Words.tr("Refresh {n} times a second", { n: modelData }),
+                                                       subtitle: studio.selectedOut.label, icon: "display", kind: "Display", converse: true,
+                                                       run: ["takumi", "display", "mode", studio.selectedOut.size + "@" + modelData, studio.selectedOut.name] });
+                            }
+                            Row {
+                                anchors.centerIn: parent; spacing: Style.stepHair
+                                Label { text: String(modelData); font.pixelSize: Style.caption; elide: Text.ElideNone; color: Theme.withAlpha(Theme.foreground, parent.parent.inUse ? 1 : Style.textDim) }
+                                Label { text: "Hz"; font.pixelSize: Style.caption; elide: Text.ElideNone; dim: Style.textMicro }   // words: the unit, the same everywhere
+                            }
+                        }
+                    }
+                }
+            }
+
+            // The same places from the keyboard: the chosen screen (or the second, when the first is chosen) beside
+            // the first one, through takumi display arrange, kept or put back the same way.
+            Column {
+                visible: studio.canArrange
+                width: parent.width; spacing: Style.space(6)
+                readonly property var target: studio.selectedIndex > 0 ? studio.selectedOut : (studio.outputs[1] ?? null)
+                DeckLabel { micro: true; text: parent.target ? Words.tr("Place · {screen}", { screen: parent.target.label }) : Words.tr("Place") }
+                ChoiceBar {
+                    id: sides
+                    Repeater {
+                        id: sideList
+                        model: [
+                            { id: "left", label: Words.tr("Left") },
+                            { id: "right", label: Words.tr("Right") },
+                            { id: "above", label: Words.tr("Above") },
+                            { id: "below", label: Words.tr("Below") }
+                        ]
+                        delegate: Choice {
+                            required property var modelData
+                            required property int index
+                            count: 4
+                            before: index > 0 ? sideList.itemAt(index - 1) : null
+                            Accessible.checkable: false   // an act, not a choice that stays
+                            accessibleName: studio.sideWords(modelData.id, sides.parent.target ? sides.parent.target.label : Words.tr("the second screen"), true)
+                            onClicked: {
+                                const t = sides.parent.target;
+                                if (!t) return;
+                                studio.core.converse({ id: "display:arrange:" + modelData.id, title: studio.sideWords(modelData.id, t.label, false),
+                                                       icon: "display", kind: "Display", converse: true,
+                                                       run: ["takumi", "display", "arrange", modelData.id, t.name] });
+                            }
+                            Label { anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - Style.space(8)); fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro
+                                    text: modelData.label; font.pixelSize: Style.caption }
+                        }
                     }
                 }
             }

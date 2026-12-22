@@ -39,7 +39,7 @@ The emblem is 匠 (takumi, the artisan) in the surface colour on a tile of the
 accent, one shape at every size (`shell/Parts/Emblem.qml`). It appears at the
 moments that matter: in the Core, in the field, on the lock screen, on the
 login screen as the boot splash's tile rises onto it, and at the end of an
-install. In the Core it is also a face: it breathes at rest, opens into a
+install. In the Core it is also a face: still at rest, it opens into a
 wave that follows a voice when you talk to Takumi, and answers with small
 moods ([voice.md](voice.md)). It never leaves the capsule.
 
@@ -223,8 +223,11 @@ boundary between floating controls and work content:
 - **Fitted ink:** text on an accent or red fill, and the dim and faint text
   levels, are fitted per theme and phase by `takumi theme render` so each
   reads at 4.5:1 (`on_accent`, `on_danger`, `text_dim`, `text_faint` in
-  `palette.toml`); the outline of a key that must be seen, as the Palette's
-  Esc, is fitted the same way to 3:1 (`key_edge`).
+  `palette.toml`), and so are red and amber when they are words (`text_danger`,
+  `text_waiting`); the outline of a key that must be seen, as the Palette's
+  Esc, is fitted the same way to 3:1 (`key_edge`). A theme that asks for high
+  contrast is fitted to 7:1, with lines at 3:1. What cannot be used now is at
+  one strength everywhere, the faint text's.
 
 ## Colour is a signal
 

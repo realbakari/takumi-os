@@ -16,10 +16,7 @@ Item {
     readonly property bool chosen: !!earlier && index === earlier.selected
     readonly property var said: earlier ? (earlier.outcome[earlier.keyOf(modelData)] ?? null) : null
     readonly property bool working: !!said && said.state === "working"
-    readonly property string iconPath: {
-        const i = modelData.icon ?? "";
-        return !i ? "" : i.startsWith("/") ? "file://" + i : i.includes("://") ? i : Quickshell.hasThemeIcon(i) ? Quickshell.iconPath(i, true) : "";
-    }
+    readonly property string iconPath: Faces.find(modelData.icon)
     // Local sizes, from the shell's scale (the shared Look is for every app, so Earlier keeps its own here).
     readonly property int timeColumn: Style.space(64)
     readonly property int headingHeight: Style.space(30)
@@ -121,8 +118,8 @@ Item {
             text: row.said ? row.said.words : ""
             font.pixelSize: Style.caption
             color: !row.said ? Theme.foreground
-                 : row.said.state === "failed" ? Theme.danger
-                 : row.said.state === "waits" ? Theme.waiting
+                 : row.said.state === "failed" ? Theme.dangerText
+                 : row.said.state === "waits" ? Theme.waitingText
                  : Theme.withAlpha(Theme.foreground, Style.textDim)
             Behavior on color { ColorAnimation { duration: Style.recolor } }
         }

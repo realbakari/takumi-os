@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Calculator: living math sheet with variables, unit conversion, scrubbable numbers, inline f(x) graphs,
 // and a tactile keypad deck. A standalone Quickshell window (qs -p, started by takumi calc open).
 //

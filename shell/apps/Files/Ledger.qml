@@ -2,7 +2,7 @@
 // the one size scale every row shares (a kilobyte, a megabyte, a gigabyte and a terabyte stand at even steps,
 // their lines run faintly down the column, so a file a thousand times larger sits one step along); and when it
 // last changed. A folder's size is how many items it holds, and it takes no mark, because its bytes were not
-// counted. The row the keys are on has the accent's rail; what is chosen has the accent's wash; what is cut is
+// counted; a folder that holds only folders shows no scale at all. The row the keys are on has the accent's rail; what is chosen has the accent's wash; what is cut is
 // faint until it is pasted. Pressing a heading orders by it.
 //
 // The name comes first and keeps its room: where the list is narrow (a small window, Peek open) the size scale
@@ -31,7 +31,7 @@ Item {
         void figures.font;      // measured again once the font is set, not with the default it starts with
         const old = new Date(2024, 11, 30, 23, 59), sat = new Date(2026, 0, 3, 23, 59);
         const said = [Words.tr("Yesterday {time}", { time: "00:00" }), Words.date(sat, "ddd") + " 00:00",
-                      Words.date(old, "d MMM yyyy"), Words.tr("{n} min", { n: 59 })];
+                      Words.date(old, "d MMM yyyy"), Words.tr("{n} min ago", { n: 59 })];
         return Math.ceil(Math.max(...said.map(w => figures.advanceWidth(w)))) + Style.stepTight;
     }
     readonly property int sizeW: {
@@ -45,7 +45,9 @@ Item {
     readonly property int room: width - lead - gap
     readonly property bool showSize: room - sizeW - gap >= Sizes.nameMin
     readonly property bool showWhen: showSize && room - sizeW - whenW - gap * 2 >= Sizes.nameMin
+    readonly property bool sized: store !== null && store.view.some(i => i.kind !== "folder")   // something here has a size to mark
     readonly property int scaleW: {
+        if (!sized) return 0;
         const free = room - sizeW - whenW - gap * 3 - Sizes.nameRoom;
         return showWhen && free >= Sizes.scaleMin ? Math.min(Sizes.scaleWidth, free) : 0;
     }
@@ -242,15 +244,12 @@ Item {
         }
 
         // Pressing where there is no row lets the choice go, and the right button asks about the folder itself.
-        MouseArea {
+        PressArea {
             z: -1
             width: rows.width
             height: Math.max(rows.height, rows.contentHeight)
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: m => {
-                ledger.store.clearSelection();
-                if (m.button === Qt.RightButton) { const p = mapToItem(null, m.x, m.y); ledger.menu(p.x, p.y); }
-            }
+            onClicked: ledger.store.clearSelection()
+            onAsked: (x, y) => { ledger.store.clearSelection(); const p = mapToItem(null, x, y); ledger.menu(p.x, p.y); }
         }
     }
 

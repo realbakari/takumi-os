@@ -5,8 +5,8 @@
 function dayStart(now) { const d = new Date(now); d.setHours(0, 0, 0, 0); return d.getTime(); }
 
 // recent: what this session heard (Sources/Notices.qml, newest first, at most `cap`), each { key, app, icon,
-// summary, body, at, n, code, ... }. lines: notices.jsonl's lines, oldest first, each { ts (seconds), app, icon,
-// summary, body }. started: when this session's server began (ms). Today's messages from both, newest first: the
+// summary, body, at, n, code, urgent, ... }. lines: notices.jsonl's lines, oldest first, each { ts (seconds), app,
+// icon, summary, body, urgency }. started: when this session's server began (ms). Today's messages from both, newest first: the
 // file adds what came before this session, or before the oldest the session still holds when it is full.
 function today(recent, lines, started, now, cap) {
     const from = dayStart(now);
@@ -21,7 +21,7 @@ function today(recent, lines, started, now, cap) {
         // The file counts whole seconds: anything in the session's first second is the session's own.
         if (at < from || at >= Math.floor(before / 1000) * 1000) continue;
         older.push({ key: "file:" + l.ts + ":" + k, app: String(l.app || ""), icon: String(l.icon || ""), summary: String(l.summary || ""),
-                     body: String(l.body || ""), at: at, n: null, code: "" });
+                     body: String(l.body || ""), at: at, n: null, code: "", urgent: l.urgency === "critical" });
     }
     return mine.concat(older).sort((a, b) => b.at - a.at);
 }
@@ -46,6 +46,16 @@ function collapse(items, within) {
     return out;
 }
 const twinWindow = 10 * 60 * 1000;
+// The newest of each different message, at most `most` of them: a short list (Today) never spends two lines on the
+// same words.
+function different(list, most) {
+    const out = [];
+    for (const e of list || []) {
+        if (out.length >= most) break;
+        if (!out.some(o => same(o, e, Infinity))) out.push(e);
+    }
+    return out;
+}
 
 // One group per app, the app that spoke last first; each group newest first, the same message said again folded
 // into one (collapse). "An app" for a message that gave no name.
@@ -53,11 +63,12 @@ function groups(list) {
     const by = {}, order = [];
     for (const e of list || []) {
         const app = e.app || "An app";
-        if (!by[app]) { by[app] = { app: app, icon: e.icon || "", newest: e.at, items: [] }; order.push(by[app]); }
+        if (!by[app]) { by[app] = { app: app, icon: e.icon || "", entry: e.entry || "", newest: e.at, items: [] }; order.push(by[app]); }
         const g = by[app];
         g.items.push(e);
         if (e.at > g.newest) g.newest = e.at;
         if (!g.icon && e.icon) g.icon = e.icon;
+        if (!g.entry && e.entry) g.entry = e.entry;
     }
     for (const g of order) { g.items.sort((a, b) => b.at - a.at); g.items = collapse(g.items, twinWindow); }
     return order.sort((a, b) => b.newest - a.newest);
@@ -67,7 +78,7 @@ function groups(list) {
 function rows(gs) {
     const out = [];
     for (const g of gs || []) {
-        out.push({ head: true, key: "app:" + g.app, app: g.app, icon: g.icon, count: g.items.length });
+        out.push({ head: true, key: "app:" + g.app, app: g.app, icon: g.icon, entry: g.entry, count: g.items.length });
         for (const e of g.items) out.push(Object.assign({ head: false }, e));
     }
     return out;
@@ -113,4 +124,4 @@ function senderWindow(windows, app, entry) {
 // A one-time code is offered for copying only while it can still work: `keep` ms after it came.
 function copyable(e, now, keep) { return !!(e && e.code) && now - e.at < keep; }
 
-if (typeof module !== "undefined") module.exports = { dayStart: dayStart, today: today, groups: groups, rows: rows, step: step, first: first, last: last, copyable: copyable, same: same, collapse: collapse, senderWindow: senderWindow, twinWindow: twinWindow };
+if (typeof module !== "undefined") module.exports = { dayStart: dayStart, today: today, groups: groups, different: different, rows: rows, step: step, first: first, last: last, copyable: copyable, same: same, collapse: collapse, senderWindow: senderWindow, twinWindow: twinWindow };

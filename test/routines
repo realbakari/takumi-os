@@ -192,6 +192,8 @@ check "a quoted argument arrives whole ($(cat "$FAKE/ran"))" '[[ "$(cat "$FAKE/r
 : > "$FAKE/systemctl"
 res=$("$repo/commands/routine/schedule" morning weekly Monday 8:05)
 check "weekly ($res)" '[[ "$res" == "Morning: Every Monday at 08:05." && "$(sed -n "s/^OnCalendar=//p" "$units/takumi-routine-morning.timer")" == "Mon *-*-* 08:05:00" ]]'
+check "its words follow the 12-hour clock" '[[ "$(clock_fmt=12h bash -c ". \"$repo/lib/words.sh\"; . \"$repo/lib/routine.sh\"; routine_schedule_words \"weekly mon 08:05\"; routine_schedule_words \"daily 21:00\"")" == "Every Monday at 8:05 AM
+Every day at 9:00 PM" ]]'
 res=$("$repo/commands/routine/schedule" morning at login)
 check "login: started with the session, enabled but not run now" '[[ ! -f "$units/takumi-routine-morning.timer" ]] && grep -qx "WantedBy=graphical-session.target" "$units/takumi-routine-morning.service" && grep -qx "systemctl --user enable takumi-routine-morning.service" "$FAKE/systemctl" && ! grep -q "enable --now takumi-routine-morning.service" "$FAKE/systemctl"'
 "$repo/commands/routine/schedule" morning plugged in > /dev/null
@@ -225,7 +227,7 @@ check "pause ($res)" '[[ "$res" == "Evening is paused. It runs only when you run
 check "paused: its schedule runs nothing" '[[ ! -s "$FAKE/ran" ]]'
 check "paused: no next run" '[[ "$("$repo/commands/routine/list" --json | jq -r "map(select(.id == \"evening\")) | first | [.paused, .next] | @tsv")" == "true	" ]]'
 res=$("$repo/commands/routine/resume" evening)
-check "resume ($res)" '[[ "$res" == "Evening runs again: Every day at 21:00." ]] && grep -q "^paused = false" "$routines/evening.toml" && grep -qx "systemctl --user enable --now takumi-routine-evening.timer" "$FAKE/systemctl"'
+check "resume ($res)" '[[ "$res" == "Evening runs again. Every day at 21:00." ]] && grep -q "^paused = false" "$routines/evening.toml" && grep -qx "systemctl --user enable --now takumi-routine-evening.timer" "$FAKE/systemctl"'
 
 # --- A step: asking each time, running by itself, going.
 rc=0; out=$("$repo/commands/routine/step" morning 2 auto 2>&1) || rc=$?
@@ -327,9 +329,12 @@ JS
     const runs = h.runs(fs.readFileSync(process.argv[2], "utf8"), 50, map);
     const first = runs.find(r => r.id === process.argv[3]), w = runs.find(r => r.id === "w1");
     console.log(JSON.stringify([runs.some(r => r.via === "mcp" || r.id.startsWith("mcp")), first.request, first.steps.map(s => [s.n, s.state, s.summary || ""]), first.kept,
-      w.kind, w.routine, w.steps.map(s => s.state), w.stopped, h.name("turn off bluetooth and install docker"), h.day(new Date(2026, 11, 7), new Date(2026, 11, 8))]));
+      w.kind, w.routine, w.steps.map(s => s.state), w.stopped, h.title("turn off bluetooth and install docker"), h.day(new Date(2026, 11, 7), new Date(2026, 11, 8))]));
   ' "$t/history.js" "$t/transcript.jsonl" "$run_id")
-  check "History.js: conversations by id, steps in words, what Keep numbers, a routine that waits ($got)" '[[ "$got" == "[false,\"turn off bluetooth and install docker\",[[1,\"done\",\"Turn Bluetooth on or off\"],[2,\"done\",\"Install optional software by name\"]],[\"takumi switch bluetooth off\",\"takumi install docker\"],\"routine\",\"Morning\",[\"done\",\"waiting\"],\"Morning waits for you at step 2\",\"Turn off bluetooth and\",\"Yesterday\"]" ]]'
+  check "History.js: conversations by id, steps in words, what Keep numbers, a routine that waits ($got)" '[[ "$got" == "[false,\"turn off bluetooth and install docker\",[[1,\"done\",\"Turn Bluetooth on or off\"],[2,\"done\",\"Install optional software by name\"]],[\"takumi switch bluetooth off\",\"takumi install docker\"],\"routine\",\"Morning\",[\"done\",\"waiting\"],\"Morning waits for you at step 2\",\"Turn off bluetooth and install docker\",\"Yesterday\"]" ]]'
+  # A time as people type it, on either clock.
+  got=$("$node_bin" -e 'const h = require(process.argv[1]); console.log(["7:30", "0730", "7.30", "19:05", "7:30 pm", "7pm", "12 AM", "12:15 p.m.", "7", "25:00", "13 pm", "7:75", ""].map(h.time).join("|"))' "$t/history.js")
+  check "History.js: a time as typed, on the 24 or the 12-hour clock ($got)" '[[ "$got" == "07:30|07:30|07:30|19:05|19:30|19:00|00:00|12:15|||||" ]]'
   # Short titles, and what a conversation changed and can still put back.
   got=$("$node_bin" -e '
     const h = require(process.argv[1]);

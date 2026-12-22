@@ -49,7 +49,7 @@ Rectangle {
         color: row.status === "waits" || row.status === "failed" ? row.tone : Theme.tint(row.selected ? Sizes.caseInk : Style.lineHair)
     }
     Label {
-        anchors { left: row.drawn > 0 ? tie.right : parent.left; leftMargin: row.drawn > 0 ? Style.stepItem : Style.stepGroup; right: dotMark.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+        anchors { left: row.drawn > 0 ? tie.right : parent.left; leftMargin: Style.stepItem; right: dotMark.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
         text: row.area ? Words.tr(row.area.title) : ""
         font.pixelSize: Style.body
         font.weight: row.selected ? Font.DemiBold : Font.Medium
@@ -68,12 +68,12 @@ Rectangle {
     }
     Label {
         id: words
-        anchors { right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+        anchors { right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
         width: Math.min(implicitWidth, row.width * 0.3)
         horizontalAlignment: Text.AlignRight
         text: row.area ? row.area.word : ""
         font.pixelSize: Style.caption
-        color: row.status === "waits" || row.status === "failed" ? row.tone
+        color: row.status === "failed" ? Theme.dangerText : row.status === "waits" ? Theme.waitingText
              : Theme.withAlpha(Theme.foreground, row.status === "none" ? Style.textFaint : Style.textDim)
     }
     MouseArea {

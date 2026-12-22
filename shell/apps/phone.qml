@@ -1,10 +1,11 @@
+//@ pragma NativeTextRendering
 // Phone: your phone beside you, through KDE Connect. Not paired yet, one page that pairs it, the code both screens
-// show as its one large number. Paired, the phone on the left (connected or not, its battery, its signal, ringing it,
-// sharing the clipboard both ways) and a section on the right: Messages (its texts, answered in place),
-// Notifications, Photos (its camera, copied into Pictures) and Send. A narrow window puts the phone and its sections
-// in one row on top, and the rest of the rail on a page of its own, "This phone". KDE Connect not running, the window
-// says so and starts it. Whatever the phone cannot do says why, with the one thing that helps. A window of its own, started by takumi phone open (its app entry:
-// default/applications/takumi-phone.desktop); the commands under commands/phone do the work. See docs/phone.md.
+// show as its one large number. Paired, its sections are the window's tabs: Messages (its texts, answered in place),
+// Notifications, Photos (its camera, copied into Pictures), Send, and This phone (its battery and signal, ringing it,
+// the clipboard both ways, forgetting it); at the bar's end the phone itself, "Pixel 8 · 82%". KDE Connect not
+// running, the window says so and starts it. Whatever the phone cannot do says why, with the one thing that helps.
+// A window of its own, started by takumi phone open (its app entry: default/applications/takumi-phone.desktop); the
+// commands under commands/phone do the work. See docs/phone.md.
 import QtQuick
 import Quickshell
 import "Look"
@@ -15,7 +16,11 @@ import "Phone"
 ShellRoot {
     id: root
 
-    PhoneState { id: phone }
+    PhoneState {
+        id: phone
+        working: setup.live ? (setup.note || Words.tr("Installing sshfs…")) : ""
+        onRingAskedChanged: thisPhone.ring()
+    }
     // Installing what photos need, asked for by its own button: the password is asked in the Core.
     Talk {
         id: setup
@@ -29,8 +34,35 @@ ShellRoot {
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
         color: Theme.background
-        // The bar's sentence: the phone's own readings, "Pixel 8 · 82% · 2 unread".
-        sentence: phone.sentence
+        // Its sections, once there is a phone; the bar keeps the name while there is none.
+        toolbar: phone.loaded && phone.paired && !phone.daemonDown ? sections : null
+        Component {
+            id: sections
+            Item {
+                clip: true
+                implicitWidth: Style.stepBlock + tabRow.implicitWidth + Style.stepItem
+                BarTabs {
+                    id: tabRow
+                    anchors { left: parent.left; leftMargin: Style.stepBlock; verticalCenter: parent.verticalCenter }
+                    compact: win.width < Sizes.tight
+                    spacing: compact ? Style.stepItem : Style.stepBlock
+                    tabs: [{ id: "messages", label: Words.tr("Messages"), count: phone.unread || "" },
+                           { id: "notifications", label: Words.tr("Notifications"), count: phone.notes.length || "" },
+                           { id: "photos", label: Words.tr("Photos") }, { id: "send", label: Words.tr("Send") }, { id: "phone", label: Words.tr("This phone") }]
+                    current: phone.section
+                    onChosen: id => { phone.go(id); keys.forceActiveFocus(); }
+                }
+                // The phone at the bar's end, where it fits: a low battery in amber
+                Label {
+                    anchors { left: tabRow.right; leftMargin: Style.stepRegion; right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                    visible: implicitWidth <= width
+                    horizontalAlignment: Text.AlignRight
+                    text: phone.sentence
+                    color: phone.low ? Theme.waitingText : Theme.withAlpha(Theme.foreground, Style.textDim)
+                    font.pixelSize: Style.caption
+                }
+            }
+        }
         // Closed by its owner (Super+W, niri's close): the app ends, as an app does.
         onVisibleChanged: if (!visible) Qt.quit()
 
@@ -47,7 +79,7 @@ ShellRoot {
                 }
                 if (!phone.paired) { event.accepted = pair.key(event); return; }
                 if (ctrl) {
-                    const to = { [Qt.Key_1]: "messages", [Qt.Key_2]: "notifications", [Qt.Key_3]: "photos", [Qt.Key_4]: "send" }[event.key];
+                    const to = { [Qt.Key_1]: "messages", [Qt.Key_2]: "notifications", [Qt.Key_3]: "photos", [Qt.Key_4]: "send", [Qt.Key_5]: "phone" }[event.key];
                     if (to) { phone.go(to); keys.forceActiveFocus(); event.accepted = true; return; }
                 }
                 const page = { messages: messages, notifications: notifications, photos: photos, send: sending }[phone.section];
@@ -79,108 +111,61 @@ ShellRoot {
                 onAct: phone.startDaemon()
             }
 
+            // The section open; one fades in as the other fades out, and nothing moves. Each page keeps the window's
+            // margins itself, so its lists run to the window's edges.
             Item {
                 id: main
                 anchors.fill: parent
-                anchors.margins: Sizes.pad
                 visible: opacity > 0
                 enabled: phone.loaded && phone.paired && !phone.daemonDown
                 opacity: enabled ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Style.calmFade } }
-                // Narrow: the rail is a row on top, and the rest of it the page "This phone".
-                readonly property bool narrow: width < Sizes.stackBelow
-                onNarrowChanged: if (!narrow && phone.section === "phone") phone.go("messages")
 
-                Strip {
-                    id: strip
-                    visible: main.narrow
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    height: visible ? implicitHeight : 0
+                MessagesPage {
+                    id: messages
+                    anchors.fill: parent
                     ps: phone
+                    visible: opacity > 0
+                    enabled: phone.section === "messages"
+                    opacity: enabled ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Style.fade } }
                 }
-                Rail {
-                    id: rail
-                    visible: !main.narrow || phone.section === "phone"
-                    asPage: main.narrow
-                    x: 0
-                    y: main.narrow ? strip.height + Style.stepRegion : 0
-                    width: main.narrow ? Math.min(parent.width, Sizes.line) : Sizes.rail
-                    height: (main.narrow ? said.y : parent.height) - y
+                NotificationsPage {
+                    id: notifications
+                    anchors.fill: parent
                     ps: phone
+                    visible: opacity > 0
+                    enabled: phone.section === "notifications"
+                    opacity: enabled ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Style.fade } }
                 }
-                Rectangle {
-                    id: edge
-                    visible: !main.narrow
-                    anchors.left: rail.right
-                    anchors.leftMargin: Style.stepRegion
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    width: Style.hairline
-                    color: Theme.tint(Style.lineHair)
+                PhotosPage {
+                    id: photos
+                    anchors.fill: parent
+                    ps: phone
+                    visible: opacity > 0
+                    enabled: phone.section === "photos"
+                    opacity: enabled ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Style.fade } }
+                    onSetupWanted: setup.start(["takumi", "phone", "photos", "--setup"])
                 }
-
-                // The section open; one fades in as the other fades out, and nothing moves.
-                Item {
-                    id: pane
-                    anchors.left: main.narrow ? parent.left : edge.right
-                    anchors.leftMargin: main.narrow ? 0 : Style.stepRegionWide
-                    anchors.right: parent.right
-                    anchors.top: main.narrow ? strip.bottom : parent.top
-                    anchors.topMargin: main.narrow ? Style.stepGroup : 0
-                    anchors.bottom: said.top
-                    anchors.bottomMargin: Style.stepGroup
-
-                    MessagesPage {
-                        id: messages
-                        anchors.fill: parent
-                        ps: phone
-                        visible: opacity > 0
-                        enabled: phone.section === "messages"
-                        opacity: enabled ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: Style.fade } }
-                    }
-                    NotificationsPage {
-                        id: notifications
-                        anchors.fill: parent
-                        ps: phone
-                        visible: opacity > 0
-                        enabled: phone.section === "notifications"
-                        opacity: enabled ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: Style.fade } }
-                    }
-                    PhotosPage {
-                        id: photos
-                        anchors.fill: parent
-                        ps: phone
-                        visible: opacity > 0
-                        enabled: phone.section === "photos"
-                        opacity: enabled ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: Style.fade } }
-                        onSetupWanted: setup.start(["takumi", "phone", "photos", "--setup"])
-                    }
-                    SendPage {
-                        id: sending
-                        anchors.fill: parent
-                        ps: phone
-                        visible: opacity > 0
-                        enabled: phone.section === "send"
-                        opacity: enabled ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: Style.fade } }
-                    }
+                SendPage {
+                    id: sending
+                    anchors.fill: parent
+                    ps: phone
+                    visible: opacity > 0
+                    enabled: phone.section === "send"
+                    opacity: enabled ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Style.fade } }
                 }
-
-                // What the last verb said, under the page: red only when it went wrong.
-                Label {
-                    id: said
-                    anchors.left: pane.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    height: Style.rowHeightCompact
-                    text: setup.live ? (setup.note || Words.tr("Installing sshfs…")) : phone.said
-                    color: phone.saidBad && !setup.live ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
-                    font.pixelSize: Style.body
+                ThisPhonePage {
+                    id: thisPhone
+                    anchors.fill: parent
+                    ps: phone
+                    visible: opacity > 0
+                    enabled: phone.section === "phone"
+                    opacity: enabled ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Style.fade } }
                 }
             }
         }

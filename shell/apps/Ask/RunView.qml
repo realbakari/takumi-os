@@ -17,6 +17,7 @@ Column {
     property bool canRecall: false
     signal recall(string request)
     signal inspecting()
+    signal opened(Item item)              // something opened in place that should be in sight (the keep sheet)
     signal approve()
     signal skip()
     signal goOn(string routine, int step)
@@ -160,7 +161,7 @@ Column {
             width: view.width - AskStyle.slot - Style.stepItem
             wrapMode: Text.Wrap
             elide: Text.ElideNone
-            text: view.talk ? (view.talk.note || Words.tr("Thinking…")) + (working.seconds >= 2 ? "  ·  " + Words.tr("{n} s", { n: working.seconds }) : "") : ""
+            text: view.talk ? (view.talk.note || Words.tr("Thinking…")) + (working.seconds >= 2 ? " · " + Words.tr("{n} s", { n: working.seconds }) : "") : ""
             font.features: { "tnum": 1 }
             dim: Style.textDim
         }
@@ -288,7 +289,7 @@ Column {
             flat: true
             text: Words.tr("Keep as a routine")
             icon: "clock"
-            onClicked: { view.inspecting(); view.keeping = true; Qt.callLater(() => sheet.reset()); }
+            onClicked: { view.inspecting(); view.keeping = true; Qt.callLater(() => { sheet.reset(); view.opened(keepBox); }); }
         }
         // Copy last, so Copied, a word longer, moves nothing after it.
         AskButton {
@@ -326,6 +327,7 @@ Column {
 
     // Keep as a routine, in place under the conversation it keeps.
     Rectangle {
+        id: keepBox
         width: view.width
         height: view.keeping ? sheet.implicitHeight + Style.stepBlock * 2 : 0
         visible: view.keeping

@@ -23,15 +23,15 @@ Item {
     readonly property bool paired: phones.length > 0
     readonly property bool connected: !!phone && phone.connected
     readonly property string name: phone ? phone.name : ""
-    property string section: "messages"     // messages, notifications, photos, send; phone, in a narrow window
-    // The bar's sentence, of real readings only: "Pixel 8 · 82% · 2 unread". Not connected, nothing: the rail and the
-    // page already say so, and once is enough.
+    property string section: "messages"     // messages, notifications, photos, send, phone
+    // The phone at the bar's end, of real readings only: "Pixel 8 · 82%". Not connected, nothing: the page says so, and
+    // once is enough.
+    readonly property bool low: connected && phone.charge !== null && phone.charge !== undefined && phone.charge <= Sizes.low && !phone.charging
     readonly property int unread: threads.filter(t => !t.read && !t.mine).length
     readonly property string sentence: {
         if (!phone || !connected) return "";
         const parts = [name];
         if (phone.charge !== null && phone.charge !== undefined) parts.push(phone.charge + "%");
-        if (unread > 0) parts.push(Words.n(unread, "{n} unread", "{n} unread"));
         return parts.join(" · ");
     }
     property int ringAsked: 0               // takumi phone open ring: the Ring button takes the focus
@@ -42,7 +42,7 @@ Item {
     function why(f) {
         if (!phone) return "";
         const a = { name: name };
-        // The rail and the page's title already say it is not connected: this is only the fix.
+        // The page's title already says it is not connected: this is only the fix.
         if (!connected) return Words.tr("Open KDE Connect on it, on the same Wi-Fi as this computer.");
         const v = feature(f);
         if (v === "ok") return "";
@@ -107,8 +107,8 @@ Item {
         onLoaded: {
             const f = text().trim().split(" ");
             if (f[2]) ps.choose(f[2]);
-            if (f[0] === "ring") ps.ringAsked++;
-            else if (["messages", "notifications", "photos", "send"].includes(f[0])) ps.go(f[0]);
+            if (f[0] === "ring") { ps.go("phone"); ps.ringAsked++; }
+            else if (["messages", "notifications", "photos", "send", "phone"].includes(f[0])) ps.go(f[0]);
         }
     }
 
@@ -160,6 +160,8 @@ Item {
     property string said: ""
     property bool saidBad: false
     property string busy: ""
+    property string working: ""            // what the window itself is doing (installing sshfs), said before the rest
+    readonly property string saying: working || said
     function say(text, bad) { said = text; saidBad = !!bad; saidTimer.restart(); }
     Timer { id: saidTimer; interval: Sizes.saidFor; onTriggered: if (!ps.busy) ps.said = "" }
     function told(code, out, err, fallback) {

@@ -143,6 +143,20 @@ earlier_apps_json() {
   earlier_apps_index | jq -R -s -c 'split("\n") | map(select(. != "") | split("\t") | {id: .[0], name: (.[1] // ""), icon: (.[2] // ""), wm: (.[3] // "")})'
 }
 
+# earlier_recent_file <title>: the file of yours whose name the title starts or ends with, from what apps wrote down as used.
+earlier_recent_file() {
+  local xbel="$HOME/.local/share/recently-used.xbel" uri f best=""
+  [[ -n "$1" && -s "$xbel" ]] || return 0
+  while IFS= read -r uri; do
+    uri=${uri//&amp;/&}; uri=${uri//&apos;/\'}; uri=${uri//&quot;/\"}
+    [[ "$uri" == *\\* ]] && continue
+    f=$(printf '%b' "${uri//%/\\x}")
+    [[ "$1" == *"${f##*/}"* && ${#f} -gt 0 && "${f##*/}" == *.* && "$f" == "$HOME"/* && -f "$f" ]] || continue
+    (( ${#f} > ${#best} )) && best=$f
+  done < <(sed -n 's/.*<bookmark href="file:\/\/\([^"]*\)".*/\1/p' "$xbel" | tail -n 200)
+  [[ -z "$best" ]] || printf '%s\n' "$best"
+}
+
 # --- The backups, indexed once ---
 
 # earlier_restic_epoch: restic's time ("2026-12-07T14:00:03.123+01:00") as an epoch, in jq.
@@ -308,7 +322,7 @@ earlier_day_json() {
         | ((.end - .t) / 60 | floor) as $min
         | {t, end, kind: "app", glyph: "apps", icon: ($found.icon // .app),
            title: (if .title != "" then .title else $name end),
-           detail: ($name + " · " + (if $min < 60 then ($min | tostring) + " min" else (($min / 60 | floor) | tostring) + " h"
+           detail: ((if .title == "" or .title == $name then "" else $name + " · " end) + (if $min < 60 then ($min | tostring) + " min" else (($min / 60 | floor) | tostring) + " h"
                       + (if $min % 60 > 0 then " " + (($min % 60) | tostring) + " min" else "" end) end)),
            actions: [{label: ("Open " + $name), run: ["takumi", "earlier", "app", (($found.id) // .app)]}]}' >> "$tmp/m" || true
   fi

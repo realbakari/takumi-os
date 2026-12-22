@@ -1,5 +1,6 @@
 // A floating window's handle: a stable drag grip that reads the app and its size, a return to the strip and the
-// shell's one set of window controls (Parts/WindowControls.qml).
+// shell's one set of window controls (Parts/WindowControls.qml). Takumi's own windows have a bar of their own with the
+// same controls (apps/Shared/AppWindow.qml), so they get none: it would only cover what is in them.
 // Minimise parks the window on the last workspace. The Core keeps its place until it is restored.
 // Where the window is comes from niri's event stream (Sources/Niri.qml: layout.tile_pos_in_workspace_view, which
 // niri gives only floating windows). Every action goes through takumi window act (commands/window/act). A move is
@@ -22,7 +23,7 @@ PanelWindow {
         const ws = niri.activeWorkspace(output);
         if (!ws) return null;
         const w = niri.windows.find(x => x.id === niri.focusedWindowId);
-        return w && w.is_floating && w.workspace_id === ws.id && w.layout?.tile_pos_in_workspace_view ? w : null;
+        return w && w.is_floating && w.app_id !== "org.quickshell" && w.workspace_id === ws.id && w.layout?.tile_pos_in_workspace_view ? w : null;
     }
     property var held: null                      // the window it shows, kept while the bar fades out
     onTargetChanged: if (target) held = target
@@ -43,17 +44,14 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region { item: bar }
 
-    // The app's name, as the strip says it (Takumi's own word for foot; a Takumi window by its title).
+    // The app's name, as the strip says it (Takumi's own word for foot).
     readonly property var entry: {
         const id = w?.app_id ?? "";
-        if (id === "org.quickshell") return null;
         return id ? (DesktopEntries.byId(id) ?? DesktopEntries.heuristicLookup(id)) : null;
     }
     readonly property string appName: {
         const id = w?.app_id ?? "";
-        if (id === "foot" || id === "footclient" || (id === "org.quickshell" && w?.title === "Drop-down")) return Words.tr("Terminal");
-        if (id === "org.quickshell") return Words.tr(w?.title ?? "");
-        return entry?.name ?? id;
+        return id === "foot" || id === "footclient" ? Words.tr("Terminal") : entry?.name ?? id;
     }
     // What the reading says: the control under the pointer, else the app and the window's size.
     property string hint: ""

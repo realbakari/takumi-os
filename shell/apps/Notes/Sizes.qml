@@ -17,7 +17,6 @@ Singleton {
     readonly property real bodyInk:     0.80                 // a note's words under its title, of the foreground
     readonly property int pad:          Style.stepRegionWide // the window's margin
     readonly property int inset:        Style.space(14)      // words from the edge of a row
-    readonly property int field:        Style.space(40)
     readonly property int row:          Style.space(56)
     readonly property int act:          Style.space(34)      // a word you press
     readonly property int rail:         Style.space(3)

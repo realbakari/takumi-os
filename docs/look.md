@@ -146,14 +146,17 @@ writes `~/.config/takumi/glass`, and `takumi theme render` writes
 `defaults.kdl` includes (niri 26.04, its wiki, Window Effects). niri's xray,
 on by default once blur is, blurs the sky once and reuses it, so it costs
 little, and an opaque window simply hides it. Until you choose, a theme that
-says `glass = true` in its `[meta]` turns it on (none does now). High
-contrast (Kuro, Shiro) is always solid. Each rendered palette records this
+says `glass = true` in its `[meta]` turns it on (none does now). A theme
+that asks for high contrast (Kuro, Shiro) is always solid. Each rendered palette records this
 effective glass setting, including the four copies used by the login screen.
 
 **Applying a theme.** Takumi checks that the current phase has a valid mode
 and all eleven colours. It renders the templates in a private directory
 before replacing changed files and publishes the palette last. Only after
 a successful render does `takumi theme set` save the choice for next login.
+The desktop wears the theme from that moment and the Core says so; telling the
+open apps follows, and the two slow parts, drawing the icons in the theme's
+colours and writing the login screen's copy, are done beside it.
 Applying a manual render uses its palette name for icons, the login screen
 and the theme-change hook. The greeter receives readable copies even when
 your default permissions are private. Removing the phase file clears the

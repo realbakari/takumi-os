@@ -24,7 +24,10 @@ Item {
         if (!pane) return "";
         const parts = [];
         if (pane.session.cwd !== "") parts.push(Ink.home(pane.session.cwd, Quickshell.env("HOME")) + (pane.session.branch !== "" ? "  " + pane.session.branch : ""));
-        if (!pane.session.marked) return parts.length ? parts.join(" · ") : pane.session.title;
+        if (!pane.session.marked) {
+            const said = parts.length ? parts.join(" · ") : pane.session.title;
+            return said === pane.label ? "" : said;     // its tab says that already
+        }
         parts.push(Words.n(done.length, "{n} command", "{n} commands"));
         if (failed) parts.push(Words.n(failed, "{n} failed", "{n} failed"));
         if (pane.session.busy) parts.push(Words.tr("{command} running", { command: pane.session.running }));

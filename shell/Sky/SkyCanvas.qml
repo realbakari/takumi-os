@@ -3,13 +3,15 @@
 // top, and faded out once the new sky or wallpaper is ready. Choosing a theme is the one exception: the
 // captured scene parts along its horizon, its halves drawing away up and down with the new accent's light
 // on their edges, and the new sky is underneath (the opening). Previews and new phases only crossfade.
-// The sky holds still with reduced motion and when drawing on the CPU (no twinkling stars, no drift as the
-// strip moves), and its stars stop twinkling while the computer runs on its battery (`poll`).
+// Behind your windows the sky holds still. Its stars twinkle only where the sky is what is being looked at and does
+// not stay for long (`alive`: the screensaver, the Lock, the login screen), and not there either on battery
+// (`poll`), with reduced motion or when drawing on the CPU (which also keep it from drifting as the strip moves).
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../Look"
 import "../Look/Sky.js" as SkyPaint
+import "../Look/Horizon.js" as Line
 
 Item {
     id: sky
@@ -24,7 +26,8 @@ Item {
     // charging. A battery held at its charge limit on power counts too, which only means the stars rest.
     property var poll: null
     readonly property bool unplugged: !!poll && poll.battery >= 0 && !poll.charging
-    readonly property bool still: !Style.continuousMotion || unplugged
+    property bool alive: false
+    readonly property bool still: !alive || !Style.continuousMotion || unplugged
     // Where the painted horizon falls on this item, and the highest the painting rises above it in the
     // middle of the screen (its ridges reach 175 of the painting's 1000 units): the Lock and the login screen
     // keep their face off both (Parts/LockFace.qml). A picture's horizon is not known, so then it is -1 (the
@@ -49,6 +52,69 @@ Item {
     readonly property real pictureScale: stage.scale
     property var disc: null                 // the painted sun or moon {x, y, r}, null before the first painting
     readonly property real pictureShape: wallpaper.implicitHeight > 0 ? wallpaper.implicitWidth / wallpaper.implicitHeight : 16 / 9
+    // ---- Words on the sky
+    // How deep the ground must lie over a part of it (x, y, w, h on this item) for words of a strength to read there at
+    // 4.5:1, or at the ratio asked for (3 for a clock's large figures) (Look/Horizon.js, haze): not at all over the painting, whose colours every theme keeps readable; over a
+    // picture as deep as that part of it needs. The picture is read once, small, when words are to stand on it (measured).
+    property bool measured: false
+    property real scaling: Screen.devicePixelRatio
+    property var seen: null                 // {w, h, px}: the picture's pixels, 0 to 255
+    property bool ridged: false             // the picture draws a bright line of its own where the day's goes
+    readonly property int seam: Style.stepGroup + 2     // how far to each side of that line it is looked at
+    // Where the picture lies on this item, as Image.PreserveAspectCrop puts it.
+    readonly property real shotH: Math.max(height, width / pictureShape) * pictureScale
+    readonly property real shotW: shotH * pictureShape
+    function hazeAt(x, y, w, h, strength, ratio) {
+        if (!probed || targetWallpaper === "") return 0;
+        if (!seen) return 0.6;
+        const s = Math.max(width / seen.w, height / seen.h) * pictureScale, px = [];
+        const col = v => Math.max(0, Math.min(seen.w - 1, Math.floor((v - width / 2) / s + seen.w / 2)));
+        const row = v => Math.max(0, Math.min(seen.h - 1, Math.floor((v - height / 2) / s + seen.h / 2)));
+        for (let j = row(y); j <= row(y + h); j++) for (let i = col(x); i <= col(x + w); i++) {
+            const at = 4 * (j * seen.w + i);
+            px.push(seen.px[at] / 255, seen.px[at + 1] / 255, seen.px[at + 2] / 255);
+        }
+        const b = Theme.background, f = Theme.foreground;
+        return Line.haze(px, [b.r, b.g, b.b], [f.r, f.g, f.b], strength, 0.9, ratio);
+    }
+    Canvas {
+        id: eye
+        property url photograph: ""               // the picture loaded into it, let go of once it is read
+        readonly property bool holds: photograph.toString() !== ""
+        x: -width; width: 128; height: 128 + 2 * sky.seam     // the whole picture, and under it the strip along the line
+        function look() {
+            if (holds) unloadImage(photograph);
+            photograph = ""; sky.seen = null; sky.ridged = false;
+            if (!available || !sky.measured || !sky.probed || sky.targetWallpaper === "" || sky.width <= 0) return;
+            photograph = sky.targetWallpaper;
+            if (!isImageLoaded(photograph)) loadImage(photograph);
+            if (isImageLoaded(photograph)) requestPaint();      // one already in memory is there at once, and never says so
+        }
+        onAvailableChanged: look()
+        onImageLoaded: requestPaint()
+        onPaint: {
+            if (!holds || !isImageLoaded(photograph)) return;
+            const ctx = getContext("2d"), w = width, h = Math.max(1, Math.min(128, Math.round(w / sky.pictureShape)));
+            ctx.clearRect(0, 0, width, height);
+            // A Canvas draws at the screen's scale and is read back in its own pixels: drawn that much smaller, one is one.
+            ctx.save(); ctx.scale(1 / sky.scaling, 1 / sky.scaling);
+            ctx.drawImage(photograph, 0, 0, w, h);
+            sky.seen = { w: w, h: h, px: Array.from(ctx.getImageData(0, 0, w, h).data) };
+            const rows = 2 * sky.seam, k = w / sky.width;
+            ctx.save(); ctx.beginPath(); ctx.rect(0, 128, w, rows); ctx.clip();
+            ctx.drawImage(photograph, (sky.width - sky.shotW) / 2 * k, 128 + (sky.height - sky.shotH) / 2 - (sky.dayLine - sky.seam), sky.shotW * k, sky.shotH);
+            ctx.restore(); ctx.restore();
+            sky.ridged = Line.ridged(Array.from(ctx.getImageData(0, 128, w, rows).data), w, rows);
+            unloadImage(photograph); photograph = "";
+        }
+    }
+    onMeasuredChanged: if (!seen) eye.look()
+    onProbedChanged: eye.look()
+    onTargetWallpaperChanged: eye.look()
+    onWidthChanged: eye.look()
+    onDayLineChanged: eye.look()
+    onScalingChanged: eye.look()
+    onPictureShapeChanged: eye.look()
     readonly property real parallaxOffset: {
         if (!parallaxActive) return 0;
         const cols = niri.columnsOn(output);
@@ -180,7 +246,7 @@ Item {
             onHeightChanged: if (visible) requestPaint()
         }
 
-        // At night, on non-wallpaper dark skies, stars twinkle over the painting.
+        // At night, on non-wallpaper dark skies, stars twinkle over the painting, where the sky is alive.
         Repeater {
             model: canvas.visible && Theme.mode === "dark" && Theme.phase === "night" && !sky.still
                 ? SkyPaint.twinkles(sky.width, sky.height, sky.effectiveTheme) : []

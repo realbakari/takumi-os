@@ -24,7 +24,7 @@ Rectangle {
     // A manifest summary often has a short name followed by a colon and usage notes.
     // Keep every word before approval and when inspecting a receipt.
     readonly property string title: step.title ? Words.tr(step.title)
-        : summary.split(/:\s+|：/)[0] || Words.tr("Action")
+        : summary.split(/:\s+|：/)[0] || String(step.line ?? "").replace(/^takumi\s+/, "") || Words.tr("Action")
     property bool expanded: false
     onStChanged: expanded = false
     readonly property bool compact: settled && !expanded
@@ -59,7 +59,8 @@ Rectangle {
 
     Column {
         id: body
-        x: card.compact ? Style.stepTight : Style.stepGroup
+        // A finished step is a line of the answer: its mark and words stand where the answer's do.
+        x: card.compact ? 0 : Style.stepGroup
         y: card.compact ? Style.stepHair : Style.stepItem
         width: Math.max(1, card.width - x * 2)
         spacing: Style.stepItem
@@ -76,7 +77,7 @@ Rectangle {
             AppAction {
                 id: disclose
                 visible: card.settled
-                anchors { fill: parent; margins: -body.y / 2 }
+                anchors { fill: parent; margins: -body.y / 2; leftMargin: card.compact ? -Style.stepItem : -body.y / 2; rightMargin: anchors.leftMargin }
                 radius: card.radius - Style.stepTight
                 flat: true
                 accessibleName: (card.expanded ? Words.tr("Hide") : Words.tr("Show")) + " · " + card.title
@@ -86,7 +87,8 @@ Rectangle {
                 onClicked: { card.disclosureChanged(); card.expanded = !card.expanded; }
             }
             Item {
-                width: AskStyle.slot; height: AskStyle.slot
+                id: mark
+                width: card.compact ? Style.iconSmall : AskStyle.slot; height: AskStyle.slot
                 anchors.verticalCenter: parent.verticalCenter
                 Ring { anchors.centerIn: parent; visible: card.st === "running" }
                 Icon {
@@ -108,7 +110,7 @@ Rectangle {
             }
             Label {
                 id: action
-                x: AskStyle.slot + Style.stepSnug
+                x: mark.width + Style.stepSnug
                 y: heading.stacked ? 0 : (parent.height - height) / 2
                 width: heading.available - (heading.stacked ? 0 : stateWords.width + Style.stepGroup)
                 text: card.settled ? card.title : card.summary || card.title
@@ -140,7 +142,7 @@ Rectangle {
             Icon {
                 opacity: GraphicsInfo.api !== GraphicsInfo.Software || Style.insideViewport(this) ? 1 : 0
                 visible: card.settled
-                anchors { right: parent.right; rightMargin: Style.stepTight; verticalCenter: parent.verticalCenter }
+                anchors { right: parent.right; rightMargin: card.compact ? 0 : Style.stepTight; verticalCenter: parent.verticalCenter }
                 name: "chevron"
                 size: Style.iconSmall
                 color: Theme.tint(Style.textDim)

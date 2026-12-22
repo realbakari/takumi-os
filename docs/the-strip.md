@@ -38,7 +38,9 @@ or lose a window behind another.
 
 ## Column widths
 
-`Super+R` cycles a column through a third, a half, two thirds. `Super+M`
+`Super+R` cycles a column through a third, a half, two thirds; a small or a very
+wide screen has steps of its own, and a small one opens windows at two thirds
+([display.md](display.md#small-and-wide-screens)). `Super+M`
 maximizes it to the full strip width. `Super+Shift+M` goes truly fullscreen.
 `Super+Ctrl+C` centres the column and shows its neighbours as peeks.
 `Super+Shift+P` (`takumi window pop`) pops the focused window out to float at

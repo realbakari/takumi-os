@@ -408,12 +408,12 @@ verbs that run a command run one at a time. The commands are told
 `TAKUMI_STUDIO=1`, so they leave notices in the Core to commands run from
 elsewhere.
 
-**Taking something new**: the row along the top runs **Take the screen**,
-**Take an area**, **Take a window** (`takumi screen shot <how> --wait`, which
-prints the picture's path once niri has saved it), **Count 5 s** (on, the
-three before it count five seconds first: `--in 5`), **Record the screen**
-(`takumi screen record`, what was chosen last), **Record me** (`takumi video
-camera`) and **Copy text on screen** (`takumi screen text`). The window steps
+**Taking something new**: along the top, three verbs, each with what it can be
+done to: **Take** Screen, Area or Window (`takumi screen shot <how> --wait`,
+which prints the picture's path once niri has saved it) and **After 5 s** (on,
+those three count five seconds first: `--in 5`); **Record** Screen (`takumi
+screen record`, what was chosen last) or Me (`takumi video camera`); **Copy**
+Text on the screen (`takumi screen text`). The window steps
 aside first, so niri does not take it (a window taken is the one niri focuses
 next, the one you were in before), and comes back on what was taken, or
 after 25 seconds when nothing was. While a recording runs it stays away, and

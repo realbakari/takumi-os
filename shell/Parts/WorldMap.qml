@@ -1,8 +1,7 @@
 // The world, edge to edge, with places on it and, when it is given a here, a line from here to each place:
 // thicker with a place's count, on the accent for the places that are lit. Shared by Connections (where this
 // computer is talking to) and People (where everyone is). Land from Look/Land.js on a plain
-// equirectangular grid, 78° north to 58° south, over a faint grid of thirty degrees with the longitudes
-// written along the foot. It fills its width; with less height than that needs, the far north and south are
+// equirectangular grid, 78° north to 58° south, over a faint grid of thirty degrees. It fills its width; with less height than that needs, the far north and south are
 // cut evenly. Each place's words are tied to its point by a short line (Look/Pins.js), and laid over no
 // other point: a name with no room left is dropped and its point stays. Each line is the
 // shortest way over the globe, which on a flat map bends toward the poles and, across the Pacific, leaves by
@@ -87,11 +86,6 @@ Item {
                     }
                 }
             }
-            // The longitudes, along the foot.
-            ctx.font = "500 " + Style.micro + "px '" + Style.monoFamily + "'";
-            ctx.textBaseline = "alphabetic";
-            ctx.fillStyle = Theme.withAlpha(Theme.foreground, Style.textFaint * 0.6);
-            for (var mark = -120; mark <= 120; mark += 60) ctx.fillText(mark, px(mark) + Style.stepTight, h - Style.stepTight);
             ctx.restore();
 
             var spots = map.spots || [], picked = map.picking;

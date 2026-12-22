@@ -119,7 +119,7 @@ Item {
             }
         }
         Roll { id: waitFigure; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: Math.round(wait.share) + "%"; pixelSize: Style.caption; family: Style.monoFamily
-               color: wait.share >= wait.loud ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim) }
+               color: wait.share >= wait.loud ? Theme.waitingText : Theme.withAlpha(Theme.foreground, Style.textDim) }
     }
     // A button. `held` true makes it one that must be kept pressed until it fills.
     component Verb: Rectangle {
@@ -198,7 +198,7 @@ Item {
             }
         }
         Rectangle { visible: verb.held; width: Math.round(parent.width * verb.filled); height: parent.height; radius: parent.radius; color: Theme.withAlpha(Theme.danger, Style.fillSelected) }
-        Label { id: verbWords; anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption; color: verb.held ? Qt.tint(Theme.danger, Theme.tint(0.32)) : Theme.foreground }
+        Label { id: verbWords; anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption; color: verb.held ? Qt.tint(Theme.dangerText, Theme.tint(0.32)) : Theme.foreground }
     }
 
     // --- The processor's last two minutes ---
@@ -215,6 +215,14 @@ Item {
             anchors { left: parent.left; top: bandHead.bottom; topMargin: Style.stepItem; bottom: parent.bottom }
             width: parent.width - (page.wide ? Sizes.names : 0)
             store: page.store
+        }
+        // Just opened there is next to nothing to draw: the empty chart says that it fills, and from where.
+        Label {
+            anchors { horizontalCenter: band.horizontalCenter; verticalCenter: band.verticalCenter; verticalCenterOffset: Math.round(band.height / 4) }   // between two of the scale's lines
+            visible: page.store !== null && page.store.loaded && page.store.past.length < 6
+            text: Words.tr("The last two minutes fill in from the right")
+            font.pixelSize: Style.caption
+            dim: Style.textFaint
         }
         // The scale, written on its two upper lines: the band's full height and half of it. The foot is zero.
         Label {
@@ -281,61 +289,39 @@ Item {
         id: listBox
         anchors { left: parent.left; top: bandBox.bottom; topMargin: Style.stepRegion }
         width: page.wide ? Math.round((page.width - page.gap) * Sizes.listShare) : page.width
-        height: page.wide ? page.height - y : Math.round((page.height - y) * 0.5)
+        height: page.wide ? page.height - y - Sizes.pad : Math.round((page.height - y - Sizes.pad) * 0.5)
         Item {
             id: listHead
             width: parent.width
             height: Sizes.verb
             Head {
-                anchors { left: parent.left; right: findBox.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; right: find.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
                 text: !now ? Words.tr("Programs")
                     : page.store.query.trim() !== "" ? Words.tr("{n} of {total}", { n: page.store.found.length, total: now.programs.length + now.rest.programs })
                     : Words.n(now.programs.length + now.rest.programs, "{n} program", "{n} programs")
                 elide: Text.ElideRight
             }
             // Find: Ctrl+F or / from anywhere in the window; Esc clears it, then leaves it.
-            Rectangle {
-                id: findBox
+            FindBox {
+                id: find
+                objectName: "pulseFind"
+                compact: true
                 anchors { right: processor.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
                 width: Math.min(Sizes.find, Math.max(0, parent.width / 2 - Style.stepGroup))
-                height: Sizes.verb - Style.stepTight
-                radius: Style.rowRadius
-                color: Theme.tint(Style.fillHover)
-                border.width: find.activeFocus ? Style.hairline : 0
-                border.color: Theme.accent
-                TextInput {
-                    id: find
-                    objectName: "pulseFind"
-                    anchors { left: parent.left; leftMargin: Style.stepItem; right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-                    font.family: Style.uiFamily
-                    font.pixelSize: Style.caption
-                    color: Theme.foreground
-                    selectionColor: Theme.accentTint(Style.fillTileOn)
-                    selectedTextColor: Theme.foreground
-                    selectByMouse: true
-                    clip: true
-                    Accessible.name: Words.tr("Find a program")
-                    onTextChanged: if (page.store) page.store.query = text
-                    Keys.onEscapePressed: { if (text !== "") text = ""; else page.forceActiveFocus(); }
-                    Keys.onReturnPressed: { page.forceActiveFocus(); if (page.store.found.length) page.store.chosenId = page.store.found[0].id; }
-                    Keys.onDownPressed: { page.forceActiveFocus(); page.store.step(1); }
-                    Connections { target: page.store; function onQueryChanged() { if (find.text !== page.store.query) find.text = page.store.query; } }
-                    Label {
-                        anchors.fill: parent
-                        visible: !find.text && !find.preeditText
-                        text: Words.tr("Find a program")
-                        font.pixelSize: Style.caption
-                        dim: Style.textFaint
-                        elide: Text.ElideRight
-                    }
-                }
+                hint: Words.tr("Find a program")
+                onTextChanged: if (page.store) page.store.query = text
+                Keys.onEscapePressed: { if (text !== "") text = ""; else page.forceActiveFocus(); }
+                Keys.onReturnPressed: { page.forceActiveFocus(); if (page.store.found.length) page.store.chosenId = page.store.found[0].id; }
+                Keys.onDownPressed: { page.forceActiveFocus(); page.store.step(1); }
+                Connections { target: page.store; function onQueryChanged() { if (find.text !== page.store.query) find.text = page.store.query; } }
             }
             Sort { id: processor; anchors { right: memorySort.left; rightMargin: Style.stepHair } }
-            Sort { id: memorySort; memory: true; anchors { right: parent.right; rightMargin: Style.stepTight } }
+            Sort { id: memorySort; memory: true; anchors { right: parent.right; rightMargin: -Style.stepItem } }
         }
         Item {
             id: rows
-            anchors { left: parent.left; right: parent.right; top: listHead.bottom; topMargin: Style.stepTight; bottom: parent.bottom; bottomMargin: Style.stepBlock }
+            // The rows' words stand on the page's edge, and their light reaches past it.
+            anchors { left: parent.left; leftMargin: -Style.stepItem; right: parent.right; rightMargin: -Style.stepItem; top: listHead.bottom; topMargin: Style.stepTight; bottom: parent.bottom; bottomMargin: Style.stepBlock }
             clip: true
             Note {
                 anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: Style.stepItem; leftMargin: Style.stepItem }
@@ -405,7 +391,7 @@ Item {
         }
         Note {
             id: quiet
-            anchors { left: parent.left; leftMargin: Style.stepItem; right: parent.right; bottom: parent.bottom }
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             wrapMode: Text.NoWrap
             elide: Text.ElideRight
             visible: page.unlisted.count > 0
@@ -417,7 +403,7 @@ Item {
     Flickable {
         id: sideBox
         contentWidth: width
-        contentHeight: details.height
+        contentHeight: details.height + Sizes.pad   // it runs to the window's edge, and rests a margin above it
         boundsBehavior: Flickable.StopAtBounds
         onContentHeightChanged: returnToBounds()
         x: page.wide ? listBox.width + page.gap : 0

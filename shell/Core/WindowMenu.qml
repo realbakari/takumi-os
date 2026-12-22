@@ -48,14 +48,6 @@ Rectangle {
     color: Theme.withAlpha(Theme.surface, Style.coreFillOpen)
     border.width: Style.hairline; border.color: Theme.tint(Style.rimTop)
     Elevation { anchors.fill: parent; radius: parent.radius; level: 16; z: -1 }
-    Rectangle {
-        anchors.fill: parent; anchors.margins: Style.hairline
-        radius: parent.radius - Style.hairline
-        gradient: Gradient {
-            GradientStop { position: 0; color: Theme.accentTint(Style.fillTileOn) }
-            GradientStop { position: 1; color: Theme.accentTint(0) }
-        }
-    }
 
     opacity: shown ? 1 : 0
     visible: opacity > 0

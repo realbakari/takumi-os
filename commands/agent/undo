@@ -9,7 +9,7 @@ words: agent undo put back revert reverse take back claude codex opencode change
 glyph: history
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/undo.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/clock.sh"; . "$l/undo.sh"; break; }; done
 declare -F agents_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # Each Takumi command an agent ran through takumi mcp serve is in the ledger with the line that puts it back
 # (lib/undo.sh: the command's ABOUT block declares it, or the command said it as it ran, such as the old
@@ -38,10 +38,10 @@ if [[ -z "$n" ]]; then
     exit 0
   fi
   [[ -n "$rows" ]] || { echo "Nothing an agent changed today can be put back"; exit 0; }
-  i=0
+  i=0 clock_fmt=$(clock_format)
   while IFS=$'\t' read -r t a w u; do
     i=$((i + 1))
-    printf '%2s  %s  %-11s %s\n      puts back: %s\n' "$i" "$(date -d "@$t" +%H:%M 2>/dev/null || date -r "$t" +%H:%M)" "$(agents_label "$a")" "$w" "$u"
+    printf '%2s  %s  %-11s %s\n      puts back: %s\n' "$i" "$(clock_col "$t")" "$(agents_label "$a")" "$w" "$u"
   done <<< "$rows"
   exit 0
 fi

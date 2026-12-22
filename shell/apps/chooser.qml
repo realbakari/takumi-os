@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // One process per request: from the portal (default/files/chooser.py) or a command (takumi files choose).
 // Whoever starts it supplies a private response path.
 import QtQuick
@@ -18,7 +19,7 @@ ShellRoot {
         printErrors: false
     }
     AppWindow {
-        title: Words.tr("Choose in Files")
+        title: "Choose in Files"  // words: niri's rule for it and the Core know the window by this title
         preferredWidth: Style.space(770)
         preferredHeight: Style.space(530)
         minimumSize: Qt.size(Style.space(360), Style.space(330))

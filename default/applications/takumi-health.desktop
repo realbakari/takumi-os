@@ -2,10 +2,10 @@
 Type=Application
 Name=Computer Health
 GenericName=How this computer is
-Comment=Battery, storage, updates, backups, security, temperatures, memory and drives in one picture, and what to do
+Comment=Battery, storage, updates and safety in one picture
 Exec=takumi health open
 Icon=takumi-health
 Terminal=false
 Categories=System;Utility;
-Keywords=health;computer health;is my computer ok;is my computer okay;battery health;slow;what's slow;storage;disk space;temperature;fans;memory;processor;diagnostics;health report;
+Keywords=health;computer health;is my computer ok;is my computer okay;battery health;slow;what's slow;storage;disk space;temperature;fans;memory;processor;diagnostics;health report;backups;security;updates;
 StartupNotify=false

@@ -83,7 +83,10 @@ PanelWindow {
     // lays the windows out on the other side.
     readonly property bool atTop: Style.coreTop
     anchors { left: true; right: true; top: win.atTop; bottom: !win.atTop }
-    implicitHeight: Style.coreSurface + Style.gap * 3
+    // The room an open panel has on this screen: Style.coreSurface, and never past the gap at the screen's other edge (a
+    // small or closely scaled screen, larger text).
+    readonly property int surface: Math.min(Style.coreSurface, (win.screen?.height ?? Style.coreSurface + Style.gap * 2) - Style.gap * 2)
+    implicitHeight: surface + Style.gap * 3
     exclusiveZone: hidden ? 0 : Style.coreHeight + Style.gap
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -320,7 +323,7 @@ PanelWindow {
             }
             Open {
                 id: pane
-                niri: win.niri; core: win.core; active: win.open && win.view === ""; output: win.output
+                niri: win.niri; core: win.core; active: win.open && win.view === ""; output: win.output; most: Math.min(Style.coreOpenMax, win.surface)
                 anchors.fill: parent
                 opacity: active ? 1 : 0
                 visible: opacity > 0
@@ -347,7 +350,7 @@ PanelWindow {
             Today {
                 id: today
                 core: win.core; notices: win.notices
-                active: win.view === "today"
+                active: win.view === "today"; most: win.surface
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
@@ -358,7 +361,7 @@ PanelWindow {
             KeysSheet {
                 id: keysSheet
                 core: win.core
-                active: win.view === "keys"
+                active: win.view === "keys"; most: win.surface
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
@@ -369,7 +372,7 @@ PanelWindow {
             SoundDeck {
                 id: soundDeck
                 core: win.core; poll: win.poll; niri: win.niri
-                active: win.view === "sound"
+                active: win.view === "sound"; most: win.surface
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
@@ -380,7 +383,7 @@ PanelWindow {
             DisplayDeck {
                 id: displayDeck
                 core: win.core
-                active: win.view === "display"
+                active: win.view === "display"; most: win.surface
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
@@ -391,7 +394,7 @@ PanelWindow {
             NetDeck {
                 id: netDeck
                 core: win.core; poll: win.poll
-                active: win.view === "network"
+                active: win.view === "network"; most: win.surface
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
@@ -402,7 +405,7 @@ PanelWindow {
             Cockpit {
                 id: cockpitView
                 core: win.core
-                active: win.view === "cockpit"
+                active: win.view === "cockpit"; most: win.surface
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
@@ -413,7 +416,7 @@ PanelWindow {
             Messages {
                 id: messagesView
                 core: win.core; notices: win.notices
-                active: win.view === "messages"
+                active: win.view === "messages"; most: win.surface
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight

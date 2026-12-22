@@ -35,7 +35,6 @@ Singleton {
     readonly property int menuWidth:    Style.space(236)
     readonly property int menuRow:      Style.space(32)
     readonly property int job:          Style.space(30)       // a copy or a move going, under the bar
-    readonly property int field:        Style.space(30)       // the path, typed
     readonly property int langBar:      Style.space(160)  // the languages here, by bytes, as one bar
     readonly property int segment:      Style.space(30)       // a lens or an order to choose
     readonly property int barRoomy:     Style.space(640)      // a bar this wide shows the three orders; narrower, one

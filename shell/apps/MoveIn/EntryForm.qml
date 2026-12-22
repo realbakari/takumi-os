@@ -8,13 +8,15 @@ Flickable {
     default property alias entries: rows.data
     property alias spacing: rows.spacing
     readonly property Item focused: Window.activeFocusItem
-    anchors.fill: parent
+    // What it holds stands on the page's own edges. The form reaches a little past them on both sides, for a focused
+    // row's ring (Parts/FocusRing.qml), which sits outside the row, and for how far the form has moved.
+    readonly property int reach: Style.stepItem
+    anchors { fill: parent; leftMargin: -reach; rightMargin: -reach }
     clip: true
     // Drawing on the CPU (a VM), clip does not hold an icon (a Shape) back: drawn through a layer, it does.
     layer.enabled: GraphicsInfo.api === GraphicsInfo.Software
     boundsBehavior: Flickable.StopAtBounds
     contentWidth: width
-    // Room on every side for a focused row's ring (Parts/FocusRing.qml), which sits outside the row.
     readonly property int ringRoom: Style.focusGap + Style.focusWidth
     contentHeight: rows.implicitHeight + ringRoom * 2
 
@@ -29,7 +31,7 @@ Flickable {
         if (top < contentY) contentY = top;
         else if (bottom > contentY + height) contentY = Math.max(0, bottom - height);
     }
-    // A quiet indicator stays in the form margin, away from the field rim.
+    // How far it has moved, quietly, in the margin at the right.
     Rectangle {
         parent: form
         visible: form.contentHeight > form.height
@@ -46,8 +48,8 @@ Flickable {
     onVisibleChanged: if (visible) Qt.callLater(revealFocus)
     Column {
         id: rows
-        x: form.ringRoom
+        x: form.reach
         y: form.ringRoom
-        width: form.width - Style.stepItem - form.ringRoom
+        width: form.width - form.reach * 2
     }
 }

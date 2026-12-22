@@ -218,7 +218,7 @@ FocusScope {
         }
     }
 
-    // A page of one column: centred while it fits; in a shorter window it starts at the top and the wheel moves it,
+    // A page of one column: centred while it fits; in a shorter window it starts at the top and scrolls,
     // so nothing on it is cut off.
     component Stage: Item {
         id: stage
@@ -233,14 +233,7 @@ FocusScope {
             height: childrenRect.height
             y: stage.room > 0 ? -stage.offset : Math.round((stage.height - height) / 2)
         }
-        WheelHandler {
-            enabled: stage.room > 0
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onWheel: event => {
-                const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;
-                stage.offset = Math.max(0, Math.min(stage.room, stage.offset - d));
-            }
-        }
+        Travel { at: stage.offset; room: stage.room; onMoved: to => stage.offset = to }
     }
 
     // The column: inset from the window's edge by the same margin as every other app's; only a wide window
@@ -259,6 +252,8 @@ FocusScope {
             active: page.mode === "weather"
             anchors.top: parent.top
             anchors.bottom: parent.bottom
+            anchors.bottomMargin: -frame.inset     // it scrolls to the window's own edge
+            foot: frame.inset
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width
             store: page.store
@@ -275,6 +270,11 @@ FocusScope {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
 
+            // With the room for it, the map stands beside the time here instead of under it, so the cities have the rest
+            // of the window: a short screen shows them all.
+            readonly property bool beside: width >= Sizes.besideAbove
+            readonly property int mapWidth: Math.min(Sizes.mapBeside, Math.round(width * 0.58))
+
             Column {
                 id: topBlock
                 anchors.top: parent.top
@@ -282,11 +282,11 @@ FocusScope {
                 anchors.right: parent.right
                 spacing: Style.stepBlock
 
-                // Hero local time + scrub snap + Add city trigger
+                // The time here; the clock on the lock screen; the hour the map was dragged to, and adding a city.
                 Item {
                     width: parent.width
                     id: hero
-                    height: heroCol.implicitHeight
+                    height: worldPage.beside ? Math.max(heroCol.implicitHeight, map.visible ? map.height : 0) : heroCol.implicitHeight
 
                     Column {
                         id: heroCol
@@ -299,6 +299,7 @@ FocusScope {
                             Text {
                                 id: heroTime
                                 text: page.localInfo.hm
+                                leftPadding: -Math.round(size * 0.05)   // a figure's own air at its left: its ink stands on the edge
                                 color: Theme.foreground
                                 font.family: Style.uiFamily
                                 readonly property int size: page.compact ? Style.space(44) : page.wide ? Sizes.heroClockWide : Sizes.heroClock
@@ -314,7 +315,7 @@ FocusScope {
 
                                 Text {
                                     visible: page.scrubMinutes === 0
-                                    text: ":" + page.localInfo.secs
+                                    text: page.localInfo.secs
                                     color: page.dimInk
                                     font.family: Style.monoFamily
                                     font.pixelSize: Style.title
@@ -331,8 +332,11 @@ FocusScope {
                             }
                         }
 
-                        Row {
-                            spacing: Style.stepItem
+                        // Where, the day, and how far from UTC: one line, or two beside the map.
+                        Grid {
+                            columns: worldPage.beside ? 1 : 3
+                            columnSpacing: Style.stepItem
+                            rowSpacing: Style.stepHair
                             Text {
                                 text: page.store.localCity
                                 width: Math.min(implicitWidth, hero.width * 0.42)
@@ -344,18 +348,17 @@ FocusScope {
                             }
                             Text {
                                 visible: !page.compact
-                                text: "·  " + page.store.formatDateLine(page.viewEpoch, page.store.localOffset)
+                                text: (worldPage.beside ? "" : "·  ") + page.store.formatDateLine(page.viewEpoch, page.store.localOffset)
                                 color: page.dimInk
                                 font.family: Style.uiFamily
                                 font.pixelSize: Style.body
                             }
                             Text {
                                 visible: hero.width > Style.space(550)
-                                text: "·  " + page.store.formatUtcOffset(page.store.localOffset)
+                                text: (worldPage.beside ? "" : "·  ") + page.store.formatUtcOffset(page.store.localOffset)
                                 color: page.dimInk
                                 font.family: Style.monoFamily
                                 font.pixelSize: Style.caption
-                                anchors.verticalCenter: parent.verticalCenter
                             }
                         }
                     }
@@ -363,8 +366,12 @@ FocusScope {
                     AppAction {
                         id: faceToggle
                         objectName: "lockClockButton"
+                        flat: true
                         visible: !page.addingCity && page.scrubMinutes === 0
-                        anchors { right: parent.right; top: parent.top }
+                        // Its words end where the page's do (its light reaches past them); beside the map, its mark stands
+                        // on the left edge, at the map's foot.
+                        x: worldPage.beside ? -(height - Style.iconSmall) / 2 : parent.width - width + Style.stepItem
+                        y: worldPage.beside ? parent.height - height + (height - Style.iconSmall) / 2 : 0
                         height: Style.space(32)
                         width: faceText.visible ? faceText.implicitWidth + Style.space(42) : height
                         accessibleName: page.choosingFace ? Words.tr("Done") : Words.tr("Lock screen clock")
@@ -390,8 +397,11 @@ FocusScope {
 
                     // Right-side live status: scrub snap or "+ Add city" toggle
                     Column {
+                        parent: worldPage.beside ? listHead : hero
                         anchors.right: parent.right
-                        anchors.bottom: parent.bottom
+                        anchors.rightMargin: -Style.stepItem   // the words on the edge, their light past it
+                        anchors.bottom: worldPage.beside ? undefined : parent.bottom
+                        anchors.verticalCenter: worldPage.beside ? parent.verticalCenter : undefined
                         spacing: Style.stepSnug
 
                         // The hour moved by dragging the map: how far, and Now to come back.
@@ -406,7 +416,7 @@ FocusScope {
                             Label {
                                 id: scrubWords
                                 anchors.centerIn: parent
-                                text: page.formatScrubBadge(page.scrubMinutes) + "  ·  " + Words.tr("Now")
+                                text: page.formatScrubBadge(page.scrubMinutes) + " · " + Words.tr("Now")
                                 color: Theme.accentText
                                 font.family: Style.monoFamily
                                 font.pixelSize: Style.caption
@@ -425,7 +435,7 @@ FocusScope {
                             selected: page.addingCity
                             onClicked: {
                                 page.choosingFace = false; page.addingCity = !page.addingCity;
-                                if (page.addingCity) cityInput.forceActiveFocus();
+                                if (page.addingCity) cityInput.take();
                                 else page.cityQuery = "";
                             }
                             Label {
@@ -439,14 +449,22 @@ FocusScope {
                     }
                 }
 
-                // The cities in a sentence: how many, and in how many of them it is night at the hour shown.
-                Label {
-                    id: summary
-                    visible: !page.choosingFace && page.cityEntries.length > 0
+                // The cities in a sentence: how many, and in how many of them it is night at the hour shown. Beside the
+                // map it heads the list, with adding a city at its end.
+                Item {
+                    id: listHead
+                    visible: !page.choosingFace && (page.cityEntries.length > 0 || page.addingCity || page.scrubMinutes !== 0)
                     width: parent.width
-                    dim: Style.textDim
-                    text: cityList.activeFocus && cityList.count > 1
-                        ? Words.tr("Move a city with Alt + ↑ or ↓") : page.citiesSaid()
+                    height: worldPage.beside ? Style.space(28) : summary.implicitHeight
+                    Label {
+                        id: summary
+                        visible: page.cityEntries.length > 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - (worldPage.beside ? Style.space(140) : 0)
+                        dim: Style.textDim
+                        text: cityList.activeFocus && cityList.count > 1
+                            ? Words.tr("Move a city with Alt + ↑ or ↓") : page.citiesSaid()
+                    }
                 }
 
                 LockStyles {
@@ -456,20 +474,12 @@ FocusScope {
                     visible: page.choosingFace
                     onFinished: { page.choosingFace = false; faceToggle.forceActiveFocus(); }
                 }
-                TerminatorMap {
-                    // Keep the map in proportion and reserve two rows for the list, three once there are three.
-                    readonly property real room: worldPage.height - hero.height - summary.height
-                        - 4 * Style.stepBlock - Math.min(3, Math.max(2, page.cityEntries.length)) * Sizes.cityRowHeight
-                    visible: !page.choosingFace && !page.addingCity && width >= Style.space(228)
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.max(0, Math.min(parent.width, room * 360 / (north - south)))
-                    epochSec: page.viewEpoch
-                    scrubMinutes: page.scrubMinutes
-                    homeCity: page.store.localCity
-                    home: World.findCoords(page.store.localCity, page.store.localZone) || page.store.homePlace
-                    cities: page.cityEntries.filter(c => c.lat !== undefined).map(c => ({ city: c.city, lat: c.lat, lon: c.lon,
-                        label: c.city + "  " + c.hm + (c.ampm ? " " + c.ampm.toLowerCase() : "") }))
-                    onScrubChanged: mins => page.scrubMinutes = mins
+                // Under the sentence, the map's own room (it stands beside the time instead when there is the width).
+                Item {
+                    id: mapPlace
+                    visible: map.visible && !worldPage.beside
+                    width: parent.width
+                    height: map.height
                 }
 
                 // Adding a city: a field, and the catalogue's cities that match under it
@@ -480,57 +490,26 @@ FocusScope {
 
                     Item {
                         width: parent.width
-                        height: Sizes.fieldHeight
-
-                        Rectangle {
-                            anchors.bottom: parent.bottom
-                            width: parent.width
-                            height: Style.hairline
-                            color: cityInput.activeFocus ? Theme.accent : Theme.tint(0.16)
-                        }
-
-                        TextInput {
+                        height: cityInput.height
+                        // It keeps what was typed until the city is added (ClockModel.cityAdded), so a name that is
+                        // not found can be corrected rather than typed again.
+                        TypeBox {
                             id: cityInput
-                            enabled: page.addingCity   // hidden, it takes no keys
-                            anchors.left: parent.left
-                            anchors.right: addConfirmLbl.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.rightMargin: Style.stepGroup
+                            anchors { left: parent.left; right: addConfirm.left; rightMargin: Style.stepItem }
+                            hint: Words.tr("A city, or a zone like America/Chicago")
                             text: page.cityQuery
-                            onTextEdited: page.cityQuery = text
-                            selectionColor: Theme.accentTint(Style.fillTileOn)
-                            selectedTextColor: Theme.foreground
-                            color: Theme.foreground
-                            font.family: Style.uiFamily
-                            font.pixelSize: Style.body
-                            clip: true
-
-                            // The field keeps what was typed until the city is added (ClockModel.cityAdded), so a
-                            // name that is not found can be corrected rather than typed again.
-                            Keys.onReturnPressed: page.addTyped()
-                            Keys.onEnterPressed: page.addTyped()
-
-                            Text {
-                                anchors.fill: parent
-                                verticalAlignment: Text.AlignVCenter
-                                visible: cityInput.text === ""
-                                text: Words.tr("A city, or a zone like America/Chicago")
-                                color: Theme.withAlpha(Theme.foreground, Style.textDim)
-                                font.family: Style.uiFamily
-                                font.pixelSize: Style.body
-                            }
+                            onEdited: page.cityQuery = text
+                            onAccepted: page.addTyped()
                         }
-
                         AppAction {
-                            id: addConfirmLbl
+                            id: addConfirm
                             anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            height: Style.space(30)
-                            width: addWords.implicitWidth + Style.stepGroup * 2
+                            height: parent.height
+                            width: addWords.implicitWidth + Style.stepBlock * 2
                             enabled: page.cityQuery.trim() !== ""
                             accessibleName: addWords.text
                             onClicked: page.addTyped()
-                            Label { id: addWords; anchors.centerIn: parent; text: Words.tr("Add"); font.pixelSize: Style.caption; color: addConfirmLbl.ink }
+                            Label { id: addWords; anchors.centerIn: parent; text: Words.tr("Add"); color: addConfirm.ink }
                         }
                     }
 
@@ -561,6 +540,26 @@ FocusScope {
                 }
             }
 
+            // Placed over the column rather than handed between two parents: a Canvas given a new parent is not painted.
+            TerminatorMap {
+                id: map
+                // Keep the map in proportion and reserve two rows for the list, three once there are three.
+                readonly property real room: worldPage.height - heroCol.implicitHeight - summary.height
+                    - 4 * Style.stepBlock - Math.min(3, Math.max(2, page.cityEntries.length)) * Sizes.cityRowHeight
+                visible: !page.choosingFace && !page.addingCity && width >= Style.space(228)
+                x: Math.round(worldPage.beside ? parent.width - width : (parent.width - width) / 2)
+                y: worldPage.beside ? 0 : topBlock.y + mapPlace.y
+                width: worldPage.beside ? worldPage.mapWidth : Math.max(0, Math.min(parent.width, room * 360 / (north - south)))
+                height: Math.round(width * (north - south) / 360)
+                epochSec: page.viewEpoch
+                scrubMinutes: page.scrubMinutes
+                homeCity: page.store.localCity
+                home: World.findCoords(page.store.localCity, page.store.localZone) || page.store.homePlace
+                cities: page.cityEntries.filter(c => c.lat !== undefined).map(c => ({ city: c.city, lat: c.lat, lon: c.lon,
+                    label: c.city + "  " + c.hm + (c.ampm ? " " + c.ampm : "") }))
+                onScrubChanged: mins => page.scrubMinutes = mins
+            }
+
             // No cities yet: the sentence, and the way to add one beside it (under it, when there is no room).
             Flow {
                 visible: page.cityEntries.length === 0 && !page.addingCity
@@ -583,7 +582,7 @@ FocusScope {
                     radius: Math.min(height / 2, Style.buttonRadius)
                     raised: true
                     accessibleName: addFirstWords.text
-                    onClicked: { page.addingCity = true; cityInput.forceActiveFocus(); }
+                    onClicked: { page.addingCity = true; cityInput.take(); }
                     Label {
                         id: addFirstWords
                         anchors.centerIn: parent
@@ -606,14 +605,17 @@ FocusScope {
                 anchors.top: topBlock.bottom
                 anchors.topMargin: Style.stepBlock - room
                 anchors.left: parent.left
-                anchors.leftMargin: -room
+                anchors.leftMargin: -room - overhang
                 anchors.right: parent.right
-                anchors.rightMargin: -room
+                anchors.rightMargin: -room - Style.stepItem
                 anchors.bottom: parent.bottom
+                anchors.bottomMargin: -frame.inset        // to the window's edge: a row cut there has more under it
                 topMargin: room
-                bottomMargin: room
+                bottomMargin: room + frame.inset
                 leftMargin: room
                 rightMargin: room
+                // A row's light, and the handle that moves it, stand in the page's margin: the cities' names are on its edge.
+                readonly property int overhang: Math.min(Style.stepRegion, frame.inset - room)
                 // Time and offsets are row data, not the model. Replacing the model
                 // every second discards focus, pointer presses and scroll position.
                 model: page.cityEntries.length
@@ -775,7 +777,7 @@ FocusScope {
                     Accessible.selected: focused
                     HoverHandler { id: rowHover }
                     MouseArea {
-                        anchors { left: grip.right; top: parent.top; bottom: parent.bottom; right: actions.left }
+                        anchors { left: grip.right; top: parent.top; bottom: parent.bottom; right: parent.right }
                         onClicked: cityRow.selectRow()
                     }
                     function selectRow() {
@@ -789,19 +791,19 @@ FocusScope {
                         page.store.moveCity(entry.city, delta);
                     }
 
-                    // The handle: six dots, shown while the pointer is on the row. Taking it lifts the row.
+                    // The handle: six dots, shown on the row in use (the pointer's, or the one pressed). Taking it lifts the row.
                     Item {
                         id: grip
                         readonly property bool shown: cityList.count > 1
                         anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-                        width: shown ? Style.stepRegion : Style.stepItem
+                        width: cityList.overhang
                         Accessible.ignored: true
                         Grid {
                             visible: grip.shown
                             anchors.centerIn: parent
                             columns: 2
                             spacing: Style.space(3)
-                            opacity: (rowHover.hovered && cityList.dragFrom < 0) || cityRow.lifted ? 1 : 0
+                            opacity: ((rowHover.hovered || cityRow.focused) && cityList.dragFrom < 0) || cityRow.lifted ? 1 : 0
                             Behavior on opacity { NumberAnimation { duration: Style.fade } }
                             Repeater {
                                 model: 6
@@ -847,33 +849,20 @@ FocusScope {
                         }
                     }
 
+                    // The time ends on the page's edge. What can be done with the city stands before it while the pointer is
+                    // on the row, or the row is the one the keys (or a finger) chose; at rest the list is only times.
                     Row {
                         id: actions
                         anchors.right: parent.right
-                        anchors.rightMargin: Style.stepTight
+                        anchors.rightMargin: Style.stepItem
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: page.compact ? Style.stepTight : Style.stepGroup
                         Row {
-                            spacing: Style.stepTight
+                            id: controls
+                            readonly property bool offered: rowHover.hovered || cityRow.focused
                             anchors.verticalCenter: parent.verticalCenter
-                            Label {
-                                id: time
-                                text: cityRow.entry.hm || ""
-                                font.pixelSize: page.compact ? Style.title : Style.display
-                                font.weight: Font.Normal
-                            }
-                            Label {
-                                id: period
-                                visible: text !== ""
-                                text: cityRow.entry.ampm || ""
-                                dim: Style.textDim
-                                font.pixelSize: Style.micro
-                                anchors.bottom: parent.bottom
-                                anchors.bottomMargin: Style.stepTight
-                            }
-                        }
-                        Row {
-                            anchors.verticalCenter: parent.verticalCenter
+                            opacity: offered ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: Style.fade } }
                             Repeater {
                                 model: [-1, 1, 0]
                                 delegate: Pressable {
@@ -883,7 +872,7 @@ FocusScope {
                                     height: width
                                     radius: Style.slotRadius
                                     visible: !modelData || cityList.count > 1
-                                    enabled: cityRow.index + modelData >= 0 && cityRow.index + modelData < cityList.count
+                                    enabled: controls.offered && cityRow.index + modelData >= 0 && cityRow.index + modelData < cityList.count
                                     accessibleName: modelData === 0 ? Words.tr("Remove {city}", { city: cityRow.entry.city })
                                         : modelData < 0 ? Words.tr("Move earlier") : Words.tr("Move later")
                                     onClicked: {
@@ -898,34 +887,37 @@ FocusScope {
                                         color: control.hovered ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)
                                         // The software renderer draws a Shape of a row cut off by the list's edge outside
                                         // the list: hide it there.
-                                        opacity: (control.enabled ? 1 : Style.signalOff)
+                                        opacity: (control.enabled ? 1 : Style.textFaint)
                                             * (GraphicsInfo.api !== GraphicsInfo.Software || Style.insideViewport(this) ? 1 : 0)
                                     }
                                 }
+                            }
+                        }
+                        Row {
+                            spacing: Style.stepTight
+                            anchors.verticalCenter: parent.verticalCenter
+                            Label {
+                                id: time
+                                text: cityRow.entry.hm || ""
+                                font.pixelSize: page.compact ? Style.title : Style.display
+                                font.weight: Font.Normal
+                            }
+                            Label {
+                                id: period
+                                visible: text !== ""
+                                text: cityRow.entry.ampm || ""
+                                width: Math.max(implicitWidth, Style.space(20))   // AM and PM as wide, so the figures end on one line
+                                dim: Style.textDim
+                                font.pixelSize: Style.micro
+                                anchors.baseline: time.baseline
                             }
                         }
                     }
                 }
             }
             // Where the list is cut, it fades into the window: a row half shown reads as more to scroll to.
-            Rectangle {
-                anchors { left: cityList.left; right: cityList.right; bottom: cityList.bottom }
-                height: Style.fadeEdge
-                visible: cityList.visible && !cityList.atYEnd
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: Theme.withAlpha(Theme.background, 0) }
-                    GradientStop { position: 1.0; color: Theme.background }
-                }
-            }
-            Rectangle {
-                anchors { left: cityList.left; right: cityList.right; top: cityList.top }
-                height: Style.fadeEdge
-                visible: cityList.visible && !cityList.atYBeginning
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: Theme.background }
-                    GradientStop { position: 1.0; color: Theme.withAlpha(Theme.background, 0) }
-                }
-            }
+            EdgeShade { low: true; anchors { left: cityList.left; right: cityList.right; bottom: cityList.bottom } visible: cityList.visible && !cityList.atYEnd }
+            EdgeShade { anchors { left: cityList.left; right: cityList.right; top: cityList.top } visible: cityList.visible && !cityList.atYBeginning }
         }
 
         // ============================================================
@@ -942,7 +934,7 @@ FocusScope {
                 // each running timer is listed with its own Stop.
                 readonly property bool idle: page.runningTimer === null
                 // What is under the dial when they stand one above the other
-                readonly property real under: idle ? Style.space(32) + Sizes.buttonHeight * 2 + Style.stepRegion * 3
+                readonly property real under: idle ? minutesRow.height + Sizes.buttonHeight + Style.stepRegion * 2
                                                    : running.height + Style.stepRegion
                 readonly property bool side: page.besideDial(timerStage, under)
                 columns: side ? 2 : 1
@@ -969,131 +961,106 @@ FocusScope {
                                           : Math.min(timerStage.width, Sizes.columnMax)
                     // Beside the dial, the groups close up as far as the default gap to stay whole in a short window
                     spacing: !timerPage.side ? Style.stepRegion
-                           : Math.max(Style.stepItem, Math.min(Style.stepGroup, Math.floor((timerStage.height - presets.height - Sizes.buttonHeight * 2) / 2)))
+                           : Math.max(Style.stepItem, Math.min(Style.stepGroup, timerStage.height - presets.height - Sizes.buttonHeight))
 
                     // While one runs, what would start another is not shown: the dial, and each timer with its Stop.
-                    // The presets: on one row where it fits, else two
-                    Grid {
-                        id: presets
+                    // The minutes: the usual lengths, on one row where they fit, else two, between one less and one more
+                    Row {
+                        id: minutesRow
                         visible: timerPage.idle
                         anchors.horizontalCenter: parent.horizontalCenter
-                        columns: parent.width >= Style.space(300) ? 7 : 4
-                        spacing: Style.stepTight
-                        Repeater {
-                            model: [
-                                { m: 1,  t: "1m" },
-                                { m: 5,  t: "5m" },
-                                { m: 10, t: "10m" },
-                                { m: 15, t: "15m" },
-                                { m: 25, t: "25m" },
-                                { m: 45, t: "45m" },
-                                { m: 60, t: "1h" }
-                            ]
-                            delegate: AppAction {
-                                id: preset
-                                required property var modelData
-                                flat: true
-                                enabled: timerPage.idle
-                                selected: page.presetMinutes === modelData.m && timerPage.idle
-                                height: Style.space(32)
-                                width: presetWords.implicitWidth + Style.stepItem * 2
-                                accessibleName: Words.n(modelData.m, "{n} minute", "{n} minutes")
-                                Accessible.checkable: true
-                                Accessible.checked: selected
-                                onClicked: page.presetMinutes = modelData.m
-                                Label {
-                                    id: presetWords
-                                    anchors.centerIn: parent
-                                    text: preset.modelData.t   // words: a length, as the dial's figures
-                                    font.family: Style.monoFamily
-                                    font.pixelSize: Style.body
-                                    font.weight: preset.selected ? Font.DemiBold : Font.Normal
-                                    color: preset.selected ? Theme.accentText : Theme.foreground
-                                    dim: preset.selected || preset.hovered ? 1 : Style.textDim
+                        spacing: Style.stepItem
+                        AppAction {
+                            anchors.verticalCenter: parent.verticalCenter
+                            flat: true
+                            width: height; height: Style.space(32)
+                            enabled: page.presetMinutes > 1
+                            accessibleName: Words.tr("One minute less")
+                            onClicked: page.presetMinutes = Math.max(1, page.presetMinutes - 1)
+                            Icon { anchors.centerIn: parent; name: "minus"; size: Style.iconSmall; color: parent.ink }
+                        }
+                        Grid {
+                            id: presets
+                            anchors.verticalCenter: parent.verticalCenter
+                            columns: timerControls.width >= Style.space(380) ? 7 : 4
+                            spacing: Style.stepTight
+                            Repeater {
+                                model: [
+                                    { m: 1,  t: "1m" },
+                                    { m: 5,  t: "5m" },
+                                    { m: 10, t: "10m" },
+                                    { m: 15, t: "15m" },
+                                    { m: 25, t: "25m" },
+                                    { m: 45, t: "45m" },
+                                    { m: 60, t: "1h" }
+                                ]
+                                delegate: AppAction {
+                                    id: preset
+                                    required property var modelData
+                                    flat: true
+                                    enabled: timerPage.idle
+                                    selected: page.presetMinutes === modelData.m && timerPage.idle
+                                    height: Style.space(32)
+                                    width: presetWords.implicitWidth + Style.stepItem * 2
+                                    accessibleName: Words.n(modelData.m, "{n} minute", "{n} minutes")
+                                    Accessible.checkable: true
+                                    Accessible.checked: selected
+                                    onClicked: page.presetMinutes = modelData.m
+                                    Label {
+                                        id: presetWords
+                                        anchors.centerIn: parent
+                                        text: preset.modelData.t   // words: a length, as the dial's figures
+                                        font.family: Style.monoFamily
+                                        font.pixelSize: Style.body
+                                        font.weight: preset.selected ? Font.DemiBold : Font.Normal
+                                        color: preset.selected ? Theme.accentText : Theme.foreground
+                                        dim: preset.selected || preset.hovered ? 1 : Style.textDim
+                                    }
                                 }
                             }
                         }
+                        AppAction {
+                            anchors.verticalCenter: parent.verticalCenter
+                            flat: true
+                            width: height; height: Style.space(32)
+                            enabled: page.presetMinutes < 720
+                            accessibleName: Words.tr("One minute more")
+                            onClicked: page.presetMinutes = Math.min(720, page.presetMinutes + 1)
+                            Icon { anchors.centerIn: parent; name: "plus"; size: Style.iconSmall; color: parent.ink }
+                        }
                     }
 
+                    // What it is for, if you like, and Start
                     Row {
                         id: labelRow
                         visible: timerPage.idle
                         anchors.horizontalCenter: parent.horizontalCenter
-                        spacing: Style.stepGroup
-
-                        AppAction {
-                            width: Sizes.buttonHeight; height: Sizes.buttonHeight
-                            enabled: timerPage.idle && page.presetMinutes > 1
-                            accessibleName: Words.tr("One minute less")
-                            onClicked: page.presetMinutes = Math.max(1, page.presetMinutes - 1)
-                            Label { anchors.centerIn: parent; text: "−"; font.family: Style.monoFamily; font.pixelSize: Style.title; font.weight: Font.Normal }
+                        spacing: Style.stepItem
+                        TypeBox {
+                            id: lblInput
+                            width: Math.min(Style.space(360), timerControls.width) - startButton.width - labelRow.spacing
+                            enabled: timerPage.idle && page.mode === "timer"
+                            hint: Words.tr("Label (optional)")
+                            text: page.timerLabel
+                            onEdited: page.timerLabel = text
+                            onAccepted: if (timerPage.idle) page.store.startTimer(page.presetMinutes * 60, page.timerLabel)
                         }
-
-                        Item {
-                            width: Math.min(Style.space(220), timerControls.width - Sizes.buttonHeight * 2 - Style.stepGroup * 2)
+                        AppAction {
+                            id: startButton
+                            primary: true
+                            enabled: !page.store.busy
                             height: Sizes.buttonHeight
-                            opacity: timerPage.idle ? 1 : Style.textFaint
-                            Rectangle {
-                                anchors.bottom: parent.bottom
-                                width: parent.width; height: Style.hairline
-                                color: lblInput.activeFocus ? Theme.accent : Theme.tint(Style.lineHair)
+                            width: startWords.implicitWidth + Style.stepBlock * 2
+                            accessibleName: startWords.text
+                            onClicked: page.store.startTimer(page.presetMinutes * 60, page.timerLabel)
+                            Label {
+                                id: startWords
+                                anchors.centerIn: parent
+                                text: Words.tr("Start {n} min", { n: page.presetMinutes })
+                                font.features: { "tnum": 1 }
+                                color: parent.ink
+                                font.weight: parent.labelWeight
                             }
-                            TextInput {
-                                id: lblInput
-                                anchors.fill: parent
-                                enabled: timerPage.idle && page.mode === "timer"
-                                verticalAlignment: Text.AlignVCenter
-                                horizontalAlignment: Text.AlignHCenter
-                                text: page.timerLabel
-                                onTextEdited: page.timerLabel = text
-                                selectionColor: Theme.accentTint(Style.fillTileOn)
-                                selectedTextColor: Theme.foreground
-                                color: Theme.foreground
-                                font.family: Style.uiFamily
-                                font.pixelSize: Style.body
-                                clip: true
-                                Accessible.name: Words.tr("Label (optional)")
-                                Keys.onReturnPressed: if (timerPage.idle) page.store.startTimer(page.presetMinutes * 60, page.timerLabel)
-                                Keys.onEnterPressed: if (timerPage.idle) page.store.startTimer(page.presetMinutes * 60, page.timerLabel)
-
-                                Text {
-                                    anchors.fill: parent
-                                    verticalAlignment: Text.AlignVCenter
-                                    horizontalAlignment: Text.AlignHCenter
-                                    visible: lblInput.text === ""
-                                    text: Words.tr("Label (optional)")
-                                    color: page.dimInk
-                                    font.family: Style.uiFamily
-                                    font.pixelSize: Style.body
-                                }
-                            }
-                        }
-
-                        AppAction {
-                            width: Sizes.buttonHeight; height: Sizes.buttonHeight
-                            enabled: timerPage.idle && page.presetMinutes < 720
-                            accessibleName: Words.tr("One minute more")
-                            onClicked: page.presetMinutes = Math.min(720, page.presetMinutes + 1)
-                            Label { anchors.centerIn: parent; text: "+"; font.family: Style.monoFamily; font.pixelSize: Style.title; font.weight: Font.Normal }
-                        }
-                    }
-
-                    AppAction {
-                        id: startButton
-                        visible: timerPage.idle
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        primary: true
-                        enabled: !page.store.busy
-                        height: Sizes.buttonHeight
-                        width: Math.max(Style.space(180), startWords.implicitWidth + Style.stepRegionWide)
-                        accessibleName: startWords.text
-                        onClicked: page.store.startTimer(page.presetMinutes * 60, page.timerLabel)
-                        Label {
-                            id: startWords
-                            anchors.centerIn: parent
-                            text: Words.tr("Start {n} min", { n: page.presetMinutes })
-                            color: parent.ink
-                            font.weight: parent.labelWeight
                         }
                     }
 
@@ -1113,7 +1080,7 @@ FocusScope {
                                 height: Sizes.buttonHeight
                                 Label {
                                     anchors { left: parent.left; right: timerStop.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-                                    text: (timerRow.modelData.text || Words.tr("Timer")) + "  ·  " + Words.tr("{time} left", { time: page.formatDurSec(timerRow.remaining) })
+                                    text: (timerRow.modelData.text || Words.tr("Timer")) + " · " + Words.tr("{time} left", { time: page.formatDurSec(timerRow.remaining) })
                                     font.features: { "tnum": 1 }
                                 }
                                 AppAction {

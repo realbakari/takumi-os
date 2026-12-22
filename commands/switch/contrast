@@ -27,7 +27,10 @@ mode_of() {  # <theme>: light or dark, from its [meta]
   [[ -n "$f" ]] || { echo dark; return; }
   sed -n '/^\[meta\]/,/^\[/s/^mode *= *"\(.*\)"/\1/p' "$f" | head -n 1 | grep -x light || echo dark
 }
-high() { [[ "$1" == kuro || "$1" == shiro ]]; }
+high() {   # <theme>: its [meta] says contrast = "high"
+  local f; f=$(theme_file "$1")
+  [[ -n "$f" && "$(sed -n '/^\[meta\]/,/^\[/s/^contrast *= *"\(.*\)"/\1/p' "$f")" == high ]]
+}
 apps() { if command -v gsettings >/dev/null; then gsettings set org.gnome.desktop.a11y.interface high-contrast "$1" 2>/dev/null || true; fi; }
 
 want=${1:-}

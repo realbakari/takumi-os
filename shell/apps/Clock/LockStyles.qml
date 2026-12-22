@@ -32,7 +32,7 @@ Column {
     Label {
         width: parent.width
         text: styles.failed ? Words.tr("Could not save the lock screen clock") : Words.tr("Lock screen clock")
-        color: styles.failed ? Theme.danger : Theme.foreground
+        color: styles.failed ? Theme.dangerText : Theme.foreground
         font.weight: Font.DemiBold
     }
     Row {

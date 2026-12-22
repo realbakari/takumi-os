@@ -12,6 +12,24 @@ function hours(from, end, start) {
 // Whether two boxes {x, w, lo, hi} touch, with `gap` between them.
 function touch(a, b, gap) { return a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.lo < b.hi + gap / 2 && b.lo < a.hi + gap / 2; }
 
+// The apps standing on the line. items: [{x, w, minutes}]: a stretch's left edge, its width and what it lasted; size is
+// an icon's, gap what is kept between two. Each stands over the middle of its own stretch, moved along it only as far
+// as its neighbours ask. The longest choose first, and one left without room is null: its stretch is on the line all
+// the same, read by pointing at it. Returns left edges in the order given, all between left and right.
+function stand(items, size, gap, left, right) {
+    const out = items.map(() => null), taken = [];
+    const order = items.map((_, i) => i).sort((a, b) => items[b].minutes - items[a].minutes || items[a].x - items[b].x);
+    for (const i of order) {
+        const it = items[i], ends = [it.x, it.x + it.w - size], from = Math.max(left, Math.min(...ends)), to = Math.min(right - size, Math.max(...ends));
+        const mid = Math.max(from, Math.min(to, it.x + (it.w - size) / 2));
+        const places = [mid].concat(...taken.map(t => [t - size - gap, t + size + gap]))
+            .filter(x => x >= from && x <= to && !taken.some(t => x < t + size + gap && t < x + size + gap))
+            .sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
+        if (places.length) { out[i] = places[0]; taken.push(places[0]); }
+    }
+    return out;
+}
+
 // Labels over the line. items: [{x, w, up, lw, need, ceiling}]: a block's left edge, its width and height, its label's width,
 // whether the label must show, and how high it may rise when that is not `ceiling`. Each stands on its own block, from its left edge; when all have tried
 // that, one left over may end at its block's right edge instead. One that must show and has no room is raised until it has, on a leader from its block's left edge; one that
@@ -136,14 +154,14 @@ function contrast(a, b) { return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.0
 // needed) to `most`. pixels: [r, g, b, ...] of that part, 0 to 1. Each spot is asked what it needs and the hardest
 // but a tenth decides: a word still reads across one bright window, not across a bright wall. bg and ink are
 // [r, g, b]; alpha is the ink's strength.
-function haze(pixels, bg, ink, alpha, most) {
+function haze(pixels, bg, ink, alpha, most, ratio) {
     const needs = [];
     for (let i = 0; i + 2 < pixels.length; i += 3) {
         let need = 0;
         for (; need < most; need += 0.03) {
             const under = [0, 1, 2].map(k => pixels[i + k] * (1 - need) + bg[k] * need);
             const word = under.map((c, k) => c * (1 - alpha) + ink[k] * alpha);
-            if (contrast(light(under[0], under[1], under[2]), light(word[0], word[1], word[2])) >= 4.5) break;
+            if (contrast(light(under[0], under[1], under[2]), light(word[0], word[1], word[2])) >= (ratio || 4.5)) break;
         }
         needs.push(Math.min(most, need));
     }
@@ -160,14 +178,6 @@ function ridged(px, w, rows) {
     return rows > 3 && top - Math.max(row(0), row(rows - 1)) > 0.12;
 }
 
-// Where the dashes of a side start: whole ones, the first at 0 and the last ending at its end.
-function dashes(length, dash) {
-    let n = Math.round((length + dash) / (2 * dash));
-    if (n > 1 && (length - dash) / (n - 1) < dash * 1.5) n--;     // never so close that they read as one line
-    if (length <= dash || n < 2) return [0];
-    return Array.from({ length: n }, (_, i) => Math.round(i * (length - dash) / (n - 1)));
-}
-
 // A window's title without what the line under it says already: the app's name at its end, and a folder in brackets.
 function bare(title, name) {
     let t = String(title || "").trim();
@@ -176,4 +186,9 @@ function bare(title, name) {
     return t.replace(/\s+\((~|\/)[^()]*\)$/, "");
 }
 
-if (typeof module !== "undefined") module.exports = { hours, touch, above, below, deskAt, busyAt, miniature, haze, ridged, dashes, bare, light, contrast };
+// A change made for you, by when it ran and what, and who made it (takumi earlier horizon's names; Ask is a word,
+// said by who draws it).
+function keyOf(c) { return c.t + "|" + c.ran; }
+function who(name) { return ({ hands: "Hands", claude: "Claude", codex: "Codex", opencode: "OpenCode" })[name] || name; }
+
+if (typeof module !== "undefined") module.exports = { keyOf, who, hours, stand, touch, above, below, deskAt, busyAt, miniature, haze, ridged, bare, light, contrast };

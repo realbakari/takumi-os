@@ -130,7 +130,7 @@ power_awake_until() {
   kill -0 "$pid" 2>/dev/null || { rm -f "$power_awake_marker"; return 1; }
   printf '%s' "$until"
 }
-power_clock() { date -d "@$1" +%H:%M 2>/dev/null || date -r "$1" +%H:%M; }
+power_clock() { clock_hm "$1"; }   # lib/clock.sh, which what says a time here loads too
 
 # --- Kept awake by an app ---------------------------------------------------------------------------------------
 # Apps that play video or give a presentation ask the session not to blank the screen through
@@ -161,6 +161,11 @@ power_held_words() {
 read -r -d '' power_screensaver_py <<'PY' || true
 import os, signal, subprocess, sys
 from gi.repository import Gio, GLib
+try:   # GLib 2.80 moved it; older PyGObject has only the first
+    from gi.repository import GLibUnix
+    signal_add = GLibUnix.signal_add
+except ImportError:
+    signal_add = GLib.unix_signal_add
 path = sys.argv[1]
 XML = """<node><interface name="org.freedesktop.ScreenSaver">
  <method name="Inhibit"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="u" direction="out"/></method>
@@ -254,8 +259,8 @@ if got not in (1, 4):
     sys.stderr.write("%s already answers for the screen saver\n" % who)
     sys.exit(3)
 loop = GLib.MainLoop()
-GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, loop.quit)
-GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, loop.quit)
+for s in (signal.SIGTERM, signal.SIGINT):
+    signal_add(GLib.PRIORITY_DEFAULT, s, loop.quit)
 loop.run()
 was = bool(held)
 held.clear()

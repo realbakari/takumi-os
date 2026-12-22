@@ -12,7 +12,7 @@ converse: yes
 ABOUT
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; . "$l/rooms.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; . "$l/clock.sh"; . "$l/rooms.sh"; break; }; done
 declare -F core_card >/dev/null && declare -F rooms_current >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
 # Read from the kernel's own files (/sys, /proc), df, lsblk and lspci; nothing needs a password. In the Core
@@ -37,8 +37,8 @@ for f in "$here/../../version" /usr/share/takumi/version; do [[ -f "$f" ]] && { 
 room=$(rooms_current 2>/dev/null || true); room_when=""
 if [[ "$room" =~ ^([0-9]{4})([0-9]{2})([0-9]{2})-([0-9]{2})([0-9]{2})([0-9]{2})$ ]]; then
   r=${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]}' '${BASH_REMATCH[4]}:${BASH_REMATCH[5]}
-  room_when=$(date -d "$r UTC" '+%-d %b %Y, %H:%M' 2>/dev/null || \
-              { e=$(date -j -u -f '%Y-%m-%d %H:%M' "$r" +%s 2>/dev/null) && date -r "$e" '+%-d %b %Y, %H:%M'; } || echo "$r UTC")
+  e=$(date -d "$r UTC" +%s 2>/dev/null || date -j -u -f '%Y-%m-%d %H:%M' "$r" +%s 2>/dev/null || true)
+  if [[ -n "$e" ]]; then room_when="$(clock_date "$e" '+%-d %b %Y'), $(clock_hm "$e")"; else room_when="$r UTC"; fi
 fi
 if [[ -n "$room_when" ]]; then takumi="${version:-dev}, room from $room_when"; else takumi="${version:-dev}, updates happen in place"; fi
 
@@ -189,7 +189,7 @@ $pal"
     since="$(date -d "${born%%T*}" '+%-d %b %Y' 2>/dev/null), $since"
   fi
   updated=$(rooms_updated "$plog")
-  [[ -z "$updated" ]] || updated=$(date -d "@$updated" '+%a %-d %b, %H:%M' 2>/dev/null || true)
+  [[ -z "$updated" ]] || updated="$(clock_date "$updated" '+%a %-d %b'), $(clock_hm "$updated")"
   local dots="" n
   for n in red yellow green cyan blue magenta; do v=$(col "$n"); [[ -z "$v" ]] || dots+="$(ink 38 "$v")●$off "; done
   [[ -z "$plain" ]] || dots=""

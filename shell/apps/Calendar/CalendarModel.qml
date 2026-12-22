@@ -160,6 +160,11 @@ Scope {
     function toToday() { turn("today"); }
     // Dates are the command's own words (YYYY-MM-DD); these only step along them.
     function at(date, days) { const p = date.split("-").map(Number); return new Date(p[0], p[1] - 1, p[2] + days, 12); }
+    // An hour as this computer's clock says it ("15:00" is "3:00 PM" on a twelve-hour one); the command reads either
+    function hour(hm) {
+        const p = /^(\d\d):(\d\d)$/.exec(hm || "");
+        return p ? Style.formatTime(new Date(2026, 0, 1, Number(p[1]), Number(p[2]))) : hm || "";
+    }
     function shift(date, days) {
         const d = at(date, days), two = n => (n < 10 ? "0" : "") + n;
         return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate());

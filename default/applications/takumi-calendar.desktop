@@ -2,10 +2,10 @@
 Type=Application
 Name=Calendar
 GenericName=Your days
-Comment=Your events, the calendars you follow, reminders and birthdays, month by month
+Comment=Your events, reminders and birthdays
 Exec=takumi calendar open
 Icon=takumi-calendar
 Terminal=false
 Categories=Office;Calendar;
-Keywords=calendar;events;month;agenda;schedule;appointment;meeting;birthday;reminders;ics;icalendar;
+Keywords=calendar;events;month;agenda;schedule;appointment;meeting;birthday;reminders;ics;icalendar;day;week;
 StartupNotify=false

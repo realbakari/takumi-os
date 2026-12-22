@@ -91,23 +91,6 @@ Rectangle {
             radius: height / 2
             color: Theme.accent
         }
-        // Bend the three graduations inside the lens. Displacement falls to
-        // zero at its edge so a mark never jumps as the lens passes over it.
-        Repeater {
-            model: [0.25, 0.5, 0.75]
-            delegate: Rectangle {
-                required property real modelData
-                readonly property real mark: rail.width * modelData
-                readonly property real distance: mark - rail.position
-                readonly property real gain: Style.continuousMotion
-                    ? Math.max(0, 1 - Math.abs(distance) / lens.radius) : 0
-                x: mark + distance * gain * 0.65 - width / 2
-                anchors.verticalCenter: parent.verticalCenter
-                width: Style.hairline * (1 + gain)
-                height: rail.height * (0.7 + gain)
-                color: distance < 0 ? Theme.withAlpha(Theme.background, 0.64) : Theme.tint(0.62)
-            }
-        }
         Rectangle {
             id: lens
             readonly property bool near: area.containsMouse && Math.abs(area.mouseX - rail.clearance - rail.position) < rail.clearance

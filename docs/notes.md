@@ -51,8 +51,9 @@ where you are in longer notes.
 search field (Ctrl+F), then the notes under small
 headings: **Pinned**, then **Today**, **Yesterday**, **This week**, **This
 month** and **Earlier**, by when each was last changed. A row is a note: its
-title, under it when it was last changed ("Today 14:05", "Yesterday",
-"3 December", with the year when it is another) and its next line. A small
+title, under it when it was last changed (the time alone under **Today** and
+**Yesterday**, which have said the day; else "3 December", with the year when it
+is another) and its next line. A small
 pin marks the pinned ones. The open note has the accent's rail. While words
 are being looked for there are no headings. Arrows move by note and keep
 the selected row visible. Return waits for the current search to finish

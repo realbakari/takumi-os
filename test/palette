@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Contract checks for finding your way in the Palette (commands/palette/index start and commands, shell/Core/Open.qml,
-# docs/palette.md): the empty Palette's Settings and Help rows, the settings by topic, and the guide rendered to
+# docs/palette.md): the empty Palette's rows and tiles, what you were in last, the settings by topic, and the guide rendered to
 # HTML at install (install/steps/50-user.sh). Runs on bash 3.2 with jq.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
@@ -15,18 +15,55 @@ fake nmcli 'echo disconnected'
 fake stat 'if /usr/bin/stat --version >/dev/null 2>&1 || [[ "$1" != -c ]]; then exec /usr/bin/stat "$@"; fi; /usr/bin/stat -f %m "$3"'
 index() { commands/palette/index "$@"; }
 
-# --- The empty Palette: after the first week, Settings and Help; in it, the first week's rows before them.
+# --- The empty Palette: the first week's rows with Help last, nothing of the kind after it; Settings is a tile.
 rows=$(index start "")
-check "after the first week: Settings, then Help" '[[ "$(jq -r .id <<< "$rows" | tr "\n" " ")" == "find:settings find:help " ]]'
-check "Settings types its word into the field, and the shell's IPC does the same for an older shell" \
-  '[[ "$(jq -c "select(.id == \"find:settings\") | [.search, .run, .glyph, .kind]" <<< "$rows")" == "[\"settings\",[\"qs\",\"-c\",\"takumi\",\"ipc\",\"--any-display\",\"call\",\"core\",\"search\",\"settings\"],\"toggle\",\"Find\"]" ]]'
-check "Help opens the guide" '[[ "$(jq -r "select(.id == \"find:help\") | .run[0]" <<< "$rows")" == xdg-open && -f "$(jq -r "select(.id == \"find:help\") | .run[1]" <<< "$rows")" ]]'
+check "after the first week the rows are your own work" '[[ -z "$rows" ]]'
+check "Settings is a tile beside All apps, and types its word" \
+  'grep -q "{ id: \"apps:settings\", title: Words.tr(\"Settings\"), glyph: \"toggle\" }, { id: \"apps:all\"" shell/Core/Open.qml && grep -q "if (app.id === \"apps:settings\") { field.text = \"settings\";" shell/Core/Open.qml'
 touch "$HOME/.local/state/takumi/firstlight"
 rows=$(index start "")
-check "the first week's rows come first, Settings and Help stay" '[[ "$(jq -r .id <<< "$rows" | head -n 1)" == start:wifi && "$(jq -r .id <<< "$rows" | tail -n 2 | tr "\n" " ")" == "find:settings find:help " ]]'
-echo start:look > "$HOME/.local/state/takumi/palette/history"; echo find:settings >> "$HOME/.local/state/takumi/palette/history"
+check "the first week's rows come first, Help last" '[[ "$(jq -r .id <<< "$rows" | head -n 1)" == start:wifi && "$(jq -r .id <<< "$rows" | tail -n 1)" == find:help ]]'
+check "Help opens the guide" '[[ "$(jq -r "select(.id == \"find:help\") | .run[0]" <<< "$rows")" == xdg-open && -f "$(jq -r "select(.id == \"find:help\") | .run[1]" <<< "$rows")" ]]'
+echo start:look > "$HOME/.local/state/takumi/palette/history"
 rows=$(index start "")
-check "a used first-week row leaves; Settings never does" '! grep -q start:look <<< "$rows" && grep -q find:settings <<< "$rows"'
+check "a used first-week row leaves; Help stays" '! grep -q start:look <<< "$rows" && grep -q find:help <<< "$rows"'
+
+# --- What you were in last (commands/palette/again): a window elsewhere is gone to, a closed document opened again.
+fake niri 'case "$*" in *windows*) cat "$HOME/windows.json" ;; *workspaces*) cat "$HOME/workspaces.json" ;; esac'
+apps=$HOME/.local/share/applications; mkdir -p "$apps" "$HOME/Documents"
+printf '[Desktop Entry]\nType=Application\nName=Writer\nIcon=writer\nExec=writer %%U\n' > "$apps/writer.desktop"
+printf '[Desktop Entry]\nType=Application\nName=Browser\nIcon=browser\nExec=browser %%U\n' > "$apps/browser.desktop"
+printf '[Desktop Entry]\nType=Application\nName=Notes\nIcon=takumi-notes\nExec=takumi notes open\n' > "$apps/takumi-notes.desktop"
+export TAKUMI_EARLIER_NOW=$(( $(date -d "2026-12-22 15:00" +%s 2>/dev/null || date -j -f "%Y-%m-%d %H:%M:%S" "2026-12-22 15:00:00" +%s) ))
+spent() { local i; for (( i = 0; i < $4; i++ )); do printf '%s\t%s\t%s\n' $(( TAKUMI_EARLIER_NOW - $1 * 60 + i * 60 )) "$2" "$3"; done; }   # <minutes ago> <app> <title> <minutes>
+{ spent 1500 writer "Old plan.odt — Writer" 9; spent 300 writer "Harbour report.odt — Writer" 40; spent 200 writer "Gone.odt — Writer" 9
+  spent 180 org.quickshell Notes 9; spent 120 browser "Flats — Browser" 30; spent 60 browser "In front — Browser" 30; spent 20 browser "A glance — Browser" 3; } > "$HOME/.local/state/takumi/activity.tsv"
+echo x > "$HOME/Documents/Harbour report.odt"; echo x > "$HOME/Documents/Old plan.odt"
+printf '<bookmark href="file://%s/Documents/Harbour%%20report.odt" x="">\n<bookmark href="file://%s/Documents/Old%%20plan.odt" x="">\n<bookmark href="file://%s/Documents/Gone.odt" x="">\n' "$HOME" "$HOME" "$HOME" > "$HOME/.local/share/recently-used.xbel"
+printf '[{"id":1,"app_id":"browser","title":"In front — Browser","workspace_id":7,"is_focused":true},{"id":2,"app_id":"org.quickshell","title":"Notes","workspace_id":8,"is_focused":false},{"id":3,"app_id":"browser","title":"A glance — Browser","workspace_id":8,"is_focused":false}]\n' > "$HOME/windows.json"
+printf '[{"id":7,"idx":1,"name":null},{"id":8,"idx":2,"name":null}]\n' > "$HOME/workspaces.json"
+again() { commands/palette/again "$@"; }
+rows=$(again)
+check "what you were in last: a window elsewhere, then a closed document, the latest first" '[[ "$(jq -r .title <<< "$rows" | tr "\n" "|")" == "Notes|Harbour report.odt|Old plan.odt|" ]]'
+check "the window is gone to; the document opens in the app it was in" \
+  '[[ "$(jq -c .run <<< "$rows" | head -n 2 | tr "\n" " ")" == "[\"niri\",\"msg\",\"action\",\"focus-window\",\"--id\",\"2\"] [\"gtk-launch\",\"writer\",\"$HOME/Documents/Harbour report.odt\"] " ]]'
+check "each says where it is and when you were last in it" '[[ "$(jq -r "[.brief, .aside] | join(\" · \")" <<< "$rows" | tr "\n" "|")" == "Workspace 2 · "*"|Writer · "*"|Writer · Yesterday "* ]]'
+check "what is in front of you, a glance, a page that cannot come back and a file that is gone are not offered" '! grep -q "Flats\|In front\|A glance\|Gone" <<< "$rows"'
+check "words typed: nothing" '[[ -z "$(again notes)" ]]'
+mkdir -p "$HOME/.config/takumi"; touch "$HOME/.config/takumi/app-history-off"
+check "app history off: nothing" '[[ -z "$(again)" ]]'
+rm -f "$HOME/.config/takumi/app-history-off"; unset TAKUMI_EARLIER_NOW
+check "the Palette asks for it when nothing is typed, and not while the screen is shared" 'grep -q "if (niri.sharing !== true) start({ kind: \"Again\"" shell/Core/Providers.qml'
+
+# --- An app that shares its name with one of Takumi's goes by its own; its old name still finds it.
+printf '[Desktop Entry]\nType=Application\nName=Files\nIcon=takumi-files\nExec=takumi files\n' > "$apps/takumi-files.desktop"
+printf '[Desktop Entry]\nType=Application\nName=Files\nIcon=nautilus\nExec=nautilus\n' > "$apps/org.gnome.Nautilus.desktop"
+printf '[Desktop Entry]\nType=Application\nName=Calculator\nIcon=takumi-calc\nExec=takumi calc open\n' > "$apps/takumi-calc.desktop"
+printf '[Desktop Entry]\nType=Application\nName=Calculator\nIcon=calc\nExec=calc\n' > "$apps/org.gnome.Calculator.desktop"
+rows=$(index apps "")
+check "two Files are Files and Nautilus, two Calculators Calculator and GNOME Calculator" \
+  '[[ "$(jq -r "select(.id | test(\"^app:(takumi-(files|calc)|org.gnome.(Nautilus|Calculator))$\")) | .title" <<< "$rows" | sort | tr "\n" "|")" == "Calculator|Files|GNOME Calculator|Nautilus|" ]]'
+check "\"files\" still finds Nautilus" '[[ "$(jq -r "select(.title == \"Nautilus\") | .keywords" <<< "$rows")" == *Files* ]]'
 
 # --- Settings by topic, for "settings", "preferences" or "control panel".
 topics=$(index commands settings | jq -c 'select(.kind == "Topic")')
@@ -41,7 +78,7 @@ check "a search for one topic does not list them all" '[[ -z "$(index commands w
 check "\"help\" finds the guide" '[[ "$(index commands help | jq -r "select(.id == \"find:help\") | .title")" == Help && "$(index commands manual | jq -r "select(.id == \"find:help\") | .title")" == Help ]]'
 check "Erase this computer is a row, as a conversation" '[[ "$(index commands erase | jq -c "select(.id == \"cmd:settings erase\") | [.title, .converse, .glyph]")" == "[\"Erase this computer\",true,\"warn\"]" ]]'
 check "the Core types a row's search into the field" 'grep -q "if (row.search) { providers.remember(row.id); field.text = row.search;" shell/Core/Open.qml'
-check "the Core names the groups" 'grep -q "Find: \"Find your way\", Topic: \"Settings\"" shell/Core/Open.qml'
+check "the Core names the groups" 'grep -q "Find: \"Find your way\", Again: \"Pick up again\", Topic: \"Settings\"" shell/Core/Open.qml'
 
 # --- Settings pages a topic types: Privacy & security, Apps; the themes with no look yet; "login items".
 page=$(TAKUMI_EFIVARS=$t/no-efi commands/palette/security "privacy & security" 2>/dev/null)
@@ -77,6 +114,17 @@ check "tables, lists, code and bold become HTML" 'grep -q "<th>Mac</th>" "$g/you
 check "no Markdown is left" '! grep -qE "\*\*|\]\(|^#|^\|" "$g"/*.html'
 check "a page names itself" 'grep -q "<title>Installing Takumi · Takumi guide</title>" "$g/installing.html"'
 check "the page follows the light or the dark" 'grep -q "prefers-color-scheme: dark" "$g/index.html"'
+
+# Under an app's name in the Palette stands what it is for: one line, never cut, no full stop.
+long=$(for f in default/applications/takumi-*.desktop; do
+  grep -q '^NoDisplay=true' "$f" && continue
+  c=$(sed -n 's/^Comment=//p' "$f" | head -n 1)
+  [[ -n "$c" && ${#c} -le 60 && "$c" != *. ]] && grep -q '^Keywords=..*;$' "$f" || echo "$f"
+done)
+check "every app of Takumi's says what it is for in a line, and has words to be found by ($long)" '[[ -z "$long" ]]'
+# An app is a row of its own already: a command that only opens it is not one as well (`hidden: yes`, docs/commands.md).
+twice=$(comm -12 <(sed -n 's/^Name=//p' default/applications/takumi-*.desktop | sort -u) <(index commands "" | jq -r .title | sort -u))
+check "no command's row repeats an app's ($twice)" '[[ -z "$twice" ]]'
 
 echo "   $n palette checks"
 exit $status

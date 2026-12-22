@@ -27,9 +27,9 @@ by the output's short name, cut short rather than over the app's name. A muted a
 ink, like the rest.
 
 **Out now.** The output's last twelve seconds, a line for each twentieth of a second, drawn on the decibel
-scale from silence at the middle out to full scale at the edges, with −6, −12 and −24 marked and named in
-a margin left of the trace, each on its line. Each half reads from the middle out, louder towards the edge: −24 then −6
-above, −24 then −12 below, so no two names crowd. What passes
+scale from silence at the middle out to full scale at the edges, with −6, −12 and −24 marked. The lower half
+mirrors the upper, so only the upper is named, in a margin left of the trace, each name on its line (−12 is too near
+−6 to have one). What passes
 −6 is drawn in the waiting colour: it is close to clipping. Under it, the peak (held half a second, so it
 can be read) and the loudest of the twelve seconds in decibels, and the output's own fader with **Test**
 (`takumi audio test`: a short sound on the left, then the right, said as it plays) and its mute. Twelve seconds

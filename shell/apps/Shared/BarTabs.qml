@@ -1,5 +1,5 @@
 // An app's tabs in its window's bar (AppWindow's toolbar): the words, the current one in full ink and
-// semibold over a short accent line, the others dim. One Tab stop: Left and Right move between them, and
+// semibold over a short accent line, the others dim; a tab may carry a count, small after its word. One Tab stop: Left and Right move between them, and
 // the ring is round the current tab. implicitWidth is what they need, so the window's minimum width keeps
 // them clear of its controls (AppWindow.qml).
 import QtQuick
@@ -8,7 +8,7 @@ import "../Parts"
 
 Row {
     id: bar
-    property var tabs: []             // [{id, label}], the labels already in the person's language
+    property var tabs: []             // [{id, label, count}], the labels already in the person's language; count may be left out
     property string current: ""
     property bool compact: false      // a narrow window: caption size, closer together
     signal chosen(string id)
@@ -35,10 +35,10 @@ Row {
             required property var modelData
             required property int index
             readonly property bool chosen: bar.current === modelData.id
-            width: tabText.implicitWidth
+            width: tabText.implicitWidth + (tabCount.visible ? tabCount.implicitWidth + Style.stepTight : 0)
             height: Style.barHeight
             Accessible.role: Accessible.PageTab
-            Accessible.name: modelData.label
+            Accessible.name: modelData.label + (modelData.count ? ", " + modelData.count : "")
             Accessible.selected: chosen
             Accessible.onPressAction: bar.chosen(modelData.id)
             Text {
@@ -50,6 +50,17 @@ Row {
                 font.pixelSize: bar.compact ? Style.caption : Style.body
                 font.weight: tab.chosen ? Font.DemiBold : Font.Normal
             }
+            Text {
+                id: tabCount
+                visible: !!tab.modelData.count
+                anchors { left: tabText.right; leftMargin: Style.stepTight; baseline: tabText.baseline }
+                text: String(tab.modelData.count ?? "")
+                color: Theme.withAlpha(Theme.foreground, Style.textDim)
+                font.family: Style.uiFamily
+                font.pixelSize: Style.micro
+                font.weight: Font.Medium
+                font.features: ({ "tnum": 1 })
+            }
             Rectangle {
                 visible: tab.chosen
                 anchors.bottom: parent.bottom; anchors.bottomMargin: Style.stepSnug
@@ -59,8 +70,9 @@ Row {
             // The ring sits round the words, not the whole band's height.
             Item {
                 id: words
-                anchors.centerIn: tabText
-                width: tabText.width + Style.stepTight * 2; height: tabText.height + Style.stepTight
+                x: -Style.stepTight
+                anchors.verticalCenter: tabText.verticalCenter
+                width: tab.width + Style.stepTight * 2; height: tabText.height + Style.stepTight
                 property real radius: Style.stepTight
                 FocusRing { target: words; shown: bar.activeFocus && tab.chosen }
             }

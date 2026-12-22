@@ -39,12 +39,15 @@ how many more there are ("+2"), and pressing it chooses the day, whose pane
 lists them all. A title takes as many lines as its block is tall for, whole
 words to a line; a word wider than the block has a line to itself, and only a
 line that cannot hold all of its words is cut short with an ellipsis, so a
-short block shows as much of its title as one line holds. A column too narrow
-for a word keeps its rail and wash, and its title is in the day's pane. In a narrow window (under about 70 points a day) each day is
-named by its initial over its number. What lasts all day is in a strip under
-the days' names. What is over is dimmed, so what is still to come is what you see, and a
-line crosses today at this minute, with the minute in the margin. The week
-opens an hour before its first thing, or before now when that is earlier.
+short block shows as much of its title as one line holds. A thing too narrow
+for a word (under 40 points) keeps its rail and wash, and its title is in the
+day's pane. A long thing whose start is scrolled away keeps its name at the
+top of what shows of it. In a narrow window (under about 70 points a day) each
+day is named by its initial over its number. What lasts all day is in a strip
+under the days' names. What is over is dimmed, so what is still to come is
+what you see, and a line crosses today at this minute, with the minute in the
+margin. The week opens on a whole hour: an hour before its first thing, or
+before now when that is earlier, and always with now in sight.
 Pressing a day chooses it; pressing an hour twice starts an event at that
 hour. Beside the month a sentence says how many things the week holds and how
 many of its hours they take; a thing with no end counts for half an hour, as
@@ -76,7 +79,11 @@ counted.
 **The day chosen** is written out beside the week or the month in a wide
 window (a quarter of it, between 244 and 320) and under it in a narrow one,
 with everything on it in full: its time, its place, its note, how it repeats,
-when it alerts.
+when it alerts. The week's subject is its hours, so where the day beside it
+would leave each of the seven under 96 points, too narrow for the names in
+them, the week keeps the whole width. Pressing a day (or Return) then brings
+that day beside the week, and pressing it again, its arrow, Return or Esc puts
+it away.
 
 **A short window.** The days are never squeezed below what reads: a month's
 weeks as tall as a day's number on its disc, three hours of the week, one row
@@ -92,10 +99,15 @@ that day.
 runs over several; when it starts and ends; how it repeats (never, every day,
 week, 2 weeks, month or year) and until when; an alert (none, at the time, 10
 minutes, 1 hour or 1 day before); a place; a note. The form opens in the day's
-own place, not over it. Days and times are typed as you would say them
-("11 December", "tomorrow", "9:30", "3pm") and the command reads them, in the
-words `takumi remind` takes; what it cannot read it says, and nothing is kept.
-With no end, an event lasts an hour; an end before its start is the next day.
+own place, not over it. Each line has its name above it, and what stands in an
+empty one is only an example. Days and times are typed as you say them, in your
+language and in the order you write them ("11 December", "11.12.", "12月11日",
+"tomorrow", "Friday"; "9:30", "3pm"), and are shown back to you that way
+(`Words.day`, `store.hour`); the command gets what it always read. What it
+cannot read it says in your language, the line it was typed on gets a red
+hairline until you change it, and nothing is kept. How it repeats and its alert
+are each one of a short list. With no end, an event lasts an hour; an end
+before its start is the next day.
 
 **In a sentence.** The line at the top of Week, Month and Year, and `takumi calendar add`,
 take what and when together: "Lunch with Ana Friday 1pm", "Lunch 24 December
@@ -125,7 +137,7 @@ what is coming; a title finds the next time that event comes
 
 | What | From | Mark |
 |---|---|---|
-| Your events | `~/.config/takumi/calendar/events.json` | a dot in the accent |
+| Your events | `~/.config/takumi/calendar/events.json` | a dot in plain ink: the accent is for today, now and what is chosen |
 | A calendar you follow | its copy of an `.ics` file, read each time | a dot in its colour |
 | Reminders and timers | `remind_json` in `lib/clock.sh`, the list `takumi remind` keeps | a bell, a clock |
 | Birthdays | `takumi people list` ([people.md](people.md)) | a person; it opens `takumi people open <id>` |

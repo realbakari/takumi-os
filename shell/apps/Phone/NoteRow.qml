@@ -14,7 +14,7 @@ Pressable {
     Column {
         id: words
         anchors.left: parent.left
-        anchors.leftMargin: Style.stepGroup
+        anchors.leftMargin: Style.stepItem
         anchors.right: tail.left
         anchors.rightMargin: Style.stepGroup
         anchors.verticalCenter: parent.verticalCenter
@@ -50,7 +50,6 @@ Pressable {
         Button {
             id: dismiss
             visible: !!row.note.dismissable
-            glyph: "cross"
             text: Words.tr("Dismiss")
             onClicked: row.dismissed()
         }
@@ -59,7 +58,7 @@ Pressable {
             visible: !row.note.dismissable
             anchors.verticalCenter: parent.verticalCenter
             text: Words.tr("The phone keeps it")
-            dim: Style.textFaint
+            dim: Style.textDim
             font.pixelSize: Style.caption
         }
     }

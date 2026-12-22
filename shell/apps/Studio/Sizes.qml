@@ -10,8 +10,8 @@ Singleton {
     readonly property int windowHeight: Style.space(740)
     readonly property int windowMinWidth:  Style.space(760)
     readonly property int windowMinHeight: Style.space(520)
-    readonly property int pad:          Style.stepRegion      // the window's margin
-    readonly property int takeHeight:   Style.space(36)       // the buttons that start a capture
+    readonly property int pad:          Style.stepRegionWide  // the window's margin, as in every app
+    readonly property int takeHeight:   Style.space(36)       // the trays whose buttons start a capture
     readonly property int pane:         Style.space(340)      // the selected capture, and its verbs
     readonly property int tileMin:      Style.space(168)      // a capture in the library, at its narrowest
     readonly property int tileRatio10:  625                   // its height, in thousandths of its width (16:10)

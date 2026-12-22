@@ -16,10 +16,9 @@ FocusScope {
     readonly property var info: earlier ? earlier.info : ({})
     readonly property var sources: info.sources ?? ({})
     // Local sizes, from the shell's scale (the shared Look is for every app, so Earlier keeps its own here).
-    readonly property int pad: Style.space(20)
+    readonly property int pad: Style.stepRegionWide
     readonly property int headHeight: Style.space(56)
     readonly property int searchWidth: Style.space(240)
-    readonly property int fieldHeight: Style.space(34)
     readonly property int chipHeight: Style.space(28)
     readonly property int footHeight: Style.space(40)
 
@@ -78,17 +77,20 @@ FocusScope {
         color: Theme.background
     }
 
-    // The day and what it holds are the window's bar (heading and sentence, earlier.qml).
-    // "Today" and "Yesterday" come in English from takumi earlier day; a weekday comes in the formats' language.
-    readonly property string heading: info.title ? Words.tr(info.title) : ""
-    readonly property string sentence: info.subtitle ?? ""
+    // The day and its date are the window's bar (heading and sentence, earlier.qml), and the days around it are
+    // named by weekday: said here in the language and its order (Words.date), from the plain days takumi earlier
+    // day gives.
+    function dayOf(ymd) { const p = String(ymd).split("-"); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12); }
+    readonly property bool near: info.title === "Today" || info.title === "Yesterday"
+    readonly property string heading: !info.day ? "" : near ? Words.tr(info.title) : Words.date(dayOf(info.day), "dddd")
+    readonly property string sentence: info.day ? Words.date(dayOf(info.day), near ? "dddd d MMMM" : "d MMMM yyyy") : ""
 
     // --- The days around it, and the search ---
     Item {
         id: head
         z: 2
         x: page.pad; width: parent.width - page.pad * 2
-        readonly property bool stacked: width < field.width + days.implicitWidth + Style.stepGroup
+        readonly property bool stacked: width < search.width + days.implicitWidth + Style.stepGroup
         height: page.headHeight + (stacked ? days.implicitHeight + Style.stepItem : 0)
         Row {
             id: days
@@ -97,49 +99,27 @@ FocusScope {
             spacing: Style.space(6)
             ActionButton {
                 visible: !!page.info.prev
-                text: page.info.title === "Today" ? Words.tr("Go to yesterday") : Words.tr("Go to {day}", { day: page.info.prevName ?? "" })
+                text: page.info.title === "Today" ? Words.tr("Go to yesterday") : Words.tr("Go to {day}", { day: Words.date(page.dayOf(page.info.prev), "dddd") })
                 onClicked: page.earlier.goDay(page.info.prev)
             }
             ActionButton {
                 visible: !!page.info.next
-                text: page.info.nextName === "Today" ? Words.tr("Back to today") : Words.tr("Go to {day}", { day: page.info.nextName ?? "" })
+                text: page.info.nextName === "Today" ? Words.tr("Back to today") : Words.tr("Go to {day}", { day: Words.date(page.dayOf(page.info.next || page.info.day), "dddd") })
                 onClicked: page.earlier.goDay(page.info.next)
             }
         }
-        Rectangle {
-            id: field
+        FindBox {
+            id: search
+            compact: true
             anchors.right: parent.right
             y: (page.headHeight - height) / 2
-            width: Math.min(page.searchWidth, head.width / 2); height: page.fieldHeight
-            radius: Math.min(height / 2, Style.fieldRadius)
-            color: Theme.tint(Style.fillField)
-            border.width: Style.hairline
-            border.color: search.activeFocus ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.lineHair)
-            Behavior on border.color { ColorAnimation { duration: Style.recolor } }
-            Icon { id: lens; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter; name: "search"; size: Style.iconSmall }
-            TextInput {
-                id: search
-                Component.onCompleted: if (page.earlier) text = page.earlier.query
-                anchors { left: lens.right; leftMargin: Style.space(8); right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
-                color: Theme.foreground
-                selectionColor: Theme.accentTint(Style.fillTileOn)
-                selectedTextColor: Theme.foreground
-                font.family: Style.uiFamily
-                font.pixelSize: Style.body
-                clip: true
-                Accessible.role: Accessible.EditableText
-                Accessible.name: Words.tr("Search this day")
-                onTextChanged: if (page.earlier) page.earlier.query = text
-                // Enter acts on the moment chosen, as it does outside the field.
-                Keys.onReturnPressed: page.earlier.act(page.earlier.current, page.earlier.action)
-                Keys.onEnterPressed: page.earlier.act(page.earlier.current, page.earlier.action)
-            }
-            Label {
-                anchors { left: search.left; right: search.right; verticalCenter: parent.verticalCenter }
-                visible: search.text === ""
-                text: Words.tr("Search this day")
-                dim: Style.textFaint
-            }
+            width: Math.min(page.searchWidth, head.width / 2)
+            hint: Words.tr("Search this day")
+            Component.onCompleted: if (page.earlier) text = page.earlier.query
+            onTextChanged: if (page.earlier) page.earlier.query = text
+            // Enter acts on the moment chosen, as it does outside the field.
+            Keys.onReturnPressed: page.earlier.act(page.earlier.current, page.earlier.action)
+            Keys.onEnterPressed: page.earlier.act(page.earlier.current, page.earlier.action)
         }
     }
 
@@ -214,6 +194,9 @@ FocusScope {
             onChore: argv => page.earlier.run(argv)
         }
     }
+    // A moment half scrolled away fades under the line above it, and into the foot below.
+    EdgeShade { anchors { left: list.left; right: list.right; top: list.top } visible: list.visible && !list.atYBeginning }
+    EdgeShade { low: true; anchors { left: list.left; right: list.right; bottom: list.bottom } visible: list.visible && !list.atYEnd }
     EmptyDay {
         earlier: page.earlier
         anchors { top: rule.bottom; bottom: foot.top; left: parent.left; right: parent.right }

@@ -96,7 +96,7 @@ Column {
                         // On the step cards' column of words: their state sits in a wider slot than this glyph.
                         anchors { left: glyph.right; leftMargin: Style.stepSnug + Style.stepTight; verticalCenter: parent.verticalCenter }
                         width: Math.min(implicitWidth, parent.width - glyph.width - now.width - Style.stepRegion)
-                        text: Words.tr(card.modelData.title ?? "") + (card.modelData.word ? "  ·  " + card.modelData.word : "")
+                        text: Words.tr(card.modelData.title ?? "") + (card.modelData.word ? " · " + card.modelData.word : "")
                         font.weight: Font.Medium
                         color: card.nameInk
                         elide: Text.ElideRight

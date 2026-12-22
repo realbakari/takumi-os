@@ -26,7 +26,8 @@ Item {
     property int unplaced: 0                 // to the world, country not known
     property var log: []                     // [{ at, opened, program, far, what }], the newest first
     property var trend: []                   // how many connections at each reading, the oldest first
-    property string readAt: ""              // when the picture was last read, HH:MM:SS
+    property string readAt: ""              // when the picture was last read, to the second, as the clock is set,
+    property string readMinute: ""          // and to the minute
     property string chosen: "\n"             // the program picked, by name; "\n" is none ("" is a real name)
     property string drawn: ""                // what the map last drew, as text, to tell a change from none
     property int most: 0                     // the busiest program's count
@@ -39,16 +40,18 @@ Item {
     }
     function named(program) { return program === "" ? Words.tr("Programs that are not yours") : program; }
     function key(link) { return [link.proto, link.to, link.port, link.program, link.pid, link.way].join("|"); }
-    function stamp() {
-        const d = new Date(), two = n => (n < 10 ? "0" : "") + n;
-        return two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds());
-    }
+    function stamp() { return Style.formatTime(new Date(), true); }
 
     property string query: ""
     readonly property var matches: filtered(programs, query)
     function filtered(list, text) {
         const word = text.trim().toLocaleLowerCase();
         return word === "" ? list : list.filter(p => named(p.name).toLocaleLowerCase().includes(word));
+    }
+    // What a port is for (lib/connections.sh, what), in the person's language: "a remote shell", "port 8123".
+    function purpose(what) {
+        const m = /^port (\d+)$/.exec(what);
+        return m ? Words.tr("port {n}", { n: m[1] }) : Words.tr(what);
     }
     function take(v) {
         if (held) return;
@@ -90,7 +93,7 @@ Item {
         store.most = store.programs.length > 0 ? store.programs[0].count : 0;
         store.world = world; store.network = network; store.self = self; store.unplaced = unplaced;
         store.trend = trend.concat([links.length]).slice(-Sizes.kept);
-        store.readAt = when;
+        store.readAt = when; store.readMinute = Style.formatTime(new Date());
         if (chosen !== "\n" && !(chosen in by)) chosen = "\n";
         store.failed = false; store.failedWhy = "";
         store.loaded = true;

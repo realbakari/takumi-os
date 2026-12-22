@@ -27,6 +27,8 @@ done
 
 # A property set twice in one object, or an import from outside the folder Quickshell loads: the window never opens.
 python3 -I test/qml-objects.py || status=1
+# What every screen keeps: one way to draw words, one field, pages a finger can move, inks that can be read.
+python3 -I test/ui-rules.py || status=1
 # A FileView whose path changes inside its own onLoadFailed never reads the new one (Quickshell 0.3.2): the next place
 # is taken after the handler (shell/Look/Words.qml), or every window stays in English.
 if grep -rnE 'onLoadFailed: *(\{[^}]*)?[a-zA-Z.]+(\+\+| *\+= *1)' shell --include='*.qml'; then
@@ -65,7 +67,7 @@ for g in $glyphs; do grep -qx "$g" <<< "$icons" || { echo "glyph \"$g\" is used 
 builtin=" Binding Shortcut Item Rectangle Text TextInput TextEdit Image Canvas Row Column Repeater ListView GridView BorderImage CaptureSession ScreencopyView VideoOutput MouseArea Timer NumberAnimation ColorAnimation
  SequentialAnimation ParallelAnimation PauseAnimation PropertyAction ScriptAction Behavior Connections Gradient GradientStop TextMetrics Translate Shape ShapePath PathRectangle LinearGradient PathLine PathMove PathAngleArc RadialGradient PathSvg PathText RectangularShadow QtObject Component
  Process SplitParser StdioCollector FileView IpcHandler PanelWindow Variants Scope ShellRoot Singleton SystemClock Region LazyLoader 
- WlSessionLock WlSessionLockSurface IdleMonitor PamContext Window FloatingWindow NotificationServer IconImage Grid FocusScope WheelHandler Flow Loader HoverHandler Component DropArea Flickable PointHandler PinchHandler DragHandler ClippingRectangle AnchorChanges State FontMetrics ListModel Instantiator 
+ WlSessionLock WlSessionLockSurface IdleMonitor PamContext Window FloatingWindow NotificationServer IconImage Grid FocusScope WheelHandler Flow Loader HoverHandler TapHandler Component DropArea Flickable PointHandler PinchHandler DragHandler ClippingRectangle AnchorChanges State FontMetrics ListModel Instantiator 
  FrameAnimation ScriptModel TerminalSession TerminalView "   # the last two: the terminal's native module (native/terminal)
 local=" $(find shell -name '*.qml' -exec basename {} .qml \; | tr '\n' ' ') "
 # shellcheck disable=SC2044

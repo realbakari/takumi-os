@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Vault: your logins, the sign-in codes a second step asks for, new passwords, and a sealed copy of it all.
 // A Quickshell window of its own (qs -p, started by takumi vault open, which may name the page to open on).
 import QtQuick

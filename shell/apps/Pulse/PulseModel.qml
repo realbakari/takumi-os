@@ -15,7 +15,7 @@ Item {
     property bool loaded: false
     property bool failed: false            // the reader ended: no /proc, or no jq
     property string failedWhy: ""          // its own last word on stderr
-    property string lastAt: ""             // when the last reading came, HH:MM, for a reader that ended later
+    property string lastAt: ""             // when the last reading came, for a reader that ended later
     property var now: null                 // the latest reading
     property var past: []                  // the readings kept, oldest first: { cpu, by: { id: cpu } }
     property var titles: ({})              // id -> name, for every program seen while the window is open

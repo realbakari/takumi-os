@@ -14,5 +14,5 @@ declare -F weather_fetch >/dev/null && declare -F core_done >/dev/null || { echo
 if (( $# )); then exec takumi weather place "$@"; fi
 weather_save true "$(weather_setting place)" "$(weather_setting units)"
 core_note "Asking Open-Meteo…"
-if out=$(weather_fetch "" yes); then core_done "Today shows the weather: $(jq -r '.line' <<< "$out")"
+if out=$(weather_fetch "" yes); then core_done "$(words "Today shows the weather: {weather}" weather="$(jq -r '.line' <<< "$out")")"
 else core_done "Today shows the weather once Open-Meteo answers"; fi

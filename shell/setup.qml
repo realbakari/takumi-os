@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Takumi's setup: the first screen on the setup disc. Five questions (the language, the keyboard, the place,
 // you, the disk), then the install, the recovery code, and a restart. At a first start (a computer set up for
 // someone else, or erased) the same screen asks its owner the first four and gives it to them. niri draws it

@@ -10,12 +10,12 @@ Singleton {
     readonly property int windowHeight: Style.space(760)
     readonly property int column:       Style.space(420)     // the line length every page keeps to
     readonly property int pad:          Style.stepRegionWide // the window's margin
-    readonly property int field:        Style.space(48)
     readonly property int chip:         Style.space(34)
     readonly property int verb:         Style.space(40)
     readonly property int verbSmall:    Style.space(28)
     readonly property int kindRow:      Style.space(54)
     readonly property int appRow:       Style.space(36)
+    readonly property int appIcon:      Style.space(24)
     readonly property int rail:         Style.space(3)
     // The one large number: the time left. Tabular, light, and the only thing that changes while you work.
     readonly property int clock:        Style.space(88)

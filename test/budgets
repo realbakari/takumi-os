@@ -4,7 +4,7 @@
 #
 #   test/budgets          the times, then the idle check
 #   test/budgets times    the Palette opening, a theme switch, the lock appearing
-#   test/budgets idle     what the shell starts while nobody touches it
+#   test/budgets idle     what the shell starts, and what drawing costs, while nobody touches it
 #
 # Every time is measured inside the VM (ssh's own delay is not counted), the Palette and the theme as the
 # median of three tries, the lock once, and judged against its budget times the VM's slowness:
@@ -31,6 +31,7 @@ budget_theme=1500
 budget_lock=500
 ref=${TAKUMI_BUDGET_REF_MS:-500}
 idle_secs=${TAKUMI_IDLE_SECONDS:-60}
+rest_most=50      # tenths of one per cent of a core, for the compositor and for the shell, while nobody touches it
 theme=${TAKUMI_BUDGET_THEME:-ember}
 
 # The idle budget is what Poll.qml's timer implies: one `sh` every interval, the long interval while its
@@ -114,6 +115,11 @@ case "$1" in
   idle)
     secs=$2
     ipc core close; sleep 5
+    # Processor time so far, in ticks: the compositor's (the niri that has worked the longest, not a `niri msg`)
+    # and the shell's.
+    compositor=$(ps -eo pid=,comm= --sort=-time | awk '$2 == "niri" { print $1; exit }')
+    ticks() { awk '{ print $14 + $15 }' "/proc/$1/stat"; }
+    drawn=$(ticks "$compositor"); worked=$(ticks "$shell"); hz=$(getconf CLK_TCK)
     # The processes already there (the watchers, niri's event stream) are not counted; every new child
     # of qs seen in a 200 ms sample is one spawn. Something that starts and ends between two samples is
     # missed, so the count is a floor.
@@ -132,6 +138,9 @@ case "$1" in
       sleep 0.2
     done
     echo "result idle $spawns $watched"
+    took=$(( $(now) - t0 ))
+    tenths() { echo $(( $1 * 1000000 / hz / took )); }    # tenths of one per cent of a core
+    echo "result rest $(tenths $(( $(ticks "$compositor") - drawn ))) $(tenths $(( $(ticks "$shell") - worked )))"
     [[ -z "$names" ]] || echo "   started:$names" ;;
 esac
 } </dev/null
@@ -175,6 +184,16 @@ if [[ "$what" == all || "$what" == idle ]]; then
     printf '   idle     %d started in %d s, %d a minute (at most %d: Poll.qml every %d s is %d a minute)\n' "$spawns" "$idle_secs" "$rate" "$allowed" $(( interval / 1000 )) "$per_min"
   else
     printf '   FAIL: the idle shell started %d processes in %d s, %d a minute; at most %d (Poll.qml every %d s is %d a minute)\n' "$spawns" "$idle_secs" "$rate" "$allowed" $(( interval / 1000 )) "$per_min"
+    status=1
+  fi
+  # A desktop nobody touches draws nothing (docs/shell.md, Motion): one thing that moves without end has the whole
+  # screen drawn sixty times a second, whatever its size, and shows here at once.
+  niri_rest=$(field rest 3 "$out"); shell_rest=$(field rest 4 "$out")
+  said=$(printf 'niri %d.%d%% of a core, the shell %d.%d%%' $(( niri_rest / 10 )) $(( niri_rest % 10 )) $(( shell_rest / 10 )) $(( shell_rest % 10 )))
+  if (( niri_rest <= rest_most && shell_rest <= rest_most )); then
+    printf '   at rest  %s (at most %d%% each)\n' "$said" $(( rest_most / 10 ))
+  else
+    printf '   FAIL: the desktop keeps drawing at rest: %s; at most %d%% each\n' "$said" $(( rest_most / 10 ))
     status=1
   fi
 fi

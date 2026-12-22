@@ -67,6 +67,18 @@ jobs:
       - run: python test/clock-window.py
       - run: QT_SCALE_FACTOR=2 python test/selection.py --ask-only
 
+  # test/parts uses the shell's shared parts with a simulated finger, a mouse and the keys, on the Qt that Takumi runs on
+  # (Arch's: the one in Ubuntu is years older).
+  parts:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Qt's test runner, Python and Inter
+        run: pacman -Syu --noconfirm --needed git python qt6-declarative inter-font >/dev/null
+      - uses: actions/checkout@v4
+      - name: ./test/run parts
+        run: ./test/run parts
+
   # test/splash draws the boot screen with Arch's own plymouth in a virtual X screen, and keeps the pictures.
   splash:
     runs-on: ubuntu-latest

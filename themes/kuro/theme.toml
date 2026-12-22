@@ -4,6 +4,7 @@
 [meta]
 name = "kuro"
 mode = "dark"
+contrast = "high"
 title = "Kuro"
 about = "high contrast on black, for the clearest reading"
 

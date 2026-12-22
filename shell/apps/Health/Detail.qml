@@ -37,7 +37,7 @@ Item {
                     visible: detail.status !== "none"
                     text: detail.status === "failed" ? Words.tr("Something failed") : detail.status === "waits" ? Words.tr("Needs you") : Words.tr("Fine")
                     micro: true
-                    color: detail.status === "failed" ? Theme.danger : detail.status === "waits" ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textMicro)
+                    color: detail.status === "failed" ? Theme.dangerText : detail.status === "waits" ? Theme.waitingText : Theme.withAlpha(Theme.foreground, Style.textMicro)
                 }
                 Label {
                     text: detail.area ? Words.tr(detail.area.title) : ""

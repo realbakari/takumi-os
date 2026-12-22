@@ -106,6 +106,7 @@ takumi	Connections	takumi-connections	takumi-connections	Connections: here in th
 desktop	geoip,geoip-database	none		the table Connections reads to say which country an address is in
 takumi	Audio Deck	takumi-deck	takumi-deck	Audio Deck: three faders, the highest with its handle in the spark
 takumi	Pulse	takumi-pulse	takumi-pulse	Pulse: two ribbons laid one on the other, and the line along their top in the spark
+takumi	Updates	takumi-updates	takumi-updates	Updates: the system as plates laid one on another, the new one in the spark coming down onto them
 takumi	Drop	takumi-drop	takumi-drop	Drop: three corners of a code, and a sheet in the spark where the fourth would be
 takumi	Radio	takumi-radio	takumi-radio	Radio: the earth's curve, a mast on it with the station in the spark, its signal going out to both sides
 takumi	Music	takumi-music	takumi-music	Music: three albums one behind the other, a disc sliding out of the front one with its middle in the spark

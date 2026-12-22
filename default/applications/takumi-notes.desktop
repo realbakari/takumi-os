@@ -2,7 +2,7 @@
 Type=Application
 Name=Notes
 GenericName=Somewhere to write a thing down
-Comment=Notes kept as plain Markdown files in a folder that is yours, found through as you type
+Comment=Plain notes in a folder that is yours
 Exec=takumi notes open
 Icon=takumi-notes
 Terminal=false

@@ -9,7 +9,8 @@ open` or the Palette's **Focus** row), and every part of it is a command.
 **Start.** You write what you are focusing on (optional), choose how long
 (25, 50 or 90 minutes, or your own, up to 480), and press **Start 50 min**.
 The line under the button says what will happen to your messages: "Do not
-disturb until 10:50 · urgent messages and alarms still come". Then:
+disturb until 10:50, except urgent messages", or "except Mum, Slack" for a kind
+that lets someone through. Then:
 
 - do not disturb goes on (or stays on), holding messages as it always does
   ([notifications.md](notifications.md#do-not-disturb));
@@ -61,7 +62,7 @@ a kind, opens its editor:
 |---|---|
 | Name | shown as the session's intention when you wrote none |
 | How long | the length Start takes when the kind is chosen |
-| Opens | its apps, launched on the empty workspace niri keeps at the end of the screen you are on |
+| Opens | its apps, each chosen by its icon and name, launched on the empty workspace niri keeps at the end of the screen you are on |
 | Look | a phase (dawn, day, dusk, night) and a theme, or each as it is |
 | Do not disturb | on, or messages come in as usual |
 | Who may still reach you | names: a message gets through when its app is named here, or its title names the person as a whole word ("Mum" in "Mum: are you free?", not in "Mumbai") |

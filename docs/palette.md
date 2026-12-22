@@ -29,7 +29,8 @@ plus two answered inside the shell:
 | `clipboard` | what you copied, newest nearest the field, only for "clipboard", "paste", "copied" or "history" | 0.95 |
 | `emoji` | emoji and symbols by name: all of them after ":" or "emoji", the three best under any other search | 0.9 |
 | `calc` | arithmetic through `qalc`; Enter copies the answer | 1.1 |
-| `start` | the empty Palette: the first week's "Start here" rows, then always Settings and Help | 1.0 |
+| `start` | the empty Palette in the first week: what to do first ("Connect to Wi-Fi", "Pick a look"…), each row until you have used it, then Help | 1.0 |
+| `again` | the empty Palette's **Pick up again**: the last things you worked in ([below](#pick-up-again)) | 1.0 |
 | `bluetooth`, `sound`, `display`, `power`, `earlier`, `doctor`, `firmware`, `security` (and, for the topic itself, the Privacy & security page below), `privacy` (App permissions, below), `keyboards`, `language`, `time` (and updates: "update", "software update", "upgrade"), `hardware`, `defaults` (and, from the Doctor provider, Computer Health's parts: "battery health", "what's slow", [health.md](health.md)), `backup`, `phone`, `vpn` (and the firewall), `printer` (and scanners), `drives`, `fonts`, `login` (apps that open at login), `quit` (force quit or restart an app), `remote` (remote help), `settings` (one app's settings back), `people` (a person by name, an email to them, their number, upcoming birthdays: [people.md](people.md)), `vault` (a login's password or sign-in code, copied by its name: [vault.md](vault.md)), `notes` (a note by its title or its text, and "note buy stamps" written down as a new one: [notes.md](notes.md)), `calendar` (what is on today, tomorrow or this week, and an event by its title; a row opens Calendar at its day: [calendar.md](calendar.md)), `windows` (tabs, workspace names, where an app opens, hot corners, glass, what a screen share shows, a drawing tablet), `applications` (the Apps page, below) | everyday settings, each its own `commands/palette/<name>` | 0.8 to 1.0 |
 | `files` | a file by name for an everyday job: "sign lease" is "Sign lease.pdf" (Downloads, Documents, the Desktop), "trim holiday" or "cut holiday" is "Trim holiday.mp4" (Videos, its Recordings, Downloads, the Desktop), the newest five; each a conversation ([documents.md](documents.md), [capture.md](capture.md)) | 0.95 |
 | `hands` | "Lend a hand" starts Hands for "hands", "lend a hand", "take over", "do it for me"; while it is on, "Stop Hands" (also for "stop") and, while it is paused, "Hands, go on". And while Hands is on, the first row for anything typed is the shell's own "Tell Hands: …", which runs `takumi hands tell` ([hands.md](hands.md)) | 1.0 |
@@ -52,10 +53,14 @@ Fields a row can carry:
 | `preview` | 16:9 thumbnail image path (`sample.png`, themes) |
 | `swatch` | colours to show when a theme has no `preview` image |
 | `char` | a character to show instead of an icon (emoji) |
+| `app` | an app's id, to show that app's own icon |
+| `brief` | a few words after the title on the empty Palette, dimmer: what a message said, the workspace a window is on |
+| `aside` | when, or how much, at the row's right end |
 | `bars` | Wi-Fi strength, 1 to 3, drawn as the icon |
 | `steady` | keeps the provider's order: no boost from how often you picked it |
 | `converse` | `run` is a conversation: it runs inside the Core and talks through `lib/core.sh` |
 | `card` | `run` prints a card to show in place of the rows |
+| `view` | Enter opens one of the Core's own panels instead of running `run`: `messages` is Everything today |
 | `search` | words Enter types into the field instead of running `run` (Settings and its topics); `run` does the same through the shell's IPC, for a shell that does not know `search` |
 | `refresh` | seconds; the provider runs again that often while its rows are on show |
 | `group` | the heading the row goes under instead of its kind's (the app you are in, by name) |
@@ -67,10 +72,10 @@ Settings queries use this list immediately, without waiting for the manifest.
 Exact Settings queries show one directory of topics with no best-match ranking.
 The Quick settings shortcut row opens the panel when selected.
 
-The empty Palette ends with two rows, under **Find your way**:
+Two ways in for someone who does not know the word to type:
 
-- **Settings** types `settings` into the field, which lists the topics, for
-  someone who does not know the word to type: Wi-Fi, Bluetooth, Sound,
+- **Settings**, a tile on the empty Palette beside **All apps**, types
+  `settings` into the field, which lists the topics: Wi-Fi, Bluetooth, Sound,
   Displays, Keyboard & mouse, Power & battery, Look, Apps, Privacy &
   security, Accessibility, Backups, and Help. Each says what is in it while
   it shows, and Enter types its own word (`wifi`, `bluetooth`, `sound`,
@@ -78,8 +83,9 @@ The empty Palette ends with two rows, under **Find your way**:
   `accessibility`, `backup`) into the field, where that topic's rows are.
   "preferences", "control panel" and "options" list them too; a search for
   one topic ("wifi") does not.
-- **Help** opens the guide (`guide/`) in the browser. "help", "guide" or
-  "manual" find it too.
+- **Help** opens the guide (`guide/`) in the browser. It is the last of the
+  topics and, in the first week, a row on the empty Palette; "help", "guide"
+  or "manual" find it at any time.
 
 Three topics are pages of their own, so a topic never lands on a few
 unrelated rows:
@@ -262,16 +268,29 @@ Palette search.
 ## Matching and ranking
 
 Every word of the query must appear somewhere in a row's title, subtitle or
-keywords, ignoring case and hyphens: "wifi off" finds "Turn Wi-Fi off",
+keywords, ignoring case, accents and hyphens: "wifi off" finds "Turn Wi-Fi off",
 "turn off wifi" too; or the title is a near miss of it (below). Both rules
-are `matches()` in `shell/Look/Rank.js`, checked by `test/logic`. A row that
+are `matches()` in `shell/Look/Rank.js`, checked by `test/logic`.
+
+**A word is looked for where words begin**: after a space or a mark, and at a
+capital inside a word, so "office" finds LibreOffice. In scripts that put no
+space between words, each letter begins one. From five letters a word also
+counts inside another ("bildschirm" in Sperrbildschirm), and one or two
+letters count only at the start of a word of the name. What is only a scrap of
+some other word ("ter" in Printer) answers when nothing better does, and goes
+as soon as one row holds the query properly. Once a row's name answers, at
+most three rows that merely mention the word in the line under theirs stay:
+"files" is Files, not every app that opens some. The letters that light up in
+a title are the ones that were found.
+
+A row that
 makes a big change (risk 2: Erase this computer, Update Takumi, Secure Boot)
 answers to its title and keywords only, never its subtitle, so "wifi" does
 not find Erase this computer for its "saved Wi-Fi" (`bigChangeFits` in
 `Providers.qml`).
 
 A row's score is the provider's score times its weight, plus a boost: the
-query starts the title or a word of it (0.5), is one of its keywords (0.5)
+query is the whole title (0.6), starts the title or a word of it (0.5), is one of its keywords (0.5)
 or starts one (0.25 to 0.45, by how much of the keyword it is: "power" is
 half of "powerpoint"), every word of a longer query is in the title (0.4),
 or the title holds the query (0.3). A title that is a near miss of a
@@ -289,16 +308,18 @@ fallback, so a sentence never comes back with "no results".
 
 ## Your apps, without typing
 
-The empty Palette has a row of app tiles between the rows and the field: the
-apps you open most, then the everyday ones (Firefox, Files, Terminal, Text
-Editor, Writer, Celluloid) until your own use takes over, then **All apps**.
+The empty Palette has a row of six tiles between the rows and the field: the
+four apps you open most (the everyday ones, Firefox, Files, Terminal, Text
+Editor, Writer and Celluloid, until your own use takes over), then
+**Settings** and **All apps**.
 `Down` from the nearest row reaches it and `Left` / `Right` move along it.
 The page has one current item, a row or a tile: the current tile wears the
-current row's light, fading down from its icon, and a short accent rail under
-its name where a row has its rail at the left. A tile's name is one line, so
-every name sits on the same baseline: a name too long for it first drops a
-leading maker's word the rest still names (Google Chrome is **Chrome** there,
-GNOME Text Editor **Text Editor**), and only then is it cut short. The full
+current row's light, as tall as what is in it (the icon, its name and the same
+air above and under them), with no rail. In the row a tile's name is one line,
+so every name sits on the same baseline; the grid of every app gives it two. A
+name too long first drops a leading maker's word the rest still names (Google
+Chrome is **Chrome** there, GNOME Text Editor **Text Editor**), and only then
+is it cut short. The full
 name is still what search matches and what a screen reader says. Moving the pointer onto a tile
 makes it the current one, so there is never a second box beside it; a
 pointer that was already resting where a tile appears takes nothing from
@@ -311,30 +332,47 @@ same list as the App provider (`takumi palette index apps`), so they leave out
 helper entries the same way, and an app you open from them counts towards the
 row like one opened from a search. That list honours override files the way
 every desktop does: one in `~/.local/share/applications` replaces the system
-entry of the same name, and `Hidden=true` there removes it.
+entry of the same name, and `Hidden=true` there removes it. An app that has the
+name of one of Takumi's own goes by its other one: with Takumi's Files here,
+GNOME's Files is **Nautilus**.
+
+## Pick up again
+
+Above the tiles, the empty Palette offers what you were in the middle of
+(`commands/palette/again`): up to three windows you spent five minutes or more
+in since yesterday morning, the latest first, each with its app's icon and when
+you last had it in front ("14:02", or "Yesterday 14:02"). Enter goes to the window when it is still open on another workspace,
+and opens its document again when it is closed. A closed window whose document
+cannot be found again (`~/.local/share/recently-used.xbel` says where files
+are) is not offered, and neither is what is already on the workspace in front
+of you. It reads app history ([earlier.md](earlier.md#app-history)): with that
+off there is nothing to offer, and while the screen is shared nothing is asked.
+
+Under it, the last three different messages of today: who, what it said, and
+when. Enter opens Everything today; searched for by name, the same row copies
+what the message said.
 
 ## Reading the results
 
 What you type is the largest text in the Palette: 20 px in a 56 px field,
 above rows at 15. The field has the keys the whole time the Palette is open,
-so it is lit lightly: a hairline of the accent at the strength of the
-capsule's own lit rim (`Style.rimTop`), a faint wash of it under the emblem,
-and the caret. The caret stands just before the placeholder's first letter,
+so it is lit lightly: one even fill, a hairline of the accent, and the caret.
+The caret stands just before the placeholder's first letter,
 where typed text starts, so neither covers the other. A step that failed
-outlines it in red with a second, softer red edge outside. The selected row
-carries a faint light from its icon towards the title, 10% of the accent
-fading to 6%, with a narrow rail at its left edge; the rail is the mark. It
-moves immediately when you press an arrow key.
+turns the hairline and a faint wash red. The selected row
+is one even wash, 10% of the accent, with a narrow rail at its left edge; the
+rail is the mark. It moves immediately when you press an arrow key.
 
 A heading says how many rows its group holds only when the list holds more
-than it shows; when every row is in sight the number would only repeat what
-you see. All apps always gives its count. A chevron marks a row that opens
+than it shows and the group has more than four; otherwise the number would only
+repeat what you see. A row fades as it passes the list's edge, so the list
+never ends on half a line of words. All apps always gives its count. A chevron marks a row that opens
 another view or fills in a more specific search. The mark at the right
 edge of a long list shows how much you can see and where you are in it.
-Pressing the **Esc** button in the field does the same as the key. It is a
-key's outline with no fill: the line at 3:1 on the field (`key_edge`,
-fitted per theme), the word at the dim text level, 4.5:1.
-For a password that button becomes **Show** or **Hide**.
+Pressing the **Esc** button in the field does the same as the key. At rest it is
+its word alone, at the dim text level (4.5:1); under the pointer it takes a
+key's outline, 3:1 on the field (`key_edge`, fitted per theme).
+For a password that button becomes **Show** or **Hide**, and keeps its outline.
 
 ## Keys inside the Palette
 
@@ -379,8 +417,9 @@ rows as they arrive. Sizes, colours and motion are in [shell.md](shell.md).
 
 ## Moving through All apps
 
-The launcher uses 88-pixel rows with 44-pixel icon boxes at the default
-text size. Two rows on either side of the view can stay loaded while the
+The grid uses 96-pixel rows (`Style.appCellFull`) with 44-pixel icon boxes at
+the default text size; the empty Palette's row is 76 (`Style.appCell`), an
+icon and one line. Two rows on either side of the view can stay loaded while the
 grid scrolls. Returning tiles appear at full opacity. An unchanged app
 index leaves the grid alone, and a changed index keeps the selected app
 by ID when it is still present.

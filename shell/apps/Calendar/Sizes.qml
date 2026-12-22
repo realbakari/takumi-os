@@ -15,8 +15,8 @@ Singleton {
     readonly property int columnMax:    Style.space(640)     // the line length the days ahead and the reminders keep to
     readonly property int findMost:     200                  // things found, shown at most (the count says all of them)
     readonly property int pad:          Style.stepRegionWide // the window's margin
+    readonly property int foot:         Style.stepItem       // and under the page: the days use what a margin would take
     readonly property int titleRow:     Style.space(40)      // the month's name, and the three words that move it
-    readonly property int fieldHeight:  Style.space(40)
     readonly property int buttonHeight: Style.space(34)
     readonly property int chipHeight:   Style.space(30)      // one word of a choice
     readonly property int weekdayRow:   Style.space(28)
@@ -26,6 +26,7 @@ Singleton {
     readonly property int rail:         Style.space(3)       // the line of colour down the left of a thing
     readonly property int todayDisc:    Style.space(24)      // today's number, on the accent
     readonly property int weekHead:     Style.space(48)      // a day's name and number over the week
+    readonly property int dayWords:     Style.space(96)      // a day of the week this wide has room for the names in it
     readonly property int hour:         Style.space(52)      // an hour of the week
     readonly property int hourGutter:   Style.space(52)      // the hours' own words, left of the week
     readonly property int timeAbove:    Style.space(128)     // a month's cell this wide says when a thing starts
@@ -41,10 +42,10 @@ Singleton {
     readonly property int poll:         60000                // the days are read again this often (ms): today moves, reminders ring
     readonly property int hush:         5000                 // what an action said stays this long (ms)
 
-    // A colour by its name in the theme. Your own events are the accent; a followed calendar has the name it was
-    // given when it was followed.
+    // A colour by its name in the theme. Your own events ("accent" from the command) are plain ink, so the accent is
+    // left to today and to what is pressed; a followed calendar has the name it was given when it was followed.
     function tone(name) {
-        return name === "accent" ? Theme.accent : name === "blue" ? Theme.blue : name === "green" ? Theme.green
+        return name === "accent" ? Theme.withAlpha(Theme.foreground, Style.textDim) : name === "blue" ? Theme.blue : name === "green" ? Theme.green
              : name === "magenta" ? Theme.magenta : name === "cyan" ? Theme.cyan : name === "yellow" ? Theme.yellow
              : name === "red" ? Theme.red : Theme.muted;
     }

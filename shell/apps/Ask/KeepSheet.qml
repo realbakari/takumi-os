@@ -24,7 +24,7 @@ Column {
         include = lines.map(() => true);
         asks = lines.map(l => (store ? store.risk(l) : 0) > 0);
         schedule = "on demand"; problem = "";
-        nameField.text = History.name(run.request);
+        nameField.text = History.title(run.request).replace(/[.?!…]+$/, "");
         nameField.forceActiveFocus();
         nameField.selectAll();
     }
@@ -49,30 +49,15 @@ Column {
     Column {
         width: sheet.width
         spacing: Style.stepTight
-        Label { text: Words.tr("Name"); micro: true }
-        Rectangle {
-            width: sheet.width; height: AskStyle.button + Style.stepItem
-            radius: Style.rowRadius
-            color: Theme.tint(Style.fillField)
-            border.width: Style.hairline
-            border.color: sheet.problem ? Theme.danger : nameField.activeFocus ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.lineHair)
-            TextInput {
-                id: nameField
-                anchors { left: parent.left; right: parent.right; leftMargin: Style.stepGroup; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-                color: Theme.foreground
-                font.family: Style.uiFamily
-                font.pixelSize: Style.subtitle
-                selectionColor: Theme.accentTint(Style.fillTileOn)
-                selectedTextColor: Theme.foreground
-                maximumLength: 60
-                clip: true
-                Accessible.role: Accessible.EditableText
-                Accessible.name: Words.tr("The routine’s name")
-                Keys.onReturnPressed: sheet.save()
-                Keys.onEnterPressed: sheet.save()
-                Keys.onEscapePressed: sheet.cancelled()
-                onTextChanged: sheet.problem = ""
-            }
+        TypeBox {
+            id: nameField
+            width: sheet.width
+            label: Words.tr("Name")
+            named: Words.tr("The routine’s name")
+            most: 60
+            Keys.onEscapePressed: sheet.cancelled()
+            onAccepted: sheet.save()
+            onTextChanged: sheet.problem = ""
         }
         Label {
             width: sheet.width
@@ -80,7 +65,7 @@ Column {
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
             text: sheet.problem
-            color: Theme.danger
+            color: Theme.dangerText
             font.pixelSize: Style.caption
         }
     }
@@ -100,7 +85,7 @@ Column {
                 CheckRow {
                     width: parent.width
                     text: (sheet.store ? sheet.store.words(line.modelData) : "") || line.modelData
-                    detail: line.modelData
+                    detail: sheet.store && sheet.store.words(line.modelData) ? line.modelData : ""
                     checked: sheet.include[line.index] ?? true
                     onToggled: { const n = sheet.include.slice(); n[line.index] = !n[line.index]; sheet.include = n; }
                 }

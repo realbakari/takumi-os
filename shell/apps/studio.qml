@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Capture Studio: one calm place for everything you capture. The screenshots and recordings Takumi saves, newest
 // first and by day, with what to do with each (mark up, copy, copy its words, blur faces and numbers, trim, make
 // smaller, share, show in Files, move to the Trash), and a row that takes something new. A window of its own,
@@ -37,7 +38,7 @@ ShellRoot {
         onVisibleChanged: if (!visible && !store.away) Qt.quit()
         // How many captures, and what they take, beside the name in the window's bar
         sentence: root.mode === "library" && store.captures.length > 0
-            ? Words.n(store.captures.length, "{n} capture", "{n} captures") + "  ·  " + store.bytesWord(store.totalBytes) : ""
+            ? Words.n(store.captures.length, "{n} capture", "{n} captures") + " · " + store.bytesWord(store.totalBytes) : ""
 
         FocusScope {
             id: keys
@@ -88,8 +89,7 @@ ShellRoot {
 
             Item {
                 id: main
-                anchors.fill: parent
-                anchors.margins: Sizes.pad
+                anchors { fill: parent; margins: Sizes.pad; bottomMargin: 0 }
                 visible: opacity > 0
                 opacity: root.mode === "library" ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Style.calmFade } }
@@ -98,21 +98,30 @@ ShellRoot {
                 Flow {
                     id: takes
                     anchors { left: parent.left; right: parent.right; top: parent.top }
-                    spacing: Style.stepItem
-                    TakeButton { glyph: "display"; text: Words.tr("Take the screen"); onClicked: store.take("screen") }
-                    TakeButton { glyph: "area"; text: Words.tr("Take an area"); onClicked: store.take("area") }
-                    TakeButton { glyph: "window"; text: Words.tr("Take a window"); onClicked: store.take("window") }
-                    // On, the three above count first, a notice a second; the button says it is on, as a switch does.
-                    TakeButton {
-                        glyph: "clock"
-                        text: Words.tr("Count {n} s", { n: Sizes.countIn })
-                        selected: store.counting
-                        accessibleName: Words.tr("Count {n} seconds before a screenshot", { n: Sizes.countIn }) + (store.counting ? ", " + Words.tr("on") : ", " + Words.tr("off"))
-                        onClicked: store.counting = !store.counting
+                    spacing: Style.stepGroup
+                    TakeTray {
+                        verb: Words.tr("Take")
+                        TakeButton { glyph: "display"; text: Words.tr("Screen"); accessibleName: Words.tr("Take the screen"); onClicked: store.take("screen") }
+                        TakeButton { glyph: "area"; text: Words.tr("Area"); accessibleName: Words.tr("Take an area"); onClicked: store.take("area") }
+                        TakeButton { glyph: "window"; text: Words.tr("Window"); accessibleName: Words.tr("Take a window"); onClicked: store.take("window") }
+                        // On, the three beside it count first, a notice a second; it says it is on, as a switch does.
+                        TakeButton {
+                            glyph: "clock"
+                            text: Words.tr("After {n} s", { n: Sizes.countIn })
+                            selected: store.counting
+                            accessibleName: Words.tr("Count {n} seconds before a screenshot", { n: Sizes.countIn }) + (store.counting ? ", " + Words.tr("on") : ", " + Words.tr("off"))
+                            onClicked: store.counting = !store.counting
+                        }
                     }
-                    TakeButton { glyph: "record"; text: Words.tr("Record the screen"); onClicked: store.take("record") }
-                    TakeButton { glyph: "person"; text: Words.tr("Record me"); onClicked: store.take("camera") }
-                    TakeButton { glyph: "quote"; text: Words.tr("Copy text on screen"); onClicked: store.take("text") }
+                    TakeTray {
+                        verb: Words.tr("Record")
+                        TakeButton { glyph: "record"; text: Words.tr("Screen"); accessibleName: Words.tr("Record the screen"); onClicked: store.take("record") }
+                        TakeButton { glyph: "person"; text: Words.tr("Me"); accessibleName: Words.tr("Record me"); onClicked: store.take("camera") }
+                    }
+                    TakeTray {
+                        verb: Words.tr("Copy")
+                        TakeButton { glyph: "quote"; text: Words.tr("Text"); accessibleName: Words.tr("Copy text on screen"); onClicked: store.take("text") }
+                    }
                 }
 
                 ListView {
@@ -120,9 +129,10 @@ ShellRoot {
                     // Room for the selected tile's outline at the list's edges, without moving the tiles off the
                     // title's line.
                     readonly property int edge: Sizes.ring + Style.stepHair
-                    anchors { left: parent.left; leftMargin: -edge; right: pane.left; rightMargin: Style.stepRegionWide - edge; top: takes.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
+                    anchors { left: parent.left; leftMargin: -edge; right: pane.left; rightMargin: Style.stepRegionWide - Style.stepItem - edge; top: takes.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
                     leftMargin: edge
                     rightMargin: edge
+                    bottomMargin: Sizes.pad
                     clip: true
                     model: store.days
                     boundsBehavior: Flickable.StopAtBounds
@@ -145,7 +155,7 @@ ShellRoot {
                         if (height <= 0 || item.height <= 0) return;
                         const p = item.mapToItem(shelf.contentItem, 0, 0);
                         if (p.y < contentY) contentY = Math.max(0, p.y - Sizes.dayHeight);
-                        else if (p.y + item.height > contentY + height) contentY = p.y + item.height - height + Style.stepGroup;
+                        else if (p.y + item.height > contentY + height - Sizes.pad) contentY = p.y + item.height - height + Sizes.pad;
                     }
                     delegate: Day {
                         width: shelf.inner
@@ -154,16 +164,8 @@ ShellRoot {
                         onRevealed: item => shelf.reveal(item)
                     }
                 }
-                // A soft fade where the list runs under the take row.
-                Rectangle {
-                    anchors { left: shelf.left; right: shelf.right; top: shelf.top }
-                    height: Style.fadeEdge
-                    visible: shelf.contentY > 0
-                    gradient: Gradient {
-                        GradientStop { position: 0.0; color: Theme.background }
-                        GradientStop { position: 1.0; color: Theme.withAlpha(Theme.background, 0) }
-                    }
-                }
+                // A soft fade where the list runs under the take row. Below, it runs to the window's edge.
+                EdgeShade { anchors { left: shelf.left; right: shelf.right; top: shelf.top } visible: shelf.contentY > 0 }
 
                 // The first listing failed: say so in place of an empty library, with the reason and Try again.
                 ReadFailed {
@@ -178,8 +180,9 @@ ShellRoot {
                     id: pane
                     // With nothing captured yet the library is empty, so the pane, and its words on how captures
                     // get here, take the whole width and sit in the window's middle, not off to the right.
-                    width: store.loaded && store.days.count === 0 ? parent.width : Sizes.pane
-                    anchors { right: parent.right; top: takes.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
+                    // A verb's light reaches past its words on both sides (Detail.qml), so the pane does too.
+                    width: (store.loaded && store.days.count === 0 ? parent.width : Sizes.pane) + Style.stepItem * 2
+                    anchors { right: parent.right; rightMargin: -Style.stepItem; top: takes.bottom; topMargin: Style.stepRegion; bottom: parent.bottom; bottomMargin: Sizes.pad }
                     library: store
                     onBlur: root.blur()
                 }

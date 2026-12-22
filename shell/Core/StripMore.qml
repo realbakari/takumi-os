@@ -30,19 +30,16 @@ Rectangle {
         text: "+" + more.count; font.pixelSize: Style.restSmall
         dim: moreArea.containsMouse || more.menuOn ? 1 : Style.textDim
     }
-    MouseArea {
+    PressArea {
         id: moreArea
         anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
         onContainsMouseChanged: {
             if (!more.owner) return;
             if (more.menuOn) more.owner.menuHover(containsMouse);
             else more.owner.hover(more, containsMouse);
         }
-        onClicked: mouse => {
-            if (mouse.button === Qt.LeftButton) more.go();
-            else if (more.target && more.owner)
-                more.owner.openMenu(Object.assign({}, more.target, { more: more.before ? "before" : "after" }), more);
-        }
+        onClicked: mouse => { if (mouse.button === Qt.LeftButton) more.go(); }
+        onAsked: if (more.target && more.owner)
+            more.owner.openMenu(Object.assign({}, more.target, { more: more.before ? "before" : "after" }), more)
     }
 }

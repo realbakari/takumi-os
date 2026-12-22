@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Sketch: a small canvas for quick notes, diagrams and signatures. The paper fills the window; a pen, a finger and the
 // mouse all draw on it, and pictures pasted or let go on it sit under the ink. A thin row of tools floats at the top
 // (choose, pen, highlighter, eraser, shapes, words, four inks, the width, undo and redo), with New, Recent and the
@@ -148,10 +149,9 @@ ShellRoot {
                     color: Theme.withAlpha(Theme.codeInk, 0.72)
                     font.pixelSize: Style.subtitle; font.weight: Font.DemiBold
                 }
-                Label {
-                    width: parent.width; horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WordWrap; elide: Text.ElideNone
-                    text: Words.tr("With a pen, a finger or the mouse. Hold still at the end of a line, a box or a circle to straighten it. Each sketch keeps itself in Pictures › Sketches.")
+                Centred {
+                    width: parent.width
+                    text: Words.tr("Use a pen, a finger or the mouse, and hold still at the end of a line, a box or a circle to straighten it. Every sketch is kept, in Pictures.")
                     color: Theme.withAlpha(Theme.codeInk, 0.5)
                     font.pixelSize: Style.caption
                 }
@@ -289,7 +289,7 @@ ShellRoot {
                     id: saidWords
                     anchors { fill: parent; leftMargin: Style.stepBlock; rightMargin: Style.stepBlock }
                     text: store.said
-                    color: store.saidBad ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+                    color: store.saidBad ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
                     font.pixelSize: Style.caption
                 }
             }
@@ -304,7 +304,7 @@ ShellRoot {
                     radius: Style.buttonRadius
                     accessibleName: Words.tr("Show the whole sketch, at 100% when it fits")
                     onClicked: board.fit()
-                    Label { id: zoomWords; anchors.centerIn: parent; text: Words.tr("{percent}%  ·  Show all", { percent: board.zoomPercent }); font.pixelSize: Style.caption; dim: Style.textDim }
+                    Label { id: zoomWords; anchors.centerIn: parent; text: Words.tr("{percent}% · Show all", { percent: board.zoomPercent }); font.pixelSize: Style.caption; dim: Style.textDim }
                 }
             }
 

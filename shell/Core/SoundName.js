@@ -4,7 +4,8 @@
 // WH-1000XM4", or a card's own description when its route says nothing); this keeps what tells one device
 // from another and drops what every device says: "Bluetooth: " (its glyph says that), the driver's words
 // ("Analog Stereo", "High Definition Audio Controller"), the maker's corporate words. A long name that ends
-// in what the device is ("MacBook Pro Speakers") becomes that ("Speakers"). test/sound runs it under node.
+// in what the device is ("MacBook Pro Speakers") becomes that ("Speakers"), in English: whoever shows it says it through
+// Words. test/sound runs it under node.
 
 var KINDS = ["Speakers", "Speaker", "Headphones", "Headset", "Earbuds", "Microphone", "Line out", "Line in"];
 var NOISE = [/\b(analog|digital) (stereo|surround \S+|mono)\b/gi, /\(IEC958\)/gi, /\bhigh definition audio( controller)?\b/gi,

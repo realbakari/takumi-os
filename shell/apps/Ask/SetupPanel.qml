@@ -29,22 +29,16 @@ Column {
     }
     spacing: Style.stepBlock
 
-    Label {
+    Centred {
         width: panel.width
         text: Words.tr("Set up the assistant first")
-        wrapMode: Text.WordWrap
-        elide: Text.ElideNone
         font.pixelSize: Style.heading
         font.weight: Font.DemiBold
-        horizontalAlignment: Text.AlignHCenter
     }
-    Label {
+    Centred {
         width: panel.width
         text: panel.reason || Words.tr("Ask runs on Claude, with your Claude account through Claude Code, on an Anthropic or OpenAI key, or on a model on this computer. Nothing you say or type is sent anywhere until you choose.")
         dim: Style.textDim
-        wrapMode: Text.WordWrap
-        elide: Text.ElideNone
-        horizontalAlignment: Text.AlignHCenter
     }
     AskButton {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -63,13 +57,10 @@ Column {
         AskButton { id: openaiKey; text: Words.tr("Use an OpenAI key"); enabled: !(panel.talk && panel.talk.live); onClicked: panel.setUp("openai") }
         AskButton { id: localModel; text: Words.tr("Use a model on this computer"); enabled: !(panel.talk && panel.talk.live); onClicked: panel.setUp("local") }
     }
-    Label {
+    Centred {
         width: panel.width
         visible: text !== ""
         text: panel.talk && panel.talk.meta.kind === "setup" ? (panel.talk.live ? panel.talk.note : panel.talk.said) : ""
         color: panel.talk && panel.talk.ended && panel.talk.code !== 0 && !panel.talk.declined ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
-        wrapMode: Text.WordWrap
-        elide: Text.ElideNone
-        horizontalAlignment: Text.AlignHCenter
     }
 }

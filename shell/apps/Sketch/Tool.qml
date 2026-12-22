@@ -20,7 +20,7 @@ Pressable {
         anchors.centerIn: parent
         glyph: tool.glyph
         size: Style.icon
-        color: tool.selected ? Theme.accent : Theme.withAlpha(Theme.foreground, tool.enabled ? Style.textDim : Style.textFaint * 0.6)
+        color: tool.selected ? Theme.accent : Theme.withAlpha(Theme.foreground, tool.enabled ? Style.textDim : Style.textFaint)
     }
     onHoveredChanged: if (tips) tips.point(hovered ? tool : null)
     onPressedChanged: if (pressed && tips) tips.point(null)

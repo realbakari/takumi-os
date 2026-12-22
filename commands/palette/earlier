@@ -8,7 +8,8 @@ ABOUT
 set -euo pipefail
 # What apps said, newest first, from ~/.local/state/takumi/notices.jsonl (shell/Sources/Notices.qml writes
 # it). "earlier", "notifications", "messages" or "missed" lists them, more words narrow them; with the field
-# empty, today's last three show under the first week's rows. Enter copies a message (docs/palette.md). A moment
+# empty, today's last three different ones show, each with what it said and when, and Enter opens them all (Core/Messages.qml);
+# asked for, Enter copies a message (docs/palette.md). A moment
 # ("yesterday 3pm") opens Earlier's window there (docs/earlier.md).
 command -v jq >/dev/null || exit 0
 f="$HOME/.local/state/takumi/notices.jsonl"
@@ -21,7 +22,7 @@ done
 # Earlier's window (docs/earlier.md): at a moment ("yesterday 3pm", "monday morning", "earlier 11:00"), on the files
 # alone ("restore"), and app history's switch ("app history").
 here=$(dirname "$(readlink -f "$0")")
-for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; . "$l/clock.sh"; break; }; done
 if declare -F earlier_when >/dev/null && [[ -n "$q" ]]; then
   phrase=$(printf '%s' "$q" | sed 's/^ *//; s/ *$//')
   asked=no
@@ -30,9 +31,7 @@ if declare -F earlier_when >/dev/null && [[ -n "$q" ]]; then
   time_words='[0-9]{1,2}(:[0-9]{2})? ?(am|pm)|[0-9]{1,2}[:.][0-9]{2}|[0-9]{4}-[0-9]{2}-[0-9]{2}|noon|midnight'
   if [[ $asked == yes || "$phrase" =~ ^($day_words|$time_words)( |$) ]] && at=$(earlier_when "$phrase"); then
     now=$(earlier_now); day=$(earlier_ymd "$at"); today=$(earlier_ymd "$now")
-    if [[ "$(sed -n 's/^format *= *"\([0-9]*h\)".*/\1/p' "$HOME/.config/takumi/clock.toml" 2>/dev/null || true)" == 12h ]]; then
-      clock=$(earlier_fmt "$at" "%I:%M %p" | sed 's/^0//')
-    else clock=$(earlier_fmt "$at" %H:%M); fi
+    clock=$(clock_hm "$at")
     if [[ "$day" == "$today" ]]; then name=today
     elif [[ "$day" == "$(earlier_day_before "$today")" ]]; then name=yesterday
     else name=$(earlier_fmt "$at" "%A %d %B" | sed 's/ 0/ /'); fi
@@ -65,14 +64,17 @@ if [[ ! -s "$f" ]]; then
   exit 0
 fi
 limit=40; [[ $mode == empty ]] && limit=3
-tail -n 200 "$f" | jq -c --arg rest "$rest" --arg mode "$mode" --argjson now "$(date +%s)" -s '
+tail -n 200 "$f" | jq -c --arg rest "$rest" --arg mode "$mode" --argjson now "$(date +%s)" --arg clock "$(clock_format)" -s '
   def day: strflocaltime("%Y-%m-%d");
-  def when: if (. | day) == ($now | day) then strflocaltime("%H:%M")
-            elif (. | day) == (($now - 86400) | day) then "Yesterday " + strflocaltime("%H:%M")
+  def hm: if $clock == "12h" then (strflocaltime("%H") | tonumber) as $h | "\(($h + 11) % 12 + 1):\(strflocaltime("%M")) \(if $h < 12 then "AM" else "PM" end)" else strflocaltime("%H:%M") end;
+  def when: if (. | day) == ($now | day) then hm
+            elif (. | day) == (($now - 86400) | day) then "Yesterday " + hm
             else strflocaltime("%d %b") | sub("^0"; "") end;
   [ .[] | select(type == "object") ] | reverse
   | map(select(($mode != "empty") or ((.ts // 0) | day) == ($now | day)))
   | map(select($rest == "" or (((.app // "") + " " + (.summary // "") + " " + (.body // "")) | ascii_downcase | contains($rest))))
+  # Three lines are not spent on the same words twice: the newest of a message said again stands for all of them.
+  | if $mode == "empty" then reduce .[] as $e ([]; if any(.[]; .app == $e.app and .summary == $e.summary and .body == $e.body) then . else . + [$e] end) else . end
   | to_entries[]
   | .key as $i | .value
   | (.app // "") as $app
@@ -80,10 +82,12 @@ tail -n 200 "$f" | jq -c --arg rest "$rest" --arg mode "$mode" --argjson now "$(
   | {id: ("earlier:" + ((.ts // 0) | tostring) + ":" + ($i | tostring)),
      title: (if (.summary // "") != "" then .summary else (.app // "A message") end),
      subtitle: ([$app, ((.ts // 0) | when), $line] | map(select(. != null and . != "")) | join(" · ")),
-     icon: (if (.icon // "") | startswith("/") then "" else (.icon // "") end), glyph: "bell", kind: "Earlier", steady: true,
+     icon: (if (.icon // "") | startswith("/") then "" else (.icon // "") end), app: $app, glyph: "bell", kind: "Earlier", steady: true,
+     brief: $line, aside: ((.ts // 0) | when),
      keywords: "earlier notifications messages missed",
      run: ["sh", "-c", "printf \"%s\" \"$1\" | wl-copy && takumi notice edit \"Copied the message\" \"\" -1", "_", (((.summary // "") + "\n" + (.body // "")) | ltrimstr("\n"))],
-     score: (0.95 - $i * 0.001)}' | head -n "$limit"
+     score: (0.95 - $i * 0.001)}
+  | if $mode == "empty" then . + {view: "messages"} else . end' | head -n "$limit"
 if [[ $mode == topic && -z "$rest" ]]; then
   # Everything apps said today, by app, with their buttons (shell/Core/Messages.qml).
   jq -cn --arg shell takumi '{id:"earlier:all", title:"Everything today", subtitle:"What your apps said today, by app, with their buttons", glyph:"bell", kind:"Earlier",

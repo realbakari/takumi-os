@@ -135,10 +135,18 @@ function title(request) {
     return t ? t.charAt(0).toUpperCase() + t.slice(1) : "";
 }
 
-// A name for a routine from what was asked: its first few words, capitalised.
-function name(request) {
-    var w = String(request || "").replace(/[^A-Za-z0-9À-ɏ' -]/g, " ").split(/\s+/).filter(function (x) { return x; }).slice(0, 4).join(" ");
-    return w ? w.charAt(0).toUpperCase() + w.slice(1) : "";
+// A time of day as people type it, as "HH:MM": "7:30", "0730", "7.30", "7:30 pm" and "7pm" are read; anything else
+// is "".
+function time(text) {
+    var m = String(text || "").trim().match(/^(\d{1,2})(?:[:.]?(\d{2}))?\s*(?:([ap])\.?m\.?)?$/i);
+    if (!m || (!m[2] && !m[3])) return "";
+    var h = Number(m[1]), mi = Number(m[2] || 0);
+    if (m[3]) {
+        if (h < 1 || h > 12) return "";
+        h = h % 12 + (m[3].toLowerCase() === "p" ? 12 : 0);
+    }
+    if (h > 23 || mi > 59) return "";
+    return (h < 10 ? "0" : "") + h + ":" + (mi < 10 ? "0" : "") + mi;
 }
 
-if (typeof module !== "undefined") module.exports = { index: index, words: words, risk: risk, undo: undo, sudo: sudo, runs: runs, day: day, local: local, name: name, title: title };
+if (typeof module !== "undefined") module.exports = { index: index, words: words, risk: risk, undo: undo, sudo: sudo, runs: runs, day: day, local: local, title: title, time: time };

@@ -1,6 +1,7 @@
 // A figure that changes one digit at a time. Each digit is a strip of 0 to 9 behind a window one digit
 // tall, moved to the digit it shows; a comma, a point or a unit stands still. Every digit is as wide as a 0,
-// so nothing beside the figure moves when it changes. Where drawing is on the CPU (a VM) or motion is
+// so nothing beside the figure moves when it changes. It is for a figure that changes now and then: a clock or a
+// countdown changes every second, and is a plain Label. Where drawing is on the CPU (a VM) or motion is
 // reduced, the digit changes at once. A screen reader hears the figure, not the strips.
 import QtQuick
 import "../Look"

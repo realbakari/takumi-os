@@ -1,9 +1,10 @@
 // An event being written, in the day's own place, not over it: its title; whether it is all day; its day, and
 // its last day when it runs over several; when it starts and ends; how it repeats and until when; when it
-// alerts; its place; a note. The day and the times are typed as you would say them ("11 December", "9:30",
-// "3pm") and it is the command that reads them, and says so when it cannot. Return keeps it. The words of the
-// two choices come from the command; one it does not offer (a rule or an alert from a calendar file) is kept as
-// it is, under its own words.
+// alerts; its place; a note. The day and the times are typed as you would say them ("11 December", "11.12.", "9:30",
+// "3pm"), a day in your own language, and it is the command that reads them, and says so when it cannot. A day already set shows short, in your
+// language's own order; left as it was, it goes back as the date itself. Return keeps it. The words of the two
+// choices come from the command; one it does not offer (a rule or an alert from a calendar file) is kept as it is,
+// under its own words.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -21,27 +22,45 @@ Column {
     signal reached(var field)                // a field took the keys: the page brings it into view
     spacing: Style.stepGroup
 
-    // open: an event of yours as it is typed (an item's form), or nothing and the day a new one starts on.
+    property var set: ({})                   // the days as they were put in: { day: { text, date }, … }
+    function put(key, field, date, typed) {
+        field.text = date && store ? Words.date(store.at(date, 0), "d MMM yyyy") : typed ?? "";
+        set[key] = { text: field.text, date: date ?? "" };
+    }
+    function dated(key, field) { const s = set[key]; return s && s.date && s.text === field.text ? s.date : Words.day(field.text); }
+    // The command names what it could not read: that field is marked and has the keys, until it is typed in again.
+    Connections {
+        target: form.store
+        function onFinished(what, ok) {
+            if (what !== "save" || ok || !form.visible || form.store.runCode !== 5) return;
+            const bad = [dayField, lastField, fromField, toField, untilField].find(f => f.visible && f.text.trim() !== "" && form.store.said.includes(f.text.trim()))
+                ?? (titleField.text.trim() === "" ? titleField : null);
+            if (bad) { bad.wrong = true; bad.take(); }
+        }
+    }
+
+    // open: an event of yours as it is typed (an item's form), or nothing and the day a new one starts on ({ date, typed }).
     function open(fields, day) {
         was = fields ?? null;
+        const dates = fields && fields.dates ? fields.dates : {};
         titleField.text = fields ? fields.title : "";
         allDay = fields ? fields.allday === true : false;
-        dayField.text = fields ? fields.day : day;
-        lastField.text = fields ? fields.last : "";
-        fromField.text = fields ? fields.from : "";
-        toField.text = fields ? fields.to : "";
+        put("day", dayField, fields ? dates.day : day.date, fields ? fields.day : day.typed);
+        put("last", lastField, dates.last, fields ? fields.last : "");
+        fromField.text = fields ? store.hour(fields.from) : "";
+        toField.text = fields ? store.hour(fields.to) : "";
         repeat = fields ? fields.repeat : "never";
-        untilField.text = fields ? fields.until : "";
+        put("until", untilField, dates.until, fields ? fields.until : "");
         alert = fields ? fields.alert : "none";
         placeField.text = fields ? fields.place : "";
         noteField.text = fields ? fields.note : "";
         titleField.take();
     }
     // A new event that starts at an hour already chosen (a double press on the week's hours).
-    function startAt(hm) { fromField.text = hm; }
+    function startAt(hm) { fromField.text = store.hour(hm); }
     function keep() {
-        const event = { title: titleField.text, allday: allDay, day: dayField.text, last: lastField.text,
-                        repeat: repeat, until: repeat === "never" ? "" : untilField.text, alert: alert,
+        const event = { title: titleField.text, allday: allDay, day: dated("day", dayField), last: dated("last", lastField),
+                        repeat: repeat, until: repeat === "never" ? "" : dated("until", untilField), alert: alert,
                         place: placeField.text, note: noteField.text };
         if (!allDay) { event.from = fromField.text; event.to = toField.text; }
         if (was) event.id = was.id;
@@ -58,11 +77,13 @@ Column {
         font.weight: Font.DemiBold
         text: form.changing ? Words.tr("Change the event") : Words.tr("A new event")
     }
-    Field {
+    TypeBox {
         id: titleField
+        compact: true; size: Style.body
         width: parent.width
         label: Words.tr("Title")
         hint: Words.tr("Lunch with Ana")
+        most: 200
         onAccepted: form.keep()
         onActiveChanged: if (active) form.reached(titleField)
     }
@@ -74,20 +95,24 @@ Column {
     }
     Row {
         width: parent.width
-        spacing: Style.stepBlock
-        Field {
+        spacing: Style.stepItem
+        TypeBox {
             id: dayField
+            compact: true; size: Style.body
             width: (parent.width - parent.spacing) / 2
-            label: Words.tr("Day")
-            hint: Words.tr("11 December 2026")
+            label: Words.tr("Date")
+            hint: form.store && form.store.today ? Words.date(form.store.at(form.store.today, 0), "d MMM yyyy") : ""
+            most: 200
             onAccepted: form.keep()
             onActiveChanged: if (active) form.reached(dayField)
         }
-        Field {
+        TypeBox {
             id: lastField
+            compact: true; size: Style.body
             width: (parent.width - parent.spacing) / 2
             label: Words.tr("Last day")
             hint: Words.tr("The same day")
+            most: 200
             onAccepted: form.keep()
             onActiveChanged: if (active) form.reached(lastField)
         }
@@ -95,59 +120,70 @@ Column {
     Row {
         visible: !form.allDay
         width: parent.width
-        spacing: Style.stepBlock
-        Field {
+        spacing: Style.stepItem
+        TypeBox {
             id: fromField
+            compact: true; size: Style.body
             width: (parent.width - parent.spacing) / 2
             label: Words.tr("Starts")
-            hint: Words.tr("9:00")
+            hint: Style.twelveHour ? "9:00 AM" : "9:00"
+            most: 200
             onAccepted: form.keep()
             onActiveChanged: if (active) form.reached(fromField)
         }
-        Field {
+        TypeBox {
             id: toField
+            compact: true; size: Style.body
             width: (parent.width - parent.spacing) / 2
             label: Words.tr("Ends")
             hint: Words.tr("An hour later")
+            most: 200
             onAccepted: form.keep()
             onActiveChanged: if (active) form.reached(toField)
         }
     }
-    Choice {
+    PickBox {
         width: parent.width
+        compact: true; size: Style.body
         label: Words.tr("Repeat")
         options: form.store ? form.withOwn(form.store.repeats, form.was ? form.was.repeat : "", form.was ? form.was.repeat_label : "") : []
         value: form.repeat
         onPicked: value => form.repeat = value
     }
-    Field {
+    TypeBox {
         id: untilField
+        compact: true; size: Style.body
         visible: form.repeat !== "never"
         width: parent.width
         label: Words.tr("Until")
         hint: Words.tr("No last day")
+        most: 200
         onAccepted: form.keep()
         onActiveChanged: if (active) form.reached(untilField)
     }
-    Choice {
+    PickBox {
         width: parent.width
+        compact: true; size: Style.body
         label: Words.tr("Alert")
         options: form.store ? form.withOwn(form.store.alerts, form.was ? form.was.alert : "", form.was ? form.was.alert_label : "") : []
         value: form.alert
         onPicked: value => form.alert = value
     }
-    Field {
+    TypeBox {
         id: placeField
+        compact: true; size: Style.body
         width: parent.width
-        label: Words.tr("Place")
+        label: Words.tr("Where")
+        most: 200
         onAccepted: form.keep()
         onActiveChanged: if (active) form.reached(placeField)
     }
-    Field {
+    TypeBox {
         id: noteField
+        compact: true; size: Style.body
         width: parent.width
         label: Words.tr("Note")
-        maxLength: 4000
+        most: 4000
         onAccepted: form.keep()
         onActiveChanged: if (active) form.reached(noteField)
     }
@@ -156,7 +192,7 @@ Column {
         visible: form.store !== null && form.store.failed && form.store.saidBy === "save"
         width: parent.width
         text: form.store ? form.store.said : ""
-        color: Theme.danger
+        color: Theme.dangerText
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
         font.family: Style.uiFamily

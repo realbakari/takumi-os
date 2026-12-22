@@ -53,7 +53,7 @@ Item {
             text: bar.errorText || (bar.confirming ? Words.tr("Remove your picture?") :
                 !bar.candidate ? Words.tr("Select a picture for lock and login") :
                 photo.failed ? Words.tr("Could not open this picture") : bar.item.name)
-            color: bar.errorText ? Theme.danger : Theme.foreground
+            color: bar.errorText ? Theme.dangerText : Theme.foreground
             font.pixelSize: Style.caption
             wrapMode: Text.Wrap
             maximumLineCount: 3

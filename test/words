@@ -93,13 +93,25 @@ src=$t/source.txt
 # commands. The key of a sentence with a number is its "other" form.
 str='"(([^"\\]|\\.)*)"'
 unq() { sed -e 's/\\"/"/g' -e 's/\\\$/$/g' -e 's/\\\\/\\/g'; }
+# A sentence said through a table (Words.tr(sectionNames[kind])): every string of that table, in the same file.
+# (GNU find takes one pair of empty braces after -exec, so the program itself has none.)
+tables() {
+  find shell -name '*.qml' -exec perl -0777 -ne '
+    while (/Words\.tr\((\w+)\[/g) { my $n = $1;
+      if (/property var $n:\s*\(?([\[{].*?[\]}])\)?\s*\n/s) { my $t = $1; $t =~ s|//[^\n]*||g; print "$1\n" while $t =~ /(?::|\[|,)\s*"((?:[^"\\]|\\.)*)"(?!\s*:)/g } }' {} +
+}
 marked() (  # a block that finds none is no failure
   set +o pipefail
-  { find shell -name '*.qml' -exec grep -ohE "Words\.tr\($str" {} + | sed -E 's/^Words\.tr\("//; s/"$//'
+  { tables
+    find shell -name '*.qml' -exec grep -ohE "Words\.tr\($str" {} + | sed -E 's/^Words\.tr\("//; s/"$//'
     find shell -name '*.js' -exec grep -ohE "W\.tr\($str" {} + | sed -E 's/^W\.tr\("//; s/"$//'
     find shell -name '*.js' -exec grep -ohE "W\.n\([^\"]*, *$str, *$str" {} + | sed -E "s/^.*, *$str, *$str\$/\\3/"
     find shell -name '*.qml' -exec grep -ohE "Words\.n\([^,\"]*, *$str, *$str" {} + | sed -E "s/^.*, *$str, *$str\$/\\3/"
     cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' | grep -ohE "(^|[^_a-z])words( -v [a-z_]+)? $str" | sed -E "s/^.*words( -v [a-z_]+)? $str\$/\\2/"
+    # What a port is for (lib/connections.sh), said by Connections
+    sed -n '/function what(/,/^    }/p' lib/connections.sh | grep -oE 'return "[a-z][^"]* [^"]*"$' | sed 's/^return "//; s/"$//' | grep -v '^port '
+    # Why a sum has no answer (Calc/Engine.js), said by the page
+    grep -E 'fail\(|error: |why = ' shell/apps/Calc/Engine.js | grep -oE '"[A-Z{][^"]* [^"]*"' | sed 's/^"//; s/"$//'
     grep -L '^NoDisplay=true' default/applications/*.desktop | xargs sed -n -e 's/^Name=//p' -e 's/^Comment=//p'
     # The Palette's live rows: a title or a subtitle that is a whole sentence (Providers.qml's said)
     grep -ohE "(title|subtitle): *$str *[,}]" commands/palette/* | sed -E 's/^[a-z]+: *"//; s/" *[,}]$//' | grep -vF '\(' | grep '[ …]' | grep -vE '^[^A-Z]'
@@ -111,6 +123,8 @@ marked() (  # a block that finds none is no failure
   } | unq | grep -v '[$`]' | grep -vE '^\{[a-z_]+\}$' | grep -v '^$' | grep -v '^ ' | LC_ALL=C sort -u
 )
 marked > "$t/marked"
+# Names said through a table are headings: none may be missing in any language, not even one.
+tables | unq | LC_ALL=C sort -u > "$t/named"
 ph='def ph: [scan("\\{[A-Za-z_][A-Za-z0-9_]*\\}")] | unique;'
 # The keys the code no longer says, looked for once for every catalogue: each is somewhere in the source as written, or
 # with \\" for a quote. The source is read whole; concatenating it a line at a time in awk copies the buffer each time.
@@ -154,9 +168,12 @@ for f in default/words/*.json; do
   printf '   %-6s %4s sentences, %s marked for a native speaker to review, %s marked in the code not yet translated\n' \
     "$code" "$(wc -l < "$t/keys" | tr -d ' ')" "$review" "$missing"
   (( missing <= 100 )) || { echo "words: $code lacks $missing sentences the code says (100 at most): TAKUMI_WORDS_LIST=1 test/words lists them"; status=1; }
+  bare=$(LC_ALL=C comm -23 "$t/named" "$t/keys.sorted")
+  [[ -z "$bare" ]] || { echo "words: $code has no word for a heading on the screen: ${bare//$'\n'/, }"; status=1; }
   if [[ "${TAKUMI_WORDS_LIST:-}" == 1 && $missing != 0 ]]; then LC_ALL=C comm -23 "$t/marked" "$t/keys.sorted" | sed "s/^/     $code lacks: /"; fi
 done
 check "seven catalogues ship" '(( n_cat >= 7 ))'
+check "the headings said through a table are found ($(wc -l < "$t/named" | tr -d ' '))" '(( $(wc -l < "$t/named") >= 40 )) && grep -qx "Pick up again" "$t/named"'
 for c in es fr de pt_BR ja zh_CN sw; do check "a catalogue for $c" '[[ -f default/words/$c.json ]]'; done
 
 # ---- What a person sees first is never English-only in another language: the setup screen, the login screen

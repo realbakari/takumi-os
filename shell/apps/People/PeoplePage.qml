@@ -1,11 +1,14 @@
 // The window's page. Under the window's bar (the name, and how many people are kept) the list is at the left and
 // the person chosen at the right in a wide window; in a narrow one there is one of them at a time. The list is found
 // through as you type: the field at its top has the keys when the window opens, the arrows walk the list and
-// Return opens the person. Adding or changing someone takes the person's place. With nobody kept there is one
-// calm page that says what People is for; with a file it cannot read, one that says so. Esc steps back: out of a question, the form, a person, then what was typed.
+// Return opens the person. Where everyone is, and the vCard files in and out, are in the window's bar. Adding or
+// changing someone takes the person's place. With nobody kept there is one calm page that says what People is for;
+// with a file it cannot read, one that says so. Esc steps back: out of a question, the form, a person, then what
+// was typed.
 import QtQuick
 import "../Look"
 import "../Parts"
+import "../Shared"
 import "Find.js" as Find
 
 Item {
@@ -121,11 +124,8 @@ Item {
                 font.pixelSize: Style.heading
                 text: Words.tr("No one here yet")
             }
-            Label {
+            Centred {
                 width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-                elide: Text.ElideNone
                 dim: Style.textDim
                 text: Words.tr("Keep the people you write to and call. With their city you see the time where they are; with their birthday, how far it is.")
             }
@@ -146,14 +146,11 @@ Item {
                 onClicked: page.store.importFile()
             }
         }
-        Label {
+        Centred {
             width: parent.width
             visible: text !== ""
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
             font.pixelSize: Style.caption
-            color: page.store && page.store.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+            color: page.store && page.store.failed ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
             text: page.store && page.store.saidBy === "import" ? page.store.said : ""
         }
     }
@@ -168,12 +165,9 @@ Item {
             font.pixelSize: Style.heading
             text: Words.tr("People cannot open its list")
         }
-        Label {
+        Centred {
             width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
-            color: Theme.danger
+            color: Theme.dangerText
             text: page.store ? page.store.problem : ""
         }
     }
@@ -187,6 +181,40 @@ Item {
         return Words.n(all, "{n} person", "{n} people");
     }
 
+    // --- The window's bar (people.qml): where everyone is, and what is done now and then ---
+    readonly property bool resting: store !== null && store.busy === ""
+    readonly property Component barActions: Component {
+        Row {
+            visible: page.panes && !page.nobody
+            spacing: Style.stepTight
+            Verb {
+                visible: page.wide && !page.roomy     // roomy: the map is already on show; narrow: it is in the menu
+                small: true
+                flat: true
+                text: page.mapped ? Words.tr("Back to one person") : Words.tr("Where everyone is")
+                onClicked: page.whereabouts()
+            }
+            AppAction {
+                id: more
+                flat: true
+                width: Sizes.verbSmall; height: width
+                radius: Style.slotRadius
+                accessibleName: Words.tr("More")
+                onClicked: { menu.anchor = more; if (menu.open) menu.shut(); else menu.show(more.activeFocus); }
+                Icon { anchors.centerIn: parent; name: "more"; color: Theme.foreground }
+            }
+        }
+    }
+    BarMenu {
+        id: menu
+        onClosed: page.later()
+        acts: [
+            { words: page.mapped ? Words.tr("Back to one person") : Words.tr("Where everyone is"), act: () => page.whereabouts(), show: !page.wide },
+            { words: Words.tr("Bring in a vCard file"), act: () => page.store.importFile(), on: page.resting, show: true },
+            { words: Words.tr("Save all as a vCard"), act: () => page.store.exportAll(), on: page.resting, show: true }
+        ].filter(a => a.show)
+    }
+
     // --- The list ---
     Item {
         id: listPane
@@ -195,7 +223,6 @@ Item {
         anchors.top: parent.top
         anchors.topMargin: Sizes.pad
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: Sizes.pad
         anchors.left: parent.left
         anchors.leftMargin: Sizes.pad
         width: page.wide ? Sizes.listWidth : parent.width - Sizes.pad * 2
@@ -208,15 +235,16 @@ Item {
             accessibleName: Words.tr("Add a person")
             onClicked: page.add()
         }
-        Field {
+        FindBox {
             id: search
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: addVerb.left
             anchors.rightMargin: Style.stepItem
             hint: Words.tr("Find a person")
-            maxLength: 80
-            onMoved: by => page.move(by)
+            most: 80
+            Keys.onUpPressed: page.move(-1)
+            Keys.onDownPressed: page.move(1)
             onAccepted: if (page.current) page.open(page.current.id)
         }
         ListView {
@@ -224,9 +252,11 @@ Item {
             anchors.top: search.bottom
             anchors.topMargin: Style.stepGroup
             anchors.bottom: foot.top
-            anchors.bottomMargin: Style.stepGroup
             anchors.left: parent.left
             anchors.right: parent.right
+            anchors.leftMargin: -Style.stepItem    // the faces stand on the field's edge; a row's light reaches past it
+            anchors.rightMargin: -Style.stepItem
+            bottomMargin: Sizes.pad   // it runs to the window's edge, and its last row rests a margin above it
             clip: true
             spacing: Style.rowGap
             boundsBehavior: Flickable.StopAtBounds
@@ -245,52 +275,28 @@ Item {
             anchors.topMargin: Style.stepRegion
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.leftMargin: Sizes.inset
-            anchors.rightMargin: Sizes.inset
             visible: page.found.length === 0 && search.text.trim() !== ""
             wrapMode: Text.Wrap
             elide: Text.ElideNone
             dim: Style.textDim
             text: Words.tr("No one matches “{words}”", { words: search.text.trim() })
         }
-        Column {
+        EdgeShade { anchors { left: list.left; right: list.right; top: list.top } visible: list.contentY > 0 }
+        // What bringing people in or saving everyone said, under the list until the next thing is done.
+        Label {
             id: foot
             anchors.bottom: parent.bottom
             anchors.left: parent.left
             anchors.right: parent.right
-            spacing: Style.stepItem
-            Verb {
-                small: true
-                visible: !page.roomy     // the map is already on show
-                text: page.mapped ? Words.tr("Back to one person") : Words.tr("Where everyone is")
-                onClicked: page.whereabouts()
-            }
-            // A Flow, so the second verb goes under the first when the list is too narrow for both
-            Flow {
-                width: parent.width
-                spacing: Style.stepItem
-                Verb {
-                    small: true
-                    text: page.store && page.store.busy === "import" ? Words.tr("Bringing them in…") : Words.tr("Bring in a vCard file")
-                    enabled: page.store !== null && page.store.busy === ""
-                    onClicked: page.store.importFile()
-                }
-                Verb {
-                    small: true
-                    text: Words.tr("Save all as a vCard")
-                    enabled: page.store !== null && page.store.busy === ""
-                    onClicked: page.store.exportAll()
-                }
-            }
-            Label {
-                width: parent.width
-                visible: text !== ""
-                wrapMode: Text.Wrap
-                elide: Text.ElideNone
-                font.pixelSize: Style.caption
-                color: page.store && page.store.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
-                text: page.store && ["import", "exportAll"].indexOf(page.store.saidBy) >= 0 ? page.store.said : ""
-            }
+            height: visible ? implicitHeight + Sizes.pad : 0
+            topPadding: Style.stepItem
+            visible: text !== ""
+            verticalAlignment: Text.AlignTop
+            wrapMode: Text.Wrap
+            elide: Text.ElideNone
+            font.pixelSize: Style.caption
+            color: page.store && page.store.failed ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
+            text: page.store && ["import", "exportAll"].indexOf(page.store.saidBy) >= 0 ? page.store.said : ""
         }
     }
 
@@ -299,7 +305,7 @@ Item {
         id: divide
         visible: page.wide && page.listShown
         anchors.top: listPane.top
-        anchors.bottom: listPane.bottom
+        anchors.bottom: listPane.bottom        // as far as the list runs
         x: Sizes.pad + Sizes.listWidth + Style.stepRegion
         width: Style.hairline
         color: Theme.tint(Style.lineHair)

@@ -1,7 +1,8 @@
 // The notification server: messages from apps become notices in the Core. Sources/CoreState.qml queues them,
 // shows their buttons, groups several from one app, counts them while do not disturb is on and holds them while
-// the focused window is full screen (urgent ones still show). Every message is also written to ~/.local/state/takumi/notices.jsonl, one JSON object per line,
-// which Today and the Palette's "earlier" rows read. See docs/notifications.md.
+// the focused window is full screen (urgent ones still show). Every message is also written to
+// ~/.local/state/takumi/notices.jsonl, one JSON object per line, which Today, Everything today and the Palette's
+// "earlier" rows read. See docs/notifications.md.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -38,6 +39,8 @@ QtObject {
         persistenceSupported: true
         inlineReplySupported: true
         onNotification: n => {
+            // niri says every screenshot itself too; the Core already shows the picture (Sources/Niri.qml).
+            if (n.appName === "niri" && n.summary === "Screenshot captured") return;
             n.tracked = true;
             n.closed.connect(() => notices.ended(n));
             notices.heard(n);
@@ -50,11 +53,11 @@ QtObject {
         const code = notices.core.codeIn(n);
         const safeSummary = notices.scrubCode(n.summary ?? "", code);
         const safeBody = notices.scrubCode(String(n.body ?? "").replace(/<[^>]*>/g, ""), code);
+        const urgent = n.urgency === NotificationUrgency.Critical;
         notices.serial += 1;
         notices.recent = [{ key: "n" + notices.serial, app: n.appName, entry: String(n.desktopEntry ?? ""), icon: notices.iconName(n), summary: safeSummary, body: safeBody,
-                            at: Date.now(), n: n, code: code, did: "" }]
+                            at: Date.now(), n: n, code: code, urgent: urgent, did: "" }]
             .concat(notices.recent.map(e => e.n === n ? Object.assign({}, e, { n: null }) : e)).slice(0, notices.recentCap);
-        const urgent = n.urgency === NotificationUrgency.Critical;
         if (!n.transient) notices.keep({ ts: Math.floor(Date.now() / 1000), app: n.appName ?? "", icon: notices.iconName(n), summary: safeSummary,
                                          body: safeBody, urgency: urgent ? "critical" : n.urgency === NotificationUrgency.Low ? "low" : "normal" });
     }
@@ -189,4 +192,20 @@ QtObject {
         writer.running = true;
     }
     property Process writer: Process { onExited: notices.flush() }
+
+    // What apps said today, newest first, for Today and Everything today: this session's messages, and from the file
+    // what came before it, so a desktop that started again at noon still has the morning. recall reads the file again;
+    // whoever shows the list asks as it opens.
+    property var lines: []
+    property FileView history: FileView {
+        path: notices.historyPath
+        printErrors: false
+        onLoaded: {
+            const out = [];
+            for (const l of text().split("\n")) { if (!l) continue; try { out.push(JSON.parse(l)); } catch (e) {} }
+            notices.lines = out;
+        }
+    }
+    function recall() { history.reload(); }
+    function today(nowMs) { return Messages.today(recent, lines, started, nowMs, recentCap); }
 }

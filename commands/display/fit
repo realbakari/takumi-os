@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Give a wide screen narrower windows, kept for next time, when it is plugged in
+summary: Give a small screen wider windows and a wide one narrower windows, kept for next time
 usage: [--check]
 risk: 0
 hidden: yes
@@ -8,11 +8,11 @@ ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/display.sh" ]] && { . "$l/display.sh"; break; }; done
 declare -F display_layout >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
-# The shell runs this when the screens change and once it starts (docs/display.md, "Wide screens"). A screen
-# 2400 logical pixels wide or more whose block in outputs.kdl carries no layout yet gets one: display_persist
-# writes every screen that is on as it is now, with display_layout's widths for the wide ones, under the key
-# that follows the monitor from port to port (make, model and serial). A screen that already has its layout,
-# or none that is wide, changes nothing. --check only says whether it would write.
+# The shell runs this when the screens change and once it starts (docs/display.md, "Small and wide screens"). A
+# screen under 1500 logical pixels wide, or 2400 and more, whose block in outputs.kdl carries no layout yet gets
+# one: display_persist writes every screen that is on as it is now, with display_layout's widths for these, under
+# the key that follows the monitor from port to port (make, model and serial). A screen that already has its
+# layout, or needs none, changes nothing. --check only says whether it would write.
 # Exit status: 0 written, or (--check) it would write · 4 nothing to do · 1 niri did not answer.
 command -v niri >/dev/null || exit 4
 screens=$(display_screens 2>/dev/null) || exit 1
@@ -27,6 +27,6 @@ while IFS=$'\t' read -r name _ _ _ _ _ w _; do
   [[ "$block" == *"layout {"* ]] || want=1
 done <<< "$screens"
 (( want )) || exit 4
-[[ "${1:-}" == --check ]] && { echo "a wide screen gets its widths"; exit 0; }
+[[ "${1:-}" == --check ]] && { echo "a screen gets widths of its own"; exit 0; }
 display_persist
-echo "a wide screen got its widths"
+echo "a screen got widths of its own"

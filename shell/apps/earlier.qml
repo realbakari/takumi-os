@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Earlier: scrub back through your day and get things back. One timeline across what Takumi already keeps: the
 // versions the hourly backups kept and the files changed since, what you copied, what apps said, the apps you used
 // and the systems updates made. A window of its own (qs -p, started by takumi earlier open), never part of the
@@ -31,7 +32,7 @@ ShellRoot {
 
     AppWindow {
         id: win
-        title: Words.tr("Earlier")
+        title: "Earlier"  // words: desktop entry Name, so the Core names it
         preferredWidth: Style.space(900)
         preferredHeight: Style.space(640)
         // The smallest that keeps the kinds on one line and two moments in sight under both day buttons.

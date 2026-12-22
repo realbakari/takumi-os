@@ -208,6 +208,8 @@ check "text size kept in display.toml" 'grep -q "^size = 15" "$HOME/.config/taku
 printf 'font_size = 20\nreduce_motion = true\n' > "$HOME/.config/takumi/shell.toml"; sed -i.bak 's/^size = 15/size = 20/' "$HOME/.config/takumi/display.toml"
 out=$(commands/display/text bigger)
 check "text as big as it goes, other settings kept ($out)" '[[ "$out" == "Text is as big as it goes" ]] && grep -qx "reduce_motion = true" "$HOME/.config/takumi/shell.toml"'
+mkdir -p "$t/greeter"; printf 'core_place = "top"\n' >> "$HOME/.config/takumi/shell.toml"; TAKUMI_GREETER_DIR=$t/greeter commands/display/text 17 >/dev/null
+check "text size: the login screen has it too, and nothing else of the shell's settings" '[[ "$(sort -r "$t/greeter/shell.toml" | tr "\n" "|")" == "reduce_motion = true|font_size = 17|"  ]]'
 
 reset "$two"
 out=$(commands/display/nightlight schedule)
@@ -334,7 +336,7 @@ check "the games' rule in niri's defaults: Steam's Proton games, gamescope, Retr
 check "and nothing else varies the rate: on-demand only, never on for every window" '[[ "$(grep -c "variable-refresh-rate" "$d")" == 1 ]]'
 check "login marks the screens; the migration refreshes the defaults" 'grep -q "^takumi display vrr" default/takumi-session && grep -q "takumi display vrr" migrations/20261208151000-niri-games-refresh-lid-open.sh'
 
-# --- Wide screens: narrower windows, kept under the monitor's own key, once (docs/display.md, "Wide screens").
+# --- Wide screens: narrower windows, kept under the monitor's own key, once (docs/display.md, "Small and wide screens").
 o=$HOME/.config/niri/takumi/outputs.kdl
 wide='[{"name":"DP-2","make":"Samsung","model":"Odyssey G9","serial":"H1AK","logical":{"x":1536,"y":0,"width":3440,"height":1440,"scale":1.0,"transform":"Normal"}},
        {"name":"DP-1","make":"Dell Inc.","model":"DELL U2720Q","serial":"7XY","logical":{"x":4976,"y":0,"width":2560,"height":1440,"scale":1.0,"transform":"Normal"}},
@@ -352,6 +354,12 @@ check "plugged in again: nothing to do, nothing written ($rc)" '(( rc == 4 )) &&
 reset "$(jq -c '[.[] | select(.name == "eDP-1")]' <<< "$wide")"
 rc=0; takumi display fit >/dev/null 2>&1 || rc=$?
 check "the laptop alone: nothing to do, and no file written ($rc)" '(( rc == 4 )) && [[ ! -f "$o" ]]'
+# A small screen: wider windows, once, and its own steps for Super+R.
+reset "$(jq -c '[.[] | select(.name == "eDP-1") | .logical.width = 1366 | .logical.height = 768 | .logical.scale = 1.0]' <<< "$wide")"
+rc=0; takumi display fit >/dev/null 2>&1 || rc=$?
+check "a small laptop's windows open at two thirds; its steps are a half, two thirds and the whole screen ($rc)" '(( rc == 0 )) && [[ "$(blk "BOE 0x0BCA")$(blk eDP-1)" == *"default-column-width { proportion 0.66667; }"*"proportion 0.5"*"proportion 0.66667"*"proportion 1.0"* && "$(cat "$o")" != *"0.33333"* ]]'
+rc=0; takumi display fit >/dev/null 2>&1 || rc=$?
+check "and only once ($rc)" '(( rc == 4 ))'
 check "the shell fits the screens when they change and when it starts" 'grep -q "function onScreensChanged() { fitSoon.restart(); }" shell/shell.qml && grep -q "fitSoon.restart(); }" shell/shell.qml && grep -q "command: \[\"takumi\", \"display\", \"fit\"\]" shell/shell.qml'
 
 echo "   $(grep -c '^check ' "$0") display checks against a fake niri"

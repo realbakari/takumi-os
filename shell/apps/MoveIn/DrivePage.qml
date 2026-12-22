@@ -39,7 +39,7 @@ Page {
             visible: move.placesRead && move.drives.length === 0
             width: parent.width
             text: Words.tr("No drive is plugged in. It shows here as soon as it is.")
-            dim: Style.textFaint
+            dim: Style.textDim
             font.pixelSize: Style.body
             font.weight: Font.Normal
         }
@@ -55,10 +55,10 @@ Page {
                 tag: modelData.state !== "open" ? "" : Words.code !== "" ? Words.tr("Already open") : "Open"  // words: English says Open; others say Already open
                 chosen: page.picked === modelData.id
                 enabled: !page.busy && modelData.why === ""
-                onClicked: { page.picked = modelData.id; move.reachError = ""; if (modelData.state === "locked") password.input.forceActiveFocus(); }
+                onClicked: { page.picked = modelData.id; move.reachError = ""; if (modelData.state === "locked") password.take(); }
             }
         }
         Item { width: 1; height: Style.stepItem; visible: page.locked }
-        Field { id: password; visible: page.locked; hint: Words.tr("The drive’s password or recovery key"); secret: true; onCorrected: page.move.reachError = "" }
+        TypeBox { id: password; width: parent.width; visible: page.locked; label: Words.tr("The drive’s password or recovery key"); secret: true; onCorrected: page.move.reachError = "" }
     }
 }

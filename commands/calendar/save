@@ -30,6 +30,6 @@ for k in day last until; do
   if d=$(calendar_day "$raw"); then in=$(jq -c --arg k "$k" --arg v "$d" '.[$k] = $v' <<< "$in"); fi
 done
 rc=0; out=$(calendar_engine save <<< "$in") || rc=$?
-(( rc == 0 )) || core_fail "$rc" "$out"
+(( rc == 0 )) || core_fail "$rc" "$(calendar_refusal "$out")"
 calendar_arm >/dev/null 2>&1 || true
 echo "$out"

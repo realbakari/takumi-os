@@ -80,24 +80,13 @@ Item {
                     Verb { text: Words.tr("Yes, go ahead"); primary: true; onClicked: if (run.talk.ready()) run.talk.reply("yes") }
                     Verb { text: Words.tr("No"); onClicked: run.talk.reply("no") }
                 }
-                Rectangle {
+                TypeBox {
                     visible: run.talk && run.talk.question && run.talk.question.kind !== "confirm"
-                    width: parent.width; height: Sizes.verb
-                    radius: Style.fieldRadius
-                    color: Theme.tint(Style.fillField)
-                    TextInput {
-                        id: answer
-                        anchors { fill: parent; leftMargin: Style.stepGroup; rightMargin: Style.stepGroup }
-                        verticalAlignment: TextInput.AlignVCenter
-                        selectionColor: Theme.accentTint(Style.fillTileOn)
-                        selectedTextColor: Theme.foreground
-                        color: Theme.foreground
-                        font.family: Style.uiFamily
-                        font.pixelSize: Style.body
-                        echoMode: run.talk && run.talk.question && run.talk.question.kind === "secret" ? TextInput.Password : TextInput.Normal
-                        focus: parent.visible
-                        onAccepted: { if (run.talk.ready()) { run.talk.reply(text); text = ""; } }
-                    }
+                    width: parent.width
+                    secret: run.talk && run.talk.question && run.talk.question.kind === "secret"
+                    named: run.talk && run.talk.question ? run.talk.question.prompt ?? "" : ""
+                    focus: visible
+                    onAccepted: { if (run.talk.ready()) { run.talk.reply(text); clear(); } }
                 }
             }
             Label {
@@ -105,7 +94,7 @@ Item {
                 visible: run.talk && run.talk.ended
                 text: run.talk ? run.talk.said : ""
                 font.pixelSize: Style.subtitle
-                color: run.talk && run.talk.failed ? Theme.danger : Theme.foreground
+                color: run.talk && run.talk.failed ? Theme.dangerText : Theme.foreground
                 wrapMode: Text.WordWrap
                 elide: Text.ElideNone
             }

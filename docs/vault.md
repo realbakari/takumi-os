@@ -15,7 +15,8 @@ and is not undone.
 
 The window keeps the same margin as every Takumi app, 28 pixels on each side,
 with the four pages named in its bar: **Logins**, **Codes**, **New
-password** and **Backup** (Ctrl+1 to 4). Feedback has its own line beneath
+password** and **Backup** (Ctrl+1 to 4). In a form each line keeps its name
+above it. Feedback has its own line beneath
 the bar, kept in place when there is nothing to say, so the page never moves as
 a notice comes and goes. The Backup page scrolls when the window is short. Sign-in keys are masked while editing. Leaving a form
 clears its secret fields. Switching tabs or leaving the window hides revealed
@@ -26,7 +27,9 @@ would show: [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238), SHA-1, SHA-256
 or SHA-512, any period. Add one by pasting the key under a site's QR code, its
 `otpauth://` address, or with **Read its QR code on the screen**, which lets
 you drag over the code (`slurp`, `grim`, `zbarimg`). Pressing a row copies its
-code; the ring is how long it lasts. A code Vault already keeps (the same key,
+code; the ring is how long it lasts. A code whose key is gone, or makes no
+code, says so on its row instead of waiting for digits. The cross that takes a
+code out shows on the row in use. A code Vault already keeps (the same key,
 made into codes the same way) is not kept twice.
 
 **New password.** 20 characters unless you say (8 to 64), each drawn evenly

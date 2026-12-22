@@ -26,44 +26,21 @@ Item {
     function focusFind() { find.forceActiveFocus(); find.selectAll(); }
 
     // ---- Find
-    Rectangle {
-        id: findBox
+    FindBox {
+        id: find
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width, Sizes.columnMax)
-        height: Sizes.rowHeight - Style.stepItem
-        radius: Style.rowRadius
-        color: Theme.tint(Style.fillHover)
-        border.width: find.activeFocus ? Style.hairline : 0
-        border.color: Theme.accent
-        Icon { id: findGlyph; anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter } name: "search"; size: Style.icon }
-        TextInput {
-            id: find
-            anchors { left: findGlyph.right; leftMargin: Style.stepItem; right: findCount.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-            font.family: Style.uiFamily
-            font.pixelSize: Style.body
-            color: Theme.foreground
-            selectionColor: Theme.accentTint(Style.fillTileOn)
-            selectedTextColor: Theme.foreground
-            selectByMouse: true
-            clip: true
-            Accessible.name: Words.tr("Find in your calendar")
-            onTextChanged: if (page.store) page.store.query = text
-            Connections { target: page.store; function onQueryChanged() { if (find.text !== page.store.query) find.text = page.store.query; } }
-            Keys.onEscapePressed: { if (text !== "") text = ""; else page.leave(); }
-            // Enter opens the first day found from today on, else the last one before it.
-            Keys.onReturnPressed: { const f = page.store ? page.store.found : []; if (f.length) page.opened((f.find(d => !d.past) || f[f.length - 1]).date); }
-            Label {
-                anchors.fill: parent
-                visible: !find.text && !find.preeditText
-                text: Words.tr("Find in your calendar")
-                dim: Style.textFaint
-                elide: Text.ElideRight
-            }
-        }
+        hint: Words.tr("Find in your calendar")
+        spared: findCount.visible ? findCount.implicitWidth + Style.stepItem : 0
+        onTextChanged: if (page.store) page.store.query = text
+        Connections { target: page.store; function onQueryChanged() { if (find.text !== page.store.query) find.text = page.store.query; } }
+        Keys.onEscapePressed: { if (text !== "") text = ""; else page.leave(); }
+        // Enter opens the first day found from today on, else the last one before it.
+        Keys.onReturnPressed: { const f = page.store ? page.store.found : []; if (f.length) page.opened((f.find(d => !d.past) || f[f.length - 1]).date); }
         Label {
             id: findCount
-            anchors { right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+            anchors { right: parent.right; rightMargin: Style.fieldHeight; verticalCenter: parent.verticalCenter }
             visible: page.finding && page.store.findRead && page.store.foundCount > 0
             text: Words.n(page.store ? page.store.foundCount : 0, "{n} found", "{n} found")
             font.pixelSize: Style.caption
@@ -72,16 +49,13 @@ Item {
     }
     Item {
         id: under
-        anchors { top: findBox.bottom; topMargin: Style.stepRegion; left: parent.left; right: parent.right; bottom: parent.bottom }
+        anchors { top: find.bottom; topMargin: Style.stepRegion; left: parent.left; right: parent.right; bottom: parent.bottom }
 
         // ---- Found
-        Label {
+        Centred {
             visible: page.finding && (!page.store.findRead || page.store.found.length === 0)
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width, Sizes.columnMax)
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
             dim: Style.textDim
             text: !page.store || !page.store.findRead ? Words.tr("Looking a year back and a year ahead")
                 : Words.tr("Nothing holds “{words}” from a year ago to a year ahead", { words: page.store.query.trim() })
@@ -90,7 +64,7 @@ Item {
             visible: page.finding && page.store.found.length > 0
             anchors.top: parent.top; anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Math.min(parent.width, Sizes.columnMax)
+            width: Math.min(parent.width, Sizes.columnMax) + Style.stepItem * 2
             Column {
                 x: Style.stepItem
                 width: parent.width - Style.stepItem * 2
@@ -103,7 +77,7 @@ Item {
                         width: parent.width
                         spacing: Style.stepHair
                         Label { width: parent.width; height: Sizes.weekdayRow; micro: true; dim: foundDay.modelData.past ? Style.textFaint : Style.textMicro; text: foundDay.modelData.heading }
-                        Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(0.08) }
+                        Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
                         Repeater {
                             model: foundDay.modelData.items
                             delegate: Thing { required property var modelData; item: modelData; date: foundDay.modelData.date; width: foundDay.width + Style.stepItem * 2 }
@@ -122,19 +96,13 @@ Item {
             Column {
                 width: parent.width
                 spacing: Style.stepItem
-                Label {
+                Centred {
                     width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                    elide: Text.ElideNone
                     font.pixelSize: Style.heading
                     text: Words.n(Sizes.agendaDays, "Nothing in the next day", "Nothing in the next {n} days")
                 }
-                Label {
+                Centred {
                     width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                    elide: Text.ElideNone
                     dim: Style.textDim
                     text: Words.tr("Your events, the calendars you follow, reminders and birthdays come here as their days draw near.")
                 }
@@ -153,7 +121,7 @@ Item {
             visible: !page.finding && page.ahead.length > 0
             anchors.top: parent.top; anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Math.min(parent.width, Sizes.columnMax)
+            width: Math.min(parent.width, Sizes.columnMax) + Style.stepItem * 2
 
             Column {
                 x: Style.stepItem                // room for a row's wash to reach past its words
@@ -182,7 +150,7 @@ Item {
                             micro: true
                             text: day.modelData.heading
                         }
-                        Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(0.08) }
+                        Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
                         Repeater {
                             model: day.modelData.items
                             delegate: Thing { required property var modelData; item: modelData; date: day.modelData.date; width: day.width + Style.stepItem * 2 }
@@ -240,7 +208,7 @@ Item {
                 visible: text !== ""
                 width: parent.width
                 text: [thing.item.calendar, thing.item.place].filter(w => w).join(" · ")
-                color: Theme.muted
+                color: Theme.withAlpha(Theme.foreground, Style.textDim)
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 horizontalAlignment: Text.AlignLeft

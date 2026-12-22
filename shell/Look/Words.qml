@@ -46,7 +46,13 @@ Singleton {
     // Qt.locale() alone is the formats' place, which can be another ("Formats: United States" under a German desktop).
     readonly property var locale: language ? Qt.locale(language) : Qt.locale()
     // A date in words, the form written as English orders it: date(d, "ddd d MMM"), date(d, "d MMMM yyyy").
-    function date(d, form) { return locale.toString(d, Dates.inOrder(form, locale.name)); }
+    function date(d, form) { return locale.toString(d, Dates.inOrder(form, locale.name, locale.dateFormat(Locale.LongFormat))); }
+    // The other way: a day typed in the person's language, in the words Takumi's commands read (Dates.js, plain).
+    readonly property var dayNames: ({
+        months: Array.from({ length: 12 }, (_, i) => [locale.standaloneMonthName(i, Locale.LongFormat), locale.monthName(i, Locale.LongFormat), locale.monthName(i, Locale.ShortFormat)]),
+        days: Array.from({ length: 7 }, (_, i) => [locale.standaloneDayName(i, Locale.LongFormat), locale.dayName(i, Locale.LongFormat), locale.dayName(i, Locale.ShortFormat)]),
+        today: tr("Today"), tomorrow: tr("Tomorrow") })
+    function day(text) { return Dates.plain(text, dayNames, Dates.monthLeads(locale.dateFormat(Locale.LongFormat))); }
 
     function n(count, one, other, args) { return W.plural(catalog, code, count, one, other, args); }
 

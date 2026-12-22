@@ -75,7 +75,7 @@ Page {
         visible: check.wrong
         wrapMode: Text.WordWrap; elide: Text.ElideNone
         text: Words.tr("Those are not its last six digits. Check the last group above.")
-        color: Theme.danger
+        color: Theme.dangerText
         font.pixelSize: Style.caption
     }
 }

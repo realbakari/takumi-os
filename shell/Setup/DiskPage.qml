@@ -116,7 +116,7 @@ Page {
         visible: page.beside && !!page.chosen && !!page.chosen.bitlocker
         wrapMode: Text.WordWrap; elide: Text.ElideNone
         text: Words.tr("Windows will ask once for its BitLocker recovery key afterwards: have it ready (aka.ms/myrecoverykey).")
-        color: Theme.waiting
+        color: Theme.waitingText
         font.pixelSize: Style.body
     }
     // A disk on a cable: the computer starts from it, so it waits on the person to stay plugged in (amber).
@@ -136,7 +136,7 @@ Page {
         text: os === "nothing" ? Words.tr("It is empty.")
             : ["Windows", "macOS", "Linux", "Takumi"].indexOf(os) >= 0 ? Words.tr("Everything on it will be erased: {system} and every file with it.", { system: os })
             : Words.tr("Everything on it will be erased.")
-        color: os === "nothing" ? Theme.withAlpha(Theme.foreground, Style.textDim) : Theme.danger
+        color: os === "nothing" ? Theme.withAlpha(Theme.foreground, Style.textDim) : Theme.dangerText
         font.pixelSize: Style.body
     }
     Label {
@@ -146,7 +146,7 @@ Page {
         text: page.flat ? Words.tr("Plug in the charger to go on: the battery is at {percent}%, too low to finish.", { percent: page.facts.battery })
             : Words.tr("Plug in the charger if you can: installing takes a while, and the battery is at {percent}%.", { percent: page.facts.battery })
         // The charger waits on the person (amber); nothing has failed.
-        color: page.flat ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim)
+        color: page.flat ? Theme.waitingText : Theme.withAlpha(Theme.foreground, Style.textDim)
         font.pixelSize: Style.body
     }
 }

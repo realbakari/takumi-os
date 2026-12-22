@@ -1,25 +1,56 @@
-// Intent Cockpit: which engine and model Intent uses, what it was recently asked and what it ran (from
-// ~/.local/state/takumi/intent/transcript.jsonl), the coding agents (Claude Code, Codex, OpenCode) with a
-// press to open each in ~/Work or install it first (takumi agent open), and the ways to set it up or ask it.
+// Ask and agents: who helps you on this computer and what they did. The assistant in use, in a sentence; what it, Hands
+// and your coding agents changed today, each with its Undo (takumi earlier horizon, the same list as on the Horizon);
+// the coding agents, a press to open one in ~/Work or install it first (takumi agent open); and the ways in.
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../Look"
+import "../Look/Horizon.js" as Horizon
 import "../Parts"
 
 FocusScope {
     id: cockpit
     required property var core
     property bool active: false
-    implicitWidth: Style.cockpitWidth
-    implicitHeight: Math.min(Style.coreSurface, column.implicitHeight + Style.space(32))
+    property int most: Style.coreSurface   // the room it has on this screen (Core.qml)
+    implicitWidth: Style.deckWidth
+    implicitHeight: Math.min(most, column.implicitHeight + 2 * Style.stepBlock)
 
     property string engine: ""
     property string modelName: ""
-    property var entries: []
-
+    readonly property string helper: ({ "claude-code": "Claude", claude: "Claude", openai: "OpenAI", local: Words.tr("A model on this computer") })[engine]
+        ?? (engine ? engine.charAt(0).toUpperCase() + engine.slice(1) : "")
+    property var changes: []                // today's, newest first
+    property bool changesRead: false
+    readonly property int shown: 4
     property var agents: []                 // [{id, name, here}], from takumi agent open --list
-    onActiveChanged: if (active) { cfg.reload(); loadTranscript(); if (!lister.running) lister.running = true; Qt.callLater(() => cockpit.forceActiveFocus()); }
+    onActiveChanged: if (active) { cfg.reload(); read(); if (!lister.running) lister.running = true; Qt.callLater(() => cockpit.forceActiveFocus()); }
+
+    function read() { if (!reader.running) reader.running = true; }
+    Process {
+        id: reader
+        command: ["takumi", "earlier", "horizon"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { cockpit.changes = (JSON.parse(this.text).changes ?? []).slice().reverse(); cockpit.changesRead = true; } catch (e) {}
+            }
+        }
+    }
+    // One change is put back at a time; what is left to put back is read again after it.
+    property string undoing: ""
+    function undo(c) {
+        if (undoer.running || c.state !== "left") return;
+        undoing = Horizon.keyOf(c); undoer.what = Words.tr(c.title); undoer.command = c.run; undoer.running = true;
+    }
+    Process {
+        id: undoer
+        property string what: ""
+        onExited: code => {
+            cockpit.undoing = "";
+            cockpit.read();
+            if (code !== 0) cockpit.core.announce("warn", Words.tr("Not put back"), undoer.what, 6);
+        }
+    }
     Process {
         id: lister
         command: ["takumi", "agent", "open", "--list"]
@@ -32,7 +63,6 @@ FocusScope {
             }
         }
     }
-
     FileView {
         id: cfg
         path: Quickshell.env("HOME") + "/.config/takumi/intent.toml"
@@ -47,165 +77,142 @@ FocusScope {
             cockpit.modelName = m ? m[1] : "";
         }
     }
-    function loadTranscript() { if (!reader.running) reader.running = true; }
-    Process {
-        id: reader
-        command: ["sh", "-c", 'f="$HOME/.local/state/takumi/intent/transcript.jsonl"; [ -f "$f" ] && tail -n 6 "$f" || true']
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const out = [];
-                for (const line of this.text.split("\n")) {
-                    if (!line.trim()) continue;
-                    try { out.unshift(JSON.parse(line)); } catch (e) {}
-                }
-                cockpit.entries = out;
-            }
-        }
-    }
 
     Keys.onPressed: event => {
-        if (event.key === Qt.Key_Escape) { core.close(); event.accepted = true; }
+        if (scroll.key(event)) event.accepted = true;
+        else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Left || event.key === Qt.Key_Backspace) { core.quick(); event.accepted = true; }
         else if (event.text.length === 1 && event.text > " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
             core.search(event.text); event.accepted = true;
         }
     }
 
-    Column {
-        id: column
-        x: Style.space(18); y: Style.space(16)
-        width: parent.width - Style.space(36)
-        spacing: Style.space(14)
+    DeckScroll {
+        id: scroll
+        tall: column.implicitHeight + 2 * Style.stepBlock
+        Column {
+            id: column
+            x: Style.stepBlock; y: Style.stepBlock
+            width: parent.width - 2 * Style.stepBlock
+            spacing: Style.stepGroup
 
-        Item {
-            width: parent.width; height: Math.max(Style.space(38), headWords.implicitHeight)
             Column {
-                id: headWords
-                anchors { left: parent.left; right: cfgBtn.left; rightMargin: Style.space(10); verticalCenter: parent.verticalCenter }
-                spacing: Style.space(2)
-                Label { width: parent.width; text: Words.tr("Intent Cockpit"); font.pixelSize: Style.heading; font.weight: Font.DemiBold }
-                Label {
-                    width: parent.width
-                    font.pixelSize: Style.caption; dim: Style.textDim
-                    text: cockpit.engine
-                        ? Words.tr("{engine} · Typed commands only", { engine: cockpit.engine.charAt(0).toUpperCase() + cockpit.engine.slice(1) + (cockpit.modelName ? " · " + cockpit.modelName : "") })
-                        : Words.tr("Not configured · Nothing leaves this computer until you choose an engine")
-                    wrapMode: Text.WordWrap
+                width: parent.width; spacing: Style.stepTight
+                DeckHead {
+                    title: Words.tr("Ask and agents"); back: Words.tr("Back to Quick settings")
+                    onReturned: cockpit.core.quick()
+                    DeckButton {
+                        text: cockpit.engine ? Words.tr("Change assistant") : Words.tr("Set up")
+                        asks: !cockpit.engine                      // the accent only while setting up is what waits
+                        onClicked: cockpit.core.search("assistant")
+                    }
+                }
+                DeckLabel {
+                    maximumLineCount: 2
+                    text: cockpit.engine ? cockpit.helper + (cockpit.modelName ? " · " + cockpit.modelName : "") + ". " + Words.tr("It can only use Takumi’s own commands, and asks before a risky one.")
+                                         : Words.tr("No assistant yet, so nothing leaves this computer.")
                 }
             }
-            Pressable {
-                id: cfgBtn
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                width: cfgLbl.implicitWidth + Style.space(18); height: Style.space(28); radius: height / 2
-                raised: true; accessibleName: Words.tr("Configure assistant engine")
-                color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
-                onClicked: cockpit.core.search("assistant")
-                Label { id: cfgLbl; anchors.centerIn: parent; text: cockpit.engine ? Words.tr("Switch engine") : Words.tr("Set up"); font.pixelSize: Style.caption
-                    color: cockpit.engine ? Theme.withAlpha(Theme.foreground, Style.textDim) : Theme.accent }   // the accent only while setting up is what waits
-            }
-        }
 
-        // Audited transcript entries
-        Column {
-            width: parent.width; spacing: Style.space(6)
-            Label { micro: true; text: Words.tr("Recent activity") }
-            Label {
-                visible: cockpit.entries.length === 0
-                text: Words.tr("No Intent actions recorded yet. Press Super+Space and type a sentence.")
-                font.pixelSize: Style.caption; dim: Style.textFaint
-                wrapMode: Text.WordWrap; width: parent.width
-            }
-            Repeater {
-                model: cockpit.entries
-                delegate: Rectangle {
-                    required property var modelData
-                    width: parent.width; height: Style.rowHeight
-                    radius: Style.rowRadius
-                    color: Theme.tint(Style.fillTile)
-                    Bevel { radius: parent.radius }
-                    Icon { id: ic; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter; name: "quote"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
-                    Column {
-                        anchors { left: ic.right; leftMargin: Style.space(10); right: badge.left; rightMargin: Style.space(8); verticalCenter: parent.verticalCenter }
-                        spacing: Style.space(2)
-                        Label { width: parent.width; text: modelData.request || modelData.prompt || Words.tr("Action"); font.weight: Font.DemiBold }
-                        Label {
-                            width: parent.width; font.pixelSize: Style.caption; dim: Style.textDim; font.family: Style.monoFamily
-                            text: Array.isArray(modelData.commands) ? modelData.commands.join(" · ") : (modelData.line || modelData.command || "")
-                            visible: text !== ""
+            Column {
+                width: parent.width; spacing: Style.stepTight
+                DeckLabel { micro: true; text: Words.tr("Changed for you today") }
+                DeckLabel {
+                    visible: cockpit.changesRead && cockpit.changes.length === 0
+                    text: Words.tr("Nothing. What Ask, Hands or an agent changes shows here, with a way to put it back.")
+                }
+                DeckGroup {
+                    Repeater {
+                        model: cockpit.changes.slice(0, cockpit.shown)
+                        delegate: Item {
+                            id: change
+                            required property var modelData
+                            readonly property bool busy: cockpit.undoing === Horizon.keyOf(modelData)
+                            width: parent.width; height: Style.rowHeight
+                            Column {
+                                anchors { left: parent.left; leftMargin: Style.stepGroup; right: end.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                                Label {
+                                    width: parent.width; font.weight: Font.Medium
+                                    dim: change.modelData.state === "undone" ? Style.textDim : 1
+                                    text: Words.tr(change.modelData.title) + (change.modelData.more > 0 ? " " + Words.tr("and {n} more", { n: change.modelData.more }) : "")
+                                }
+                                Label {
+                                    width: parent.width; font.pixelSize: Style.caption; dim: Style.textDim
+                                    text: (change.modelData.who === "ask" ? Words.tr("Ask") : Horizon.who(change.modelData.who)) + ", " + Style.formatTime(new Date(change.modelData.t * 1000))
+                                }
+                            }
+                            Item {
+                                id: end
+                                anchors { right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                                width: put.visible ? put.width : word.implicitWidth; height: Style.deckButton
+                                DeckButton {
+                                    id: put
+                                    visible: change.modelData.state === "left"
+                                    text: change.busy ? Words.tr("Putting it back…") : Words.tr("Undo")
+                                    accessibleName: Words.tr("Undo") + " · " + Words.tr(change.modelData.title)
+                                    enabled: !change.busy
+                                    onClicked: cockpit.undo(change.modelData)
+                                }
+                                Label {
+                                    id: word
+                                    visible: !put.visible
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: change.modelData.state === "never" ? Words.tr("Cannot be taken back") : Words.tr("Put back")
+                                    font.pixelSize: Style.caption; dim: Style.textMicro; elide: Text.ElideNone
+                                }
+                            }
                         }
                     }
-                    Label {
-                        id: badge
-                        anchors { right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
-                        micro: true
-                        text: modelData.status || Words.tr("Done")
-                        // Only a failure gets a colour: done and declined are history, in the small labels' ink.
-                        color: modelData.status === "error" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textMicro)
+                    DeckRow {
+                        visible: cockpit.changes.length > cockpit.shown
+                        height: Style.rowHeightCompact
+                        accessibleName: moreWords.text
+                        onClicked: { Quickshell.execDetached(["takumi", "earlier", "open"]); cockpit.core.close(); }
+                        Label { id: moreWords; x: Style.stepGroup; anchors.verticalCenter: parent.verticalCenter
+                                text: Words.n(cockpit.changes.length - cockpit.shown, "{n} more, in Earlier", "{n} more, in Earlier"); font.pixelSize: Style.caption; dim: Style.textDim }
                     }
                 }
             }
-        }
 
-        // The coding agents: each one this computer has opens in a terminal in ~/Work; one it lacks says so and
-        // installs on a press, after asking (takumi agent open, a conversation in the Core).
-        Column {
-            visible: cockpit.agents.length > 0
-            width: parent.width; spacing: Style.space(6)
-            Label { micro: true; text: Words.tr("Coding agents") }
-            Repeater {
-                model: cockpit.agents
-                delegate: Pressable {
-                    id: agentRow
-                    required property var modelData
-                    width: parent.width; height: Style.rowHeight; radius: Style.rowRadius; raised: true
-                    accessibleName: modelData.here ? Words.tr("Open {name}", { name: modelData.name }) : Words.tr("Install {name}", { name: modelData.name })
-                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
-                    onClicked: cockpit.core.converse({ id: "agent:open:" + modelData.id, title: modelData.here ? Words.tr("Open {name}", { name: modelData.name }) : Words.tr("Install {name}", { name: modelData.name }),
-                                                       subtitle: modelData.here ? Words.tr("In a terminal, in ~/Work") : Words.tr("Then open it in ~/Work"),
-                                                       icon: "term", kind: "Agent", converse: true, run: ["takumi", "agent", "open", modelData.id] })
-                    Icon { id: agentIcon; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter; name: "term"; size: Style.iconSmall
-                           color: Theme.withAlpha(Theme.foreground, agentRow.modelData.here ? 0.85 : Style.textFaint) }
-                    Label {
-                        anchors { left: agentIcon.right; leftMargin: Style.space(10); right: agentState.left; rightMargin: Style.space(8); verticalCenter: parent.verticalCenter }
-                        text: agentRow.modelData.name
-                        dim: agentRow.modelData.here ? 1 : Style.textDim
-                    }
-                    Label {
-                        id: agentState
-                        anchors { right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
-                        text: agentRow.modelData.here ? Words.tr("Open") : Words.tr("Install")
-                        font.pixelSize: Style.caption; dim: Style.textDim; elide: Text.ElideNone
+            // The coding agents: each one this computer has opens in a terminal in ~/Work; one it lacks says so and
+            // installs on a press, after asking (takumi agent open, a conversation in the Core).
+            Column {
+                visible: cockpit.agents.length > 0
+                width: parent.width; spacing: Style.stepTight
+                DeckLabel { micro: true; text: Words.tr("Coding agents") }
+                DeckGroup {
+                    Repeater {
+                        model: cockpit.agents
+                        delegate: DeckRow {
+                            id: agentRow
+                            required property var modelData
+                            height: Style.rowHeightCompact
+                            accessibleName: modelData.here ? Words.tr("Open {name}", { name: modelData.name }) : Words.tr("Install {name}", { name: modelData.name })
+                            onClicked: cockpit.core.converse({ id: "agent:open:" + modelData.id, title: modelData.here ? Words.tr("Open {name}", { name: modelData.name }) : Words.tr("Install {name}", { name: modelData.name }),
+                                                               subtitle: modelData.here ? Words.tr("In a terminal, in ~/Work") : Words.tr("Then open it in ~/Work"),
+                                                               icon: "term", kind: "Agent", converse: true, run: ["takumi", "agent", "open", modelData.id] })
+                            Icon { id: agentIcon; x: Style.stepGroup; anchors.verticalCenter: parent.verticalCenter; name: "term"; size: Style.iconSmall
+                                   color: Theme.withAlpha(Theme.foreground, agentRow.modelData.here ? 0.85 : Style.textFaint) }
+                            Label {
+                                anchors { left: agentIcon.right; leftMargin: Style.stepItem; right: agentState.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                                text: agentRow.modelData.name
+                                dim: agentRow.modelData.here ? 1 : Style.textDim
+                            }
+                            Label {
+                                id: agentState
+                                anchors { right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                                text: agentRow.modelData.here ? Words.tr("Open") : Words.tr("Install")
+                                font.pixelSize: Style.caption; dim: Style.textDim; elide: Text.ElideNone
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        Row {
-            width: parent.width; spacing: Style.tileGap
-            Repeater {
-                model: [
-                    { icon: "quote", label: Words.tr("Ask Intent"), action: "open" },
-                    { icon: "shield", label: Words.tr("MCP server"), action: "mcp" },
-                    { icon: "pulse", label: Words.tr("Doctor"), action: "doctor" }
-                ]
-                delegate: Pressable {
-                    required property var modelData
-                    width: (parent.width - Style.tileGap * 2) / 3; height: Style.space(42)
-                    radius: height / 2; raised: true; accessibleName: modelData.label
-                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
-                    onClicked: {
-                        if (modelData.action === "open") cockpit.core.show();
-                        else cockpit.core.search(modelData.action);
-                    }
-                    Row {
-                        anchors.centerIn: parent; spacing: Style.space(6)
-                        // Ask Intent is the panel's one main action: its mark alone is in the accent.
-                        Icon { anchors.verticalCenter: parent.verticalCenter; name: modelData.icon; size: Style.iconSmall
-                               color: modelData.action === "open" ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim) }
-                        // A longer word in another language shrinks to fit the tile rather than run past it.
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: modelData.label; font.pixelSize: Style.caption
-                                width: Math.min(implicitWidth, parent.parent.width - Style.iconSmall - Style.space(24)); fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro }
-                    }
-                }
+            // Two ways in: ask something here, or let an assistant you already use act on this computer (docs/intent.md, MCP).
+            Row {
+                width: parent.width; spacing: Style.tileGap
+                DeckButton { width: (parent.width - parent.spacing) / 2; height: Style.levelHeight; text: Words.tr("Ask something"); onClicked: cockpit.core.show() }
+                DeckButton { width: (parent.width - parent.spacing) / 2; height: Style.levelHeight; text: Words.tr("Connect another assistant"); onClicked: cockpit.core.search("mcp") }
             }
         }
     }

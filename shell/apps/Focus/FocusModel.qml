@@ -181,17 +181,15 @@ Scope {
     // A length as numbers and units, for Amount: 42 s, 24 min, 1 h, 1 h 20 min.
     function parts(secs) {
         const s = Math.max(0, Math.round(secs));
-        if (s < 60) return [{ n: String(s), u: "s" }];
+        if (s < 60) return [{ n: String(s), u: Words.tr("s") }];
         const m = Math.ceil(s / 60);
-        if (m < 60) return [{ n: String(m), u: "min" }];
+        if (m < 60) return [{ n: String(m), u: Words.tr("min") }];
         const h = Math.floor(m / 60), r = m % 60;
-        return r === 0 ? [{ n: String(h), u: "h" }] : [{ n: String(h), u: "h" }, { n: String(r), u: "min" }];
+        const hours = { n: String(h), u: Words.tr("h") };
+        return r === 0 ? [hours] : [hours, { n: String(r), u: Words.tr("min") }];
     }
     function minutesWords(m) { return parts(m * 60).map(p => p.n + " " + p.u).join(" "); }
-    function hm(epoch) {
-        const d = new Date(epoch * 1000), pad = n => (n < 10 ? "0" : "") + n;
-        return pad(d.getHours()) + ":" + pad(d.getMinutes());
-    }
+    function hm(epoch) { return Style.formatTime(new Date(epoch * 1000)); }
     function names(list) {
         const l = list ?? [];
         return l.length <= 1 ? (l[0] ?? "") : Words.tr("{names} and {last}", { names: l.slice(0, -1).join(", "), last: l[l.length - 1] });
@@ -201,6 +199,12 @@ Scope {
         const l = allow ?? [];
         return l.length === 0 ? Words.tr("urgent messages and alarms still come")
              : Words.n(l.length, "{names} still gets through, and alarms", "{names} still get through, and alarms", { names: names(l) });
+    }
+    // What starting does, in one line: until when nothing disturbs you, and who still can.
+    function quietWords(time, allow) {
+        const l = allow ?? [];
+        return l.length === 0 ? Words.tr("Do not disturb until {time}, except urgent messages", { time: time })
+             : Words.tr("Do not disturb until {time}, except {names}", { time: time, names: names(l) });
     }
     // The bar's sentence: the time left and until when nothing disturbs you, or this week at Start.
     function sentence() {

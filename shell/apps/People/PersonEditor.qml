@@ -13,6 +13,7 @@ Item {
     property var store: null                 // PeopleModel
     property string was: ""                  // the person's id; "" for someone new
     property string wasName: ""
+    property string bornWords: ""            // their birthday as it was put in the field
     // The person as the list has them now, for their photo: it changes while the form is open.
     readonly property var kept: store && was !== "" ? (store.people.find(p => p.id === was) ?? null) : null
     readonly property bool ready: nameField.text.trim() !== "" && store !== null && store.busy === ""
@@ -28,7 +29,9 @@ Item {
         handleField.text = p ? p.handle : "";
         groupField.text = p ? p.group : "";
         cityField.text = p ? p.city : "";
-        birthdayField.text = p ? (p.birthday ?? "").replace(/^--/, "") : "";
+        // In words, in your language's order; what is kept but is not a date shows as it is. Left alone, it is not sent.
+        bornWords = !p ? "" : p.born && store ? store.dateWords(p.born) : p.birthday ?? "";
+        birthdayField.text = bornWords;
         notesField.text = p ? (p.notes ?? "").split("\n").join(" ¶ ") : "";
         scroller.offset = 0;
         nameField.take();
@@ -36,14 +39,18 @@ Item {
     function save() {
         if (!ready) return;
         const person = { name: nameField.text, role: roleField.text, email: emailField.text, phone: phoneField.text,
-                         handle: handleField.text, city: cityField.text, birthday: birthdayField.text,
-                         group: groupField.text, notes: notesField.text.split(/\s*¶\s*/).join("\n") };
+                         handle: handleField.text, city: cityField.text, group: groupField.text, notes: notesField.text.split(/\s*¶\s*/).join("\n") };
         if (was !== "") person.id = was;
+        if (was === "" || birthdayField.text !== bornWords) person.birthday = Words.day(birthdayField.text);
         store.save(person);
     }
     Connections {
         target: editor.store
-        function onFinished(what, ok, id) { if (what === "save" && ok && editor.visible) editor.closed(id); }
+        function onFinished(what, ok, id) {
+            if (what !== "save" || !editor.visible) return;
+            if (ok) editor.closed(id);
+            else if (editor.store.runCode === 5) { birthdayField.wrong = true; birthdayField.take(); }   // the name is there: it was the birthday
+        }
     }
 
     Scroller {
@@ -91,80 +98,83 @@ Item {
                     onClicked: editor.store.photoOff(editor.was)
                 }
             }
-            Field {
+            TypeBox {
                 id: nameField
                 width: parent.width
                 label: Words.tr("Name")
                 hint: Words.tr("Ana Silva")
+                most: 200
                 onAccepted: editor.save()
                 onActiveChanged: if (active) scroller.bring(nameField)
             }
-            Field {
+            TypeBox {
                 id: roleField
                 width: parent.width
                 label: Words.tr("Role or company")
                 hint: Words.tr("Editor at the paper")
+                most: 200
                 onAccepted: editor.save()
                 onActiveChanged: if (active) scroller.bring(roleField)
             }
             Row {
                 spacing: Style.stepGroup
-                Field {
+                TypeBox {
                     id: emailField
                     width: form.half
                     label: Words.tr("Email")
                     hint: "ana@example.com"
+                    most: 200
                     onAccepted: editor.save()
                     onActiveChanged: if (active) scroller.bring(emailField)
                 }
-                Field {
+                TypeBox {
                     id: phoneField
                     width: form.half
                     label: Words.tr("Phone")
                     hint: "+351 912 345 678"
-                    maxLength: 60
+                    most: 60
                     onAccepted: editor.save()
                     onActiveChanged: if (active) scroller.bring(phoneField)
                 }
             }
             Row {
                 spacing: Style.stepGroup
-                Field {
+                TypeBox {
                     id: cityField
                     width: form.half
                     label: Words.tr("City, for the time there")
                     hint: Words.tr("Tokyo")
-                    maxLength: 80
+                    most: 80
                     onAccepted: editor.save()
                     onActiveChanged: if (active) scroller.bring(cityField)
                 }
-                Field {
+                TypeBox {
                     id: birthdayField
                     width: form.half
                     label: Words.tr("Birthday")
-                    hint: Words.tr("1990-03-14, or 14 March")
-                    maxLength: 40
+                    hint: Words.date(new Date(1990, 2, 14), "d MMMM yyyy")
+                    most: 40
                     onAccepted: editor.save()
                     onActiveChanged: if (active) scroller.bring(birthdayField)
                 }
             }
             Row {
                 spacing: Style.stepGroup
-                Field {
+                TypeBox {
                     id: handleField
                     width: form.half
                     label: Words.tr("Handle")
                     hint: "@ana"
-                    maxLength: 80
+                    most: 80
                     onAccepted: editor.save()
                     onActiveChanged: if (active) scroller.bring(handleField)
                 }
-                Field {
+                TypeBox {
                     id: groupField
                     width: form.half
                     label: Words.tr("Group")
                     hint: Words.tr("Family, Work")
-                    maxLength: 80
+                    most: 80
                     onAccepted: editor.save()
                     onActiveChanged: if (active) scroller.bring(groupField)
                 }
@@ -201,7 +211,7 @@ Item {
                     font.pixelSize: Style.caption
                     readonly property bool refused: editor.store !== null && editor.store.failed && (editor.store.saidBy === "save" || editor.store.saidBy === "photo")
                     readonly property bool photoSaid: editor.store !== null && editor.store.saidBy === "photo" && editor.store.said !== ""
-                    color: refused ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+                    color: refused ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
                     visible: text !== ""
                     text: refused || photoSaid ? editor.store.said
                         : nameField.text.trim() === "" ? Words.tr("Give them a name to save them")

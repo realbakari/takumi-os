@@ -4,6 +4,7 @@ Day 1.0 Day.qml
 Thumb 1.0 Thumb.qml
 Detail 1.0 Detail.qml
 Verb 1.0 Verb.qml
+TakeTray 1.0 TakeTray.qml
 TakeButton 1.0 TakeButton.qml
 BlurSheet 1.0 BlurSheet.qml
 BlurBox 1.0 BlurBox.qml

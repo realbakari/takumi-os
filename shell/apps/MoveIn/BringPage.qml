@@ -72,7 +72,7 @@ Page {
         Item { width: 1; height: Style.stepTight }
         Label {
             visible: move.filesTotal > 0
-            text: Words.tr("{done} of {total} files  ·  {copied} of {size}", { done: move.count(move.filesDone), total: move.count(move.filesTotal),
+            text: Words.tr("{done} of {total} files · {copied} of {size}", { done: move.count(move.filesDone), total: move.count(move.filesTotal),
                                                                            copied: move.humanText(move.bytesDone), size: move.humanText(move.bytesTotal) })
             font.pixelSize: Style.body
             dim: Style.textDim

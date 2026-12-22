@@ -102,7 +102,7 @@ Page {
             : page.setup.lookup === "failed" ? Words.tr("ipinfo.io could not tell where this network is. Type your city instead.")
             : page.setup.lookup === "found" ? Words.tr("Found online, from where this network is.")
             : Words.tr("Find it online asks ipinfo.io where this network is, once.")
-        color: page.setup.lookup === "failed" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textMicro)
+        color: page.setup.lookup === "failed" ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textMicro)
         font.pixelSize: Style.caption
     }
 }

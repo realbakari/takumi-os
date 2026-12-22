@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // People: the people you keep, each with what you know of them, the time where they are and how far their
 // birthday is, and vCard files in and out. A window of its own (qs -p, started by takumi people open), never part
 // of the shell: it imports the shell's look and parts, not its Core or Sky. The commands (lib/people.sh) do the
@@ -36,6 +37,7 @@ ShellRoot {
         color: Theme.background
         onVisibleChanged: if (!visible) Qt.quit()
         sentence: page.panes ? page.said() : ""
+        actions: page.barActions
 
         PeoplePage {
             id: page

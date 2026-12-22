@@ -25,7 +25,7 @@ Item {
     }
 
     function key(event) {
-        if (!ready || answer.input.activeFocus && event.key !== Qt.Key_Escape) return false;
+        if (!ready || answer.active && event.key !== Qt.Key_Escape) return false;
         const i = ps.threads.findIndex(t => String(t.thread) === ps.openThread);
         if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
             const j = Math.max(0, Math.min(ps.threads.length - 1, (i < 0 ? 0 : i) + (event.key === Qt.Key_Down ? 1 : -1)));
@@ -34,18 +34,9 @@ Item {
             return true;
         }
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { reading = true; answer.take(); return true; }
-        if (event.key === Qt.Key_Escape && answer.input.activeFocus) { page.forceActiveFocus(); return true; }
+        if (event.key === Qt.Key_Escape && answer.active) { page.forceActiveFocus(); return true; }
         if (event.key === Qt.Key_Escape && stacked && reading) { backToList(); return true; }
         return false;
-    }
-
-    PageHead {
-        id: head
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        title: Words.tr("Messages")
-        note: page.ready ? Words.n(page.ps.threads.length, "{n} conversation", "{n} conversations") : ""
     }
 
     // --- When there is nothing to show ---
@@ -53,7 +44,7 @@ Item {
     Why {
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: head.bottom
+        anchors.top: parent.top
         anchors.bottom: parent.bottom
         visible: !page.ready
         glyph: "quote"
@@ -76,11 +67,13 @@ Item {
     ListView {
         id: list
         visible: page.ready && page.listShown
-        anchors.left: parent.left
-        anchors.top: head.bottom
-        anchors.topMargin: Style.stepGroup
+        // The names stand on the window's margin; a row's light reaches a step past them on both sides.
+        x: Sizes.pad - Style.stepItem
+        anchors.top: parent.top
         anchors.bottom: parent.bottom
-        width: page.stacked ? page.width : Sizes.threads
+        width: (page.stacked ? page.width - Sizes.pad * 2 : Sizes.threads) + Style.stepItem * 2
+        topMargin: Style.stepRegion
+        bottomMargin: Style.stepRegion
         clip: true
         spacing: Style.rowGap
         boundsBehavior: Flickable.StopAtBounds
@@ -98,7 +91,7 @@ Item {
         id: divide
         visible: page.ready && !page.stacked
         anchors.left: list.right
-        anchors.leftMargin: Style.stepBlock
+        anchors.leftMargin: Style.stepGroup
         anchors.top: list.top
         anchors.bottom: parent.bottom
         width: Style.hairline
@@ -108,10 +101,14 @@ Item {
         id: talk
         visible: page.ready && page.talkShown
         anchors.left: page.stacked ? parent.left : divide.right
-        anchors.leftMargin: page.stacked ? 0 : Style.stepRegion
+        anchors.leftMargin: page.stacked ? Sizes.pad : Style.stepRegion
         anchors.right: parent.right
-        anchors.top: list.top
+        anchors.rightMargin: Sizes.pad
+        anchors.top: parent.top
+        anchors.topMargin: Style.stepRegion
         anchors.bottom: parent.bottom
+        anchors.bottomMargin: Style.stepRegion
+        readonly property bool group: !!page.ps && !!page.ps.current && page.ps.current.addresses.length > 1
 
         // Stacked, the way back to the list.
         AppAction {
@@ -134,21 +131,23 @@ Item {
         Label {
             id: who
             anchors.left: parent.left
-            anchors.right: parent.right
             anchors.top: toList.bottom
             anchors.topMargin: page.stacked ? Style.stepTight : 0
+            width: Math.min(implicitWidth, parent.width)
             text: page.ps && page.ps.current ? page.ps.current.who : ""
             font.pixelSize: Style.subtitle
             font.weight: Font.DemiBold
         }
         Label {
             id: addresses
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: who.bottom
+            // Beside the name; where both do not fit, under it
+            readonly property bool beside: who.width + Style.stepItem + implicitWidth <= parent.width
+            x: beside ? who.width + Style.stepItem : 0
+            y: beside ? who.y + who.baselineOffset - baselineOffset : who.y + who.height
+            width: Math.min(implicitWidth, parent.width - x)
             text: page.ps && page.ps.current && page.ps.current.who !== page.ps.current.addresses.join(", ") ? page.ps.current.addresses.join(", ") : ""
             visible: text !== ""
-            dim: Style.textFaint
+            dim: Style.textDim
             font.pixelSize: Style.caption
         }
         Label {
@@ -170,9 +169,9 @@ Item {
             id: lines
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: addresses.visible ? addresses.bottom : who.bottom
-            anchors.topMargin: Style.stepRegion
-            anchors.bottom: answerRow.top
+            anchors.top: addresses.visible && !addresses.beside ? addresses.bottom : who.bottom
+            anchors.topMargin: Style.stepItem
+            anchors.bottom: told.top
             anchors.bottomMargin: Style.stepGroup
             clip: true
             spacing: Style.stepTight
@@ -190,15 +189,28 @@ Item {
                 required property int index
                 readonly property var older: index + 1 < lines.count ? lines.model[index + 1] : null
                 readonly property var newer: index > 0 ? lines.model[index - 1] : null
-                width: Math.min(lines.width, Sizes.bubbleMax)
-                x: modelData.mine ? lines.width - width : 0
+                width: lines.width
                 message: modelData
                 pending: !!modelData.pending
-                showFrom: !modelData.mine && (!older || older.mine || older.from !== modelData.from)
+                showFrom: talk.group && !modelData.mine && (!older || older.mine || older.from !== modelData.from)
                 showTime: !newer || newer.mine !== modelData.mine || newer.time - modelData.time > 600
                 when: page.ps.ago(modelData.time) === Style.formatTime(new Date(modelData.time * 1000)) ? Style.formatTime(new Date(modelData.time * 1000))
                     : page.ps.ago(modelData.time) + ", " + Style.formatTime(new Date(modelData.time * 1000))
             }
+        }
+        EdgeShade { anchors { left: lines.left; right: lines.right; top: lines.top } visible: lines.visible && !lines.atYBeginning }
+        // What the last verb said (an answer the phone did not send, and why), over the line it was typed in.
+        Label {
+            id: told
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: answerRow.top
+            anchors.bottomMargin: text !== "" ? Style.stepItem : 0
+            height: text !== "" ? implicitHeight : 0
+            text: page.ps ? page.ps.saying : ""
+            color: page.ps && page.ps.saidBad && !page.ps.working ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
         }
         Row {
             id: answerRow
@@ -206,24 +218,21 @@ Item {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             spacing: Style.stepItem
-            Field {
+            TypeBox {
                 id: answer
                 width: Math.max(0, answerRow.width - sendButton.width - answerRow.spacing)
                 hint: page.ps && page.ps.current ? Words.tr("Answer {who} from {name}", { who: page.ps.current.who, name: page.ps.name }) : ""
-                value: page.ps ? (page.ps.drafts[page.ps.openThread] ?? "") : ""
-                onSubmitted: words => page.ps.reply(words)
-                Connections {
-                    target: answer.input
-                    function onTextEdited() { page.ps.saveDraft(page.ps.openThread, answer.value); }
-                }
+                text: page.ps ? (page.ps.drafts[page.ps.openThread] ?? "") : ""
+                onAccepted: page.ps.reply(text)
+                onEdited: page.ps.saveDraft(page.ps.openThread, text)
             }
             Button {
                 id: sendButton
                 anchors.verticalCenter: parent.verticalCenter
-                primary: answer.value.trim() !== ""
+                primary: answer.text.trim() !== ""
                 glyph: "send"
                 text: Words.tr("Send")
-                onClicked: { if (answer.value.trim() === "") { answer.take(); return; } page.ps.reply(answer.value); }
+                onClicked: { if (answer.text.trim() === "") { answer.take(); return; } page.ps.reply(answer.text); }
             }
         }
     }

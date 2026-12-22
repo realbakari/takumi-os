@@ -1,11 +1,12 @@
 // A week by the hour: seven days side by side, what lasts all day in a strip under their names, and under
 // that the hours, each thing where it starts and as tall as it lasts, in its calendar's colour as a faint wash
 // with a rail. Things at one time share the day's width, three at most: past that the third column counts the
-// rest ("+2"), and pressing it chooses the day, whose pane lists them all. A column too narrow for a word keeps
-// its rail and its wash, and its title is in the day's pane. In a narrow window each day is named by its
-// initial over its number. What is over is dimmed, so what is still to come
-// is what you see; a line in the accent crosses today at this minute. The week opens an hour before its first
-// thing, or before now when that is earlier; the wheel moves through the day.
+// rest ("+2"), and pressing it chooses the day, whose pane lists them all. A thing too narrow for a word keeps
+// its rail and its wash, and its title is in the day's pane; a long one keeps its name in sight while its start is
+// scrolled away. In a narrow window each day is named by its initial over its number. What is over is dimmed, so what
+// is still to come is what you see; a line in the accent crosses today at this minute. The week opens on a whole
+// hour, an hour before its first thing, or before now when that is earlier, and never with now out of sight; the
+// wheel, a touchpad or a finger moves through the day.
 // Pressing a day chooses it; pressing an hour twice starts an event at that hour.
 // The week is one of the month's own rows (takumi calendar list): only where a thing sits is worked out here.
 import QtQuick
@@ -25,15 +26,17 @@ Item {
     readonly property string key: days.length > 0 ? days[0].date : ""
     readonly property real gutter: Sizes.hourGutter
     readonly property real dayWidth: (width - gutter) / 7
+    readonly property real edge: Style.stepHair + Style.hairline     // from a day's edge to the things in it
     readonly property bool initials: dayWidth < Style.space(70)      // a day's name as its initial, over its number
     readonly property int lanesMost: 3                                // things side by side; past that a "+n" column
-    readonly property real wordsAbove: Style.space(24)               // a thing this wide has room for its title
+    readonly property real wordsAbove: Style.space(40)               // a thing this wide has room for its title
     readonly property int stripLines: Math.min(3, days.reduce((most, d) => Math.max(most, d.items.filter(i => grid.whole(i)).length), 0))
     readonly property real stripHeight: stripLines > 0 ? stripLines * Sizes.itemLine + Style.stepItem : 0
     readonly property real hoursTop: Sizes.weekHead + stripHeight
     readonly property real room: Math.max(0, Sizes.hour * 24 - (height - hoursTop))
     readonly property real least: hoursTop + Sizes.hour * 3          // no shorter: three hours show under the days
     property real offset: 0
+    property bool moved: false               // by hand, so a new size of the window leaves it where it is
     property int minute: 0                   // minutes into today, by this computer's clock
     property string today: ""
 
@@ -59,7 +62,7 @@ Item {
         if (s.slice(0, 10) > date) return 1440;
         return Number(s.slice(11, 13)) * 60 + Number(s.slice(14, 16));
     }
-    function hourWord(h) { return twelve ? ((h % 12) || 12) + (h < 12 ? " am" : " pm") : (h < 10 ? "0" : "") + h + ":00"; }
+    function hourWord(h) { return twelve ? ((h % 12) || 12) + (h < 12 ? " AM" : " PM") : (h < 10 ? "0" : "") + h + ":00"; }
     function nowWord() {
         const h = Math.floor(minute / 60), m = minute % 60, mm = (m < 10 ? "0" : "") + m;
         return twelve ? ((h % 12) || 12) + ":" + mm : (h < 10 ? "0" : "") + h + ":" + mm;
@@ -83,7 +86,7 @@ Item {
                 rest.push({ more: over.length, items: over.map(g => g.item), lane: lanesMost - 1, lanes: lanesMost,
                             from: Math.min.apply(null, over.map(g => g.from)), to: Math.max.apply(null, over.map(g => g.to)) });
             } else for (const g of group) g.lanes = ends.length;
-            if (ends.length > 1 && (grid.dayWidth - Style.stepTight * 2) / Math.min(ends.length, lanesMost) < Style.space(56)) {
+            if (ends.length > 1 && (grid.dayWidth - grid.edge * 2) / Math.min(ends.length, lanesMost) < Style.space(56)) {
                 const seen = group.filter(g => !g.hidden), over = ends.length > lanesMost;
                 for (const g of seen) {
                     const peers = seen.filter(o => Math.abs(o.from - g.from) < 30);
@@ -110,17 +113,22 @@ Item {
         minute = d.getHours() * 60 + d.getMinutes();
         today = d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate());
     }
-    // Where the week opens: an hour before its first thing, or before now if today is in it and that is earlier.
+    // Where the week opens: an hour before its first thing, or before now if today is in it and that is earlier;
+    // and where now would be below what shows, far enough down that it stands two thirds of the way.
     function rest() {
         let first = 9 * 60;
         const starts = [];
         for (const d of days) for (const i of d.items) if (!whole(i)) starts.push(minutes(i.start, d.date));
         if (starts.length > 0) first = Math.min.apply(null, starts);
-        if (days.some(d => d.date === today)) first = Math.min(first, minute);
-        offset = Math.max(0, Math.min(room, (Math.floor(first / 60) - 1) * Sizes.hour - Style.stepGroup));
+        const here = days.some(d => d.date === today);
+        if (here) first = Math.min(first, minute);
+        // Always on a whole hour, so the first hour's name is never cut
+        const lead = Math.floor(first / 60) - 1, now = Math.round(minute / 60 - (height - hoursTop) * 2 / 3 / Sizes.hour);
+        offset = Math.max(0, Math.min(room, (here ? Math.max(lead, now) : lead) * Sizes.hour - Style.stepGroup));
+        moved = false;
     }
     onKeyChanged: rest()
-    onRoomChanged: offset = Math.min(offset, room)
+    onRoomChanged: if (moved) offset = Math.min(offset, room); else rest()
     Component.onCompleted: { tick(); rest(); }
     Timer { interval: 20000; running: grid.visible; repeat: true; triggeredOnStart: true; onTriggered: grid.tick() }
 
@@ -262,6 +270,8 @@ Item {
                     width: Math.round(grid.dayWidth)
                     height: sheet.height
 
+                    readonly property var placed: grid.laid(modelData)
+
                     MouseArea {
                         anchors.fill: parent
                         onClicked: grid.picked(column.modelData.date)
@@ -271,23 +281,31 @@ Item {
                         }
                     }
                     Repeater {
-                        model: grid.laid(column.modelData)
+                        model: column.placed
                         delegate: Pressable {
                             id: block
                             required property var modelData
                             readonly property bool rest: modelData.more !== undefined
-                            readonly property color tone: rest ? Theme.muted : Sizes.tone(modelData.item.colour)
+                            readonly property color tone: rest ? Theme.withAlpha(Theme.foreground, Style.textDim) : Sizes.tone(modelData.item.colour)
                             readonly property bool past: column.over || (column.modelData.date === grid.today && modelData.to <= grid.minute)
-                            readonly property real lane: (column.width - Style.stepTight * 2) / modelData.lanes
+                            readonly property real lane: (column.width - grid.edge * 2) / modelData.lanes
                             readonly property bool worded: width >= grid.wordsAbove
                             readonly property bool slim: modelData.slim === true
-                            readonly property real whole: column.width - Style.stepTight * 2
+                            readonly property real whole: column.width - grid.edge * 2
                             readonly property real tail: Style.space(22)          // the "+n" beside a cascade
                             readonly property real inset: slim && !rest ? modelData.depth * Style.stepItem : 0
                             readonly property real share: slim && !rest ? (whole - inset - (modelData.over ? tail : 0)) / modelData.peers : 0
-                            readonly property real open: slim && !rest ? Math.min(height, Math.round(modelData.clear / 60 * Sizes.hour)) : height
+                            // A long thing keeps its name in sight while its start is scrolled away, unless what lies over it
+                            // there leaves no room: the first minute of it in sight, and how long is free from there
+                            readonly property int sight: Math.max(modelData.from, Math.ceil(grid.offset / Sizes.hour * 60))
+                            readonly property int free: rest || sight >= modelData.to ? 0 : Math.min(modelData.to, ...(slim ? column.placed : [])
+                                .filter(o => o.depth > modelData.depth && o.to > sight).map(o => Math.max(sight, o.from))) - sight
+                            readonly property bool holds: sight > modelData.from && free >= 30
+                            // As tall as its words may be
+                            readonly property real open: rest ? height : holds ? free / 60 * Sizes.hour
+                                : slim ? Math.min(height, Math.round(modelData.clear / 60 * Sizes.hour)) : height
                             z: slim && !rest ? modelData.depth : 0
-                            x: Style.stepTight + (!slim ? Math.round(modelData.lane * lane) : rest ? Math.round(whole - tail) : Math.round(inset + modelData.peer * share))
+                            x: grid.edge + (!slim ? Math.round(modelData.lane * lane) : rest ? Math.round(whole - tail) : Math.round(inset + modelData.peer * share))
                             y: Math.round(modelData.from / 60 * Sizes.hour) + Style.hairline
                             width: Math.round(!slim ? lane : rest ? tail : share) - Style.stepHair
                             height: Math.max(Sizes.itemLine, Math.round((modelData.to - modelData.from) / 60 * Sizes.hour) - Style.stepHair)
@@ -322,9 +340,9 @@ Item {
                             }
                             Column {
                                 visible: !block.rest && block.worded
-                                x: Sizes.rail + Style.stepSnug
-                                y: Style.stepHair
-                                width: parent.width - x - Style.stepHair
+                                x: Style.stepHair + Sizes.rail + Style.stepTight
+                                y: Math.max(Style.stepHair, block.holds ? Math.min(grid.offset - block.y + Style.stepHair, block.height - implicitHeight - Style.stepHair) : 0)
+                                width: parent.width - x
                                 // The title in as many lines as the block is tall for, cut short only where it must
                                 Column {
                                     id: blockTitle
@@ -390,12 +408,6 @@ Item {
                 }
             }
         }
-        WheelHandler {
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onWheel: event => {
-                const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;
-                grid.offset = Math.max(0, Math.min(grid.room, grid.offset - d));
-            }
-        }
+        Travel { at: grid.offset; room: grid.room; onMoved: to => { grid.moved = true; grid.offset = to; } }
     }
 }

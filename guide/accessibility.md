@@ -59,7 +59,9 @@ everything bigger". [Screens](screens.md) has more.
 ## High contrast
 
 **High contrast** moves to the clearest theme: Kuro, white on black, after a
-dark theme, or Shiro, black on white, after a light one. Many apps take their
+dark theme, or Shiro, black on white, after a light one. Every word stands out
+at least seven to one from what is behind it, and the lines round things are
+plain to see. Many apps take their
 own high-contrast look as well. Turning it off brings back the theme you had.
 Choosing another theme while it is on ends it.
 

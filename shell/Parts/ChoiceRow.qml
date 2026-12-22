@@ -3,7 +3,7 @@
 // Chosen is a faint wash of the accent and the accent's check, and nothing else: the icon stays ink. The check's
 // room is kept while unchosen, so choosing never moves the words. The quieter line goes under the name; with
 // beside, it sits after the name while it fits and wraps under it when it does not (a language's own name). It is
-// never cut short: the row grows to hold it. A row that cannot be chosen goes faint and says why in its line.
+// never cut short: the row grows to hold it. A row that cannot be chosen goes faint, all but the line that says why.
 // lit is the row the arrow keys rest on, in a list that keeps the focus; keyboard makes the row a Tab stop.
 import QtQuick
 import "../Look"
@@ -27,8 +27,7 @@ Pressable {
           : Math.max(detail !== "" && under ? Style.space(56) : Style.rowHeight, texts.height + Style.stepBlock * 2)
     selected: chosen
     color: pressed ? Theme.tint(Style.fillPressed) : chosen ? Theme.accentTint(Style.fillSelected)
-         : (hovered || lit) ? Theme.tint(Style.fillHover) : "transparent"
-    opacity: enabled ? 1 : Style.textFaint
+         : enabled && (hovered || lit) ? Theme.tint(Style.fillHover) : "transparent"
     accessibleName: [title, detail, tag].filter(s => s).join(", ")
     Accessible.role: Accessible.RadioButton
     Accessible.checkable: true
@@ -40,7 +39,7 @@ Pressable {
         visible: row.icon !== ""
         name: row.icon || "cmd"
         size: Style.icon
-        color: Theme.withAlpha(Theme.foreground, row.chosen ? 1 : Style.textDim)
+        color: Theme.withAlpha(Theme.foreground, row.chosen ? 1 : row.enabled ? Style.textDim : Style.textFaint)
         anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
     }
     Item {
@@ -50,6 +49,7 @@ Pressable {
         height: about.visible && row.under ? about.y + about.height : name.height
         // A long name (a disk's model) wraps to a second line rather than lose its end.
         Label { id: name; text: row.title; font.pixelSize: Style.subtitle; width: Math.min(implicitWidth, parent.width)
+                dim: row.enabled ? 1 : Style.textFaint
                 wrapMode: Text.Wrap; maximumLineCount: 2 }
         Label {
             id: about
@@ -78,7 +78,7 @@ Pressable {
             wrapMode: Text.WordWrap
             maximumLineCount: 2
             horizontalAlignment: Text.AlignRight
-            color: row.tagFails ? Theme.danger : row.tagWaits ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim)
+            color: row.tagFails ? Theme.dangerText : row.tagWaits ? Theme.waitingText : Theme.withAlpha(Theme.foreground, row.enabled ? Style.textDim : Style.textFaint)
             font.pixelSize: Style.caption
             font.features: { "tnum": 1 }
         }

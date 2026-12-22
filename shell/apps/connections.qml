@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Connections: where this computer is talking to right now, on a map, program by program, with what is
 // listening and what has changed since the window opened. Every mark is a socket that is open; nothing is
 // asked of anyone to draw it (lib/connections.sh). A standalone Quickshell window (qs -p, started by
@@ -41,13 +42,14 @@ ShellRoot {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: page.ready
                 text: links.held ? Words.tr("held at {time}", { time: links.readAt }) : Words.tr("read {time}", { time: links.readAt })
-                color: links.held ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textMicro)
+                color: links.held ? Theme.waitingText : Theme.withAlpha(Theme.foreground, Style.textMicro)
                 font.family: Style.monoFamily
                 font.pixelSize: Style.caption
             }
             // A text button like every other (Parts/AppAction.qml): Enter or Space presses it.
             AppAction {
                 id: holder
+                flat: true
                 anchors.verticalCenter: parent.verticalCenter
                 width: holdWord.implicitWidth + Style.stepGroup * 2
                 height: Sizes.buttonHeight

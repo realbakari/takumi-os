@@ -110,7 +110,8 @@ horizon_minutes() {
 
 # --- What was changed for you ---
 
-# horizon_title <takumi line>: what a command does, from its ABOUT block ("Do not disturb"), else its words.
+# horizon_title <takumi line>: what a command does, from its ABOUT block: its title ("Do not disturb"), or its summary
+# without what comes after a colon or in brackets, or its own words.
 horizon_title() {
   local g n d f title="" places=${TAKUMI_COMMANDS:-}
   read -r _ g n _ <<< "$1 "
@@ -120,6 +121,7 @@ horizon_title() {
     for f in "$d/$g/$n" "$d/$g/main"; do
       [[ -f "$f" ]] || continue
       title=$(sed -n '/^ABOUT$/q; s/^title: //p' "$f" | head -n 1)
+      [[ -n "$title" ]] || title=$(sed -n '/^ABOUT$/q; s/^summary: //p' "$f" | head -n 1 | sed -E 's/( \(|: ).*//')
       break 2
     done
   done

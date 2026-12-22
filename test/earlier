@@ -30,7 +30,8 @@ check "narrowed by words, it steps aside" '! takumi palette earlier "earlier inv
 check "clearing asks first" '[[ "$(jq -r "select(.id==\"earlier:clear\") | .risk" <<< "$rows")" == 1 ]]'
 check "more words narrow it" '[[ "$(takumi palette earlier "earlier invoice" | jq -r .title | head -n 1)" == "Invoice from Ada" && $(takumi palette earlier "earlier invoice" | grep -vc earlier:clear) -eq 1 ]]'
 check "other searches leave it quiet" '[[ -z "$(takumi palette earlier firefox)" ]]'
-check "the empty Palette shows today's last three" '[[ "$(takumi palette earlier "" | jq -r .title | tr "\n" "|")" == "Stretch|Text Editor quit unexpectedly|Sign in|" ]]'
+printf '{"ts":%s,"app":"Reminder","icon":"","summary":"Stretch","body":"Reminder · press for again in 10 min","urgency":"critical"}\n' $(( now - 10 )) >> "$f"
+check "the empty Palette shows today's last three, the same one said twice only once" '[[ "$(takumi palette earlier "" | jq -r .title | tr "\n" "|")" == "Stretch|Text Editor quit unexpectedly|Sign in|" ]]'
 : > "$f"
 check "an empty history says so when asked" '[[ "$(takumi palette earlier earlier | jq -r .id)" == earlier:none ]]'
 echo "   $n earlier checks against a written history"

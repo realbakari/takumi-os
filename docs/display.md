@@ -188,27 +188,30 @@ line `ddcutil detect --brief` prints, kept beside the monitors found in
 `$XDG_RUNTIME_DIR/ddc-names`. The brightness keys still move every screen
 together.
 
-## Wide screens
+## Small and wide screens
 
 niri's defaults (`defaults.kdl`: new windows half the screen wide, presets of a
-third, a half and two thirds) suit a laptop. On a wide monitor a half is a very
-wide window, and moving between apps means long slides along the strip. A
-screen's own `layout` block, inside its `output` block, changes that for it
-alone ([niri: Outputs](https://github.com/niri-wm/niri/wiki/Configuration:-Outputs)):
+third, a half and two thirds) suit most laptops. On a small one a half is 680
+pixels, too narrow for a web page or for an app's list beside its page; on a
+wide monitor it is a very wide window, and moving between apps means long
+slides along the strip. A screen's own `layout` block, inside its `output`
+block, changes that for it alone
+([niri: Outputs](https://github.com/niri-wm/niri/wiki/Configuration:-Outputs)):
 
 | Logical width | New windows | `Super+R` steps |
 |---|---|---|
-| under 2400 (a laptop, a 4K screen at 200%) | a half | a third, a half, two thirds |
+| under 1500 (1366 × 768, 1440 × 900) | two thirds, the next one looking in from the side | a half, two thirds, the whole screen |
+| 1500 to 2399 (a laptop, a 4K screen at 200%) | a half | a third, a half, two thirds |
 | 2400 and wider (27-inch 1440p, 4K at 150%) | a half | a quarter, a third, a half, two thirds |
 | 3200 and wider (an ultrawide, 4K at 100%) | a third | a quarter, a third, a half, two thirds |
 
 niri reads that block only from `outputs.kdl`, so `takumi display fit` keeps a
-wide screen there, as it is now, under the key that follows the monitor from
-port to port. The shell runs it when it starts and 1.5 s after the screens
-change; a screen that already has its widths is left alone, so it writes once
-per monitor. `display_layout` in `lib/display.sh` holds the thresholds, and
-every later keep (`scale`, `arrange`, …) writes the widths again for the width
-the screen has then.
+small or wide screen there, as it is now, under the key that follows the
+monitor from port to port. The shell runs it when it starts and 1.5 s after the
+screens change; a screen that already has its widths is left alone, so it
+writes once per monitor. `display_layout` in `lib/display.sh` holds the
+thresholds, and every later keep (`scale`, `arrange`, …) writes the widths again
+for the width the screen has then.
 
 ## Not yet
 

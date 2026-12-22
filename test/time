@@ -122,6 +122,9 @@ check "a number that is not a time stays in the words" '[[ "$(when 10 apples at 
 check "no moment: none" '[[ "$(when in the evening call mom)" == none && "$(when buy milk)" == none ]]'
 dur() { local r; r=$(lib clock_duration "$@") || { echo none; return 0; }; printf '%s|%s' "${r%%$'\t'*}" "${r#*$'\t'}"; }
 check "timer lengths" '[[ "$(dur 10)" == "600|" && "$(dur 25 min tea)" == "1500|tea" && "$(dur tea 25 min)" == "1500|tea" && "$(dur 1h30)" == "5400|" && "$(dur 90 s)" == "90|" && "$(dur eggs)" == none ]]'
+say() { clock_fmt=$1 lib clock_say "$2"; }
+check "a time of day on your clock: midnight, noon and an hour that is not octal" '[[ "$(say 12h 00:05)|$(say 12h 09:08)|$(say 12h 12:00)|$(say 12h 15:30)|$(say 24h 09:08)" == "12:05 AM|9:08 AM|12:00 PM|3:30 PM|09:08" ]]'
+check "in a column every time ends where the others do" '[[ "$(clock_fmt=12h lib clock_col "$now")" == "10:00 AM" && "$(clock_fmt=12h lib clock_col $(( now + 3 * 3600 )))" == " 1:00 PM" && "$(clock_fmt=24h lib clock_col "$now")" == 10:00 ]]'
 check "12 and 24 hours, differences, lengths" '[[ "$(lib clock_hm "$now" Asia/Tokyo)" == 19:00 && "$(clock_fmt=12h lib clock_hm "$now" Asia/Tokyo)" == "7:00 PM" && "$(lib clock_diff -16200)" == "−4 h 30 min" && "$(lib clock_length 150)" == "2 min 30 s" ]]'
 
 # ---- Places
@@ -167,6 +170,9 @@ rc=0; takumi clock face nonsense >/dev/null 2>&1 || rc=$?
 check "an invalid face is rejected without replacing the chosen one" '[[ $rc == 2 ]] && grep -qx "face = \"digital\"" "$HOME/.config/takumi/clock.toml"'
 out=$(takumi clock format 12h)
 check "the 12-hour clock, kept for the shell ($out)" '[[ "$out" == "The 12-hour clock: 10:00 AM" ]] && grep -q "^format = \"12h\"" "$HOME/.config/takumi/clock.toml" && [[ "$(lib clock_hm "$now")" == "10:00 AM" ]]'
+mkdir -p "$t/greeter"; TAKUMI_GREETER_DIR=$t/greeter takumi clock format 12h >/dev/null
+given=$(sed 's/ *#.*//' "$t/greeter/clock.toml" | tr '\n' '|')
+check "the login screen is given the clock and its face, for anyone to read, and none of your cities ($given)" '[[ "$given" == "face = \"digital\"|format = \"12h\"|" && "$(LC_ALL=C ls -l "$t/greeter/clock.toml")" == -rw-r--r--* && "$(ls "$t/greeter" | tr "\n" " ")" == "clock.toml shell.toml " ]]'
 rc=0; takumi clock format 13h >/dev/null 2>&1 || rc=$?
 check "anything else is usage: 2" '[[ $rc -eq 2 ]]'
 takumi clock format 24h >/dev/null
@@ -365,6 +371,12 @@ TAKUMI_NOW=$((now + 2400)) takumi weather days --json >/dev/null
 check "days: asked again after that, and the place not searched for twice" '[[ "$(sed "s/?.*//" "$FAKE/urls" | tr "\n" " ")" == "https://api.open-meteo.com/v1/forecast " ]]'
 rc=0; out=$(last takumi weather days Atlantis 2>&1) || rc=$?
 check "days: no such place: 4 ($out)" '[[ $rc -eq 4 && "$out" == *"Open-Meteo knows no place called Atlantis" ]]'
+# In the person's language: the words, the sentence, the compass; and an answer kept in English is not shown in German.
+: > "$FAKE/urls"; g=$(TAKUMI_LANGUAGE=de takumi weather days --json)
+check "days: said in the person's language, asked for again when it changes ($(jq -r '[.now.words, .summary, .wind.compass, .now.feels_why, .sun.light] | join(" | ")' <<< "$g"))" '[[ "$(jq -r "[.now.words, .summary, .wind.compass, .now.feels_why, .sun.light] | join(\"|\")" <<< "$g")" == "leichter Regen|Leichter Regen bis etwa 11:00. Böen bis 48 km/h.|SSW|Der Wind lässt es kühler wirken|9 Std. 34 Min." && -s "$FAKE/urls" ]]'
+check "days: and English again in English" '[[ "$(takumi weather days --json | jq -r .now.words)" == "light rain" ]]'
+g=$(TAKUMI_LANGUAGE=de last takumi weather Lisbon)
+check "the line in the person's language ($g)" '[[ "$g" == "Lisbon 19° · leichter Regen"* && "$g" != *later* ]]'
 out=$(takumi weather days | head -2 | tr "\n" "|")
 check "days: at a terminal, a line a day ($out)" '[[ "$out" == "Lisbon 19° · light rain|2026-12-09  13° to 21°  light rain · 80% rain|" ]]'
 

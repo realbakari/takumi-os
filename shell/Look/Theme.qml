@@ -33,6 +33,10 @@ Singleton {
     property real textFaint: 0.59
     // The outline of a key that must be seen, at 3:1 on a field (theme_roles key_edge): the Palette's Esc.
     property real keyEdge: 0.62
+    // High contrast (Kuro, Shiro: takumi switch contrast): the fitted values above all ask for more, and the
+    // hairlines round things are lines to see (theme_roles line_hair).
+    property bool highContrast: false
+    property real lineHair: 0.11
     readonly property color danger:  red
     readonly property color waiting: yellow
     // A code a phone camera reads (sharing Wi-Fi) is dark on light in every theme and phase, so these
@@ -78,12 +82,14 @@ Singleton {
         }
     }
     property bool solid: false
-    readonly property bool glassAllowed: !solid && !["kuro", "shiro"].includes(previewing || name)
+    readonly property bool glassAllowed: !solid && !highContrast
     property FileView material: FileView {
         path: Quickshell.env("HOME") + "/.config/takumi/glass"
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
+        blockLoading: true
+        Component.onCompleted: text()
         onLoaded: theme.solid = text().trim() === "off"
         onLoadFailed: theme.solid = false
     }
@@ -101,7 +107,8 @@ Singleton {
         path: theme.path
         watchChanges: true
         printErrors: false
-        blockLoading: true          // the first frame must already be in the right colours
+        blockLoading: true          // the first frame must already be in the right colours, so it is asked for at once
+        Component.onCompleted: text()
         onFileChanged: reload()
         onLoaded: { theme.reloadRetry.stop(); theme.apply(text()); }
         onLoadFailed: theme.reloadRetry.restart()
@@ -217,6 +224,8 @@ Singleton {
         textDim = alpha(next.text_dim) || 0.78;
         textFaint = alpha(next.text_faint) || 0.59;
         keyEdge = (Number(next.key_edge) >= 0.3 && Number(next.key_edge) <= 1) ? Number(next.key_edge) : 0.62;
+        highContrast = next.contrast === "high";
+        lineHair = Number(next.line_hair) >= 0.05 && Number(next.line_hair) <= 1 ? Number(next.line_hair) : 0.11;
         const line = Number(next.horizon); horizon = line > 0 && line < 1 ? line : 0;
         if (next.mode)  mode = next.mode;
         if (next.phase) phase = next.phase;

@@ -9,14 +9,13 @@ Singleton {
     readonly property int windowWidth:  Style.space(1180)
     readonly property int windowHeight: Style.space(780)
     readonly property int pad:          Style.stepRegionWide   // the window's margin
-    readonly property int stackBelow:   Style.space(900)       // narrower than this, one column
+    readonly property int stackBelow:   Style.space(800)       // narrower than this, one column
     readonly property real mapShare:    0.42                   // of the page's height, at most: the world
     readonly property int mapMin:       Style.space(170)
     readonly property int mapMax:       Style.space(420)
     readonly property real airShare:    0.4                    // of the page's width: what is on air, and your stations
     readonly property int tuner:        Style.space(104)       // the dial
     readonly property int row:          Style.space(50)        // a station
-    readonly property int field:        Style.space(40)        // the line to type on
     readonly property int verb:         Style.space(34)        // a button's height
     readonly property int dot:          Style.space(6)
     readonly property int level:        Style.space(64)        // the sound's last twelve seconds

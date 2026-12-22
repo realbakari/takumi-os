@@ -276,7 +276,7 @@ Item {
                 width: parent.width
                 primary: true
                 enabled: sheet.hidingCount > 0 && !sheet.library.busy
-                opacity: enabled ? 1 : 0.4
+                opacity: enabled ? 1 : Style.textFaint
                 text: sheet.library.busy ? sheet.library.busy : Words.tr("Save a blurred copy")
                 onClicked: sheet.save()
             }

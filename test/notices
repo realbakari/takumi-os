@@ -207,7 +207,13 @@ printf '%s\n' "wl 1 0 - Live 0x0" "i915 2 1 - Live 0x0" > "$dbg/proc/modules"
   echo "[    3.0] host kernel: wl: something odd"; for ((k = 0; k < 1700; k++)); do echo "[   10.$k] host kernel: usb line $k"; done; } > "$FAKE/klog"
 { echo "[  900.0] host kernel: usb before it"; echo "[  901.0] host kernel: BUG: kernel NULL pointer dereference, address: 0"; echo "[  901.1] host kernel: Call Trace:"; } > "$FAKE/klog-before"
 : > "$FAKE/clipboard"
-res=$(TAKUMI_DEBUG_ROOT=$dbg TAKUMI_STATE=$t/rooms commands/debug/main < /dev/null)
+# Said again and again: a timer every two minutes, and one file left out at every look, each with its own number and time.
+for ((k = 10; k < 50; k++)); do printf 'Dec 22 15:%s:00 host systemd[%s]: Started Look for updates.\n' "$k" "$k"; printf 'Dec 22 15:%s:01 host niri[9]: 2026-12-22T15:%s:01.5Z DEBUG niri_config: optional include not found: /home/x/%s.kdl\n' "$k" "$k" "$k"; done >> "$FAKE/journal"
+printf '%s\n' "room 20261128-093000 copied from 20261120-080000" "Update ready" > "$HOME/.local/state/takumi/update-made.log"; echo "Looking for updates" > "$HOME/.local/state/takumi/update.log"
+printf '#!/bin/sh\ncase "$*" in *blame*) echo "9.1s NetworkManager.service"; echo "4.0s dev-sda.device" ;; *--user*) echo "Startup finished in 6.2s (userspace)" ;; *) echo "Startup finished in 3s (kernel) + 12s (userspace)" ;; esac\n' > "$t/bin/systemd-analyze"
+printf '#!/bin/sh\nprintf "%%s\\n" "  3600  1800 niri --session" "  3600    72 /usr/bin/qs -c takumi" "  3599     0 /usr/bin/niri msg --json event-stream" "   900   800 qs -p /usr/share/takumi/shell/apps/clock.qml"\n' > "$t/bin/ps"
+chmod +x "$t/bin/systemd-analyze" "$t/bin/ps"; touch -t "$(date -v-3H +%Y%m%d%H%M 2>/dev/null || date -d '3 hours ago' +%Y%m%d%H%M)" "$HOME/.local/state/takumi/doctor.txt"
+res=$(TAKUMI_DEBUG_ROOT=$dbg TAKUMI_STATE=$t/rooms commands/debug/main < /dev/null); rm -f "$t/bin/ps"
 f=$(tail -n 1 <<< "$res")
 check "it says where the file is and offers to copy its path ($res)" '[[ "$res" == "The report is in ~/.local/state/takumi/debug-"*".txt. Nothing was sent anywhere."*"$HOME/.local/state/takumi/debug-"*.txt && -f "$f" ]]'
 r=$(cat "$f" 2>/dev/null || true)
@@ -227,7 +233,12 @@ check "who complains, most first" '[[ "$k" == *"    3 x  i915 0000:00:02.0: [drm
 check "what broke this start and the one before, from its own line on" '[[ "$k" == *"Crashes this start:"$'"'\n'"'"none"* && "$k" == *"Crashes in the start before:"$'"'\n'"'"[  901.0] host kernel: BUG: kernel NULL"*"Call Trace:"* && "$k" != *"usb before it"* ]]'
 check "what a crash that stopped the computer left" '[[ "$k" == *"pstore/1766/dmesg.txt"* ]]'
 check "the kernel's log whole, but for the firewall, the audit trail and a long middle" '[[ "$l" == *"Linux version 7.3.8"*"(105 lines left out)"*"usb line 1699" && "$l" != *UFW* && "$l" != *audit* && "$(grep -c . <<< "$l")" -eq 1602 ]]'
-check "a doctor report from today" '[[ "$r" == *"## doctor"*"All good: 14 checks passed"* ]]'
+check "a doctor report from today, and that it is hours old" '[[ "$(part "## doctor")" == *"(from more than an hour before this report: what has changed since is not in it)"*"All good: 14 checks passed"* ]]'
+check "what drawing the desktop has cost: niri and the shell, not niri's messages nor an app's window ($(part "## what drawing the desktop has cost" | tail -n +2 | tr "\n" "|"))" '[[ "$(part "## what drawing the desktop has cost")" == *"niri: 30 min 0 s of the processor in 60 min (50.0% of one core)"$'"'\n'"'"The shell: 1 min 12 s of the processor in 60 min (2.0% of one core)"* && "$(part "## what drawing the desktop has cost" | grep -c "of one core")" -eq 2 ]]'
+check "how long the start took: the computer and your session, without its disks" '[[ "$(part "## how long the start took")" == *"3s (kernel) + 12s (userspace)"*"9.1s NetworkManager.service"*"Your session:"*"6.2s (userspace)"* && "$(part "## how long the start took")" != *.device* ]]'
+check "the last update that made a system, though a look after it found nothing" '[[ "$(part "## last update")" == *"The end of update.log:"$'"'\n'"'"Looking for updates"*"The end of the last update that made a system:"$'"'\n'"'"room 20261128-093000 copied from 20261120-080000"* ]]'
+u=$(part "## journal (user, this boot, 200)")
+check "what the journal says forty times is one line, with how often and when last" '[[ "$(grep -c "Started Look for updates" <<< "$u")" -eq 1 && "$u" == *"systemd[10]: Started Look for updates.  (40 times, last 15:49:00)"* && "$(grep -c "optional include not found" <<< "$u")" -eq 1 && "$u" == *"  (40 times, last 15:49:01)"* ]]'
 check "no password, token, key, Authorization or Wi-Fi passphrase" '[[ -n "$r" && "$r" != *password=* && "$r" != *hunter2* && "$r" != *correcthorse* && "$r" != *"Bearer abc"* && "$r" != *token=xyz* && "$r" == *"(a line with a password, token or key was left out)"* ]]'
 res=$(echo yes | TAKUMI_DEBUG_ROOT=$dbg TAKUMI_STATE=$t/rooms commands/debug/main)
 check "Enter copies its path" '[[ "$(tail -n 1 <<< "$res")" == "Path copied" && "$(cat "$FAKE/clipboard")" == "$HOME/.local/state/takumi/debug-"*.txt ]]'
@@ -351,7 +362,9 @@ for (i = 0; i < src.length; i++) {
 }
 let now = 1000000; Date.now = () => now;
 const log = [];
-const Quickshell = { execDetached: a => log.push("run " + a.join(" ")), iconPath: n => "icon:" + n, hasThemeIcon: n => n !== "appointment-soon", screens: [] };
+const Quickshell = { execDetached: a => log.push("run " + a.join(" ")), screens: [] };
+// Look/Faces.qml: Takumi's own drawing of an icon first, then the icon theme, "" for a name neither has.
+const Faces = { find: n => !n ? "" : n.startsWith("takumi-") ? "file:///drawn/" + n + ".svg" : n === "appointment-soon" ? "" : n.includes("://") ? n : n.startsWith("/") ? "file://" + n : "icon:" + n, iconOf: (id, e) => Faces.find(e.icon) };
 const DesktopEntries = { byId: () => null };
 const NotificationUrgency = { Low: 0, Normal: 1, Critical: 2 };
 // Style.holdFor as Look/Style.qml says it: how long a notice stays for its words.
@@ -378,8 +391,8 @@ for (const [name, expr] of bindings) {
   const f = new Function("state", "Quickshell", "with (state) { return (" + expr + "); }");
   Object.defineProperty(state, name, { get: () => f(state, Quickshell) });
 }
-const make = new Function("state", "Quickshell", "DesktopEntries", "NotificationUrgency", "Style", "Words", "Messages", "with (state) { return {\n" + funcs.join(",\n") + "\n}; }");
-Object.assign(state, make(state, Quickshell, DesktopEntries, NotificationUrgency, Style, Words, Messages));
+const make = new Function("state", "Quickshell", "Faces", "DesktopEntries", "NotificationUrgency", "Style", "Words", "Messages", "with (state) { return {\n" + funcs.join(",\n") + "\n}; }");
+Object.assign(state, make(state, Quickshell, Faces, DesktopEntries, NotificationUrgency, Style, Words, Messages));
 const setQuiet = v => { state.quiet = v; state.onQuietChanged(); };
 function note(app, summary, body, o = {}) {
   const n = { appName: app, appIcon: o.icon ?? app.toLowerCase(), summary, body, urgency: o.urgent ? 2 : 1, transient: !!o.transient, desktopEntry: "", image: "",
@@ -406,6 +419,7 @@ unknown.image = "image://icon/appointment-soon";
 ok("an icon the theme does not have is not drawn", state.iconOf(unknown) === "");
 unknown.image = "/tmp/shot.png";
 ok("then the message's own picture", state.iconOf(unknown) === "/tmp/shot.png");
+ok("one of Takumi's own apps wears the icon Takumi drew for it", state.iconOf(note("Takumi", "Updates are ready: 3", "", { icon: "takumi-updates" })) === "file:///drawn/takumi-updates.svg");
 const b = note("Mail", "Invoice", "<b>Your invoice</b> is ready &amp; waiting");
 state.message(b);
 ok("the newest shows, with 1 more", state.noticeTitle === "Invoice" && state.noticeDetail === "Your invoice is ready & waiting" && state.noticeMore === 1);
@@ -641,7 +655,9 @@ else
   echo "   (node not installed; the queue's logic not run here)"; queue_checks=0
 fi
 
+check "niri's own words for a screenshot are left out: the Core shows the picture itself" 'grep -q "n.appName === \"niri\" && n.summary === \"Screenshot captured\") return;" shell/Sources/Notices.qml'
 check "the same message again: every one is still written to the history file, before the Core folds it" 'sed -n "/onNotification: n => {/,/notices.core.message(n)/p" shell/Sources/Notices.qml | grep -q "notices.heard(n);" && grep -q "if (!n.transient) notices.keep(" shell/Sources/Notices.qml'
+check "Today and Everything today read one list, the day's, asked for again as each opens: a desktop that started again keeps the morning" '! grep -qE "notices\??\.recent" shell/Core/Today.qml shell/Core/Messages.qml && for f in Today Messages; do grep -q "notices?\.today(" "shell/Core/$f.qml" && grep -q "notices?\.recall()" "shell/Core/$f.qml" || exit 1; done && grep -q "return Messages.today(recent, lines, started, nowMs, recentCap)" shell/Sources/Notices.qml'
 check "a screen reader hears the count, on the notice and in Everything today" 'grep -q "core.noticeTimes > 1 ? Words.tr(\"{n} times\", { n: core.noticeTimes })" shell/Core/Notice.qml && grep -q "r.times > 1 ? Words.tr(\"{n} times\", { n: r.times })" shell/Core/Messages.qml'
 check "Notices.qml reads only what CoreState has" '[[ -z "$(grep -ohE "\bc\.[a-zA-Z_]+" shell/Sources/Notices.qml | sed "s/^c\.//" | sort -u | while read -r u; do grep -qx "$u" <<< "$defs" || echo "$u"; done)" ]]'
 check "the keys move through waiting notices, and leave Super+Shift+Up and Down to windows" 'grep -qE "^    Mod\+Alt\+Page_Up .*\"notices\" \"previous\"; \}$" config/niri/takumi/defaults.kdl && grep -qE "^    Mod\+Alt\+Page_Down .*\"notices\" \"next\"; \}$" config/niri/takumi/defaults.kdl && grep -q "^    Mod+Shift+Up    { move-window-up-or-to-workspace-up; }" config/niri/takumi/defaults.kdl && grep -q "function next(): void { noticesService.next(); }" shell/shell.qml && grep -q "function previous(): void { noticesService.previous(); }" shell/shell.qml'

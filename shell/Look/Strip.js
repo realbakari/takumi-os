@@ -101,11 +101,12 @@ function held(windows, wsId) {
     return (windows || []).filter(w => w && w.workspace_id === wsId).length;
 }
 
-// The word above a workspace's slot: "Work · 3 windows", "Workspace 2 · 1 window", "Workspace 4 · nothing open".
-function spaceWords(ws, count) {
+// The word above a workspace's slot, said through Words, handed in as W: "Work · 3 windows", "Workspace 2 · 1 window",
+// "Workspace 4 · nothing open".
+function spaceWords(ws, count, W) {
     if (!ws) return "";
-    const name = ws.name ? String(ws.name) : "Workspace " + ws.idx;
-    return name + " · " + (count > 0 ? count + (count === 1 ? " window" : " windows") : "nothing open");
+    const name = ws.name ? String(ws.name) : W.tr("Workspace {n}", { n: ws.idx });
+    return name + " · " + (count > 0 ? W.n(count, "{n} window", "{n} windows") : W.tr("nothing open"));
 }
 
 if (typeof module !== "undefined") module.exports = { vicinity: vicinity, marks: marks, neighbours: neighbours, span: span, destinations: destinations, held: held, spaceWords: spaceWords, favourites: favourites };

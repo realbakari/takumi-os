@@ -97,7 +97,7 @@ Item {
             id: lines
             anchors.top: map.visible ? map.bottom : head.bottom; anchors.topMargin: Style.stepGroup
             anchors.left: parent.left; anchors.right: parent.right
-            anchors.leftMargin: Sizes.pad - Sizes.inset; anchors.rightMargin: Sizes.pad - Sizes.inset
+            anchors.leftMargin: Sizes.pad - Style.stepItem; anchors.rightMargin: Sizes.pad - Style.stepItem
             anchors.bottom: parent.bottom
             Column {
                 width: lines.width
@@ -110,15 +110,15 @@ Item {
                         accessibleName: [modelData.name, modelData.names.join(", "), modelData.zoneless ? Words.tr("no time zone") : ""].filter(b => b !== "").join(", ")
                         onClicked: view.picked(modelData.ids[0])
                         Column {
-                            anchors.left: parent.left; anchors.leftMargin: Sizes.inset
+                            anchors.left: parent.left; anchors.leftMargin: Style.stepItem
                             anchors.right: line.modelData.zoneless ? parent.right : clockThere.left
-                            anchors.rightMargin: line.modelData.zoneless ? Sizes.inset : Style.stepGroup
+                            anchors.rightMargin: line.modelData.zoneless ? Style.stepItem : Style.stepGroup
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: Style.stepHair
                             Label { width: parent.width; text: line.modelData.names.join(", ") }
                             Label {
                                 width: parent.width
-                                dim: Style.textMicro
+                                dim: Style.textDim
                                 font.pixelSize: Style.caption
                                 text: line.modelData.zoneless
                                     ? [line.modelData.name, Words.tr("no time zone: a large city nearby gives their time")].join(" · ")
@@ -128,7 +128,7 @@ Item {
                         }
                         Roll {
                             id: clockThere
-                            anchors.right: parent.right; anchors.rightMargin: Sizes.inset
+                            anchors.right: parent.right; anchors.rightMargin: Style.stepItem
                             anchors.verticalCenter: parent.verticalCenter
                             visible: !line.modelData.zoneless
                             text: line.modelData.zoneless ? "" : Find.timeAt(view.store.clock, line.modelData.offset, view.store.twelve)

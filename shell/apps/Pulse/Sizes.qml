@@ -9,7 +9,7 @@ Singleton {
     readonly property int windowWidth:  Style.space(1180)
     readonly property int windowHeight: Style.space(760)
     readonly property int pad:          Style.stepRegionWide   // the window's margin
-    readonly property int stackBelow:   Style.space(900)       // narrower than this, one column
+    readonly property int stackBelow:   Style.space(800)       // narrower than this, one column
     readonly property real bandShare:   0.34                   // of the page's height: the last two minutes
     readonly property int bandMin:      Style.space(150)
     readonly property int bandMax:      Style.space(360)

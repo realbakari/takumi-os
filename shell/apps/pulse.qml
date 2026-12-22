@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Pulse: what this computer is doing right now, program by program. The processor's last two minutes as
 // ribbons, one a program; the programs, busiest first; memory and who holds it; what is waiting, and for
 // what; and what is passing through the disk and the network. Every mark is a reading from /proc
@@ -60,7 +61,7 @@ ShellRoot {
             PulsePage {
                 id: page
                 anchors.fill: parent
-                anchors.margins: Sizes.pad
+                anchors { leftMargin: Sizes.pad; rightMargin: Sizes.pad; topMargin: Sizes.pad }   // what is beside the programs runs to the bottom edge
                 store: reading
             }
         }

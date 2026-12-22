@@ -14,19 +14,13 @@ Pressable {
     color: Theme.tint(Style.fillField)
     accessibleName: photo.video ? (picked ? Words.tr("Video {name}, picked", { name: photo.name || "" }) : Words.tr("Video {name}", { name: photo.name || "" })) : (picked ? Words.tr("Photo {name}, picked", { name: photo.name || "" }) : Words.tr("Photo {name}", { name: photo.name || "" }))
 
-    Image {
+    Picture {
         id: picture
         anchors.fill: parent
         anchors.margins: tile.picked ? Sizes.ring + Style.stepHair : 0
+        radius: tile.radius - anchors.margins
         source: tile.photo.video || !tile.photo.path ? "" : "file://" + encodeURI(tile.photo.path)
-        sourceSize.width: Sizes.tileMin * 2
-        sourceSize.height: Sizes.tileMin * 2
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: true
-        cache: true
-        smooth: true
-        opacity: status === Image.Ready ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Style.fade } }
+        sharp: 1.5
     }
     Column {
         anchors.centerIn: parent

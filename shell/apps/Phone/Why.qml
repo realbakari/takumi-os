@@ -26,18 +26,14 @@ Item {
         Column {
             width: parent.width
             spacing: Style.stepSnug
-            Label {
+            Centred {
                 width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
                 text: why.title
                 font.pixelSize: Style.title
             }
-            Label {
+            Centred {
                 width: parent.width
                 visible: text !== ""
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
                 text: why.detail
                 dim: Style.textDim
                 font.pixelSize: Style.body

@@ -9,7 +9,7 @@ words: agent grants permissions allow always trust revoke claude codex opencode 
 glyph: shield
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/clock.sh"; break; }; done
 declare -F agents_grant >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # "For this task" or "Until tonight" on the Core's card (takumi agent ask) adds a line to
 # ~/.config/takumi/agent-grants: agent, command and its end. Only commands of risk 1 can be granted; those of
@@ -24,7 +24,7 @@ case "${1:-}" in
           turn:*) when="for this task" ;;
           *[!0-9]*|"") continue ;;
           *) (( u > now )) || continue
-             when="until $(date -d "@$u" +%H:%M 2>/dev/null || date -r "$u" +%H:%M)" ;;
+             when="until $(clock_hm "$u")" ;;
         esac
         printf '%-11s takumi %-24s %s\n' "$(agents_label "$a")" "$c" "$when"; shown=1
       done < "$agents_grants"

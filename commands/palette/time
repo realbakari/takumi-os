@@ -155,13 +155,13 @@ if has weather temperature forecast; then
   if weather_shown; then
     if kept=$(weather_cached "" "$weather_stale"); then
       age=$(( now - $(jq -r '.fetched' <<< "$kept") ))
-      G=$(weather_glyph "$kept") A=$(clock_length "$age") R=$([[ $age -ge $weather_fresh ]] && echo 20 || echo 0) row --argjson k "$kept" '
+      G=$(weather_glyph "$kept") A=$(words "Open-Meteo, {n} ago" n="$(clock_length "$age")") E=$(words "Enter for another place") R=$([[ $age -ge $weather_fresh ]] && echo 20 || echo 0) row --argjson k "$kept" '
         {id: "weather:now", title: ([$k.place + " " + ($k.temp | tostring) + "°", $k.words] | map(select(. != "")) | join(" · ")),
-         subtitle: ([$k.later, "Open-Meteo, " + env.A + " ago", "Enter for another place"] | map(select(. != "")) | join(" · ")),
+         subtitle: ([$k.later, env.A, env.E] | map(select(. != "")) | join(" · ")),
          glyph: env.G, kind: "Weather", keywords: "weather temperature forecast rain place", converse: true, run: ["takumi", "weather", "place"], score: 0.9}
         + (if env.R != "0" then {refresh: (env.R | tonumber)} else {} end)'
     else
-      P=$there row '{id: "weather:now", title: "Weather in Today: on", subtitle: ("Asking Open-Meteo about " + env.P + "… · Enter for another place"),
+      P=$(words "Asking Open-Meteo about {place}…" place="$there") E=$(words "Enter for another place") row '{id: "weather:now", title: "Weather in Today: on", subtitle: (env.P + " · " + env.E),
         glyph: "sun", kind: "Weather", keywords: "weather temperature forecast rain place", converse: true, run: ["takumi", "weather", "place"], refresh: 5, score: 0.9}'
     fi
     if ! weather_cached >/dev/null; then
@@ -174,9 +174,9 @@ if has weather temperature forecast; then
     row '{id: "weather:off", title: "Hide the weather in Today", subtitle: "Open-Meteo is not asked again", glyph: "sun", kind: "Weather",
       keywords: "weather temperature forecast hide off stop", run: ["takumi", "weather", "off"], score: 0.5}'
   else
-    P=$there row '{id: "weather:on", title: "Show the weather in Today", subtitle: ("Asks Open-Meteo for " + env.P + "'"'"'s weather, at most every 30 minutes"),
+    P=$(words "Asks Open-Meteo for {place}'s weather, at most every 30 minutes" place="$there") row '{id: "weather:on", title: "Show the weather in Today", subtitle: env.P,
       glyph: "sun", kind: "Weather", keywords: "weather temperature forecast today show on", risk: 1, converse: true, run: ["takumi", "weather", "on"], score: 0.85}'
-    P=$there row '{id: "weather:once", title: ("Weather in " + env.P + " now"), subtitle: "Asks Open-Meteo once", glyph: "sun", kind: "Weather",
+    P=$(words "Weather in {place} now" place="$there") row '{id: "weather:once", title: env.P, subtitle: "Asks Open-Meteo once", glyph: "sun", kind: "Weather",
       keywords: "weather temperature forecast now", converse: true, run: ["takumi", "weather"], score: 0.8}'
   fi
   # "weather tokyo": that place, once.

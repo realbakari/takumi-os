@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# The shell's shared parts under a finger, a mouse and the keys (test/parts.qml), off screen, with Qt's own test
+# runner. Takumi's computers and Arch have it (qt6-declarative); without it this only says so.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+runner=""
+for r in /usr/lib/qt6/bin/qmltestrunner "$(command -v qmltestrunner6 || true)" "$(command -v qmltestrunner || true)"; do
+  [[ -n "$r" && -x "$r" ]] && { runner=$r; break; }
+done
+if [[ -z "$runner" ]]; then echo "   not run: qmltestrunner is not here (qt6-declarative has it)"; exit 0; fi
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/takumi-parts.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/home"
+cp -R shell/Look shell/Parts "$tmp/"
+python3 test/standins.py "$tmp"
+cp test/parts.qml "$tmp/tst_parts.qml"
+rc=0
+( cd "$tmp" && HOME="$tmp/home" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+    "$runner" -import "$tmp" -input tst_parts.qml ) > "$tmp/out" 2>&1 || rc=$?
+grep '^PASS' "$tmp/out" | sed -E 's/^PASS +: [A-Za-z]+::/   ok  /; s/\(\)$//' | grep -v 'initTestCase\|cleanupTestCase' || true
+if (( rc != 0 )); then grep -v '^PASS\|^\*\*\*\|^Config' "$tmp/out" | sed 's/^/   /'; exit 1; fi

@@ -13,7 +13,7 @@ Item {
 
     Rectangle {
         visible: mark.kind === "dot"
-        anchors.centerIn: parent
+        anchors.verticalCenter: parent.verticalCenter   // from the edge the words over it start on
         width: Sizes.dot; height: Sizes.dot; radius: width / 2
         color: mark.tone
     }

@@ -37,8 +37,8 @@ Item {
     // A duration as figures and their units: 190 is [[3, "h"], [10, "min"]]; 120 is [[2, "h"]].
     function span(m) {
         const h = Math.floor(m / 60), r = m % 60;
-        if (h === 0) return [[r, "min"]];
-        return r === 0 ? [[h, "h"]] : [[h, "h"], [r, "min"]];
+        if (h === 0) return [[r, Words.tr("min")]];
+        return r === 0 ? [[h, Words.tr("h")]] : [[h, Words.tr("h")], [r, Words.tr("min")]];
     }
     function clock(epoch) { return Style.formatTime(new Date(epoch * 1000)); }
 

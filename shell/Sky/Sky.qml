@@ -16,7 +16,12 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Background
     WlrLayershell.namespace: "takumi-sky"
     color: Theme.background
-    SkyCanvas { id: painting; anchors.fill: parent; niri: sky.niri; output: sky.output; poll: sky.poll }
+    SkyCanvas {
+        id: painting
+        anchors.fill: parent; niri: sky.niri; output: sky.output; poll: sky.poll
+        measured: sky.bare
+        scaling: sky.devicePixelRatio > 0 ? sky.devicePixelRatio : 1      // the window knows its true scale; Screen rounds 1.25 up to 2
+    }
     // Your work over the Sky (Core/Work.qml): the ground comes up, so the names read on any picture.
     Rectangle {
         anchors.fill: parent
@@ -29,16 +34,11 @@ PanelWindow {
     // small or upright screen, or takumi switch horizon off).
     readonly property bool bare: !!workspace && !niri.overviewOpen && !Style.coreTucked && core.openOn !== output
         && !niri.windows.some(w => w.workspace_id === workspace.id)
-    readonly property bool wide: Style.skyHorizon && width >= Style.space(960) && painting.dayLine >= Style.space(300) && height - painting.dayLine >= Style.space(270)
+    readonly property bool wide: Style.skyHorizon && width >= Style.space(900) && painting.dayLine >= Style.space(230) && height - painting.dayLine >= Style.space(210)
     Horizon {
         anchors.fill: parent
-        photo: painting.probed && painting.targetWallpaper !== ""
-        picture: photo ? painting.targetWallpaper : ""
-        pictureScale: painting.pictureScale
-        pictureShape: painting.pictureShape
-        disc: photo ? null : painting.disc
+        sky: painting
         shown: sky.bare && sky.wide && painting.probed
-        scaling: sky.devicePixelRatio > 0 ? sky.devicePixelRatio : 1
         lineY: painting.dayLine
         sharing: !!sky.niri && sky.niri.sharing
         core: sky.core
@@ -47,7 +47,7 @@ PanelWindow {
         onOpenToday: { sky.core.view = "today"; sky.core.openOn = sky.output; }
     }
     Daylight {
-        photo: painting.probed && painting.targetWallpaper !== ""
+        sky: painting
         x: Math.round(parent.width * 0.075)
         y: Math.max(Style.coreTop ? Style.coreHeight + Style.stepRegionWide : 0, Math.round(parent.height * 0.13))
         empty: sky.bare && !sky.wide

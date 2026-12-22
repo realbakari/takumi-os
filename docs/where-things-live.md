@@ -129,15 +129,16 @@ such folder, an install step you can read sets it and says so.
 ~/.local/share/takumi/signature.png   your signature for PDFs, drawn or typed once (docs/documents.md)
 ~/.claude/skills/takumi         a link to Takumi's skill, when Claude is the assistant
 
+~/.cache/takumi/words/<code>.sh the language's catalogue compiled for the commands, made again when it changes
 ~/.local/state/takumi/          what Takumi works out for you
   look/                         the drawn look: palette.toml, the app files, the sky picture
   migrations/<file>             one marker per migration this home has run
   migrate.log                   what the last login's migrations did
-~/.cache/takumi/words/<code>.sh the language's catalogue compiled for the commands, made again when it changes
   notices.jsonl                 what apps said, for Earlier and Today
   intent/transcript.jsonl       what Intent asked for and what you approved (never a key)
   intent/install.log            Claude Code's installer, when the assistant installed it
   update.log                    the last update, step by step
+  update-made.log               the last update that was made, kept when a later look finds nothing (takumi debug)
   player                        which app the media keys control
   keyboard.log, language.log    what the last keyboard or language change did
   updates.json                  how many updates wait, and whether one is ready
@@ -147,7 +148,7 @@ such folder, an install step you can read sets it and says so.
 
 /var/lib/takumi/                what the computer keeps
   rooms/                        the systems you can start ([atomic-rooms.md](atomic-rooms.md))
-  greeter/                      the login screen's copy of your look
+  greeter/                      the login screen's copy of your look, and of what it follows of yours: clock.toml (12 or 24 hours, the clock's face) and shell.toml (text size, Reduce Motion), written by lib/greeter.sh
   charge-limit                  the battery's charge limit, for every room
   secure-boot                   Secure Boot was set up with this computer's own keys: every room starts as one signed image
   wifi-country                  the country Takumi last gave the Wi-Fi card, from the time zone
@@ -204,6 +205,9 @@ default/applications/*.desktop        /usr/share/applications/           Takumi'
 ~/.config/takumi/routines/<name>.toml                                    your routines: the steps as takumi lines, the schedule, which steps ask
 ~/.config/systemd/user/takumi-routine-<name>.*                           a routine's timer, login service or path unit
 ~/.local/state/takumi/routines/<name>.json                               how its last run went
+```
+
+See [routines.md](routines.md).
 
 ## Move in
 
@@ -358,6 +362,8 @@ It keeps no file: what it shows is read from this computer while the window is o
 
 ```
 shell/apps/updates.qml, shell/apps/Updates/   /usr/share/takumi/shell/apps/        the window, run by takumi update open (qs -p)
+default/applications/takumi-updates.desktop   /usr/share/applications/             its app entry: the Palette row "Updates"
+default/app-faces/takumi-updates.svg          /usr/share/takumi/app-faces/         its icon
 ~/.local/state/takumi/updates-list.txt        what the last look found, a line a package (takumi update changes)
 ~/.local/state/takumi/updates-last.json       what the last update brought (takumi update changes --last)
 $XDG_RUNTIME_DIR/takumi/update.json           the step an update is on, and how it ended (takumi update watch)
@@ -370,7 +376,7 @@ See [updates.md](updates.md#the-updates-window).
 
 ```
 shell/apps/terminal.qml, shell/apps/Terminal/   /usr/share/takumi/shell/apps/      the window, run by takumi terminal open (qs -p)
-native/terminal/                              /usr/lib/qt6/qml/Takumi/Terminal/    the engine: the QML module Takumi.Terminal, built from C++
+native/terminal/                              /usr/lib/qt6/qml/Takumi/Terminal/    the engine: the QML module Takumi.Terminal, built from C++ (src/boxes.cpp draws the lines and blocks)
 default/applications/takumi-terminal.desktop  /usr/share/applications/             its app entry, the default Terminal
 default/app-faces/takumi-terminal.svg         /usr/share/takumi/app-faces/         its icon
 default/shell/title.bash, title.zsh           /usr/share/takumi/default/shell/     the marks it reads: where a command starts and ends, the folder

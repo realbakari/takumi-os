@@ -84,12 +84,13 @@ Column {
         visible: fold.open
         width: fold.width
         height: receipts.implicitHeight
-        // The rule stands on the answer's edge; the receipts keep the place every step card has, so a step
-        // inside the fold and one outside it start at the same place.
+        // The rule stands on the answer's edge, and the receipts a step in from it: what the fold holds is
+        // plain at a glance, beside the steps that stand outside it.
         Rectangle { width: Style.hairline * 2; height: parent.height; radius: width; color: Theme.tint(Style.lineHair * 2) }
         Column {
             id: receipts
-            width: fold.width
+            x: Style.stepGroup
+            width: fold.width - x
             spacing: 0
             Repeater {
                 model: fold.open ? fold.steps : []

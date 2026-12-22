@@ -23,7 +23,7 @@ Singleton {
     readonly property int readable:     Style.space(420)       // a sentence on its own never runs wider than this
     readonly property int sheet:        Style.space(460)       // the report's sheet
     // The drawing (Vessel.qml), and the case round the parts inside the computer.
-    readonly property int inset:        Style.space(20)        // from the row's edge to the drawing
+    readonly property int inset:        Style.stepItem + Style.stepSnug   // from the row's edge to the drawing: the case stands on the page's own
     readonly property int vessel:       Style.space(176)       // a part's drawing, at its narrowest
     readonly property int vesselNarrow: Style.space(96)        // the narrowest that still reads as the parts; below it, names alone
     readonly property int stackBelow:   Style.space(980)       // narrower than this, the parts and the chosen one take turns

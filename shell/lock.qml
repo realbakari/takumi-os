@@ -1,4 +1,5 @@
 //@ pragma UseQApplication
+//@ pragma NativeTextRendering
 // Isolated session Lock process: runs ext-session-lock independently of Sky and Core so a shell crash or
 // restart can never strand the session locked. Launched by `takumi lock`; exits cleanly once unlocked.
 import QtQuick

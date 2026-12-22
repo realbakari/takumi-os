@@ -4,9 +4,7 @@ summary: Open Updates: what the waiting update changes, the update being prepare
 usage:
 example: takumi update open
 risk: 0
-title: Updates
-words: update window changes whats new progress
-glyph: restart
+hidden: yes
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/call.sh"; break; }; done

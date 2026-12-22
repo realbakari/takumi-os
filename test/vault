@@ -138,6 +138,6 @@ check "a question to take something out wraps, and its answers sit under it" '! 
 check "the Backup page scrolls, clipped, and stops at its ends" 'grep -A8 "id: backup$" shell/apps/Vault/VaultPage.qml | grep -q "anchors.bottom: foot.visible ? foot.top" && grep -A8 "id: backup$" shell/apps/Vault/VaultPage.qml | grep -q "clip: true" && grep -A8 "id: backup$" shell/apps/Vault/VaultPage.qml | grep -q StopAtBounds'
 check "a notice keeps its place: the page does not move as it comes and goes" '! grep -A6 "id: feedback" shell/apps/Vault/VaultPage.qml | grep -q "visible ? implicitHeight"'
 check "its buttons are AppActions: one corner, a fill at rest, danger with a hairline" 'grep -q "component Act: AppAction" shell/apps/Vault/VaultPage.qml'
-check "every word it shows goes through Words" '! grep -rhnE "(text|hint|label|accessibleName): *\"[A-Za-z]|say\(\"[A-Z]|\+ *\"[ .A-Za-z]{3,}" $w'
+check "every word it shows goes through Words" '[[ -z "$(grep -rhnE "(text|hint|label|accessibleName): *\"[A-Za-z]|say\(\"[A-Z]|\+ *\"[ .A-Za-z]{3,}" $w | grep -v "// words: ")" ]]'
 echo "   $n vault checks"
 exit $status

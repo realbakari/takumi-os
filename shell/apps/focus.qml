@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Focus: one press sets up a work session (do not disturb on, the time left in the Core at rest, a kind's apps and
 // look) and it ends with a line on what you got done, kept in ~/.local/state/takumi/focus.tsv with your week. A
 // window of its own (qs -p, started by takumi focus open), never part of the shell: it imports the shell's look and

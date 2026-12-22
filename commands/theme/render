@@ -30,7 +30,7 @@ fi
 # The greeter, shell and app templates must see the same effective choice.
 glass=$(sed -n 's/^glass=//p' <<< "$merged")
 case "$(head -n 1 "$HOME/.config/takumi/glass" 2>/dev/null || true)" in on) glass=true ;; off) glass=false ;; esac
-case "$name" in kuro|shiro) glass=false ;; esac
+[[ $'\n'"$merged"$'\n' != *$'\n'contrast=high$'\n'* ]] || glass=false
 merged=$(awk -v name="$name" -v glass="$glass" '/^glass=/ { $0 = "glass=" glass } /^name=/ { $0 = "name=" name } { print }' <<< "$merged")
 
 # Each render has its own staging directory. Failed templates leave the last
@@ -61,7 +61,7 @@ derived=$(theme_roles <<< "$merged")
 # size apps take for it. {{name}} is the value as written; {{name:bare}} is a colour without its #, for
 # apps that take RRGGBB (foot).
 # Glass is yours to choose (takumi switch glass writes ~/.config/takumi/glass: on or off); until you do, the
-# theme's [meta] glass decides. High contrast (Kuro, Shiro) is always solid: words over a picture are harder
+# theme's [meta] glass decides. High contrast ([meta] contrast) is always solid: words over a picture are harder
 # to read.
 opacity=1.0; [[ "$glass" == true ]] && opacity=0.86
 # With glass, niri blurs what is behind every window (its wiki, Window Effects; niri 26.04): a see-through

@@ -44,12 +44,21 @@ PanelWindow {
         focus: win.shown
         Keys.onPressed: event => { event.accepted = true; win.dismissed(); }
 
-        SkyCanvas { id: sky; anchors.fill: parent; poll: win.poll }
+        SkyCanvas { id: sky; anchors.fill: parent; poll: win.poll; measured: win.visible; alive: win.visible }
+        // Over a picture the light goes down, evenly, as far as the time and the date need to read (as on the Lock).
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.background
+            opacity: !face.photo ? 0 : Math.max(sky.hazeAt(face.x, face.y, face.width, time.height, 1, 3), sky.hazeAt(face.x, face.y + time.height, face.width, face.height - time.height, 1))
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: Style.retint } }
+        }
 
         Column {
             id: face
-            // In the sky above the ridges when the painting says where they are; centred over a picture.
-            readonly property real room: sky.ridgeTop > 0 ? sky.ridgeTop : win.height
+            readonly property bool photo: sky.probed && sky.targetWallpaper !== ""
+            // In the sky: above the ridges the painting drew, or over the line where a picture's day runs (SkyCanvas.dayLine).
+            readonly property real room: sky.ridgeTop > 0 ? sky.ridgeTop : sky.dayLine
             readonly property int drift: (clock.date.getMinutes() % 9) - 4
             x: (win.width - width) / 2 + drift * Style.space(4)
             y: Math.max(Style.space(28), (room - height) / 2) + drift * Style.space(2)
@@ -71,10 +80,10 @@ PanelWindow {
                     anchors { left: time.right; leftMargin: Style.space(8); baseline: time.baseline }
                     text: Style.formatMeridiem(clock.date)
                     font.pixelSize: Style.heading; font.weight: Font.Medium
-                    dim: Style.textDim; elide: Text.ElideNone
+                    dim: face.photo ? 1 : Style.textDim; elide: Text.ElideNone
                 }
             }
-            Label { anchors.horizontalCenter: parent.horizontalCenter; text: Words.locale.toString(clock.date, win.dayFormat); font.pixelSize: Style.title; dim: Style.textDim; elide: Text.ElideNone }
+            Label { anchors.horizontalCenter: parent.horizontalCenter; text: Words.locale.toString(clock.date, win.dayFormat); font.pixelSize: Style.title; dim: face.photo ? 1 : Style.textDim; elide: Text.ElideNone }
         }
 
         MouseArea {

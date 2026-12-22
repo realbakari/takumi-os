@@ -11,7 +11,7 @@ set -euo pipefail
 # changed. Exit status: 0 read or nothing to read · 1 failed · 3 the backup disk is not plugged in.
 here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do
-  [[ -f "$l/earlier.sh" && -f "$l/backup.sh" ]] && { . "$l/earlier.sh"; . "$l/backup.sh"; break; }
+  [[ -f "$l/earlier.sh" && -f "$l/backup.sh" ]] && { . "$l/earlier.sh"; . "$l/backup.sh"; . "$l/clock.sh"; break; }
 done
 declare -F earlier_index >/dev/null && declare -F backup_load >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 quiet=no; [[ "${1:-}" == --quiet ]] && quiet=yes

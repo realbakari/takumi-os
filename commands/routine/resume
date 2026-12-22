@@ -19,4 +19,4 @@ r=$(routine_read "$file")
 routine_write "$file" "$(jq -c '.paused = false' <<< "$r")"
 # Units another computer's copy of the file never had are written now.
 routine_units_write "$slug" "$(jq -r .schedule <<< "$r")" false || core_fail 1 "$routine_why"
-core_done "$(jq -r .name <<< "$r") runs again: $(routine_schedule_words "$(jq -r .schedule <<< "$r")" | sed 's/^On demand$/on demand/')."
+core_done "$(words "{name} runs again. {when}." name="$(jq -r .name <<< "$r")" when="$(routine_schedule_words "$(jq -r .schedule <<< "$r")")")"

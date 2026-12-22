@@ -7,6 +7,7 @@ import "../Parts"
 Pressable {
     id: row
     property var note: ({})
+    property string when: note.when ?? ""    // as the list says it: the time alone under its day's heading
     property bool current: false
     selected: current
     implicitHeight: Sizes.row
@@ -35,18 +36,19 @@ Pressable {
             font.pixelSize: Style.subtitle
             font.weight: row.current ? Font.DemiBold : Font.Medium
         }
-        Row {
+        // On one baseline, whatever script the line is in: a borrowed font's line can be taller.
+        Item {
             width: parent.width
-            spacing: Style.stepItem
+            height: day.implicitHeight
             Label {
                 id: day
-                text: row.note.when ?? ""
+                text: row.when
                 font.pixelSize: Style.caption
                 dim: Style.textDim
                 width: Math.min(implicitWidth, parent.width * 0.55)
             }
             Label {
-                width: Math.max(0, parent.width - day.width - parent.spacing)
+                anchors { left: day.right; leftMargin: Style.stepItem; right: parent.right; baseline: day.baseline }
                 visible: text !== ""
                 text: row.note.excerpt ?? ""
                 font.pixelSize: Style.caption

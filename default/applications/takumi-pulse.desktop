@@ -2,7 +2,7 @@
 Type=Application
 Name=Pulse
 GenericName=What this computer is doing right now
-Comment=The processor's last two minutes by program, memory and who holds it, what is waiting, and a way to quit what is stuck
+Comment=What the computer is busy with, and a way to quit it
 Exec=takumi pulse open
 Icon=takumi-pulse
 Terminal=false

@@ -15,10 +15,8 @@ Item {
 
     PageHead {
         id: head
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        title: Words.tr("Send")
+        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Sizes.pad; rightMargin: Sizes.pad; topMargin: Style.stepBlock }
+        ps: page.ps
         note: page.blocked === "" && page.ps ? Words.tr("Files land in the phone’s Downloads") : ""
     }
 
@@ -41,15 +39,15 @@ Item {
         id: flick
         visible: page.blocked === ""
         anchors.left: parent.left
-        anchors.leftMargin: -room
+        anchors.leftMargin: Sizes.pad - room
         anchors.right: parent.right
-        anchors.rightMargin: -room
+        anchors.rightMargin: Sizes.pad - room
         anchors.top: head.bottom
-        anchors.topMargin: Style.stepGroup - room
+        anchors.topMargin: Style.stepItem - room
         anchors.bottom: parent.bottom
         readonly property int room: Style.focusGap
         contentWidth: width
-        contentHeight: body.height + room * 2
+        contentHeight: body.height + room * 2 + Style.stepRegion
         clip: true
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
@@ -90,10 +88,8 @@ Item {
                         size: Style.icon
                         color: drop.containsDrag ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
                     }
-                    Label {
+                    Centred {
                         width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
                         text: drop.containsDrag ? Words.tr("Let go to send to {name}", { name: page.ps ? page.ps.name : "" })
                         : Words.tr("Drop files here to send them to {name}", { name: page.ps ? page.ps.name : "" })
                         font.pixelSize: Style.title
@@ -123,7 +119,7 @@ Item {
                         text: page.copiedCount === 0 ? Words.tr("No files copied. Copy some in Files with Super+C and they show here.")
                         : page.copiedCount === 1 ? page.ps.copied[0].split("/").pop()
                         : Words.n(page.copiedCount, "{n} file copied in Files", "{n} files copied in Files")
-                        dim: page.copiedCount ? 1 : Style.textFaint
+                        dim: page.copiedCount ? 1 : Style.textDim
                         font.pixelSize: Style.body
                         wrapMode: Text.Wrap
                         maximumLineCount: 2
@@ -148,7 +144,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: !page.ps ? "" : page.ps.can("clipboard") ? Words.tr("Text or a link you copied, ready to paste on {name}", { name: page.ps.name })
                         : Words.tr("The clipboard: {why}", { why: page.ps.why("clipboard") })
-                        dim: page.ps && page.ps.can("clipboard") ? 1 : Style.textFaint
+                        dim: page.ps && page.ps.can("clipboard") ? 1 : Style.textDim
                         font.pixelSize: Style.body
                         wrapMode: Text.Wrap
                         maximumLineCount: 2

@@ -2,10 +2,10 @@
 Type=Application
 Name=Connections
 GenericName=Where this computer is talking to
-Comment=A live map of where this computer is connected to, program by program, and what on it is listening
+Comment=Where each program on this computer is connected to
 Exec=takumi connections open
 Icon=takumi-connections
 Terminal=false
 Categories=System;Monitor;Network;
-Keywords=connections;network;sockets;ports;listening;map;countries;traffic;who is my computer talking to;
+Keywords=connections;network;sockets;ports;listening;map;countries;traffic;who is my computer talking to;internet;
 StartupNotify=false

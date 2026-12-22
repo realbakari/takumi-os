@@ -13,6 +13,7 @@ QtObject {
     property var logins: []          // [{ id, name, username, url, notes, code }]
     property var codes: []           // [{ id, issuer, account, period, digits }]
     property var now: ({})           // id -> { code, next, period, step }: the code and the stretch of time it is for
+    property bool codesRead: false
     property bool codesFailed: false         // the codes could not be made: say so, never "…" for ever
     property string store: ""        // "keyring" or "file"
     property bool loaded: false
@@ -33,6 +34,8 @@ QtObject {
         const step = Math.floor(seconds / c.period);
         return step === c.step ? c.code : step === c.step + 1 ? c.next : "";
     }
+    // The codes were read and this one was not among them: its key is gone, or makes no code (commands/vault/codes).
+    function codeless(id) { return codesFailed || (codesRead && !now[id]); }
     function spaced(code) { const half = Math.ceil(code.length / 2); return code ? code.slice(0, half) + " " + code.slice(half) : ""; }
 
     function say(text) { notice = text; quiet.restart(); }
@@ -123,6 +126,7 @@ QtObject {
                     for (const c of JSON.parse(text)) next[c.id] = { code: c.code, next: c.next || "", period: c.period, step: Math.floor(at / c.period) };
                     model.now = next;
                     model.codesFailed = false;
+                    model.codesRead = true;
                 } catch (e) { console.warn("Vault could not read the code list"); }
             }
         }

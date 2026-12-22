@@ -8,9 +8,9 @@ Palette (`Super+Space`), and the row does the rest.
 ## Open an app
 
 Type part of its name in the Palette and press Enter. The empty Palette also
-shows a row of the apps you open most, then **All apps**. Typing `apps` shows
-every app as a grid of icons, A to Z; the arrow keys move through it and
-Enter opens one.
+shows the four apps you open most, then **Settings** and **All apps**. Typing
+`apps` shows every app as a grid of icons, A to Z; the arrow keys move through
+it and Enter opens one.
 
 ## Get an app
 

@@ -1,4 +1,5 @@
 //@ pragma UseQApplication
+//@ pragma NativeTextRendering
 // Takumi shell: the Sky (background), the Core (status, notices, the Palette) and the Lock, in one
 // Quickshell instance. Services are created once here and handed to every screen.
 import QtQuick
@@ -43,8 +44,9 @@ ShellRoot {
         }
     }
 
-    // A wide screen, once it is plugged in or at the first start, gets narrower windows kept for next time
-    // (takumi display fit, docs/display.md "Wide screens"). Once per change of the screens, after they settle.
+    // A small or a wide screen, once it is plugged in or at the first start, gets the window widths that suit it, kept
+    // for next time (takumi display fit, docs/display.md "Small and wide screens"). Once per change of the screens,
+    // after they settle.
     Timer { id: fitSoon; interval: 1500; onTriggered: fitter.running = true }
     Process { id: fitter; command: ["takumi", "display", "fit"] }
     Connections { target: Quickshell; function onScreensChanged() { fitSoon.restart(); } }

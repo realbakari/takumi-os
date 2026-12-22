@@ -13,7 +13,7 @@ Pressable {
     height: Style.setupButton
     radius: Math.min(height / 2, Style.buttonRadius)   // a text button: one corner, capsules are the Core's
     color: primary ? (warn ? Theme.danger : Theme.accent) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
-    opacity: enabled ? 1 : 0.4
+    opacity: enabled ? 1 : Style.textFaint
     Behavior on opacity { NumberAnimation { duration: Style.quick } }
     accessibleName: text
     Label {

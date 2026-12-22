@@ -80,6 +80,9 @@ Item {
         return [Words.n(store.albums.length, "{n} album", "{n} albums"), Words.n(store.songs, "{n} song", "{n} songs"), store.span(store.seconds)].join(" · ");
     }
 
+    // Facts side by side, each kept in its own direction, so an Arabic name does not turn the whole line round.
+    function beside(facts) { return "\u200E" + facts.filter(t => t !== "").map(t => "\u2068" + t + "\u2069").join(" · "); }
+
     component Head: Label { micro: true; dim: Style.textMicro }
     component Note: Label { font.pixelSize: Style.caption; dim: Style.textFaint; wrapMode: Text.WordWrap }
     component Verb: Pressable {
@@ -111,39 +114,43 @@ Item {
     }
     // An album's picture, or, when it has none, headphones in faint ink on a faint tile (the mark the Core's
     // Now playing shows without a picture): two fifths of the tile, never past 48, so a large tile stays quiet.
-    component Cover: Rectangle {
+    component Cover: Picture {
         id: cover
-        property string source: ""
-        radius: Style.rowRadius
-        color: Theme.tint(Style.fillTile)
-        clip: true
+        property string path: ""
+        source: path !== "" ? "file://" + path.split("/").map(encodeURIComponent).join("/") : ""
+        ground: Theme.tint(Style.fillTile)
         Icon {
             anchors.centerIn: parent
-            visible: art.status !== Image.Ready
+            visible: !cover.ready
             name: "headphones"
             size: Math.min(Style.space(48), Math.max(Style.iconSmall, Math.round(Math.min(cover.width, cover.height) * 0.4)))
             color: Theme.withAlpha(Theme.foreground, Style.textFaint)
         }
-        Image {
-            id: art
-            anchors.fill: parent
-            visible: status === Image.Ready
-            source: cover.source !== "" ? "file://" + cover.source : ""
-            sourceSize.width: width
-            sourceSize.height: height
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            cache: true
-        }
+    }
+    // A name and what is under it, by an album's picture: two lines that keep one rhythm in every script, since a
+    // borrowed font's own line may be half as tall again.
+    component Line: Label {
+        lineHeightMode: Text.FixedHeight
+        lineHeight: Math.round(font.pixelSize * 1.36)
     }
 
     // --- The name, the sentence (said()) and Refresh are the window's bar (music.qml) ---
     readonly property Component barActions: Component {
-        Verb {
-            words: page.store && page.store.libraryFailed ? Words.tr("Try again") : Words.tr("Refresh")
+        AppAction {
+            id: lookAgain
+            flat: true
+            implicitWidth: lookWords.implicitWidth + Style.stepItem * 2
+            implicitHeight: Style.space(28)
+            accessibleName: lookWords.text
             enabled: page.store !== null && !page.store.reading
-            opacity: enabled ? 1 : Style.textDim
             onClicked: page.store.look()
+            Label {
+                id: lookWords
+                anchors.centerIn: parent
+                text: page.store && page.store.libraryFailed ? Words.tr("Try again") : Words.tr("Refresh")
+                font.pixelSize: Style.caption
+                dim: lookAgain.hovered || lookAgain.activeFocus ? 1 : Style.textDim
+            }
         }
     }
 
@@ -159,7 +166,8 @@ Item {
             visible: page.wide && page.song !== null
             width: Math.min(parent.width, Sizes.cover)
             height: width
-            source: page.song ? page.song.cover : ""
+            radius: Style.rowRadius
+            path: page.song ? page.song.cover : ""
         }
         Head { text: !page.song ? Words.tr("Nothing playing") : page.now.paused ? Words.tr("Paused") : Words.tr("Playing") }
         Column {
@@ -179,7 +187,7 @@ Item {
                 font.pixelSize: Style.body
                 dim: Style.textDim
                 elide: Text.ElideRight
-                text: page.song ? [page.song.a, page.song.b].filter(t => t !== "").join(" · ") : ""
+                text: page.song ? page.beside([page.song.a, page.song.b]) : ""
             }
         }
         // Nothing plays: the album played last (else the newest), one press from playing again.
@@ -188,45 +196,41 @@ Item {
             readonly property var a: page.store ? page.store.again : null
             visible: page.song === null && a !== null
             width: parent.width
-            height: againRow.implicitHeight
+            height: page.wide ? againWords.y + againWords.height : againCover.height
             color: "transparent"
             radius: Style.rowRadius
             accessibleName: a ? a.title : ""
             onClicked: page.showAlbum(a, "", true)
-            Row {
-                id: againRow
-                width: parent.width
-                spacing: Style.stepGroup
-                Cover {
-                    id: againCover
-                    width: page.wide ? Sizes.tile : Sizes.row
-                    height: width
-                    source: again.a ? again.a.cover : ""
-                    opacity: again.pressed ? 0.85 : 1
+            Cover {
+                id: againCover
+                width: page.wide ? Math.min(parent.width, Sizes.cover) : Sizes.row
+                height: width
+                radius: page.wide ? Style.rowRadius : Style.slotRadius
+                path: again.a ? again.a.cover : ""
+                shown: again.pressed ? 0.85 : 1
+            }
+            // Under the picture when wide, as the song playing is; beside its middle when narrow.
+            Column {
+                id: againWords
+                x: page.wide ? 0 : againCover.width + Style.stepGroup
+                y: page.wide ? againCover.height + Style.stepGroup : Math.round((againCover.height - height) / 2)
+                width: parent.width - x
+                spacing: Style.stepHair
+                Line {
+                    width: parent.width
+                    text: again.a ? again.a.title : ""
+                    font.pixelSize: page.wide ? Style.title : Style.body
+                    font.weight: page.wide ? Font.DemiBold : Font.Medium
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
                 }
-                // Beside the picture's foot when wide, its middle when narrow. Placed by y, not by anchors: trading
-                // a centre anchor for a bottom one holds both for a moment, which fixes the column's height at the
-                // wide picture's and leaves that gap under a narrow window's row.
-                Column {
-                    y: page.wide ? parent.height - height : Math.round((parent.height - height) / 2)
-                    width: parent.width - againCover.width - Style.stepGroup
-                    spacing: Style.stepHair
-                    Label {
-                        width: parent.width
-                        text: again.a ? again.a.title : ""
-                        font.pixelSize: Style.body
-                        font.weight: Font.Medium
-                        wrapMode: Text.WordWrap
-                        maximumLineCount: 2
-                        elide: Text.ElideRight
-                    }
-                    Label {
-                        width: parent.width
-                        text: again.a ? [again.a.artist, again.a.id === page.store.last ? Words.tr("played last") : Words.tr("added last")].filter(t => t !== "").join(" · ") : ""
-                        font.pixelSize: Style.caption
-                        dim: Style.textFaint
-                        elide: Text.ElideRight
-                    }
+                Line {
+                    width: parent.width
+                    text: again.a ? page.beside([again.a.artist, again.a.id === page.store.last ? Words.tr("played last") : Words.tr("added last")]) : ""
+                    font.pixelSize: Style.caption
+                    dim: Style.textFaint
+                    elide: Text.ElideRight
                 }
             }
         }
@@ -286,7 +290,7 @@ Item {
         Note {
             visible: page.song === null
             width: parent.width
-            text: Words.tr("It keeps playing with this window closed, and its volume is in the Audio Deck as Music.")
+            text: Words.tr("It keeps playing with this window closed, and its volume is in the Audio Deck.")
         }
         // What comes next.
         Column {
@@ -296,7 +300,8 @@ Item {
             Head { topPadding: Style.stepItem; text: Words.tr("Up next") }
             Repeater {
                 model: (page.now.next ?? []).slice(0, Sizes.nextShown)
-                // A song to come, and a cross that takes it out: shown under the pointer or on the keys' focus.
+                // A song to come, and a cross that takes it out: shown under the pointer, on the keys' focus, or once a
+                // finger has touched the row.
                 Item {
                     id: coming
                     required property var modelData
@@ -304,6 +309,7 @@ Item {
                     width: parent.width
                     height: Math.max(comingName.implicitHeight, Style.iconSlot)
                     HoverHandler { id: comingHover }
+                    TapHandler { acceptedDevices: PointerDevice.TouchScreen; onTapped: takeOut.forceActiveFocus() }
                     Label {
                         id: comingName
                         anchors { left: parent.left; right: takeOut.left; rightMargin: Style.stepTight; verticalCenter: parent.verticalCenter }
@@ -336,26 +342,24 @@ Item {
         anchors.centerIn: parent
         width: Math.min(page.width, Sizes.measure)
         spacing: Style.stepGroup
-        Label {
-            width: parent.width; horizontalAlignment: Text.AlignHCenter
+        Centred {
+            width: parent.width
             text: page.store && page.store.libraryFailed ? Words.tr("Your library is unavailable") : Words.tr("Your Music folder has no songs yet")
             font.pixelSize: Style.title
             font.weight: Font.DemiBold
-            wrapMode: Text.WordWrap
         }
-        Label {
-            width: parent.width; horizontalAlignment: Text.AlignHCenter
+        Centred {
+            width: parent.width
             bottomPadding: Style.stepTight
             text: page.store && page.store.libraryFailed ? Words.tr("Check that your Music folder is available and try again.") : Words.tr("Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.")
             font.pixelSize: Style.body
             dim: Style.textDim
-            wrapMode: Text.WordWrap
         }
         Verb { anchors.horizontalCenter: parent.horizontalCenter; words: Words.tr("Open the Music folder"); onClicked: page.store.act(["folder"]) }
     }
 
-    // The shelf runs from under what plays (beside it, when wide) to the page's foot, so the line to type on
-    // keeps inside the window's margin.
+    // The shelf runs from under what plays (beside it, when wide) to the window's edge: what is cut there has more
+    // under it, and the last row comes to rest a margin above it.
     Item {
         id: shelf
         visible: !page.bare
@@ -364,49 +368,23 @@ Item {
         width: page.wide ? page.width - playing.width - Style.stepRegionWide : page.width
         height: page.height - y
 
-        // The line to type on.
-        Rectangle {
-            id: fieldBox
+        FindBox {
+            id: input
             width: parent.width
-            height: Sizes.field
-            radius: Style.fieldRadius
-            color: Theme.tint(input.activeFocus ? Style.fillSelected : Style.fillHover)
-            border.width: Style.hairline
-            border.color: input.activeFocus ? Theme.accent : Theme.tint(Style.lineHair)
-            Icon { id: lens; anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter } name: "search"; size: Style.icon; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
-            Text {
-                anchors { left: lens.right; leftMargin: Style.stepItem; right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-                visible: input.text === ""
-                text: Words.tr("An album, an artist or a song")
-                color: Theme.withAlpha(Theme.foreground, Style.textFaint)
-                font.family: Style.uiFamily
-                font.pixelSize: Style.body
-                elide: Text.ElideRight
+            most: 80
+            hint: Words.tr("An album, an artist or a song")
+            named: Words.tr("Find an album, artist or song")
+            onTextChanged: { page.words = text; page.open = null; }
+            onAccepted: {
+                if (page.shown.length === 1) page.browse(0);
+                else if (page.shown.length) grid.forceActiveFocus();
             }
-            TextInput {
-                id: input
-                anchors { left: lens.right; leftMargin: Style.stepItem; right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-                clip: true
-                color: Theme.foreground
-                selectionColor: Theme.accentTint(Style.fillSelected)
-                selectedTextColor: Theme.foreground
-                selectByMouse: true
-                maximumLength: 80
-                font.family: Style.uiFamily
-                font.pixelSize: Style.body
-                onTextChanged: { page.words = text; page.open = null; }
-                Accessible.name: Words.tr("Find an album, artist or song")
-                onAccepted: {
-                    if (page.shown.length === 1) page.browse(0);
-                    else if (page.shown.length) grid.forceActiveFocus();
-                }
-                Keys.onDownPressed: { if (page.open) list.forceActiveFocus(); else if (page.shown.length) grid.forceActiveFocus(); }
-                Keys.onEscapePressed: { text = ""; focus = false; }
-            }
+            Keys.onDownPressed: { if (page.open) list.forceActiveFocus(); else if (page.shown.length) grid.forceActiveFocus(); }
+            Keys.onEscapePressed: { text = ""; focus = false; }
         }
 
         Note {
-            anchors { left: parent.left; right: parent.right; top: fieldBox.bottom; topMargin: Style.stepRegion }
+            anchors { left: parent.left; right: parent.right; top: input.bottom; topMargin: Style.stepRegion }
             visible: page.store !== null && page.shown.length === 0 && page.open === null
             text: !page.store ? ""
                 : page.store.reading ? Words.tr("Reading your Music folder. The first time takes a while; after that only new songs are read.")
@@ -418,11 +396,12 @@ Item {
             id: grid
             visible: page.open === null
             // The focus ring sits outside a picture, so the clipped view reaches out by its room and pads it back.
-            anchors { left: parent.left; right: parent.right; top: fieldBox.bottom; topMargin: Style.stepRegion - room; bottom: parent.bottom }
+            anchors { left: parent.left; right: parent.right; top: input.bottom; topMargin: Style.stepRegion - room; bottom: parent.bottom }
             anchors.leftMargin: -room
             anchors.rightMargin: -gutter
             leftMargin: room
             topMargin: room
+            bottomMargin: Sizes.pad - Style.stepItem
             clip: true
             readonly property int room: Style.focusGap
             readonly property int gutter: page.wide ? Style.stepRegion : Style.stepItem
@@ -449,7 +428,7 @@ Item {
                     id: art
                     width: parent.width
                     height: width
-                    source: tile.modelData.cover
+                    path: tile.modelData.cover
                     opacity: tile.pressed ? 0.85 : 1
                 }
                 // Focus is the shell's ring around the picture; what plays is its name in the accent and the dot.
@@ -457,13 +436,15 @@ Item {
                 Rectangle {
                     id: onDot
                     visible: tile.on
-                    anchors { left: parent.left; verticalCenter: albumName.verticalCenter }
+                    x: 0; y: art.height + Style.stepItem + Math.round((Style.body - height) / 2) + Style.stepHair
                     width: Sizes.dot; height: Sizes.dot; radius: Sizes.dot / 2
                     color: Theme.accent
                 }
                 Label {
                     id: albumName
-                    anchors { left: parent.left; leftMargin: tile.on ? Sizes.dot + Style.stepSnug : 0; right: parent.right; top: art.bottom; topMargin: Style.stepItem }
+                    // Both lines stand on their baselines, so names in any script line up along a row.
+                    anchors { left: parent.left; leftMargin: tile.on ? Sizes.dot + Style.stepSnug : 0; right: parent.right }
+                    y: art.height + Style.stepItem + Style.body - baselineOffset
                     text: tile.modelData.title
                     font.pixelSize: Style.body
                     font.weight: Font.Medium
@@ -471,8 +452,9 @@ Item {
                     elide: Text.ElideRight
                 }
                 Label {
-                    anchors { left: parent.left; right: parent.right; top: albumName.bottom; topMargin: Style.stepHair }
-                    text: [tile.modelData.artist, tile.modelData.year ? String(tile.modelData.year) : ""].filter(t => t !== "").join(" · ")
+                    anchors { left: parent.left; right: parent.right }
+                    y: art.height + Style.stepItem + Style.body + Style.stepSnug + Style.caption - baselineOffset
+                    text: page.beside([tile.modelData.artist, tile.modelData.year ? String(tile.modelData.year) : ""])
                     font.pixelSize: Style.caption
                     dim: Style.textFaint
                     elide: Text.ElideRight
@@ -484,7 +466,7 @@ Item {
         Item {
             id: album
             visible: page.open !== null
-            anchors { left: parent.left; right: parent.right; top: fieldBox.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
+            anchors { left: parent.left; right: parent.right; top: input.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
             readonly property var a: page.open
 
             Row {
@@ -495,7 +477,7 @@ Item {
                     id: small
                     width: Sizes.tile * 0.66
                     height: width
-                    source: album.a ? album.a.cover : ""
+                    path: album.a ? album.a.cover : ""
                 }
                 Column {
                     width: parent.width - small.width - Style.stepBlock
@@ -518,8 +500,8 @@ Item {
                     }
                     Label {
                         width: parent.width
-                        text: album.a ? [album.a.artist, album.a.year ? String(album.a.year) : "", Words.n(album.a.songs.length, "{n} song", "{n} songs"),
-                                         page.store.span(album.a.seconds)].filter(t => t !== "").join(" · ") : ""
+                        text: album.a ? page.beside([album.a.artist, album.a.year ? String(album.a.year) : "", Words.n(album.a.songs.length, "{n} song", "{n} songs"),
+                                         page.store.span(album.a.seconds)]) : ""
                         font.pixelSize: Style.caption
                         dim: Style.textDim
                         elide: Text.ElideRight
@@ -539,7 +521,7 @@ Item {
                 anchors.leftMargin: -room
                 anchors.rightMargin: -room
                 topMargin: room
-                bottomMargin: room
+                bottomMargin: Sizes.pad
                 leftMargin: room
                 rightMargin: room
                 readonly property int room: Style.focusGap

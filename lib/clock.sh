@@ -5,6 +5,7 @@
 # Palette's time rows; never run. Runs on bash 3.2 with GNU or BSD date (the tests use fakes on macOS).
 # See docs/time.md and docs/updates.md.
 
+declare -F greeter_reading >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/greeter.sh"
 clock_config="$HOME/.config/takumi/clock.toml"
 clock_state="$HOME/.local/state/takumi"
 clock_cache="${XDG_RUNTIME_DIR:-$HOME/.cache/takumi}"
@@ -38,6 +39,7 @@ clock_save() {
     printf 'cities = [%s]   # clocks for other places in Today, "City|Area/Zone"\n' "$list"
   } > "$clock_config.tmp"
   mv "$clock_config.tmp" "$clock_config"
+  greeter_reading
 }
 clock_auto_on() { [[ "$(clock_setting auto)" == true ]]; }
 clock_auto_word() { if clock_auto_on; then echo true; else echo false; fi; }
@@ -113,13 +115,17 @@ clock_days_until() {
 
 # clock_hm <epoch> [zone]: "14:05", or "2:05 PM" on the 12-hour clock. Worked out here, not by the language's
 # own AM and PM, so it reads the same everywhere.
-clock_hm() {
-  local hm h
-  hm=$(clock_date "$1" +%H:%M "${2:-}")
+clock_hm() { clock_say "$(clock_date "$1" +%H:%M "${2:-}")"; }
+# clock_say <HH:MM>: a time of day the same way: "07:30", or "7:30 AM".
+clock_say() {
+  local hm=$1 h
   [[ "${clock_fmt:=$(clock_format)}" == 12h ]] || { echo "$hm"; return 0; }
   h=$((10#${hm%%:*}))
   if (( h < 12 )); then echo "$(( h == 0 ? 12 : h )):${hm#*:} AM"; else echo "$(( h == 12 ? 12 : h - 12 )):${hm#*:} PM"; fi
 }
+
+# clock_col <epoch>: the same time as a column has it, ending where the others end: "14:05", " 2:05 PM".
+clock_col() { if [[ "${clock_fmt:=$(clock_format)}" == 12h ]]; then printf '%8s' "$(clock_hm "$1")"; else clock_hm "$1"; fi; }
 
 # clock_say_when <epoch>: "at 15:00", "tomorrow at 9:00", "on Friday at 18:00", "on 24 Dec at 9:00".
 clock_say_when() {

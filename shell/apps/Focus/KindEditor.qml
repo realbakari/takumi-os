@@ -82,11 +82,11 @@ Item {
                 width: parent.width
                 spacing: Style.stepItem
                 Label { micro: true; text: Words.tr("Name") }
-                FocusField {
+                TypeBox {
                     id: nameField
                     width: parent.width
                     hint: Words.tr("Writing, Studying, Admin…")
-                    maxLength: 60
+                    most: 60
                     onAccepted: editor.save()
                 }
             }
@@ -103,7 +103,7 @@ Item {
                         delegate: Chip {
                             required property var modelData
                             number: String(modelData)
-                            unit: "min"
+                            unit: Words.tr("min")
                             selected: !editor.own && editor.minutes === modelData
                             onClicked: { editor.own = false; editor.minutes = modelData; }
                         }
@@ -113,15 +113,15 @@ Item {
                         visible: !editor.own
                         onClicked: { editor.own = true; ownField.text = String(editor.minutes); ownField.take(); }
                     }
-                    FocusField {
+                    TypeBox {
                         id: ownField
                         visible: editor.own
                         width: Style.space(112)
-                        height: Sizes.chip
-                        radius: Style.buttonRadius        // as the chips beside it
-                        numeric: true
-                        maxLength: 3
-                        unit: "min"
+                        compact: true
+                        size: Style.body
+                        height: Sizes.chip                // as the chips beside it
+                        upTo: Sizes.maxMinutes
+                        unit: Words.tr("min")
                         hint: "45"
                     }
                 }
@@ -165,10 +165,18 @@ Item {
                         required property int index
                         width: parent.width
                         height: Sizes.appRow
+                        AppIcon {
+                            id: face
+                            anchors { left: parent.left; leftMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                            size: Sizes.appIcon
+                            name: modelData.name
+                            source: Faces.iconOf(modelData.id, Faces.entryOf(modelData.id))
+                        }
                         Label {
-                            anchors.left: parent.left
-                            anchors.leftMargin: Style.space(14)
+                            anchors.left: face.right
+                            anchors.leftMargin: Style.stepGroup
                             anchors.right: removeApp.left
+                            anchors.rightMargin: Style.stepGroup
                             anchors.verticalCenter: parent.verticalCenter
                             text: modelData.name
                         }
@@ -224,13 +232,14 @@ Item {
                         word: editor.theme
                         selected: true
                     }
-                    FocusField {
+                    FindBox {
                         id: themeFind
                         width: Style.space(180)
+                        compact: true
+                        size: Style.body
                         height: Sizes.chip
-                        radius: Style.buttonRadius
                         hint: Words.tr("Find a theme")
-                        maxLength: 40
+                        most: 40
                     }
                 }
                 Flow {
@@ -253,7 +262,8 @@ Item {
                 width: parent.width
                 spacing: Style.stepItem
                 Pressable {
-                    width: parent.width
+                    x: -Style.stepItem                       // its words on the column's edge, its light past it
+                    width: parent.width + Style.stepItem * 2
                     height: Sizes.kindRow
                     accessibleName: editor.dnd ? Words.tr("Do not disturb, on") : Words.tr("Do not disturb, off")
                     Accessible.role: Accessible.CheckBox
@@ -264,7 +274,7 @@ Item {
                     onClicked: editor.dnd = !editor.dnd
                     Column {
                         anchors.left: parent.left
-                        anchors.leftMargin: Style.space(14)
+                        anchors.leftMargin: Style.stepItem
                         anchors.right: knob.left
                         anchors.rightMargin: Style.space(12)
                         anchors.verticalCenter: parent.verticalCenter
@@ -283,7 +293,7 @@ Item {
                     Switch {
                         id: knob
                         anchors.right: parent.right
-                        anchors.rightMargin: Style.space(14)
+                        anchors.rightMargin: Style.stepItem
                         anchors.verticalCenter: parent.verticalCenter
                         interactive: false
                         checked: editor.dnd
@@ -311,11 +321,11 @@ Item {
                     Row {
                         width: parent.width
                         spacing: Style.stepItem
-                        FocusField {
+                        TypeBox {
                             id: personField
                             width: parent.width - addPersonVerb.width - Style.stepItem
                             hint: Words.tr("A name, or an app")
-                            maxLength: 60
+                            most: 60
                             onAccepted: editor.addPerson()
                         }
                         Verb {
@@ -356,7 +366,7 @@ Item {
                     width: parent.width
                     wrapMode: Text.Wrap
                     font.pixelSize: Style.caption
-                    color: editor.store && editor.store.failed && editor.taken === "" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+                    color: editor.store && editor.store.failed && editor.taken === "" ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
                     visible: text !== ""
                     text: editor.taken !== "" ? Words.tr("There is already a kind called {kind}", { kind: editor.taken })
                         : editor.store && editor.store.failed ? editor.store.said

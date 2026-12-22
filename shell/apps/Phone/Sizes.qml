@@ -8,20 +8,19 @@ import "../Look"
 Singleton {
     readonly property int windowWidth:   Style.space(1040)
     readonly property int windowHeight:  Style.space(700)
-    readonly property int pad:           Style.stepRegion      // the window's margin
-    readonly property int rail:          Style.space(292)      // the phone, its sections and its two switches
-    readonly property int stackBelow:    Style.space(900)      // narrower than this, the rail is a row on top (Strip)
+    readonly property int pad:           Style.stepRegionWide  // the window's margin
+    readonly property int tight:         Style.space(640)      // narrower than this, the tabs draw closer
+    readonly property int head:          Style.space(40)       // the line over a page, with its verbs
+    readonly property int column:        Style.space(640)      // the phone's own page, at its widest
     readonly property int talkMin:       Style.space(300)      // a conversation beside the list, at its narrowest
     readonly property int line:          Style.space(420)      // the longest a line of words runs, centred or not
     readonly property int button:        Style.space(36)       // a verb
     readonly property int buttonBig:     Style.space(44)       // the one prominent verb of a page
-    readonly property int navRow:        Style.space(40)       // a section in the rail
     readonly property int threads:       Style.space(300)      // the conversations, beside the one open
     readonly property int threadRow:     Style.space(60)       // a conversation: who, the last line, when
     readonly property int noteRow:       Style.space(64)       // a notification: its app, its words, Dismiss
-    readonly property int bubbleMax:     Style.space(380)      // a message, at its widest
+    readonly property int bubbleMax:     Style.space(420)      // a message, at its widest
     readonly property int bubbleRadius:  Style.space(16)
-    readonly property int field:         Style.space(44)       // the answer to a conversation
     readonly property int tileMin:       Style.space(132)      // a photo in the camera's grid, at its narrowest
     readonly property int tileRadius:    Style.space(10)
     readonly property int ring:          2                     // a selected photo's outline

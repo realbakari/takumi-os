@@ -9,22 +9,15 @@ Pressable {
     property var thread: ({})
     property string when: ""
     readonly property bool unread: !thread.read && !thread.mine
+    readonly property string said: thread.last || (thread.attachments > 0 ? Words.tr("A picture") : "")
     height: Sizes.threadRow
     accessibleName: (thread.who || "") + ". " + (thread.last || "") + ". " + when
 
-    Rectangle {
-        visible: row.unread
-        anchors.left: parent.left
-        anchors.leftMargin: Style.stepSnug
-        anchors.verticalCenter: parent.verticalCenter
-        width: Style.stepSnug; height: width; radius: width / 2
-        color: Theme.accent
-    }
     Column {
         anchors.left: parent.left
-        anchors.leftMargin: Style.stepGroup + Style.stepTight
+        anchors.leftMargin: Style.stepItem
         anchors.right: parent.right
-        anchors.rightMargin: Style.stepGroup
+        anchors.rightMargin: Style.stepItem
         anchors.verticalCenter: parent.verticalCenter
         spacing: Style.stepHair
         Item {
@@ -44,17 +37,28 @@ Pressable {
                 anchors.right: parent.right
                 anchors.verticalCenter: who.verticalCenter
                 text: row.when
-                dim: Style.textFaint
+                dim: Style.textDim
                 font.pixelSize: Style.caption
             }
         }
-        Label {
+        Item {
             width: parent.width
-            text: row.thread.failed ? Words.tr("Not sent: {text}", { text: row.thread.last || "" })
-                : (row.thread.mine ? Words.tr("You: {text}", { text: row.thread.last || (row.thread.attachments > 0 ? Words.tr("A picture") : "") }) : (row.thread.last || (row.thread.attachments > 0 ? Words.tr("A picture") : "")))
-            color: row.thread.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
-            font.pixelSize: Style.body
-            maximumLineCount: 1
+            height: last.implicitHeight
+            Label {
+                id: last
+                anchors { left: parent.left; right: parent.right; rightMargin: row.unread ? Style.stepBlock : 0 }
+                text: row.thread.failed ? Words.tr("Not sent: {text}", { text: row.said }) : row.thread.mine ? Words.tr("You: {text}", { text: row.said }) : row.said
+                color: row.thread.failed ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
+                font.pixelSize: Style.body
+                maximumLineCount: 1
+            }
+            // Not yet read: the accent's dot, under the time
+            Rectangle {
+                visible: row.unread
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                width: Style.stepItem; height: width; radius: width / 2
+                color: Theme.accent
+            }
         }
     }
 }

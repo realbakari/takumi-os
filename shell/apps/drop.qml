@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Drop: files handed to a phone, or taken from one, over the network you are both on. The window is the page
 // this computer has open: the code that is its address, how long it stays open, what is offered, each file as
 // it goes and each as it arrives. Files let go on the window are offered. Closing the window closes the page.

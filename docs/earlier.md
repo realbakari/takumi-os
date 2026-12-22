@@ -53,8 +53,8 @@ and source controls. Clearing an empty search also clears the field.
 
 From the top:
 
-- **The day** ("Today", "Monday 7 December") is named in the window's bar,
-  with a line of what it holds beside it. Under the bar,
+- **The day** is named in the window's bar ("Today", "Monday"), with its date
+  beside it in your language's order. Under the bar,
   **Go to yesterday** and, on an earlier day, **Go to Tuesday** or **Back to
   today**, and the search. The
   search narrows the day to the moments whose words hold every word typed.
@@ -215,8 +215,8 @@ with a bright line of its own at that height (Ion's; `ridged`) has it covered
 with the picture just above and below, so the day's line is the only one. Over
 the painted sky, names keep clear of its sun and moon (`disc()` in `Sky.js`).
 
-It needs room: 960 points across, 300 above the line and 270 below. A smaller
-screen keeps the clock (`Daylight.qml`), and so does
+It needs room: 900 points across, 230 above the line and 210 below, which a
+1366 by 768 laptop has. A smaller screen keeps the clock (`Daylight.qml`), and so does
 `takumi switch horizon off` ("Your day on the desktop" in the Palette), which
 writes `sky_day = "clock"` in `~/.config/takumi/shell.toml`. The Sky takes the
 pointer and never the keyboard; with keys, Earlier and `takumi earlier reopen`

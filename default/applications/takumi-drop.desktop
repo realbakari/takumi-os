@@ -2,7 +2,7 @@
 Type=Application
 Name=Drop
 GenericName=Files to and from a phone, by a code
-Comment=A code a phone scans to take the files you offer or to send files back, on your own network, with nothing installed on the phone
+Comment=Send files to and from a phone with a code it scans
 Exec=takumi drop open %F
 Icon=takumi-drop
 Terminal=false

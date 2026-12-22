@@ -9,7 +9,7 @@ words: agent ledger log history audit record claude codex opencode actions what 
 glyph: history
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/clock.sh"; break; }; done
 declare -F agents_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # The ledger is ~/.local/state/takumi/agents/ledger.tsv (lib/agents.sh): one line an event, written by the agent's
 # hooks (Claude Code's own shell commands and files written; each turn's snapshot) and by takumi mcp serve (each
@@ -36,8 +36,8 @@ if [[ -n "$json" ]]; then
   exit 0
 fi
 [[ -n "$rows" ]] || { if [[ $when == today ]]; then echo "No agent has done anything here today"; else echo "No agent has done anything here yet"; fi; exit 0; }
+clock_fmt=$(clock_format)
 while IFS=$'\t' read -r t a d k w o u; do
-  hm=$(date -d "@$t" +%H:%M 2>/dev/null || date -r "$t" +%H:%M)
   case "$u" in never) u="  · cannot be taken back" ;; "") ;; *) u="  · takumi agent undo puts it back" ;; esac
-  printf '%s  %-11s %s%s%s\n' "$hm" "$(agents_label "$a")" "$w" "${o:+  · $o}" "$u"
+  printf '%s  %-11s %s%s%s\n' "$(clock_col "$t")" "$(agents_label "$a")" "$w" "${o:+  · $o}" "$u"
 done <<< "$rows"

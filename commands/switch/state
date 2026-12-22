@@ -10,7 +10,7 @@ set -euo pipefail
 # and the tile says it is not available. Brightness here is the built-in screen's; external monitors
 # answer too slowly over DDC/CI to be read while a panel is open (docs/display.md).
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do
-  [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; . "$l/display.sh"; break; }
+  [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; . "$l/clock.sh"; . "$l/display.sh"; . "$l/bluetooth.sh"; break; }
 done
 command -v jq >/dev/null || exit 0
 
@@ -22,10 +22,13 @@ if command -v nmcli >/dev/null && grep -qx wifi <<< "$(nmcli -t -f TYPE device 2
 fi
 
 bt="" btdev="" btcount=0
-if command -v bluetoothctl >/dev/null && systemctl is-active --quiet bluetooth 2>/dev/null; then
-  bt=$([[ "$(bluetoothctl show 2>/dev/null || true)" == *"Powered: yes"* ]] && echo on || echo off)
-  connected=$( (bluetoothctl devices Connected 2>/dev/null || true) | sed -n 's/^Device [0-9A-Fa-f:]* //p')
-  btdev=$(head -n 1 <<< "$connected"); btcount=$(grep -c . <<< "$connected" || true)
+if declare -F bt_ctl >/dev/null && command -v bluetoothctl >/dev/null && systemctl is-active --quiet bluetooth 2>/dev/null; then
+  adapter=$(bt_ctl show 2>/dev/null || true)   # with a time limit: nothing said is a service that does not answer
+  if [[ -n "$adapter" ]]; then
+    bt=$([[ "$adapter" == *"Powered: yes"* ]] && echo on || echo off)
+    connected=$( (bt_ctl devices Connected 2>/dev/null || true) | sed -n 's/^Device [0-9A-Fa-f:]* //p')
+    btdev=$(head -n 1 <<< "$connected"); btcount=$(grep -c . <<< "$connected" || true)
+  fi
 fi
 
 dnd=$([[ -e "$HOME/.local/state/takumi/dnd" ]] && echo on || echo off)

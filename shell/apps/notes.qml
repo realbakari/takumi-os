@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Notes: somewhere to write a thing down, kept as plain files in a folder that is yours. A window of its own
 // (qs -p, started by takumi notes open), never part of the shell: it imports the shell's look and parts, not its
 // Core or Sky. The commands (lib/notes.sh) do the work; this shows what they print and sends what was typed.

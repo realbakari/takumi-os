@@ -11,6 +11,26 @@ look="$HOME/.local/state/takumi/look"
 # Apply the render that actually completed, including after a manual render.
 name=$(sed -n 's/^name = "\(.*\)"/\1/p' "$look/palette.toml")
 [[ -n "$name" ]] || name=$(theme_current)
+mode=$(sed -n 's/^mode = "\(.*\)"/\1/p' "$look/palette.toml")
+theme_toml_file=""
+if declare -F theme_find >/dev/null && dir=$(theme_find "$name"); then theme_toml_file="$dir/theme.toml"; fi
+# Two parts take the time, and each writes a folder nothing else here touches: they are made beside the rest, and
+# waited for where they are needed.
+#
+# Takumi's icon theme, from the theme's day palette: Papirus folders in the colour nearest the accent and
+# Takumi's own app icons (default/app-faces, docs/look.md); every other app keeps its maker's icon.
+icons_made=""; icons_said=$(mktemp "${TMPDIR:-/tmp}/takumi-icons.XXXXXX"); trap 'rm -f "${icons_said:?}"' EXIT
+if [[ -n "$theme_toml_file" ]] && day_pal=$(theme_merged "$theme_toml_file" day) &&
+   accent=$(sed -n 's/^accent=//p' <<< "$day_pal") &&
+   sf=$(sed -n 's/^surface=//p' <<< "$day_pal") &&
+   bg=$(sed -n 's/^background=//p' <<< "$day_pal") &&
+   fg=$(sed -n 's/^foreground=//p' <<< "$day_pal"); then
+  # Whether anything was drawn anew comes back in a file: it runs in a shell of its own.
+  { theme_icons_changed=no; theme_folders "$accent" "${mode:-dark}" "$sf" "$bg" "$fg" "$day_pal" >/dev/null 2>&1 && echo "$theme_icons_changed" > "$icons_said"; } & icons_made=$!
+fi
+# The login screen wears your theme too: its copy (one palette per phase and the optional sky picture).
+greeter_made=""
+if declare -F theme_sync_greeter >/dev/null; then theme_sync_greeter "$name" "$look" & greeter_made=$!; fi
 # foot reads its config once, when it starts (its signals only switch between the two themes it read then:
 # foot(1), SIGNALS). Open terminals take the new colours as the escape sequences every terminal answers to
 # (OSC 4, 10, 11, 12, 17, 19; foot-ctlseqs(7)), written to each foot's terminals; new ones read the file.
@@ -26,7 +46,6 @@ foot_live() {
 }
 foot_live
 command -v niri >/dev/null && niri msg action load-config-file >/dev/null 2>&1 || true
-mode=$(sed -n 's/^mode = "\(.*\)"/\1/p' "$look/palette.toml")
 want_scheme="prefer-${mode:-dark}"
 if command -v gsettings >/dev/null; then
   cur_scheme=$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null | tr -d "'" || true)
@@ -101,23 +120,13 @@ if [[ -f "$look/tmux.conf" ]] && command -v tmux >/dev/null && tmux info >/dev/n
 fi
 # A keyboard light of colours takes the accent (takumi keys backlight colour; quiet on one of a single colour).
 takumi keys backlight colour >/dev/null 2>&1 || true
-theme_toml_file=""
-if declare -F theme_find >/dev/null && dir=$(theme_find "$name"); then theme_toml_file="$dir/theme.toml"; fi
-# Takumi's icon theme, from the theme's day palette: Papirus folders in the colour nearest the accent and
-# Takumi's own app icons (default/app-faces, docs/look.md); every other app keeps its maker's icon.
-# Built before asking the shell to reload, so AppIcon.qml reads the newly rendered SVGs right away.
-theme_icons_changed=no
-if [[ -n "$theme_toml_file" ]] && day_pal=$(theme_merged "$theme_toml_file" day) &&
-   accent=$(sed -n 's/^accent=//p' <<< "$day_pal") &&
-   sf=$(sed -n 's/^surface=//p' <<< "$day_pal") &&
-   bg=$(sed -n 's/^background=//p' <<< "$day_pal") &&
-   fg=$(sed -n 's/^foreground=//p' <<< "$day_pal") &&
-   theme_folders "$accent" "${mode:-dark}" "$sf" "$bg" "$fg" "$day_pal" >/dev/null 2>&1 && command -v gsettings >/dev/null; then
+# The icons are there before the shell is asked to read again, so AppIcon.qml reads the new SVGs right away.
+if [[ -n "$icons_made" ]] && wait "$icons_made" && command -v gsettings >/dev/null; then
   icons=$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "'" || true)
   case "$icons" in
     ''|Adwaita|hicolor|Papirus|Papirus-Dark|Papirus-Light) gsettings set org.gnome.desktop.interface icon-theme Takumi 2>/dev/null || true ;;
     Takumi)
-      if [[ "$theme_icons_changed" == yes ]]; then
+      if [[ "$(cat "$icons_said")" == yes ]]; then
         # Briefly bounce icon-theme so running GTK apps drop cached old-theme folder and app icons.
         gsettings set org.gnome.desktop.interface icon-theme hicolor 2>/dev/null || true
         gsettings set org.gnome.desktop.interface icon-theme Takumi 2>/dev/null || true
@@ -142,7 +151,6 @@ if [[ -n "$theme_toml_file" && -f "$theme_browsers_flag" ]]; then
   while IFS= read -r p; do [[ -n "$p" ]] && theme_firefox_wire "$p"; done < <(theme_firefox_profiles)
   theme_chromium_flags "${mode:-dark}"
 fi
-# The login screen wears your theme too: keep its copy (one palette per phase and the optional sky picture) current.
-declare -F theme_sync_greeter >/dev/null && theme_sync_greeter "$name" "$look" || true
+[[ -z "$greeter_made" ]] || wait "$greeter_made" || true
 . "$theme_lib_dir/hooks.sh"; hooks_run theme-change "$name"
 exit 0

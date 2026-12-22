@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Move in: a guided move from an old Mac or Windows computer (docs/movein.md). Where the old computer is,
 // what to bring, and bringing it; one prominent action on every page. Its own Quickshell instance, started
 // by takumi movein open; the takumi movein commands do the work, this shows and asks.
@@ -13,7 +14,7 @@ ShellRoot {
 
     AppWindow {
         id: win
-        title: Words.tr("Move in")
+        title: "Move in"  // words: desktop entry Name, so the Core names it, and takumi movein finds the window by it
         // Its first size, before the strip gives it a column: room for the longest page (sharing over the
         // network) at the default text size. Local to Move in; no other surface has this shape.
         preferredWidth: Style.space(760)

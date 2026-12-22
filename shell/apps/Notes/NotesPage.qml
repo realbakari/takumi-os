@@ -42,7 +42,7 @@ FocusScope {
     // looked for there are no headings: the notes come in the order they were found.
     readonly property var listed: {
         const notes = store ? store.notes : [], out = [];
-        if (!store || store.listedQuery !== "") return notes.map(n => ({ note: n, heading: "" }));
+        if (!store || store.listedQuery !== "") return notes.map(n => ({ note: n, heading: "", when: n.when ?? "" }));
         const start = new Date(); start.setHours(0, 0, 0, 0);
         const today = start.getTime() / 1000, day = 86400;
         let last = "";
@@ -50,7 +50,9 @@ FocusScope {
             const under = n.pinned ? Words.tr("Pinned") : n.modified >= today ? Words.tr("Today") : n.modified >= today - day ? Words.tr("Yesterday")
                         : n.modified >= today - 7 * day ? Words.tr("This week") : n.modified >= today - 30 * day ? Words.tr("This month") : Words.tr("Earlier");
             if (under !== last) { out.push({ note: null, heading: under }); last = under; }
-            out.push({ note: n, heading: "" });
+            // Under Today and Yesterday the heading has said the day.
+            const dayTold = !n.pinned && n.modified >= today - day;
+            out.push({ note: n, heading: "", when: dayTold ? Style.formatTime(new Date(n.modified * 1000)) : n.when ?? "" });
         }
         return out;
     }
@@ -234,12 +236,9 @@ FocusScope {
             tracked: false; font.letterSpacing: Style.heading * Style.headingTracking
             text: Words.tr("Notes cannot open its folder")
         }
-        Label {
+        Centred {
             width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
-            color: Theme.danger
+            color: Theme.dangerText
             text: page.store ? page.store.problem : ""
         }
     }
@@ -285,21 +284,20 @@ FocusScope {
         anchors.top: parent.top
         anchors.topMargin: Sizes.pad
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: Sizes.pad
         anchors.left: parent.left
         anchors.leftMargin: Sizes.pad
         width: page.wide ? Sizes.listWidth : parent.width - Sizes.pad * 2
 
-        Field {
+        FindBox {
             id: search
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.leftMargin: -Sizes.inset
             onActiveChanged: if (!active) page.openResult = false
             hint: Words.tr("Find in notes")
             onTextChanged: page.sought()
-            onMoved: by => page.move(by)
+            Keys.onUpPressed: page.move(-1)
+            Keys.onDownPressed: page.move(1)
             onAccepted: page.accept()
         }
         ListView {
@@ -308,8 +306,9 @@ FocusScope {
             anchors.topMargin: Style.stepGroup
             anchors.bottom: parent.bottom
             anchors.left: parent.left
-            anchors.leftMargin: -Sizes.inset   // a row's words stand under the field's, its wash reaching into the margin
+            anchors.leftMargin: -Sizes.inset   // a row's words stand on the field's edge, its wash reaching into the margin
             anchors.right: parent.right
+            bottomMargin: Sizes.pad            // it runs to the window's edge, and its last row rests a margin above it
             clip: true
             spacing: Style.rowGap
             boundsBehavior: Flickable.StopAtBounds
@@ -334,6 +333,7 @@ FocusScope {
                     visible: listedRow.modelData.note !== null
                     anchors.fill: parent
                     note: listedRow.modelData.note ?? ({})
+                    when: listedRow.modelData.when ?? ""
                     current: listedRow.modelData.note !== null && listedRow.modelData.note.id === page.cursorId
                     onClicked: page.open(listedRow.modelData.note.id)
                 }
@@ -404,7 +404,7 @@ FocusScope {
                 visible: page.store !== null && page.store.clash
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
-                color: Theme.waiting
+                color: Theme.waitingText
                 text: Words.tr("This note’s file changed on the disk since you opened it. Whose do you keep?")
             }
             Item {
@@ -429,7 +429,7 @@ FocusScope {
                 visible: page.store !== null && page.store.failed
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
-                color: Theme.danger
+                color: Theme.dangerText
                 text: page.store ? page.store.said : ""
             }
         }
@@ -580,13 +580,7 @@ FocusScope {
                 y: sheet.room > 0 ? sheet.offset / sheet.room * (sheet.height - height) : 0
                 color: Theme.tint(Style.textFaint)
             }
-            WheelHandler {
-                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onWheel: event => {
-                    const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;
-                    sheet.offset = Math.max(0, Math.min(sheet.room, sheet.offset - d));
-                }
-            }
+            Travel { at: sheet.offset; room: sheet.room; onMoved: to => sheet.offset = to }
         }
 
         // Under a kept note, quietly, what can be done with it; its length and whether it is kept are in the bar.

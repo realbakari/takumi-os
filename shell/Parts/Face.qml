@@ -1,5 +1,5 @@
-// The companion's face: the emblem (匠 on a tile of the accent) that lives. At rest it breathes, very slowly.
-// Called, the tile widens and the glyph gives way to a wave of five bars that follows a voice: yours while it
+// The companion's face: the emblem (匠 on a tile of the accent) that lives. At rest it is still: a desktop nobody
+// touches draws nothing (docs/shell.md, Motion). Called, the tile widens and the glyph gives way to a wave of five bars that follows a voice: yours while it
 // listens, its own while it speaks. Moods play once: a little bounce (it worked), a droop (it did not), a tilt
 // (it did not understand). Plain rectangles and one glyph: drawn the same with and without a GPU. With reduced
 // motion nothing moves by itself; the wave still answers the voice. See docs/voice.md.
@@ -11,7 +11,6 @@ Item {
     property int size: Style.emblemCore
     property real open: 0                  // 0 the emblem, 1 the wave
     property real level: 0                 // 0..1, the voice the wave follows
-    property bool breathing: false         // at rest: a slow breath
     property bool busy: false              // writing down or thinking: the bars ripple on their own, gently
     property string mood: ""
     property int moodSerial: 0
@@ -51,16 +50,6 @@ Item {
         anchors.fill: parent
         transformOrigin: Item.Bottom
         transform: Translate { id: lift }
-
-        // A breath: six seconds in and out, a few percent, only at rest.
-        scale: 1
-        SequentialAnimation on scale {
-            running: face.breathing && face.open < 0.01 && Style.continuousMotion
-            loops: Animation.Infinite
-            onRunningChanged: if (!running) body.scale = 1
-            NumberAnimation { to: 1.045; duration: 3000; easing.type: Easing.InOutSine }
-            NumberAnimation { to: 1; duration: 3000; easing.type: Easing.InOutSine }
-        }
 
         Rectangle {
             anchors.fill: parent

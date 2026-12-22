@@ -8,7 +8,6 @@
 // See docs/notifications.md.
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import Quickshell.Widgets
 import "../Look"
 import "../Look/Messages.js" as Messages
@@ -19,24 +18,13 @@ FocusScope {
     required property var core
     required property var notices
     property bool active: false
-    implicitWidth: Style.messagesWidth
-    // Nothing today still says so under the rule, never a header over an empty space.
-    implicitHeight: Math.min(Style.coreSurface, head.height + (all.length === 0 ? emptyWords.implicitHeight + Style.space(28) : list.contentHeight) + Style.space(16) * 2 + Style.space(10))
+    property int most: Style.coreSurface   // the room it has on this screen (Core.qml)
+    implicitWidth: Style.deckWidth
+    // Nothing today still says so under the head, never a header over an empty space.
+    implicitHeight: Math.min(most, Style.stepBlock + head.height + (all.length === 0 ? emptyWords.implicitHeight + 2 * Style.stepRegion : Style.stepTight + list.contentHeight + Style.stepBlock))
 
     property real nowMs: Date.now()
-    // notices.jsonl, read each time the view opens: what came before this session.
-    property var lines: []
-    FileView {
-        id: history
-        path: view.notices ? view.notices.historyPath : ""
-        printErrors: false
-        onLoaded: {
-            const out = [];
-            for (const l of text().split("\n")) { if (!l) continue; try { out.push(JSON.parse(l)); } catch (e) {} }
-            view.lines = out;
-        }
-    }
-    readonly property var all: Messages.today(notices?.recent ?? [], lines, notices?.started ?? 0, nowMs, notices?.recentCap ?? 50)
+    readonly property var all: notices?.today(nowMs) ?? []
     readonly property var rows: Messages.rows(Messages.groups(all))
     property int current: -1                      // the message chosen, an index into rows
     property int chip: -1                         // its button chosen, or -1 for the message itself
@@ -47,7 +35,7 @@ FocusScope {
     onActiveChanged: {
         if (!active) { replying = ""; return; }
         nowMs = Date.now();
-        history.reload();
+        notices?.recall();
         chip = -1; replying = "";
         current = Messages.first(rows);
         list.positionViewAtBeginning();
@@ -122,74 +110,49 @@ FocusScope {
         event.accepted = true;
     }
 
-    // Back to Today, what this is, how many.
-    Item {
+    DeckHead {
         id: head
-        x: Style.space(16); y: Style.space(16)
-        width: parent.width - Style.space(32); height: Style.space(30)
-        Pressable {
-            id: back
-            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-            width: backRow.implicitWidth + Style.space(14); height: Style.space(28); radius: height / 2
-            accessibleName: Words.tr("Back to Today")
-            onClicked: view.core.today()
-            Row {
-                id: backRow
-                anchors.centerIn: parent
-                spacing: Style.space(2)
-                Icon { anchors.verticalCenter: parent.verticalCenter; name: "chevron"; size: Style.iconSmall; rotation: 180 }
-                Label { anchors.verticalCenter: parent.verticalCenter; text: Words.tr("Today"); font.pixelSize: Style.caption; dim: Style.textDim }
-            }
-        }
+        x: Style.stepBlock; y: Style.stepBlock
+        width: parent.width - 2 * Style.stepBlock
+        title: Words.tr("Everything today"); back: Words.tr("Back to Today")
+        onReturned: view.core.today()
         Label {
-            anchors { left: back.right; leftMargin: Style.space(8); right: countLabel.left; rightMargin: Style.space(8); verticalCenter: parent.verticalCenter }
-            text: Words.tr("Everything today"); font.pixelSize: Style.subtitle; font.weight: Font.DemiBold
-        }
-        Label {
-            id: countLabel
-            anchors { right: parent.right; rightMargin: Style.space(4); verticalCenter: parent.verticalCenter }
-            visible: view.all.length > 0   // "0 messages" says nothing the line under the rule does not
+            visible: view.all.length > 0   // "0 messages" says nothing the line under the head does not
             text: Words.n(view.all.length, "1 message", "{n} messages"); elide: Text.ElideNone
             font.pixelSize: Style.caption; dim: Style.textDim
         }
     }
-    Rectangle { id: rule; x: head.x; anchors.top: head.bottom; anchors.topMargin: Style.space(8); width: head.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
 
-    // Nothing yet: the bell, what that means, what do not disturb held back when it did, and the way back.
+    // Nothing yet: the bell, what that means, and what do not disturb held back when it did.
     Column {
         id: emptyWords
-        anchors { top: rule.bottom; topMargin: Style.space(20); horizontalCenter: parent.horizontalCenter }
+        anchors { top: head.bottom; topMargin: Style.stepRegion; horizontalCenter: parent.horizontalCenter }
         width: head.width
         visible: view.all.length === 0
-        spacing: Style.space(6)
+        spacing: Style.stepSnug
         Icon { anchors.horizontalCenter: parent.horizontalCenter; name: view.core.quiet ? "bellOff" : "bell"; size: Style.icon; color: Theme.withAlpha(Theme.foreground, Style.textFaint) }
         Label {
             width: parent.width; horizontalAlignment: Text.AlignHCenter
             text: Words.tr("Nothing from your apps today"); dim: Style.textDim
         }
-        Label {
+        Centred {
             readonly property int held: view.core.noticesHeld ?? 0
             visible: text !== ""
-            width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+            width: parent.width
             text: held > 0 ? Words.n(held, "Do not disturb held 1 message back", "Do not disturb held {n} messages back")
                 : view.core.quiet ? Words.tr("Do not disturb is on; urgent messages still come through") : ""
             font.pixelSize: Style.caption; dim: Style.textDim
         }
-        Item { width: 1; height: Style.space(4) }
-        Pressable {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: todayWords.implicitWidth + Style.space(24); height: Style.space(30); radius: height / 2
-            accessibleName: Words.tr("Back to Today"); raised: true; keyboard: true
-            onClicked: view.core.today()
-            Label { id: todayWords; anchors.centerIn: parent; text: Words.tr("Back to Today"); font.pixelSize: Style.caption }
-        }
     }
 
+    // A hairline under the head once the list has gone under it.
+    Rectangle { visible: list.contentY > list.originY + 1; x: head.x; anchors.bottom: list.top; width: head.width; height: Style.hairline; color: Theme.tint(Style.lineHair); z: 1 }
     ListView {
         id: list
-        x: Style.space(10)
-        anchors { top: rule.bottom; topMargin: Style.space(6); bottom: parent.bottom; bottomMargin: Style.space(10) }
-        width: parent.width - Style.space(20)
+        x: Style.stepBlock
+        anchors { top: head.bottom; topMargin: Style.stepTight; bottom: parent.bottom }
+        bottomMargin: Style.stepBlock
+        width: parent.width - 2 * Style.stepBlock
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: view.rows
@@ -206,31 +169,26 @@ FocusScope {
         }
     }
 
-    // An app: its icon, its name, how many it said.
+    // An app: its icon, its name, how many it said when it said more than one thing.
     Component {
         id: heading
         Item {
             id: group
             readonly property var r: parent ? parent.row : null
-            readonly property string path: r ? view.iconOf(r.icon) : ""
-            width: list.width; height: Style.sectionHeight + Style.space(6)
+            readonly property string path: r ? Faces.find(r.icon) || Faces.iconOf(r.entry || r.app) : ""
+            width: list.width; height: Style.rowHeightCompact
             Accessible.role: Accessible.Heading
             Accessible.name: r ? r.app + ", " + r.count : ""
             Row {
-                x: Style.space(8); anchors.bottom: parent.bottom; anchors.bottomMargin: Style.space(4)
-                spacing: Style.space(8)
-                Item {
-                    width: group.path !== "" ? Style.restMarkFace : Style.iconSmall; height: width
-                    anchors.verticalCenter: parent.verticalCenter
-                    AppIcon { size: parent.width; source: group.path; name: group.r ? group.r.app : ""; visible: group.path !== "" }
-                    Icon { anchors.centerIn: parent; visible: group.path === ""; name: "bell"; size: Style.iconSmall }
-                }
+                x: Style.stepGroup - Math.round(Style.sectionHeight * Style.platePad)   // the plate itself, not the air round it, on the edge
+                anchors.bottom: parent.bottom; anchors.bottomMargin: Style.stepTight
+                spacing: Style.stepItem
+                AppIcon { anchors.verticalCenter: parent.verticalCenter; size: Style.sectionHeight; source: group.path; name: group.r ? group.r.app : "" }
                 Label { anchors.verticalCenter: parent.verticalCenter; micro: true; text: group.r ? group.r.app : "" }
-                Label { anchors.verticalCenter: parent.verticalCenter; text: group.r ? String(group.r.count) : ""; font.pixelSize: Style.micro; dim: Style.textFaint }
+                Label { anchors.verticalCenter: parent.verticalCenter; visible: text !== ""; text: group.r && group.r.count > 1 ? String(group.r.count) : ""; font.pixelSize: Style.micro; dim: Style.textFaint }
             }
         }
     }
-    function iconOf(icon) { return !icon ? "" : (icon.startsWith("/") || icon.includes("://")) ? icon : Quickshell.hasThemeIcon(icon) ? Quickshell.iconPath(icon, true) : ""; }
 
     // A message: what it said, when, and what can still be done with it.
     Component {
@@ -244,18 +202,12 @@ FocusScope {
             readonly property bool live: !!r && r.n !== null && r.n !== undefined
             readonly property bool answering: !!r && view.replying === r.key
             width: list.width
-            height: words.implicitHeight + Style.space(16)
+            height: words.implicitHeight + 2 * Style.stepItem
             radius: Style.rowRadius
-            color: area.pressed ? Theme.tint(Style.fillPressed) : chosen ? Theme.tint(Style.fillCurrent) : area.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
+            color: area.pressed ? Theme.tint(Style.fillPressed) : chosen ? Theme.accentTint(Style.fillSelected) : area.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
             Accessible.role: Accessible.ListItem
-            Accessible.name: r ? [r.summary || r.app, view.firstLine(r.body), r.times > 1 ? Words.tr("{n} times", { n: r.times }) : "", Style.formatTime(new Date(r.at)), r.did].filter(s => s).join(", ") : ""
-            // The chosen message's rail, as in the Palette: the only accent on the row.
-            Rectangle {
-                visible: item.chosen
-                x: 0; anchors.verticalCenter: parent.verticalCenter
-                width: Style.space(2); height: parent.height - Style.space(16); radius: width / 2
-                color: Theme.accent
-            }
+            Accessible.name: r ? [r.urgent ? Words.tr("Urgent") : "", r.summary || r.app, view.firstLine(r.body), r.times > 1 ? Words.tr("{n} times", { n: r.times }) : "", Style.formatTime(new Date(r.at)), r.did].filter(s => s).join(", ") : ""
+            RowRail { visible: item.chosen }
             MouseArea {
                 id: area
                 anchors.fill: parent
@@ -264,14 +216,21 @@ FocusScope {
             }
             Column {
                 id: words
-                x: Style.space(12); y: Style.space(8)
-                width: parent.width - Style.space(24)
-                spacing: Style.space(2)
+                x: Style.stepGroup; y: Style.stepItem
+                width: parent.width - 2 * Style.stepGroup
+                spacing: Style.stepHair
                 Item {
                     width: parent.width; height: title.implicitHeight
+                    // What an app called urgent keeps its mark here: a message that waits on you.
+                    Icon {
+                        id: mark
+                        visible: item.r?.urgent === true
+                        anchors.verticalCenter: title.verticalCenter
+                        name: "warn"; size: Style.iconSmall; color: Theme.waiting
+                    }
                     Label {
                         id: title
-                        anchors { left: parent.left; right: when.left; rightMargin: Style.space(10) }
+                        anchors { left: mark.visible ? mark.right : parent.left; leftMargin: mark.visible ? Style.stepSnug : 0; right: when.left; rightMargin: Style.stepItem }
                         text: item.r ? (item.r.summary || item.r.app) : ""; font.weight: Font.DemiBold
                     }
                     Label {
@@ -298,23 +257,17 @@ FocusScope {
                 Flow {
                     visible: item.bs.length > 0
                     width: parent.width
-                    topPadding: Style.space(6)
-                    spacing: Style.space(6)
+                    topPadding: Style.stepSnug
+                    spacing: Style.stepSnug
                     Repeater {
                         model: item.bs
-                        delegate: Pressable {
-                            id: button
+                        delegate: DeckButton {
                             required property var modelData
                             required property int index
-                            readonly property bool picked: item.chosen && view.chip === index
-                            width: buttonWord.implicitWidth + Style.space(22); height: Style.space(26)
-                            radius: height / 2
-                            raised: true
-                            accessibleName: modelData.text
-                            border.width: picked ? Style.hairline : 0
-                            border.color: Theme.accentTint(Style.rimLit)
+                            on: item.chosen && view.chip === index
+                            text: modelData.text
+                            activeFocusOnTab: false                    // the list's own keys go through them
                             onClicked: { view.move(item.at); view.press(item.r, modelData); }
-                            Label { id: buttonWord; anchors.centerIn: parent; text: button.modelData.text; font.pixelSize: Style.caption; font.weight: Font.DemiBold }
                         }
                     }
                 }

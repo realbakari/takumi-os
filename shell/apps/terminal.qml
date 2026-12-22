@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Terminal: Takumi's own, drawn by its native engine (native/terminal, the QML module Takumi.Terminal). One process
 // holds every terminal window: takumi terminal open starts it, or asks the running one for another window
 // (qs ipc, "terminal open <folder> <command as JSON>"). Each window is tabs of panes; each pane keeps a ledger of

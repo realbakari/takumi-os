@@ -78,7 +78,7 @@ Column {
             x: mark.width + Style.stepSnug
             width: line.width - x
             text: modelData
-            color: Theme.muted
+            color: Theme.withAlpha(Theme.foreground, Style.textDim)
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
             font.family: Style.uiFamily

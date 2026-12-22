@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Rules every screen keeps (test/qml), read from the QML itself. Each one was once broken somewhere and seen on the
+running desktop; docs/shell.md says why."""
+import re, sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from qmltext import blank, files, things
+
+bad = {}
+def say(rule, f, line, what): bad.setdefault(rule, []).append(f"{f}:{line}: {what}")
+
+WORDS = ("Label", "Text", "Centred", "TextInput", "TextEdit")
+# Where a line is typed without Parts/TypeBox.qml, each for a reason of its own: the Core's three, the reply to a
+# message, the setup screens' large field, Ask's and Notes' pages, the Calculator's line, a name edited in its place.
+TYPED = {"shell/Parts/TypeBox.qml", "shell/Core/Approval.qml", "shell/Core/Messages.qml", "shell/Core/Open.qml", "shell/Setup/Field.qml",
+         "shell/apps/Ask/Composer.qml", "shell/apps/Ask/RunView.qml", "shell/apps/Calc/CalcPage.qml", "shell/apps/Files/Rename.qml",
+         "shell/apps/People/NoteField.qml", "shell/apps/Notes/NotesPage.qml", "shell/apps/Sketch/Writing.qml"}
+# What moves with two fingers and is not a page: a message flicked away, the drawing board.
+SCROLLS = {"shell/Parts/Travel.qml", "shell/Core/Notice.qml", "shell/apps/Sketch/Board.qml"}
+MUTED = {"shell/Sky/SkyCanvas.qml", "shell/apps/Calendar/Sizes.qml"}     # the sky's paint, a calendar's own colour
+
+for f in files():
+    name, raw = str(f), f.read_text(encoding="utf-8")
+    text = blank(raw); here = things(raw)
+    lines = lambda rx: ((text.count("\n", 0, m.start()) + 1, m) for m in re.finditer(rx, text))
+
+    if f.parent in (Path("shell"), Path("shell/apps")) and not re.search(r"(?m)^//@ pragma NativeTextRendering$", raw):
+        say("text", f, 1, "no //@ pragma NativeTextRendering: its words are drawn another way than every other window's")
+    if name not in TYPED:
+        for n, m in lines(r"(?<!\w)(TextInput|TextEdit)\s*\{"): say("field", f, n, f"a {m[1]} of its own: Parts/TypeBox.qml is the line every page types on")
+    if name not in SCROLLS:
+        for n, m in lines(r"\bpixelDelta\b"): say("scroll", f, n, "scrolls by itself: Parts/Travel.qml moves a page for the wheel, the touchpad and a finger")
+    if name not in MUTED:
+        for n, m in lines(r"\bTheme\.muted\b"): say("ink", f, n, "Theme.muted is not a text colour: the foreground at Style.textDim is")
+    for n, m in lines(r"enabled\s*\?\s*1\s*:\s*0?\.\d+"): say("off", f, n, "what is off is at Style.textFaint, everywhere")
+    for m in re.finditer(r'"[^"\n]*  ·  [^"\n]*"', raw): say("dot", f, raw.count("\n", 0, m.start()) + 1, 'a separator is " · ", one space at each side')
+
+    rounded = set()
+    for o in here:
+        color = o["color"]
+        if o.kind in WORDS and re.search(r"\bTheme\.(danger|waiting)\b", color):
+            say("ink", f, o.set["color"][0], "words in red or amber are Theme.dangerText and Theme.waitingText: the fill's own colour is too faint to read")
+        # Lines cut short after a few (a name on a tile) end in an ellipsis and stay as they are.
+        if o.kind in ("Label", "Text") and name != "shell/Parts/Centred.qml" and re.fullmatch(r"Text\.AlignHCenter", o["horizontalAlignment"]) \
+                and re.search(r"Text\.(Wrap|WordWrap)", o["wrapMode"]) and "maximumLineCount" not in o.set:
+            say("centred", f, o.line, "a paragraph in the middle of a page is a Centred: a Label leaves one word on its last line")
+        if o.kind == "MouseArea" and "RightButton" in o["acceptedButtons"] and name not in ("shell/Parts/PressArea.qml", "shell/Parts/Pressable.qml", "shell/Core/Notice.qml") \
+                and "onPressAndHold" not in o.set and "onAsked" not in o.set:
+            say("finger", f, o.line, "only a right button asks here: a PressArea also hears a finger held still")
+        if o.kind == "ClippingRectangle" and o["id"]: rounded.add(o["id"])
+    for o in here:
+        if o["parent"] in rounded: say("curve", f, o.set["parent"][0], f"put on a ClippingRectangle by hand it is not cut to the curve: its place is {o['parent']}.contentItem")
+
+    # The room an open panel has comes from the Core, which knows the screen: Style's own number is only what it asks for.
+    if name.startswith("shell/Core/") and name not in ("shell/Core/Core.qml", "shell/Core/WindowMenu.qml"):
+        for n, m in lines(r"\bStyle\.coreSurface\b"):
+            if not re.search(r"property int most:\s*$", text[:m.start()][-40:]): say("room", f, n, "a panel is as tall as its `most`, which the Core gives it: Style.coreSurface can be more than the screen has")
+
+    # Text size, fonts, the clock and the colours are there before the first frame, or every window opens in the default ones.
+    if name in ("shell/Look/Style.qml", "shell/Look/Theme.qml"):
+        for o in here:
+            if o.kind == "FileView" and o["blockLoading"] == "true" and o["Component.onCompleted"] != "text()":
+                say("first", f, o.line, "blockLoading alone reads it after the first frame: ask for it at once, Component.onCompleted: text()")
+
+for rule in bad:
+    for line in bad[rule]: print(line)
+sys.exit(1 if bad else 0)

@@ -119,7 +119,7 @@ GridView {
             ClippingRectangle { id: rounded; anchors.fill: parent; visible: thumb.shaded; radius: thumb.radius; color: thumb.ground }
             Rectangle { id: square; anchors.fill: parent; visible: !thumb.shaded; clip: true; color: thumb.ground }
             Item {
-                parent: thumb.shaded ? rounded : square
+                parent: thumb.shaded ? rounded.contentItem : square   // in it, not over it: only what is in it is cut
                 anchors.fill: parent
 
                 Image {

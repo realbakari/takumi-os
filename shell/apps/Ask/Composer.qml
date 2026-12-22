@@ -127,7 +127,7 @@ Column {
                 : composer.ear && composer.ear.mode === "writing" ? Words.tr("Writing it down on this computer…")
                 : composer.ear && composer.ear.problem ? composer.ear.problem
                 : composer.talk && composer.talk.wrong ? composer.talk.note : ""
-            color: composer.talk && composer.talk.wrong && !composer.question ? Theme.danger : Theme.foreground
+            color: composer.talk && composer.talk.wrong && !composer.question ? Theme.dangerText : Theme.foreground
             font.pixelSize: composer.question ? Style.subtitle : Style.body
             opacity: composer.question || composer.talk?.wrong ? 1 : Style.textDim
         }
@@ -146,7 +146,7 @@ Column {
         // A wait is said once, amber, on its card's rail and words (StepCard.qml) or the dot beside a question:
         // the field's rim stays neutral.
         border.color: composer.talk?.wrong ? Theme.danger
-            : composer.recording ? Theme.accent : input.activeFocus ? Theme.accentTint(0.44) : Theme.tint(Style.lineHair)
+            : composer.recording ? Theme.accent : input.activeFocus && composer.ready ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.lineHair)
         Behavior on border.color { ColorAnimation { duration: Style.recolor } }
         transform: Translate { id: shakeAt; x: 0 }
         SequentialAnimation {

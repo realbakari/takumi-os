@@ -88,7 +88,7 @@ Page {
         text: page.differ ? Words.tr("The second password is not the same as the first.")
             : page.tooShort && !pw.input.activeFocus ? Words.tr("Use at least six characters: this one has {n}.", { n: pw.text.length })
             : Words.tr("At least six characters.")
-        color: page.differ || (page.tooShort && !pw.input.activeFocus) ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textMicro)
+        color: page.differ || (page.tooShort && !pw.input.activeFocus) ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textMicro)
         font.pixelSize: Style.caption
     }
 }

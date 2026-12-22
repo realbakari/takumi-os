@@ -2,7 +2,6 @@
 // "All apps"; typing "apps" shows every app in a grid that scrolls. The Palette's field keeps the keys:
 // it moves `currentIndex` here and opens the current app on Enter (Open.qml). A click opens one too.
 import QtQuick
-import Quickshell
 import "../Look"
 import "../Parts"
 
@@ -11,6 +10,7 @@ GridView {
     property var apps: []                  // rows from `takumi palette index apps`: { id, title, icon, run }
     property int columns: Style.appColumns
     property bool selecting: true          // false: no tile is current (the selection is in the list)
+    property bool full: false              // every app: a long name takes a second line instead of being cut
     signal opened(var app)
     // One current item on the page, moved by the keys or the pointer: moving the pointer over a tile makes it
     // current (the owner sets currentIndex), and no tile draws a hover box of its own beside it. Only a real
@@ -33,6 +33,12 @@ GridView {
         return m && makers.includes(m[1]) ? m[2] : name;
     }
 
+    // How much of a row of tiles the grid shows, 0 to 1: a row goes as it passes the edge, never cut through a name.
+    function sight(y) {
+        const past = Math.max(contentY - y, y + cellHeight - contentY - height, 0);
+        return Math.max(0, 1 - past / cellHeight);
+    }
+
     function page(direction) {
         if (!count) return;
         const rows = Math.max(1, Math.floor(height / cellHeight));
@@ -40,7 +46,7 @@ GridView {
     }
 
     cellWidth: Math.max(1, Math.floor(width / columns))
-    cellHeight: Style.appCell
+    cellHeight: full ? Style.appCellFull : Style.appCell
     // Keep neighbouring rows ready. The Core owns the opening animation,
     // so a delegate returning to view is fully opaque on its first frame.
     cacheBuffer: 2 * cellHeight
@@ -57,41 +63,31 @@ GridView {
         required property var modelData
         required property int index
         readonly property bool current: grid.selecting && index === grid.currentIndex
-        readonly property string iconPath: !modelData.icon ? "" : modelData.icon.startsWith("/") ? ("file://" + modelData.icon) : Quickshell.iconPath(modelData.icon, true)
+        readonly property string iconPath: Faces.find(modelData.icon)
         width: grid.cellWidth; height: grid.cellHeight
         radius: Style.tileRadius
         accessibleName: modelData.title
         selected: false
         color: "transparent"
+        opacity: grid.sight(y) * grid.sight(y)
         onClicked: grid.opened(modelData)
         onPointerMoved: (x, y) => grid.pointerAt(tile, x, y, index)
-        // The current tile wears the current row's mark (Open.qml, the list's highlight), turned to stand: the
-        // light starts at the icon and fades down, a faint accent hairline holds it, and a short accent rail
-        // under the name does what the row's rail does at its left edge. Kept still while the icon lifts, the
-        // same footprint for every tile, including when a name wraps to two lines.
+        // The current tile's light holds what is in it, its icon and its name, with the same room over the icon as under
+        // the name: a tile whose name takes one line is not lit down to where a second would have been.
         Rectangle {
             z: -1
-            anchors.fill: parent
-            anchors.margins: Style.stepHair
+            anchors { left: parent.left; right: parent.right; leftMargin: Style.stepHair; rightMargin: Style.stepHair }
+            height: caption.y + caption.height + face.y
             radius: Style.tileRadius
             visible: tile.current
-            gradient: Gradient {
-                GradientStop { position: 0; color: Theme.accentTint(Style.fillSelected) }
-                GradientStop { position: 0.58; color: Theme.accentTint(Style.fillField) }
-                GradientStop { position: 1; color: Theme.tint(Style.fillField) }
-            }
+            color: Theme.accentTint(Style.fillSelected)
             border.width: Style.hairline
             border.color: Theme.accentTint(Style.lineHair)
-            Rectangle {
-                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Style.stepTight }
-                width: Style.stepRegion; height: Style.hairline * 2; radius: Style.hairline
-                color: Theme.accent
-            }
         }
         Item {
             id: face
             anchors.horizontalCenter: parent.horizontalCenter
-            y: Style.stepTight
+            y: Style.stepSnug
             width: Math.max(1, Math.min(Style.appIcon, tile.width - Style.stepGroup)); height: width
             // Translate only the art. The caption and hit area stay put and Pressable scales the whole tile once.
             transform: Translate {
@@ -122,10 +118,13 @@ GridView {
             anchors { top: face.bottom; topMargin: Style.stepTight; horizontalCenter: parent.horizontalCenter }
             width: Math.max(0, parent.width - Style.space(10))
             horizontalAlignment: Text.AlignHCenter
-            // One line, so every caption sits on the same baseline. A name too long for it first drops a leading
-            // maker's word that the rest still names ("Google Chrome" is Chrome here); only then is it cut short.
-            // The full name stays the tile's accessible name and what search matches.
+            // A name too long for its line first drops a leading maker's word that the rest still names ("Google
+            // Chrome" is Chrome here). In the row of apps it is then cut short, so every caption is one line; among
+            // every app it goes on to a second. The full name stays the tile's accessible name and what search matches.
             text: { captionMetrics.font; return grid.caption(tile.modelData.title ?? "", width, captionMetrics); }
+            wrapMode: grid.full ? Text.Wrap : Text.NoWrap
+            maximumLineCount: grid.full ? 2 : 1
+            lineHeight: grid.full ? 0.95 : 1
             font.pixelSize: Style.caption
             color: tile.current ? Theme.foreground : Theme.tint(1 - Style.lineHair)
             elide: Text.ElideRight

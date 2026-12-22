@@ -11,7 +11,6 @@ Singleton {
     readonly property int ledger:       Style.space(72)      // the ledger's width: "2 min 4 s" in micro mono, and its line
     readonly property int rail:         Style.space(10)      // the history's strip
     readonly property int mark:         Style.space(10)      // a corner mark's arm
-    readonly property int field:        Style.space(36)      // search
     readonly property int fieldWidth:   Style.space(320)
     readonly property int ask:          Style.space(52)      // the "still running" band
     readonly property int act:          Style.space(32)      // a word you press

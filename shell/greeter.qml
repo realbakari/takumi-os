@@ -1,4 +1,5 @@
 //@ pragma UseQApplication
+//@ pragma NativeTextRendering
 // Takumi's login screen: the Lock's face on the Sky, for the people who use this computer (the first by default,
 // the others by name at the bottom right). greetd runs it
 // through takumi greeter (in cage) as the greeter user; after a good password it starts the session with
@@ -125,7 +126,7 @@ ShellRoot {
         color: Theme.background
         // The sky is painted behind the splash picture once that is on screen, so the first picture
         // comes as soon as the window does.
-        SkyCanvas { id: sky; anchors.fill: parent; visible: arrival.ready }
+        SkyCanvas { id: sky; anchors.fill: parent; visible: arrival.ready; measured: true; alive: true }
         Process {
             id: stopper
             command: ["systemctl", root.stopping === "restart" ? "reboot" : "poweroff"]
@@ -146,6 +147,7 @@ ShellRoot {
             hint: root.stopNote || Words.tr("Password")
             horizon: sky.horizonY
             ridgeTop: sky.ridgeTop
+            sky: sky
             emblemShown: arrival.landed
             reveal: arrival.reveal
             onSubmitted: s => root.submit(s)

@@ -11,7 +11,13 @@ declare -F pulse_read >/dev/null || { echo "takumi: the Takumi libraries are mis
 # (lib/pulse.sh, pulse_read). Exit status: 1 /proc cannot be read, or jq is missing · 2 usage.
 [[ $# -eq 0 ]] || { echo "usage: takumi pulse watch" >&2; exit 2; }
 command -v jq >/dev/null || { echo "Pulse needs jq" >&2; exit 1; }
-t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-pulse.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+# A window that closes ends its reader outright, with no time to tidy: a folder whose reader has gone is taken away
+# by the next one.
+for d in "${TMPDIR:-/tmp}"/takumi-pulse.*.*; do
+  reader=${d%.*}; reader=${reader##*.}
+  if [[ -d "$d" && -O "$d" && "$reader" =~ ^[0-9]+$ ]] && ! kill -0 "$reader" 2>/dev/null; then rm -rf "${d:?}"; fi
+done
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-pulse.$$.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 pulse_look > "$t/a" || { echo "Pulse reads /proc, which this computer does not have" >&2; exit 1; }
 sleep "${TAKUMI_PULSE_FIRST:-0.5}"
 while :; do

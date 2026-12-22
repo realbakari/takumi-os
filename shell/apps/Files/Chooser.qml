@@ -104,37 +104,49 @@ FocusScope {
         }
     }
 
+    // The places, drawn as Files draws them (Places.qml): the window's own ground, and the rail on the one it is in.
     Rectangle {
         id: side
         visible: picker.wide
-        width: visible ? Style.space(184) : 0
-        anchors { left: parent.left; top: parent.top; bottom: footer.top; margins: visible ? Style.stepItem : 0 }
-        radius: Style.tileRadius
-        color: Theme.tint(Style.fillTile)
+        width: visible ? Sizes.sideNarrow : 0
+        anchors { left: parent.left; top: parent.top; bottom: footer.top }
+        color: Theme.withAlpha(Theme.surface, Style.glassFill)
+        Rectangle { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: Style.hairline; color: Theme.tint(Style.lineHair) }
         ListView {
-            anchors { fill: parent; margins: Style.stepItem }
+            anchors { fill: parent; leftMargin: Style.stepItem; rightMargin: Style.stepItem }
+            topMargin: Style.stepBlock
+            bottomMargin: Style.stepBlock
             clip: true
-            spacing: Style.stepHair
+            spacing: Style.rowGap
+            boundsBehavior: Flickable.StopAtBounds
             model: picker.store.places?.places ?? []
             delegate: Pressable {
                 id: place
                 required property var modelData
-                accessibleName: modelData.name
+                accessibleName: name.text
                 width: ListView.view.width
-                height: picker.row
+                height: Sizes.sideRow
                 selected: picker.store.folder === modelData.path
                 onClicked: picker.store.go(modelData.path, "")
+                Rectangle {
+                    anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                    visible: place.selected
+                    width: Sizes.gauge; height: parent.height - Style.stepBlock; radius: width / 2
+                    color: Theme.accent
+                }
                 Icon {
                     id: glyph
-                    anchors { left: parent.left; leftMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-                    size: Style.iconSmall
+                    anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                    size: Style.icon
                     name: picker.store.placeGlyph(place.modelData.kind) || "folder"
-                    color: place.selected ? Theme.accent : Theme.foreground
+                    color: place.selected ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
                 }
                 Label {
-                    anchors { left: glyph.right; right: parent.right; margins: Style.stepItem; verticalCenter: parent.verticalCenter }
+                    id: name
+                    anchors { left: glyph.right; leftMargin: Style.stepItem; right: parent.right; rightMargin: Style.stepTight; verticalCenter: parent.verticalCenter }
                     text: place.modelData.kind === "home" ? Words.tr("Home") : place.modelData.name
-                    font.weight: place.selected ? Font.DemiBold : Font.Normal
+                    font.weight: place.selected ? Font.DemiBold : Font.Medium
+                    dim: place.selected ? 1 : Style.textDim
                 }
             }
         }
@@ -143,30 +155,14 @@ FocusScope {
         id: header
         anchors { top: parent.top; left: side.right; right: parent.right; margins: picker.pad }
         spacing: Style.stepItem
-        Rectangle {
+        TypeBox {
+            id: field
             visible: picker.saving
             width: parent.width
-            height: picker.row + Style.stepTight
-            color: Theme.tint(Style.fillTile)
-            radius: Style.rowRadius
-            border.color: field.activeFocus ? Theme.accent : Theme.tint(Style.lineHair)
-            TextInput {
-                id: field
-                anchors { fill: parent; leftMargin: Style.stepGroup; rightMargin: Style.stepGroup }
-                verticalAlignment: TextInput.AlignVCenter
-                clip: true
-                selectByMouse: true
-                activeFocusOnTab: true
-                focus: picker.saving
-                color: Theme.foreground
-                selectionColor: Theme.accent
-                selectedTextColor: Theme.accentInk
-                font.family: Style.uiFamily
-                font.pixelSize: Style.body
-                Accessible.name: Words.tr("File name")
-                Component.onCompleted: select(0, text.lastIndexOf(".") > 0 ? text.lastIndexOf(".") : text.length)
-                onAccepted: if (!picker.confirming) picker.submit()
-            }
+            focus: picker.saving
+            named: Words.tr("File name")
+            Component.onCompleted: input.select(0, text.lastIndexOf(".") > 0 ? text.lastIndexOf(".") : text.length)
+            onAccepted: if (!picker.confirming) picker.submit()
         }
         Item {
             width: parent.width

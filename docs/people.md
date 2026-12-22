@@ -14,16 +14,18 @@ the left and the person chosen at the right; in a narrow one there is one of
 them at a time, with **All people** to go back.
 
 **The list.** A field to find someone, **Add**, then one row a person: their
-face, small (their photo, or the first letters of their name), their name,
+face, small (their photo, or the first letters of their name on grey), their name,
 under it the one thing most worth saying (a birthday within a week,
 else their role, email, number or city), and at the right the time where they
 are. A small pin marks the people kept at the top. What you type is looked
 for in everything kept of a person, without accents or capitals, every word
 anywhere: "zola em" finds Émile Zola, "5551234" finds "+1 (555) 123-4567".
-Under the list, **Bring in a vCard file** and **Save all as a vCard**.
 
-**A person.** Their face, large, beside their name and role, with **Choose a
-photo** and, when they have one, **Take the photo off**. When their city gives a
+**In the window's bar**: **Where everyone is** (below), and a menu with what is
+done now and then: **Bring in a vCard file** and **Save all as a vCard**. In a
+narrow window the first is in the menu too.
+
+**A person.** Their face, large, beside their name and role. When their city gives a
 time zone, the time there is the one large number on the page, and under it the
 city, how far ahead or behind it is ("+9 h", "−3 h", "same time", as Today's
 clocks say it, [time.md](time.md)) and "tomorrow there" or "yesterday there"
@@ -36,7 +38,7 @@ format`). Then what is kept, each with what can be done with it:
 | Phone | the number | **Copy** |
 | Handle | as written | **Copy** |
 | City | in the time's line; when it gives no time zone, "Sintra · no time for it: the zone table does not know this place" | |
-| Birthday | "14 March 1990 · turns 37 in 95 days", "14 March · tomorrow", "today" | |
+| Birthday | "14 March 1990 · turns 37 in 95 days", "14 March · tomorrow", "today", written as your language writes a date | |
 | Group | as written: "Family, Work" | |
 | Notes | as written, wrapped | |
 
@@ -46,16 +48,17 @@ in place, and only then removes. What a verb said, or why it failed (in red),
 is the line under them.
 
 **Adding or changing someone** takes the person's place: for someone
-already kept their face with the same two photo verbs, then name, role or
-company, email, phone, city, birthday, handle, group, notes. Only the name is
-needed. Return saves, Esc leaves. A birthday is written `1990-03-14`,
-`03-14`, `14 March` or `March 14, 1990` (month names in English); one that is
-not a date, or is still to come, is refused with a line saying how to write
-it. The notes field is one paragraph: line breaks in a note (from a vCard)
+already kept their face, with **Choose a photo** and, when they have one,
+**Take the photo off**, then name, role or company, email, phone, city,
+birthday, handle, group, notes. Only the name is
+needed. Return saves, Esc leaves. A birthday is shown and typed as your
+language writes one ("14 March 1990", "14. März", "3月14日"), with a year or
+without, or as `1990-03-14`; one that is not a date, or is still to come, is
+refused with a line saying how to write it. The notes field is one paragraph: line breaks in a note (from a vCard)
 show as ¶ and are line breaks again when saved. A photo is a file named for
 the person's id, so someone new is given one once they are saved.
 
-**Where everyone is** (the button under the list, or `takumi people open --where`) takes the person's
+**Where everyone is** (in the window's bar, or `takumi people open --where`) takes the person's
 place: the people who have a city, on the world as it is lit now, each place tied to its name and the time
 there; a sentence that counts them ("4 people in 4 places · night for 1 · 2 whose city gives no time zone ·
 1 without a city"); and under the map a line a place, earliest hour first, with who is there. Pressing a line
@@ -123,10 +126,10 @@ for their id is there.
 `takumi people list` gives each person `photo`, the whole path or `""`, and
 `photoAt`, the file's time and size, which changes when the picture does. The
 window (`shell/apps/People/Portrait.qml`) loads `file://<photo>?v=<photoAt>`, at
-twice the circle's size and no larger, cut to fill the circle; with no photo,
-and until one has loaded, the circle holds the first letters of the name on a
-wash of the accent. A canvas draws
-the middle of the picture inside a round cut, the same with a GPU and without one.
+twice the circle's size and no larger, cut to fill the circle
+(`shell/Parts/Picture.qml`); with no photo, and until one has loaded, the circle
+holds the first letters of the name on grey. Without a GPU that cut draws
+nothing, so there a canvas draws the middle of the picture inside a round one.
 
 ## vCard files
 

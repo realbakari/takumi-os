@@ -32,7 +32,8 @@ screen".
 When you do not know the word, Enter on **Settings** in the empty Palette
 lists the topics: Wi-Fi, Bluetooth, Sound, Displays, Keyboard & mouse, Power
 & battery, Look, Apps, Privacy & security, Backups. Enter on one shows
-everything about it. **Help** opens this guide in the browser.
+everything about it. **Help**, the last of them, opens this guide in the
+browser; in your first week it is a row of its own.
 
 | | Mac | Windows | Takumi |
 |---|---|---|---|

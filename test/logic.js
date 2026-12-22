@@ -41,7 +41,11 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
   check("a title the query starts beats a keyword the query only starts",
         order([byWord, files], "files")[0] === "app:files");
   check("a title the query starts and a keyword it is whole score the same (0.5 each)",
-        near(scoreOf([files], "files", "app:files"), scoreOf([byKeyword], "files", "app:nautilus")));
+        near(scoreOf([files], "file", "app:files"), 1.5) && near(scoreOf([byKeyword], "files", "app:nautilus"), 1.5));
+  check("a title that is the query beats a keyword that is it", order([byKeyword, files], "files")[0] === "app:files" && near(scoreOf([files], "Files", "app:files"), 1.6));
+  const talks = ["a", "b", "c", "d", "e"].map(x => ({ id: "app:" + x, title: "App " + x, subtitle: "Opens files", kind: "App", score: 1 }));
+  check("once a name answers, three rows that only mention the word are enough", order(talks.concat([files, byKeyword]), "files").join() === "app:files,app:nautilus,app:a,app:b,app:c");
+  check("with no name for it, every row that mentions it stays", order(talks, "files").length === 5);
   check("a title that only holds the query takes 0.3",
         near(scoreOf([{ id: "x", title: "Old profiles", kind: "App", score: 1 }], "files", "x"), 1.3));
   check("case and accents do not matter", near(scoreOf([{ id: "c", title: "Café Wi-Fi", kind: "App", score: 0 }], "CAFE", "c"), 0.5));
@@ -102,6 +106,22 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
   check("a near miss takes 0.2", near(scoreOf([fox], "firfox", "app:firefox"), 1.2));
   const exact = { id: "app:fx", title: "Firefx Tools", kind: "App", score: 1 };
   check("a true match comes before a near miss", order([fox, exact], "firefx").join() === "app:fx,app:firefox");
+}
+
+// Where a typed word stands: at the start of a word, or it is only a scrap of one.
+{
+  const app = (id, title, keywords) => ({ id: id, title: title, keywords: keywords || "", kind: "App", score: 1 });
+  const term = app("t", "Terminal"), print = app("p", "Printers"), filter = app("f", "Water filter"), fox = app("x", "Firefox"), office = app("o", "LibreOffice Writer");
+  check("\"ter\" finds Terminal and not Printers", order([print, filter, term], "ter").join() === "t");
+  check("a scrap of a word answers when nothing better does (\"fox\")", order([print, fox], "fox").includes("x"));
+  check("a capital inside a word begins one (\"office\", \"off\")", Rank.held(office, "office") === 2 && Rank.held(office, "off") === 2);
+  check("a hyphen joins (\"wifi\") and parts (\"fi\")", Rank.held(app("w", "Turn Wi-Fi off"), "wifi") === 2 && Rank.held(app("w", "Turn Wi-Fi off"), "fi") === 2);
+  check("five letters mean themselves inside a longer word (\"schirm\")", Rank.held(app("s", "Sperrbildschirm"), "schirm") === 2 && Rank.held(app("s", "Sperrbildschirm"), "bild") === 1);
+  check("a script without spaces is found anywhere", Rank.held(app("j", "\u753b\u9762\u306e\u8a2d\u5b9a"), "\u8a2d\u5b9a") === 2);
+  check("accents and capitals are no matter", Rank.held(app("c", "Caf\u00e9 \u00c9toile"), "etoile") === 2);
+  const own = { id: "own", title: "Balanced", kind: "Power", score: 0.5 };
+  check("a row found for its provider's own reason stays", order([own, term, print], "ter").join() === "t,own");
+  check("every word must hold (\"ter off\")", Rank.held(app("a", "Terminal"), "ter off") === 0);
 }
 
 // The day's arc: dawn at 5:30 (330), night at 20:30 (1230), on a 1440 by 100 arc with 5 to spare.
@@ -167,6 +187,7 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
                   { id: 3, idx: 3, output: "eDP-1", active_window_id: null }, { id: 4, idx: 1, output: "DP-1", active_window_id: 9 }];
   // The Horizon (Sky/Horizon.qml): labels over the line and notes under it, whatever the day holds.
   const Line = load("shell/Look/Horizon.js");
+  check("two changes in the same second are told apart, and an agent is called by its name", Line.keyOf({ t: 5, ran: "a" }) !== Line.keyOf({ t: 5, ran: "b" }) && Line.who("hands") === "Hands" && Line.who("claude") === "Claude" && Line.who("aider") === "aider");
   check("the hours are every three, on the clock's own, from a late start too",
         Line.hours(21600, 86400, 0).join() === "6,9,12,15,18,21,24" && Line.hours(10800, 86400, 0).join() === "3,6,9,12,15,18,21,24");
   const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.lo < b.hi && b.lo < a.hi;
@@ -231,8 +252,23 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
   const strip = lit => [].concat(...Array.from({ length: 28 }, (_, j) => [].concat(...Array(4).fill(j >= 13 && j <= 15 ? [lit, lit, lit, 255] : [20, 30, 40, 255]))));
   check("a bright line in a picture is seen, a plain one or a lit bank is not",
         Line.ridged(strip(180), 4, 28) && !Line.ridged(strip(40), 4, 28) && !Line.ridged([].concat(...Array.from({ length: 28 }, (_, j) => [].concat(...Array(4).fill(j > 13 ? [200, 200, 200, 255] : [20, 20, 20, 255])))), 4, 28));
-  const fits = (l, d) => { const at = Line.dashes(l, d); return at[0] === 0 && (l <= d || at.length < 2 || at[at.length - 1] === l - d) && at.every((v, i) => !i || v - at[i - 1] > d); };
-  check("dashes are whole and end in the corners, at any length", Array.from({ length: 300 }, (_, i) => i + 1).every(l => fits(l, 4)));
+  // The icons on the day's line: each over its own stretch, none touching another, the longest work first.
+  let loose = 0, close = 0, off = 0, bare = 0;
+  for (let day = 0; day < 300; day++) {
+    const done = []; let x = 40;
+    while (x < 1240) { const w = 2 + roll(day % 2 ? 160 : 30); done.push({ x: x, w: w, minutes: w }); x += w + roll(40); }
+    const at = Line.stand(done, 26, 6, 24, 1342);
+    at.forEach((v, i) => { if (v === null) return;
+      const a = done[i], mid = v + 13;
+      if (a.w >= 26 ? v < a.x - 0.01 || v + 26 > a.x + a.w + 0.01 : v > a.x + 0.01 || v + 26 < a.x + a.w - 0.01) { if (v > 24 && v + 26 < 1342) loose++; }
+      if (v < 24 || v + 26 > 1342) off++;
+      at.forEach((o, j) => { if (o !== null && j > i && Math.abs(o - v) < 32 - 0.01) close++; }); });
+    const longest = done.map((d, i) => i).sort((p, q) => done[q].minutes - done[p].minutes || done[p].x - done[q].x)[0];
+    if (at[longest] === null) bare++;
+  }
+  check("over 300 days each icon stands over its own stretch, on the screen, clear of the others, and the longest work always has one (" + [loose, close, off, bare].join(" ") + ")", !loose && !close && !off && !bare);
+  check("two short stretches side by side: the longer keeps its icon", (() => { const at = Line.stand([{ x: 100, w: 8, minutes: 4 }, { x: 110, w: 14, minutes: 7 }], 26, 6, 24, 1342); return at[0] === null && at[1] !== null; })());
+  check("nothing was done yet: no icons", Line.stand([], 26, 6, 24, 1342).length === 0);
   check("a window's title loses its app's name and its folder, and nothing else",
         Line.bare("Prices 2027 \u2014 Mozilla Firefox", "Firefox") === "Prices 2027" && Line.bare("Budget.txt (/home/me/Documents) - Text Editor", "Text Editor") === "Budget.txt"
         && Line.bare("Report - final.pdf", "Document Viewer") === "Report - final.pdf" && Line.bare("Notes", "Notes") === "Notes" && Line.bare("Plan (draft)", "Writer") === "Plan (draft)" && Line.bare("", "Files") === "");
@@ -256,9 +292,11 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
   check("where it can go: the other workspaces on its screen, a name by its name, the last empty one is New",
         d.map(x => x.label + "=" + x.ref).join(" ") === "Work=Work New=3");
   check("a workspace holds its windows, floating ones too, and no other's", Strip.held(ws2, 1) === 5 && Strip.held(ws2, 2) === 1 && Strip.held(null, 1) === 0);
+  const fill = (t, a) => String(t).replace(/\{(\w+)\}/g, (all, k) => a && a[k] !== undefined ? String(a[k]) : all);
+  const English = { tr: fill, n: (c, one, other) => fill(c === 1 ? one : other, { n: c }) };
   check("a workspace's word: its name or number, and what it holds",
-        Strip.spaceWords(spaces[1], 3) === "Work · 3 windows" && Strip.spaceWords(spaces[0], 1) === "Workspace 1 · 1 window"
-        && Strip.spaceWords(spaces[2], 0) === "Workspace 3 · nothing open" && Strip.spaceWords(null, 2) === "");
+        Strip.spaceWords(spaces[1], 3, English) === "Work · 3 windows" && Strip.spaceWords(spaces[0], 1, English) === "Workspace 1 · 1 window"
+        && Strip.spaceWords(spaces[2], 0, English) === "Workspace 3 · nothing open" && Strip.spaceWords(null, 2, English) === "");
   const has = id => ["firefox", "foot", "org.gnome.Nautilus", "com.slack.Slack", "gimp", "obsidian", "zed"].includes(id);
   const everyday = ["firefox", "org.gnome.Nautilus", "foot", "org.gnome.TextEditor"];
   check("nothing opened yet: the everyday apps this computer has, in their order",
@@ -295,6 +333,13 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
   check("nothing today: nothing to choose", M.first([]) === -1 && M.step([], -1, 1) === -1);
   check("a code is offered to copy for its ten minutes, then not",
         M.copyable({ code: "482913", at: now - 60000 }, now, 600000) && !M.copyable({ code: "482913", at: now - 700000 }, now, 600000) && !M.copyable({ code: "", at: now }, now, 600000));
+  const kept = M.groups([{ app: "Files", entry: "takumi-files", at: 3, urgent: true }, { app: "Files", at: 2 }]);
+  check("a group and its heading know the app they are from, and an urgent message stays one", kept[0].entry === "takumi-files" && M.rows(kept)[0].entry === "takumi-files" && M.rows(kept)[1].urgent === true
+        && M.today([], [{ ts: (now - 7200000) / 1000, app: "Battery", summary: "Low", urgency: "critical" }], started, now, 50)[0].urgent === true);
+  // Today and the empty Palette have room for a few: never two lines on the same words, however far apart.
+  check("a short list has each message once, the newest of it, and no more than it has room for",
+        M.different([{ app: "A", summary: "x", at: 9 }, { app: "A", summary: "x", at: 1 }, { app: "B", summary: "x", at: 8 }, { app: "A", summary: "y", at: 7 }, { app: "A", summary: "z", at: 6 }], 3).map(e => e.app + e.at).join() === "A9,B8,A7"
+        && M.different(null, 3).length === 0 && M.different([{ app: "A", at: 2 }, { app: "A", at: 1 }], 3).length === 2);
   // The same message said again folds into one, with a count (notifications.md).
   const again = M.groups([{ app: "Backup", summary: "Backup failed", body: "Disk full", at: now - 60000 },
                           { app: "Backup", summary: "Backup failed", body: "Disk full", at: now - 360000 },

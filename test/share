@@ -12,14 +12,17 @@ t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-share.XXXXXX")
 t=$(cd "$t" && pwd -P)
 export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_SHARE_POLL=0.2
 mkdir -p "$t/bin" "$t/stubs" "$FAKE/kc" "$HOME" "$XDG_RUNTIME_DIR" "$t/commands/notice" "$t/commands/app"
-finish() {   # followers of LocalSend stop when it does
-  rm -f "$FAKE/localsend-running"
-  # A follower a send started stops with LocalSend, but only at its next look: under load that is after this
-  # reset, and it would go on watching beside the next one. Stop it, and wait until it is gone.
-  local p; p=$(cat "$XDG_RUNTIME_DIR/takumi/share-receive.pid" 2>/dev/null || true)
-  if [[ -n "$p" ]]; then kill "$p" 2>/dev/null || true; for _ in $(seq 1 50); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done; fi
-  rm -rf "${t:?}"
+# Every send starts a follower in the background. It stops with LocalSend, but only at its next look, and under load one
+# may not even have written its own pid yet: it would go on watching beside the next one, and take what was there before
+# for news. So each one that was started is ended, and waited for.
+end_followers() {
+  local p; rm -f "$FAKE/localsend-running"; sleep 0.2
+  for p in $(cat "$FAKE.followers" 2>/dev/null); do
+    kill "$p" 2>/dev/null || true; for _ in $(seq 1 50); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done
+  done
+  : > "$FAKE.followers"
 }
+finish() { end_followers; rm -rf "${t:?}"; }
 trap finish EXIT
 jqdir=$(dirname "$(command -v jq)")
 export PATH="$t/bin:$repo/bin:/usr/bin:/bin:$jqdir"
@@ -35,7 +38,7 @@ case "$1" in
   run) touch "$FAKE/localsend-running" ;;
 esac'
 fake pgrep '[[ -f "$FAKE/localsend-running" ]]'
-fake setsid 'exec "$@"'
+fake setsid 'echo "$$" >> "$FAKE.followers"; exec "$@"'   # a follower keeps this pid
 fake qs 'printf "qs %s\n" "$*" >> "$FAKE/calls"'
 fake wl-paste '
 printf "wl-paste %s\n" "$*" >> "$FAKE/calls"
@@ -117,11 +120,7 @@ phone() {  # <id> <name> <reachable> <asks> [paired]
   echo 82 > "$FAKE/kc/$1/charge"; echo true > "$FAKE/kc/$1/charging"
 }
 reset() {
-  rm -f "$FAKE/localsend-running"
-  # A follower a send started stops with LocalSend, but only at its next look: under load that is after this
-  # reset, and it would go on watching beside the next one. Stop it, and wait until it is gone.
-  local p; p=$(cat "$XDG_RUNTIME_DIR/takumi/share-receive.pid" 2>/dev/null || true)
-  if [[ -n "$p" ]]; then kill "$p" 2>/dev/null || true; for _ in $(seq 1 50); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done; fi
+  end_followers
   rm -rf "${FAKE:?}"/* "${HOME:?}"/.config "${HOME:?}"/.local "${HOME:?}"/.var "${XDG_RUNTIME_DIR:?}"/*
   cp "$t/stubs/"* "$t/bin/"   # KDE Connect is installed, unless a check takes it away
   mkdir -p "$FAKE/kc" "$HOME/Pictures"

@@ -61,18 +61,14 @@ Item {
         onExited: (code, status) => { if (code !== 0 && !page.reading) { page.readFailed = true; page.readWhy = (readerErr.text || "").trim().split("\n")[0]; } }
     }
 
-    Item {
+    Scroller {
         id: viewport
         visible: !page.readFailed || page.reading !== null
-        anchors { fill: parent; margins: AskStyle.pad }
-        clip: true
-        property real offset: 0
-        readonly property real most: Math.max(0, body.height - height)
-        WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; onWheel: event => viewport.offset = Math.max(0, Math.min(viewport.most, viewport.offset - (event.pixelDelta.y || event.angleDelta.y / 2))) }
+        anchors { fill: parent; leftMargin: AskStyle.pad; rightMargin: AskStyle.pad }
 
         Column {
             id: body
-            y: -viewport.offset
+            y: AskStyle.pad
             width: Math.min(AskStyle.modelsColumn, viewport.width)
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: Style.stepBlock
@@ -320,7 +316,7 @@ Item {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     text: !page.talk ? "" : page.talk.question ? page.talk.question.prompt : page.talk.live ? page.talk.note : page.talk.said
-                    color: page.talk && page.talk.ended && page.talk.code !== 0 && !page.talk.declined ? Theme.danger : Theme.foreground
+                    color: page.talk && page.talk.ended && page.talk.code !== 0 && !page.talk.declined ? Theme.dangerText : Theme.foreground
                 }
                 Row {
                     visible: page.talk !== null && page.talk.question !== null && page.talk.question.kind === "confirm"

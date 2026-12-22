@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Computer Health: how this computer is, in one window. One sentence for the whole machine ("All good", "2 things
 // need you") with at most one prominent action (Fix what's safe: takumi doctor, its steps shown here), then each area
 // drawn as itself with its state in words, its real numbers and what can be done. A window of its own (qs -p, started by takumi
@@ -42,6 +43,7 @@ ShellRoot {
         actions: Verb {
             visible: store.loaded
             enabled: !store.report
+            flat: true
             text: Words.tr("Health report")
             glyph: "doc"
             onClicked: { report.begin(); store.report = true; }
@@ -83,13 +85,11 @@ ShellRoot {
                 width: Math.min(parent.width - Sizes.pad * 2, Sizes.readable)
                 visible: !store.loaded
                 spacing: Style.stepBlock
-                Label {
+                Centred {
                     width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
                     text: store.readFailed && !store.reading ? Words.tr("Couldn’t check this computer") : Words.tr("Looking at this computer…")
                     font.pixelSize: Style.subtitle
                     dim: Style.textDim
-                    wrapMode: Text.WordWrap
                 }
                 Verb {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -165,7 +165,7 @@ ShellRoot {
                 // In a narrow window the parts scroll; in a wide one they always fit, as their rows shrink to it.
                 Flickable {
                     id: parts
-                    anchors { left: parent.left; top: summaryBox.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
+                    anchors { left: parent.left; leftMargin: -Style.stepItem; top: summaryBox.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }   // a row's light reaches past the page's edge
                     width: list.width
                     visible: page.listShown
                     contentWidth: width
@@ -198,7 +198,7 @@ ShellRoot {
                     // Too narrow for a drawing that still reads as the parts, the list is the names alone.
                     readonly property int drawn: page.stacked ? (page.width - Sizes.words < Sizes.vesselNarrow ? 0 : Math.min(Sizes.vessel, page.width - Sizes.words))
                         : Math.max(Sizes.vessel, Math.min(Sizes.vesselMax, Math.round(page.width * Sizes.listShare) - Sizes.words))
-                    width: page.stacked ? page.width : drawn + Sizes.words
+                    width: page.stacked ? page.width + Style.stepItem * 2 : drawn + Sizes.words
                     // And its rows with the window's height, so a tall window is filled, not left half empty; the
                     // line under them saying when it looked keeps its room.
                     // Rows shrink to Sizes.rowMin so they fit; a window shorter still scrolls them, with a fade.
@@ -223,19 +223,11 @@ ShellRoot {
                     text: store.checkedWords(store.now)
                     micro: true
                     dim: Style.textFaint
-                    leftPadding: Style.stepGroup
+                    leftPadding: Style.stepItem
                 }
                 }
                 // There is more below: a soft fade at the foot of the parts while they scroll.
-                Rectangle {
-                    anchors { left: parts.left; right: parts.right; bottom: parts.bottom }
-                    height: Style.fadeEdge
-                    visible: parts.visible && parts.interactive && !parts.atYEnd
-                    gradient: Gradient {
-                        GradientStop { position: 0.0; color: Theme.withAlpha(Theme.background, 0) }
-                        GradientStop { position: 1.0; color: Theme.background }
-                    }
-                }
+                EdgeShade { low: true; anchors { left: parts.left; right: parts.right; bottom: parts.bottom } visible: parts.visible && parts.interactive && !parts.atYEnd }
                 Rectangle {
                     id: divider
                     anchors { left: parts.right; leftMargin: Style.stepRegion; top: parts.top; bottom: parent.bottom }

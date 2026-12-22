@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // The Audio Deck: sound as it travels through this computer, left to right: the apps that play, the output as
 // it sounds now, and where it goes; under them the microphones, what the media keys control, and who hears the
 // microphone. Every mark is something the sound server said (lib/audio.sh); the trace is the output itself,

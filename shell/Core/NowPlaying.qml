@@ -102,7 +102,7 @@ Rectangle {
             width: Style.space(32); height: width; radius: width / 2
             accessibleName: Words.tr("Previous")
             enabled: !!card.player?.canGoPrevious
-            opacity: enabled ? 1 : 0.35
+            opacity: enabled ? 1 : Style.textFaint
             color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.1) : "transparent"
             onClicked: card.player.previous()
             Icon { anchors.centerIn: parent; name: "prev"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, 0.85) }
@@ -119,7 +119,7 @@ Rectangle {
             width: Style.space(32); height: width; radius: width / 2
             accessibleName: Words.tr("Next")
             enabled: !!card.player?.canGoNext
-            opacity: enabled ? 1 : 0.35
+            opacity: enabled ? 1 : Style.textFaint
             color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.1) : "transparent"
             onClicked: card.player.next()
             Icon { anchors.centerIn: parent; name: "next"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, 0.85) }

@@ -13,13 +13,14 @@ Item {
     property string when: ""
     property bool pending: false
     readonly property bool mine: !!message.mine
+    readonly property real widest: Math.min(Sizes.bubbleMax, width * 0.86)   // so whose it is shows by its side
     height: column.implicitHeight + Style.stepTight
 
     Column {
         id: column
         anchors.left: bubble.mine ? undefined : parent.left
         anchors.right: bubble.mine ? parent.right : undefined
-        width: Math.min(bubble.width, Math.max(body.contentWidthWanted + Style.stepBlock * 2, Style.space(48)))
+        width: Math.min(bubble.widest, Math.max(body.contentWidthWanted + Style.stepBlock * 2, Style.space(48)))
         spacing: Style.stepHair
         Label {
             visible: bubble.showFrom && !bubble.mine && (bubble.message.from || "") !== ""
@@ -36,7 +37,7 @@ Item {
             border.color: Theme.danger
             Label {
                 id: body
-                readonly property real contentWidthWanted: Math.min(measure.advanceWidth, Sizes.bubbleMax - Style.stepBlock * 2)
+                readonly property real contentWidthWanted: Math.min(Math.ceil(measure.advanceWidth) + Style.stepHair, bubble.widest - Style.stepBlock * 2)
                 anchors.left: parent.left
                 anchors.leftMargin: Style.stepBlock
                 anchors.right: parent.right
@@ -47,7 +48,7 @@ Item {
                 elide: Text.ElideNone
                 font.pixelSize: Style.body
                 font.weight: Font.Normal
-                dim: (bubble.message.body || "") !== "" ? 1 : Style.textFaint
+                dim: (bubble.message.body || "") !== "" ? 1 : Style.textDim
                 lineHeight: 1.12
                 TextMetrics { id: measure; font: body.font; text: body.text }
             }
@@ -59,7 +60,7 @@ Item {
             leftPadding: Style.stepGroup
             rightPadding: Style.stepGroup
             text: bubble.message.failed ? Words.tr("Not sent") : bubble.pending ? Words.tr("Sending…") : bubble.when
-            color: bubble.message.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textFaint)
+            color: bubble.message.failed ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
             font.pixelSize: Style.caption
         }
     }

@@ -290,7 +290,7 @@ check "every command the window runs exists" 'for c in "studio list" "studio cop
 
 check "Copy is Ctrl+C and Harmony's Super+C (Qt.Key_Copy)" 'grep -q "case Qt.Key_Copy: store.act(\"copy\")" "$q"'
 check "the window keeps a least size, from its own sizes" 'grep -q "minimumSize: Qt.size(Sizes.windowMinWidth, Sizes.windowMinHeight)" "$q"'
-check "its take buttons have the one corner of a text button, not a capsule" 'grep -q "radius: Math.min(height / 2, Style.buttonRadius)" shell/apps/Studio/TakeButton.qml && ! grep -q "radius: height / 2$" shell/apps/Studio/TakeButton.qml'
+check "its take buttons have the one corner of a text button, not a capsule" 'grep -q "radius: Style.buttonRadius - Style.stepTight" shell/apps/Studio/TakeButton.qml && grep -q "radius: Style.buttonRadius$" shell/apps/Studio/TakeTray.qml && ! grep -q "radius: height / 2" shell/apps/Studio/TakeButton.qml shell/apps/Studio/TakeTray.qml'
 check "sizes on Files' scale: powers of 1024" 'grep -q "v >= 1024" shell/apps/Studio/Library.qml && ! grep -q "1e6\|kB" shell/apps/Studio/Library.qml'
 if command -v node >/dev/null; then check "up and down honour short rows and day boundaries" "node test/studio-navigation.js"; fi
 echo "   $n studio checks"

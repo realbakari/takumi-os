@@ -14,6 +14,7 @@ FocusScope {
 
     property string mode: "logins"     // "logins" | "codes" | "make" | "copy"
     readonly property string query: search.text
+    readonly property int reach: Style.stepItem + Style.focusGap + Style.focusWidth   // room past the page's edge for a row's light and its ring
     property string openId: ""         // the login open in place
     property string askId: ""          // what "Take it out?" is asking about
     property var form: null            // the login being written: { id, code } of the one changed, or { id: "" }
@@ -42,7 +43,7 @@ FocusScope {
         nameField.text = login ? login.name : "";
         userField.text = login ? login.username : "";
         passField.text = password || "";
-        passField.plain = (password || "") !== "";
+        passField.shown = (password || "") !== "";
         urlField.text = login ? login.url : "";
         seedField.text = "";
         notesField.text = login ? login.notes : "";
@@ -112,83 +113,6 @@ FocusScope {
         }
     }
 
-    // A line to type on, with what belongs there said faintly until you do. secret: dots, and a Show. find: the
-    // line that looks through a list, drawn as every app's find field is (a faint capsule with a lens). The accent
-    // marks the line only while it has the keys in the window you are in.
-    component Field: Item {
-        id: field
-        property alias text: input.text
-        property string hint: ""
-        property bool secret: false
-        onVisibleChanged: if (!visible && secret) { input.text = ""; plain = false; }
-        onTextChanged: if (secret && !text) plain = false
-        Window.onActiveChanged: if (!Window.active && secret) plain = false
-        property bool plain: false
-        property bool mono: false
-        property bool find: false
-        readonly property bool typing: input.activeFocus && Window.active
-        readonly property int inset: find ? Style.stepGroup + Style.icon + Style.stepItem : 0
-        signal accepted()
-        function take() { input.forceActiveFocus(); }
-        implicitHeight: Sizes.fieldHeight
-        Rectangle {
-            visible: field.find
-            anchors.fill: parent
-            radius: Math.min(height / 2, Style.fieldRadius)
-            color: Theme.tint(field.typing ? Style.fillSelected : Style.fillHover)
-            border.width: Style.hairline
-            border.color: field.typing ? Theme.accent : Theme.tint(Style.lineHair)
-            Behavior on border.color { ColorAnimation { duration: Style.recolor } }
-            Icon {
-                anchors.left: parent.left; anchors.leftMargin: Style.stepGroup
-                anchors.verticalCenter: parent.verticalCenter
-                name: "search"
-                size: Style.icon
-            }
-        }
-        Text {
-            anchors.left: parent.left; anchors.leftMargin: field.inset
-            anchors.right: input.right; anchors.verticalCenter: parent.verticalCenter
-            visible: input.text === ""
-            text: field.hint
-            color: Theme.withAlpha(Theme.foreground, Style.textFaint)
-            elide: Text.ElideRight
-            font.family: Style.uiFamily
-            font.pixelSize: Style.body
-        }
-        TextInput {
-            id: input
-            anchors.left: parent.left; anchors.leftMargin: field.inset
-            anchors.right: peek.visible ? peek.left : parent.right; anchors.rightMargin: field.find ? Style.stepGroup : 0
-            anchors.verticalCenter: parent.verticalCenter
-            enabled: field.visible
-            Accessible.name: field.hint
-            inputMethodHints: field.secret ? Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase : Qt.ImhNone
-            clip: true
-            color: Theme.foreground
-            selectionColor: Theme.accentTint(Style.fillTileOn)
-            selectedTextColor: Theme.foreground
-            echoMode: field.secret && !field.plain ? TextInput.Password : TextInput.Normal
-            font.family: field.mono || (field.secret && field.plain) ? Style.monoFamily : Style.uiFamily
-            font.pixelSize: Style.body
-            onAccepted: field.accepted()
-        }
-        Act {
-            id: peek
-            visible: field.secret && input.text !== ""
-            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            text: field.plain ? Words.tr("Hide") : Words.tr("Show")
-            onClicked: field.plain = !field.plain
-        }
-        Rectangle {
-            visible: !field.find
-            anchors.bottom: parent.bottom
-            width: parent.width; height: Style.hairline
-            color: field.typing ? Theme.accent : Theme.tint(Style.lineHair)
-            Behavior on color { ColorAnimation { duration: Style.recolor } }
-        }
-    }
-
     // One line of an open login: what it is, its value, and what you can do with it.
     component Line: Item {
         id: line
@@ -203,7 +127,7 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             width: Sizes.labelWidth
             text: line.label
-            color: Theme.muted
+            color: Theme.withAlpha(Theme.foreground, Style.textDim)
             font.family: Style.uiFamily
             font.pixelSize: Style.micro
         }
@@ -268,10 +192,9 @@ FocusScope {
                 id: bar
                 visible: page.mode !== "make" && page.mode !== "copy" && page.form === null && !page.addingCode
                 width: parent.width
-                height: Sizes.fieldHeight
-                Field {
+                height: Style.fieldHeight
+                FindBox {
                     id: search
-                    find: true
                     anchors.left: parent.left; anchors.right: addAct.left; anchors.rightMargin: Style.stepGroup
                     hint: page.mode === "codes" ? Words.tr("Find a code") : Words.tr("Find a login")
                     // Enter takes the first one found: a login opens, a code is copied
@@ -295,20 +218,23 @@ FocusScope {
                 visible: page.mode === "logins" && page.form === null
                 anchors.top: bar.bottom; anchors.topMargin: Style.stepItem
                 anchors.bottom: parent.bottom
-                width: parent.width
+                x: -page.reach
+                width: parent.width + page.reach * 2
                 clip: true
                 model: page.foundLogins
                 delegate: Column {
                     id: login
                     required property var modelData
+                    required property int index
                     readonly property bool open: page.openId === modelData.id
                     readonly property bool asked: page.askId === modelData.id
                     readonly property bool seen: page.store.shownId === modelData.id
                     width: loginList.width
 
-                    Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(0.08) }
+                    Rectangle { visible: login.index > 0; x: page.reach; width: parent.width - page.reach * 2; height: Style.hairline; color: Theme.tint(Style.lineHair) }
                     Pressable {
-                        width: parent.width
+                        x: page.reach - Style.stepItem
+                        width: parent.width - x * 2
                         height: Sizes.rowHeight
                         accessibleName: login.modelData.name
                         keyboard: true
@@ -317,12 +243,12 @@ FocusScope {
                             id: loginTile
                             anchors.left: parent.left; anchors.leftMargin: Style.stepItem
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Sizes.tile; height: Sizes.tile; radius: Style.stepTight
-                            color: Theme.accentTint(0.12)
+                            width: Sizes.tile; height: Sizes.tile; radius: Style.slotRadius
+                            color: Theme.tint(Style.fillTile)
                             Text {
                                 anchors.centerIn: parent
                                 text: (login.modelData.name).trim().charAt(0).toUpperCase()
-                                color: Theme.accent
+                                color: Theme.withAlpha(Theme.foreground, Style.textDim)
                                 font.family: Style.uiFamily
                                 font.pixelSize: Style.subtitle
                                 font.weight: 600
@@ -348,7 +274,7 @@ FocusScope {
                                 visible: text !== ""
                                 text: login.modelData.username
                                 horizontalAlignment: Text.AlignLeft
-                                color: Theme.muted
+                                color: Theme.withAlpha(Theme.foreground, Style.textDim)
                                 elide: Text.ElideRight
                                 font.family: Style.uiFamily
                                 font.pixelSize: Style.caption
@@ -361,15 +287,16 @@ FocusScope {
                             name: "chevron"
                             size: Style.iconSmall
                             rotation: login.open ? 90 : 0
-                            color: Theme.muted
+                            color: Theme.withAlpha(Theme.foreground, Style.textDim)
                         }
                     }
                     Rectangle {
                         visible: login.open
-                        width: parent.width
+                        x: page.reach
+                        width: parent.width - page.reach * 2
                         height: opened.height
-                        radius: Style.fieldRadius
-                        color: Theme.tint(0.04)
+                        radius: Style.rowRadius
+                        color: Theme.tint(Style.fillField)
                     Column {
                         id: opened
                         x: Style.stepGroup
@@ -394,7 +321,7 @@ FocusScope {
                             visible: login.modelData.code === true
                             label: Words.tr("Sign-in code")
                             mono: true
-                            value: page.store.spaced(page.store.code(login.modelData.id)) || (page.store.codesFailed ? Words.tr("Could not make the code") : "…")
+                            value: page.store.spaced(page.store.code(login.modelData.id)) || (page.store.codeless(login.modelData.id) ? Words.tr("Could not make the code") : "…")
                             Ring {
                                 anchors.verticalCenter: parent.verticalCenter
                                 period: login.modelData.period || 30
@@ -452,48 +379,56 @@ FocusScope {
                 wrapMode: Text.Wrap
                 text: page.query !== "" ? Words.tr("No login has “{query}” in its name.", { query: page.query.trim() })
                     : Words.tr("No logins yet. Add one, and its password is kept where your other keys are.")
-                color: Theme.muted
+                color: Theme.withAlpha(Theme.foreground, Style.textDim)
                 font.family: Style.uiFamily
                 font.pixelSize: Style.body
             }
 
-            // Writing a login, new or changed
+            // Writing a login, new or changed: each field keeps its name above it
             Column {
                 visible: page.mode === "logins" && page.form !== null
-                width: parent.width
-                spacing: Style.stepTight
-                Field { id: nameField; width: parent.width; hint: Words.tr("What it is for: GitHub, the bank"); onAccepted: userField.take() }
-                Field { id: userField; width: parent.width; hint: Words.tr("Who you are there: a name or an email address"); onAccepted: passField.take() }
-                Item {
+                width: Math.min(parent.width, Sizes.form)
+                spacing: Style.stepGroup
+                TypeBox { id: nameField; width: parent.width; label: Words.tr("Name"); hint: Words.tr("GitHub, the bank"); onAccepted: userField.take() }
+                Grid {
+                    id: pairs
                     width: parent.width
-                    height: Sizes.fieldHeight
-                    Field {
-                        id: passField
-                        anchors.left: parent.left; anchors.right: makeOne.left; anchors.rightMargin: Style.stepItem
+                    columns: width >= Sizes.formPair ? 2 : 1
+                    spacing: Style.stepGroup
+                    readonly property real cell: (width - spacing * (columns - 1)) / columns
+                    TypeBox { id: userField; width: pairs.cell; label: Words.tr("User name or email"); onAccepted: passField.take() }
+                    Item {
+                        width: pairs.cell
+                        height: passField.height
+                        TypeBox {
+                            id: passField
+                            anchors.left: parent.left; anchors.right: makeOne.left; anchors.rightMargin: Style.stepItem
+                            secret: true
+                            label: page.form !== null && page.form.id !== "" ? Words.tr("New password (optional)") : Words.tr("Password")
+                            onAccepted: urlField.take()
+                        }
+                        Act {
+                            id: makeOne
+                            anchors.right: parent.right; anchors.bottom: parent.bottom
+                            anchors.bottomMargin: (Style.fieldHeight - height) / 2
+                            text: Words.tr("Make one")
+                            onClicked: { passField.text = page.store.made; passField.shown = true; page.store.make(); }
+                        }
+                    }
+                    TypeBox { id: urlField; width: pairs.cell; label: Words.tr("Address"); hint: "github.com"; onAccepted: seedField.take() }   // words: an address reads the same everywhere
+                    TypeBox {
+                        id: seedField
                         secret: true
-                        hint: page.form !== null && page.form.id !== "" ? Words.tr("New password (optional)") : Words.tr("Password")
-                        onAccepted: urlField.take()
-                    }
-                    Act {
-                        id: makeOne
-                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        text: Words.tr("Make one")
-                        onClicked: { passField.text = page.store.made; passField.plain = true; page.store.make(); }
+                        width: pairs.cell
+                        mono: true
+                        label: page.form !== null && page.form.code && !page.dropCode ? Words.tr("New sign-in code key (optional)")
+                            : Words.tr("Sign-in key under the QR code (optional)")
+                        onAccepted: notesField.take()
                     }
                 }
-                Field { id: urlField; width: parent.width; hint: Words.tr("Its address, if you like"); onAccepted: seedField.take() }
-                Field {
-                    id: seedField
-                    secret: true
-                    width: parent.width
-                    mono: true
-                    hint: page.form !== null && page.form.code && !page.dropCode ? Words.tr("New sign-in code key (optional)")
-                        : Words.tr("Sign-in key under the QR code (optional)")
-                    onAccepted: notesField.take()
-                }
-                Field { id: notesField; width: parent.width; hint: Words.tr("A note"); onAccepted: page.keepLogin() }
+                TypeBox { id: notesField; width: parent.width; label: Words.tr("Note"); onAccepted: page.keepLogin() }
                 Row {
-                    topPadding: Style.stepGroup
+                    topPadding: Style.stepItem
                     spacing: Style.stepItem
                     Act { text: Words.tr("Keep"); strong: true; onClicked: page.keepLogin() }
                     Act { text: Words.tr("Cancel"); onClicked: page.back() }
@@ -509,13 +444,20 @@ FocusScope {
             Column {
                 id: codeForm
                 visible: page.mode === "codes" && page.addingCode
-                width: parent.width
-                spacing: Style.stepTight
-                Field { id: codeText; secret: true; width: parent.width; mono: true; hint: Words.tr("The key the site shows, or its otpauth:// address"); onAccepted: page.keepCode() }
-                Field { id: codeSite; width: parent.width; hint: Words.tr("The site: GitHub"); onAccepted: page.keepCode() }
-                Field { id: codeAccount; width: parent.width; hint: Words.tr("Your account there"); onAccepted: page.keepCode() }
+                width: Math.min(parent.width, Sizes.form)
+                spacing: Style.stepGroup
+                TypeBox { id: codeText; secret: true; width: parent.width; mono: true; label: Words.tr("The key the site shows, or its otpauth:// address"); onAccepted: page.keepCode() }
+                Grid {
+                    id: codePair
+                    width: parent.width
+                    columns: width >= Sizes.formPair ? 2 : 1
+                    spacing: Style.stepGroup
+                    readonly property real cell: (width - spacing * (columns - 1)) / columns
+                    TypeBox { id: codeSite; width: codePair.cell; label: Words.tr("Site"); hint: "GitHub"; onAccepted: page.keepCode() }   // words: a site's own name
+                    TypeBox { id: codeAccount; width: codePair.cell; label: Words.tr("Your account there"); onAccepted: page.keepCode() }
+                }
                 Row {
-                    topPadding: Style.stepGroup
+                    topPadding: Style.stepItem
                     spacing: Style.stepItem
                     Act { text: Words.tr("Keep"); strong: true; onClicked: page.keepCode() }
                     Act { text: Words.tr("Read its QR code on the screen"); onClicked: { page.addingCode = false; page.store.scan(); } }
@@ -527,33 +469,38 @@ FocusScope {
                 visible: page.mode === "codes" && !page.addingCode
                 anchors.top: bar.bottom; anchors.topMargin: Style.stepItem
                 anchors.bottom: parent.bottom
-                width: parent.width
+                x: -page.reach
+                width: parent.width + page.reach * 2
                 clip: true
                 model: page.foundCodes
                 delegate: Column {
                     id: entry
                     required property var modelData
+                    required property int index
                     readonly property bool asked: page.askId === modelData.id
                     readonly property string title: [modelData.issuer, modelData.account].filter(t => t !== "").join(" · ") || Words.tr("A sign-in code")
                     width: codeList.width
 
-                    Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(0.08) }
+                    Rectangle { visible: entry.index > 0; x: page.reach; width: parent.width - page.reach * 2; height: Style.hairline; color: Theme.tint(Style.lineHair) }
                     Pressable {
-                        width: parent.width
+                        id: line
+                        x: page.reach - Style.stepItem
+                        width: parent.width - x * 2
                         height: Sizes.rowHeight
                         accessibleName: Words.tr("Copy the code for {title}", { title: entry.title })
                         keyboard: true
                         onClicked: page.store.copy(entry.modelData.id, "code")
+                        TapHandler { acceptedDevices: PointerDevice.TouchScreen; onTapped: line.forceActiveFocus() }
                         Rectangle {
                             id: codeTile
                             anchors.left: parent.left; anchors.leftMargin: Style.stepItem
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Sizes.tile; height: Sizes.tile; radius: Style.stepTight
-                            color: Theme.accentTint(0.12)
+                            width: Sizes.tile; height: Sizes.tile; radius: Style.slotRadius
+                            color: Theme.tint(Style.fillTile)
                             Text {
                                 anchors.centerIn: parent
                                 text: (entry.modelData.issuer || entry.modelData.account || "#").trim().charAt(0).toUpperCase()
-                                color: Theme.accent
+                                color: Theme.withAlpha(Theme.foreground, Style.textDim)
                                 font.family: Style.uiFamily
                                 font.pixelSize: Style.subtitle
                                 font.weight: 600
@@ -578,7 +525,7 @@ FocusScope {
                                 visible: entry.modelData.issuer !== "" && entry.modelData.account !== ""
                                 text: entry.modelData.account
                                 horizontalAlignment: Text.AlignLeft
-                                color: Theme.muted
+                                color: Theme.withAlpha(Theme.foreground, Style.textDim)
                                 elide: Text.ElideRight
                                 font.family: Style.uiFamily
                                 font.pixelSize: Style.caption
@@ -588,13 +535,15 @@ FocusScope {
                             id: digits
                             anchors.right: ring.left; anchors.rightMargin: Style.stepGroup
                             anchors.verticalCenter: parent.verticalCenter
-                            text: page.store.spaced(page.store.code(entry.modelData.id)) || (page.store.codesFailed ? Words.tr("Could not make the code") : "…")
-                            color: ring.remaining <= 5 && ring.remaining > 0 ? Theme.waitingText : Theme.foreground
-                            font.family: Style.monoFamily
-                            font.pixelSize: Style.heading
+                            readonly property bool none: page.store.codeless(entry.modelData.id)
+                            text: none ? Words.tr("Could not make the code") : page.store.spaced(page.store.code(entry.modelData.id)) || "…"
+                            color: none ? Theme.withAlpha(Theme.foreground, Style.textDim) : ring.remaining <= 5 && ring.remaining > 0 ? Theme.waitingText : Theme.foreground
+                            font.family: none ? Style.uiFamily : Style.monoFamily
+                            font.pixelSize: none ? Style.caption : Style.heading
                         }
                         Ring {
                             id: ring
+                            visible: !digits.none
                             anchors.right: out.left; anchors.rightMargin: Style.stepItem
                             anchors.verticalCenter: parent.verticalCenter
                             period: entry.modelData.period || 30
@@ -605,16 +554,19 @@ FocusScope {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             width: Sizes.buttonHeight; height: Sizes.buttonHeight
+                            // On the row in use, a finger's too; its room stays, so nothing moves
+                            opacity: line.hovered || line.activeFocus || hovered || activeFocus || entry.asked ? 1 : 0
+                            keyboard: true
                             accessibleName: Words.tr("Take {title} out", { title: entry.title })
                             onClicked: page.askId = entry.asked ? "" : entry.modelData.id
-                            Icon { anchors.centerIn: parent; name: "cross"; size: Style.iconSmall; color: Theme.muted }
+                            Icon { anchors.centerIn: parent; name: "cross"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
                         }
                     }
                     // Asked first: the question wraps to the row's width, and its two answers sit under it.
                     Column {
                         visible: entry.asked
-                        x: Style.stepItem
-                        width: parent.width - Style.stepItem * 2
+                        x: page.reach
+                        width: parent.width - page.reach * 2
                         spacing: Style.stepItem
                         bottomPadding: Style.stepGroup
                         Text {
@@ -640,7 +592,7 @@ FocusScope {
                 wrapMode: Text.Wrap
                 text: page.query !== "" ? Words.tr("No code is for “{query}”.", { query: page.query.trim() })
                     : Words.tr("No sign-in codes yet. When a site offers an authenticator app, add its key here, or read its QR code off the screen, and the six digits it asks for are a press away.")
-                color: Theme.muted
+                color: Theme.withAlpha(Theme.foreground, Style.textDim)
                 font.family: Style.uiFamily
                 font.pixelSize: Style.body
             }
@@ -662,7 +614,7 @@ FocusScope {
                     width: parent.width
                     wrapMode: Text.Wrap
                     text: Words.tr("{n} characters, each drawn at random: {bits} bits, which is 2 to the power {bits} guesses.", { n: page.store.length, bits: page.store.madeBits })
-                    color: Theme.muted
+                    color: Theme.withAlpha(Theme.foreground, Style.textDim)
                     font.family: Style.uiFamily
                     font.pixelSize: Style.caption
                 }
@@ -710,7 +662,7 @@ FocusScope {
                     wrapMode: Text.Wrap
                     lineHeight: 1.25
                     text: Words.tr("Every login and code in one file, sealed to a key made on this computer. The key is post-quantum, so a copy taken today stays shut to the machines of later years. Keep the file anywhere; without the key it is noise.")
-                    color: Theme.muted
+                    color: Theme.withAlpha(Theme.foreground, Style.textDim)
                     font.family: Style.uiFamily
                     font.pixelSize: Style.body
                 }
@@ -729,13 +681,13 @@ FocusScope {
                     width: parent.width
                     wrapMode: Text.Wrap
                     text: Words.tr("Write the key down, or keep it somewhere that is not this computer. Whoever has the file and the key has your Vault.")
-                    color: Theme.muted
+                    color: Theme.withAlpha(Theme.foreground, Style.textDim)
                     font.family: Style.uiFamily
                     font.pixelSize: Style.caption
                 }
                 Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(0.08) }
-                Field { id: copyFile; width: parent.width; hint: Words.tr("Path to a sealed copy (.age)"); onAccepted: copyKeyField.take() }
-                Field { id: copyKeyField; width: parent.width; secret: true; hint: Words.tr("Its key, if the copy was made on another computer"); onAccepted: bring.clicked() }
+                TypeBox { id: copyFile; width: Math.min(parent.width, Sizes.form); label: Words.tr("Path to a sealed copy (.age)"); onAccepted: copyKeyField.take() }
+                TypeBox { id: copyKeyField; width: Math.min(parent.width, Sizes.form); secret: true; label: Words.tr("Its key, if the copy was made on another computer"); onAccepted: bring.clicked() }
                 Row {
                     Act {
                         id: bring
@@ -749,40 +701,43 @@ FocusScope {
             }
         }
 
-        // More above or below: the page fades into the window's ground there, rather than ending on a cut line.
-        Rectangle {
-            anchors { left: backup.left; right: backup.right; top: backup.top }
-            height: Style.fadeEdge
-            visible: backup.visible && backup.contentY > 0
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: Theme.background }
-                GradientStop { position: 1.0; color: Theme.withAlpha(Theme.background, 0) }
-            }
-        }
-        Rectangle {
-            anchors { left: backup.left; right: backup.right; bottom: backup.bottom }
-            height: Style.fadeEdge
-            visible: backup.visible && backup.contentY < backup.contentHeight - backup.height - 1
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: Theme.withAlpha(Theme.background, 0) }
-                GradientStop { position: 1.0; color: Theme.background }
+        // More above or below: the list fades into the window's ground there, rather than ending on a cut line.
+        Repeater {
+            model: [loginList, codeList, backup]
+            Item {
+                id: edges
+                required property var modelData
+                x: modelData.x; width: modelData.width
+                y: body.y + modelData.y; height: modelData.height
+                visible: modelData.visible
+                EdgeShade { width: parent.width; visible: edges.modelData.contentY > 0 }
+                EdgeShade { low: true; width: parent.width; anchors.bottom: parent.bottom; visible: edges.modelData.contentY < edges.modelData.contentHeight - edges.modelData.height - 1 }
             }
         }
 
-        // Where the secrets are
-        Text {
+        // Where the secrets are. Without a keyring they are less safe, so a small amber mark says to read it.
+        Item {
             id: foot
+            readonly property bool loose: page.store.store !== "keyring"
             anchors.bottom: parent.bottom
             width: parent.width
-            wrapMode: Text.Wrap
+            implicitHeight: footWords.implicitHeight
+            height: implicitHeight
             // A window too short for the search and a few lines under it keeps them, and this steps aside.
             visible: page.store.store !== ""
-                && frame.height - implicitHeight - Style.stepItem >= Sizes.fieldHeight + Style.stepItem + 4 * Math.ceil(captionLine.height)
-            text: page.store.store === "keyring" ? Words.tr("Passwords and code keys are in your login keyring, locked with your password.")
-                : Words.tr("No keyring answered, so passwords and code keys are in files only you can read.")
-            color: page.store.store === "keyring" ? Theme.withAlpha(Theme.foreground, Style.textDim) : Theme.waitingText
-            font.family: Style.uiFamily
-            font.pixelSize: Style.caption
+                && frame.height - implicitHeight - Style.stepItem >= Style.fieldHeight + Style.stepItem + 4 * Math.ceil(captionLine.height)
+            Icon { id: footMark; visible: foot.loose; y: (Math.ceil(captionLine.height) - height) / 2; name: "warn"; size: Style.iconSmall; color: Theme.waiting }
+            Text {
+                id: footWords
+                x: foot.loose ? footMark.width + Style.stepSnug : 0
+                width: parent.width - x
+                wrapMode: Text.Wrap
+                text: foot.loose ? Words.tr("No keyring answered, so passwords and code keys are in files only you can read.")
+                    : Words.tr("Passwords and code keys are in your login keyring, locked with your password.")
+                color: Theme.withAlpha(Theme.foreground, Style.textDim)
+                font.family: Style.uiFamily
+                font.pixelSize: Style.caption
+            }
         }
     }
 }

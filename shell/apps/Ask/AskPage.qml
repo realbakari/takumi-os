@@ -23,11 +23,12 @@ Item {
     function focusField() { composer.focusField(); }
 
     signal openModels()
-    readonly property bool wide: width >= Style.space(940)
+    readonly property bool wide: width >= Style.space(880)
     property bool pinned: true
     property bool overlay: false
     property string selectedId: ""
     readonly property string subject: {
+        if (needsSetup) return "";              // the page says what to do first
         const active = selectedId ? store.run(selectedId) : null;
         const latest = store.runs[store.runs.length - 1];
         const entry = active || (talkShown && talk.live ? talk.meta : latest);
@@ -122,6 +123,14 @@ Item {
             following = true;
             Qt.callLater(followEnd);
         }
+        // Opened in place: brought into sight, its end where it fits, its beginning where it does not.
+        function bring(item) {
+            following = false;
+            forceLayout();   // what just opened has its height now, not a frame later
+            const top = item.mapToItem(contentItem, 0, 0).y - Style.stepBlock, low = top + item.height + Style.stepBlock * 2 - height;
+            const least = originY, most = Math.max(least, originY + contentHeight - height);
+            if (contentY < low || contentY > top) contentY = Math.max(least, Math.min(most, Math.min(top, Math.max(low, contentY))));
+        }
         onHeightChanged: if (following) Qt.callLater(followEnd)
         onMovementStarted: following = false
         onMovementEnded: {
@@ -148,6 +157,7 @@ Item {
                 store: page.store
                 fromHere: page.store.mine[row.rid] === true
                 onInspecting: list.following = false
+                onOpened: item => list.bring(item)
                 canRecall: composer.canRecall
                 onRecall: request => composer.recall(request)
                 onGoOn: (routine, step) => page.goOn(routine, step)
@@ -170,6 +180,7 @@ Item {
                 onApprove: page.talk.reply("yes")
                 onSkip: page.talk.reply("no")
                 onInspecting: list.following = false
+                onOpened: item => list.bring(item)
                 canRecall: composer.canRecall
                 onRecall: request => composer.recall(request)
                 onGoOn: (routine, step) => page.goOn(routine, step)
@@ -204,22 +215,16 @@ Item {
             y: (parent.height - height) / 2
             width: page.measure
             spacing: Style.stepGroup
-            Label {
+            Centred {
                 width: parent.width
                 text: Words.tr("Ask your computer to do something")
-                wrapMode: Text.WordWrap
-                elide: Text.ElideNone
                 font.pixelSize: Style.heading
                 font.weight: Font.DemiBold
-                horizontalAlignment: Text.AlignHCenter
             }
-            Label {
+            Centred {
                 width: parent.width
                 text: Words.tr("Review each step before it runs. Changes need your approval. Save what worked as a routine to run every morning, at login or when you plug in.")
                 dim: Style.textDim
-                wrapMode: Text.WordWrap
-                elide: Text.ElideNone
-                horizontalAlignment: Text.AlignHCenter
             }
             Column {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -235,15 +240,12 @@ Item {
                         radius: Style.buttonRadius
                         accessibleName: Words.tr("Ask: {request}", { request: modelData })
                         onClicked: page.ask(modelData)
-                        Label {
+                        Centred {
                             id: example
                             anchors.centerIn: parent
                             width: Math.min(implicitWidth, page.measure - Style.stepRegion)
                             text: Words.tr("“{request}”", { request: parent.modelData })
                             dim: Style.textDim
-                            wrapMode: Text.WordWrap
-                            elide: Text.ElideNone
-                            horizontalAlignment: Text.AlignHCenter
                         }
                     }
                 }

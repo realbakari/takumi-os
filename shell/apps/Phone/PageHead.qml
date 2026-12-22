@@ -1,26 +1,28 @@
-// A section's name over its page, with what is quietly true of it at the right (a count, a note).
+// The line over a page: what is true of it now ("11 in the camera"), and for a few seconds what the last verb said,
+// red only when it went wrong. The page's one or two verbs sit at its right, given to it as children.
 import QtQuick
 import "../Look"
 import "../Parts"
 
 Item {
     id: head
-    property string title: ""
+    property var ps: null
     property string note: ""
-    height: Style.space(40)
+    default property alias verbs: tail.data
+    height: Sizes.head
     Label {
         anchors.left: parent.left
+        anchors.right: tail.left
+        anchors.rightMargin: Style.stepBlock
         anchors.verticalCenter: parent.verticalCenter
-        text: head.title
-        font.pixelSize: Style.heading
-        font.weight: Font.DemiBold
+        text: head.ps && head.ps.saying ? head.ps.saying : head.note
+        color: head.ps && head.ps.saying && head.ps.saidBad && !head.ps.working ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
+        font.pixelSize: Style.body
     }
-    Label {
+    Row {
+        id: tail
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        visible: text !== ""
-        text: head.note
-        dim: Style.textFaint
-        font.pixelSize: Style.caption
+        spacing: Style.stepItem
     }
 }

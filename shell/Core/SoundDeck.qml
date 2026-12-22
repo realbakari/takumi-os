@@ -1,6 +1,6 @@
 // Sound, the Core grown from Quick settings' chevron: where sound goes (and, for Bluetooth, how well), each
-// app's volume, the microphone, and what is playing. The outputs share one surface and the microphones another
-// (DeckGroup, DeckRow), the one in use marked as the Palette marks its current row. Esc goes back to Quick settings.
+// app's volume, the microphone, and what is playing. The output and the microphone in use are marked as the Palette
+// marks its current row (DeckRow). Esc goes back to Quick settings.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -14,8 +14,9 @@ FocusScope {
     required property var poll
     property var niri: null
     property bool active: false
-    implicitWidth: Style.soundWidth
-    implicitHeight: Math.min(Style.coreSurface, column.implicitHeight + Style.space(32))
+    property int most: Style.coreSurface   // the room it has on this screen (Core.qml)
+    implicitWidth: Style.deckWidth
+    implicitHeight: Math.min(most, column.implicitHeight + 2 * Style.stepBlock)
 
     property var audio: ({ outputs: [], inputs: [], streams: [] })
     // Keep the same delegates across polls so focus and a grabbed slider survive
@@ -66,178 +67,163 @@ FocusScope {
     Timer { id: settle; interval: 450; onTriggered: { deck.read(); deck.poll.refresh(); } }
 
     Keys.onPressed: event => {
-        if (event.key === Qt.Key_Escape || event.key === Qt.Key_Left || event.key === Qt.Key_Backspace) {
+        if (scroll.key(event)) event.accepted = true;
+        else if (event.key === Qt.Key_Escape || event.key === Qt.Key_Left || event.key === Qt.Key_Backspace) {
             core.quick(); event.accepted = true;
         } else if (event.text.length === 1 && event.text > " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
             core.search(event.text); event.accepted = true;
         }
     }
 
-    Column {
-        id: column
-        x: Style.space(16); y: Style.space(16)
-        width: parent.width - Style.space(32)
-        spacing: Style.space(12)
-
-        Item {
-            width: parent.width; height: Style.space(34)
-            Row {
-                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                spacing: Style.space(10)
-                Pressable {
-                    width: Style.space(30); height: width; radius: width / 2
-                    accessibleName: Words.tr("Back to Quick settings"); raised: true; rim: false
-                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
-                    onClicked: deck.core.quick()
-                    Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; rotation: 180 }
-                }
-                Label { anchors.verticalCenter: parent.verticalCenter; text: Words.tr("Sound"); font.pixelSize: Style.heading; font.weight: Font.DemiBold }
-            }
-            Pressable {
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                width: moreLbl.implicitWidth + Style.space(18); height: Style.space(26); radius: height / 2
-                accessibleName: Words.tr("All sound settings")
-                color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
-                onClicked: deck.core.search("sound")
-                Label { id: moreLbl; anchors.centerIn: parent; text: Words.tr("Quality & tuning"); font.pixelSize: Style.caption; color: Theme.accent }
-            }
-        }
-
-        // Outputs
+    DeckScroll {
+        id: scroll
+        tall: column.implicitHeight + 2 * Style.stepBlock
         Column {
-            visible: (deck.audio.outputs ?? []).length > 0
-            width: parent.width; spacing: Style.space(4)
-            Label { micro: true; text: Words.tr("Output") }
-            DeckGroup {
-                Repeater {
-                    id: outputs
-                    model: Math.min(4, (deck.audio.outputs ?? []).length)
-                    delegate: DeckRow {
-                        id: outDev
-                        required property int index
-                        readonly property var modelData: deck.audio.outputs?.[index] ?? {}
-                        readonly property bool held: pressed
-                        readonly property bool isCur: !!modelData.default
-                        height: Style.rowHeightCompact
-                        current: isCur
-                        above: index > 0 ? outputs.itemAt(index - 1) : null
-                        accessibleName: (modelData.plain ?? "") + (isCur ? ", active output" : "")
-                        onClicked: deck.act("output", modelData)
-                        Icon { id: outIcon; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter; name: outDev.modelData.glyph || "vol"; size: Style.iconSmall
-                               color: outDev.isCur ? Theme.accent : Theme.withAlpha(Theme.foreground, 0.78) }
-                        Label {
-                            anchors { left: outIcon.right; leftMargin: Style.space(10); right: outMeta.left; rightMargin: Style.space(8); verticalCenter: parent.verticalCenter }
-                            text: SoundName.shortName(outDev.modelData.plain, "out"); font.weight: outDev.isCur ? Font.DemiBold : Font.Medium
-                        }
-                        Label {
-                            id: outMeta
-                            anchors { right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
-                            text: outDev.modelData.codecWords ? String(outDev.modelData.codecWords).split(" · ")[0] : (outDev.isCur ? (outDev.modelData.percent + "%") : "")
-                            font.pixelSize: Style.caption; color: outDev.isCur ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textMicro)
-                        }
-                    }
-                }
-            }
-        }
+            id: column
+            x: Style.stepBlock; y: Style.stepBlock
+            width: parent.width - 2 * Style.stepBlock
+            spacing: Style.stepGroup
 
-        // Per-app PipeWire stream sliders
-        Column {
-            visible: (deck.audio.streams ?? []).length > 0
-            width: parent.width; spacing: Style.space(6)
-            Label { micro: true; text: Words.tr("App volumes") }
-            Repeater {
-                id: streams
-                model: Math.min(4, (deck.audio.streams ?? []).length)
-                delegate: Level {
-                    required property int index
-                    readonly property var modelData: deck.audio.streams?.[index] ?? {}
-                    id: stream
-                    readonly property bool held: dragging || flush.running
-                    property int pending: -1
-                    Timer {
-                        id: flush
-                        interval: 60
-                        onTriggered: deck.act("app", stream.modelData, stream.pending)
-                    }
-                    width: parent.width
-                    icon: modelData.muted ? "mute" : "vol"
-                    iconAction: true
-                    label: modelData.app ?? Words.tr("App")
-                    detail: modelData.app ?? Words.tr("App")
-                    value: modelData.percent ?? 100
-                    onMoved: v => { pending = v; if (!flush.running) flush.start(); }
-                    onIconClicked: { flush.stop(); deck.act("app", modelData, modelData.muted ? "unmute" : "mute"); }
-                }
+            DeckHead {
+                title: Words.tr("Sound"); back: Words.tr("Back to Quick settings")
+                onReturned: deck.core.quick()
+                DeckButton { text: Words.tr("Quality & tuning"); accessibleName: Words.tr("All sound settings"); onClicked: deck.core.search("sound") }
             }
-        }
 
-        // Inputs
-        Column {
-            visible: (deck.audio.inputs ?? []).length > 0
-            width: parent.width; spacing: Style.space(4)
-            Label { micro: true; text: Words.tr("Microphone") }
-            DeckGroup {
-                Repeater {
-                    id: inputs
-                    model: Math.min(3, (deck.audio.inputs ?? []).length)
-                    delegate: DeckRow {
-                        id: inDev
-                        required property int index
-                        readonly property var modelData: deck.audio.inputs?.[index] ?? {}
-                        readonly property bool held: pressed
-                        readonly property bool isCur: !!modelData.default
-                        height: Style.rowHeightCompact
-                        current: isCur
-                        above: index > 0 ? inputs.itemAt(index - 1) : null
-                        accessibleName: (modelData.plain ?? "") + (isCur ? ", active microphone" : "")
-                        onClicked: deck.act("input", modelData)
-                        Icon { id: inIcon; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter; name: inDev.modelData.muted ? "micOff" : "mic"; size: Style.iconSmall
-                               color: inDev.isCur ? Theme.accent : Theme.withAlpha(Theme.foreground, 0.78) }
-                        Label {
-                            anchors { left: inIcon.right; leftMargin: Style.space(10); right: inDev.isCur ? micTest.left : parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
-                            text: SoundName.shortName(inDev.modelData.plain, "in"); font.weight: inDev.isCur ? Font.DemiBold : Font.Medium
-                        }
-                        // The microphone in use, heard: a press listens for five seconds (takumi audio level --mic) and
-                        // shows how loud it hears you, then lets the microphone go. Never on its own: an open deck
-                        // must not keep a microphone open.
-                        Item {
-                            id: micTest
-                            visible: inDev.isCur
-                            anchors { right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
-                            width: Style.space(96); height: Style.space(24)
-                            Pressable {
-                                visible: !deck.hearing
-                                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                width: testLbl.implicitWidth + Style.space(18); height: parent.height; radius: height / 2
-                                accessibleName: Words.tr("Test the microphone"); raised: true; rim: false; keyboard: true
-                                onClicked: deck.hearMic()
-                                Label { id: testLbl; anchors.centerIn: parent; text: Words.tr("Test"); font.pixelSize: Style.caption; dim: Style.textDim }
+            // Outputs
+            Column {
+                visible: (deck.audio.outputs ?? []).length > 0
+                width: parent.width; spacing: Style.stepTight
+                DeckLabel { micro: true; text: Words.tr("Output") }
+                DeckGroup {
+                    Repeater {
+                        id: outputs
+                        model: Math.min(4, (deck.audio.outputs ?? []).length)
+                        delegate: DeckRow {
+                            id: outDev
+                            required property int index
+                            readonly property var modelData: deck.audio.outputs?.[index] ?? {}
+                            readonly property bool held: pressed
+                            readonly property bool isCur: !!modelData.default
+                            height: Style.rowHeightCompact
+                            current: isCur
+                            accessibleName: isCur ? Words.tr("{name}, active output", { name: modelData.plain ?? "" }) : modelData.plain ?? ""
+                            onClicked: deck.act("output", modelData)
+                            Icon { id: outIcon; x: Style.stepGroup; anchors.verticalCenter: parent.verticalCenter; name: outDev.modelData.glyph || "vol"; size: Style.iconSmall
+                                   color: outDev.isCur ? Theme.accent : Theme.withAlpha(Theme.foreground, 0.78) }
+                            Label {
+                                anchors { left: outIcon.right; leftMargin: Style.space(10); right: outMeta.left; rightMargin: Style.space(8); verticalCenter: parent.verticalCenter }
+                                text: Words.tr(SoundName.shortName(outDev.modelData.plain, "out")); font.weight: outDev.isCur ? Font.DemiBold : Font.Medium
                             }
-                            // What it hears: a capsule that fills with the level, the last half second's peak as a tick.
-                            Rectangle {
-                                visible: deck.hearing
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width; height: Style.space(6); radius: height / 2
-                                color: Theme.tint(0.19)
-                                Accessible.role: Accessible.ProgressBar
-                                Accessible.name: Words.tr("Microphone level")
+                            Label {
+                                id: outMeta
+                                anchors { right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                                text: outDev.modelData.codecWords ? String(outDev.modelData.codecWords).split(" · ")[0] : (outDev.isCur ? (outDev.modelData.percent + "%") : "")
+                                font.pixelSize: Style.caption; color: outDev.isCur ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textMicro)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Per-app PipeWire stream sliders
+            Column {
+                visible: (deck.audio.streams ?? []).length > 0
+                width: parent.width; spacing: Style.stepSnug
+                DeckLabel { micro: true; text: Words.tr("App volumes") }
+                Repeater {
+                    id: streams
+                    model: Math.min(4, (deck.audio.streams ?? []).length)
+                    delegate: Level {
+                        required property int index
+                        readonly property var modelData: deck.audio.streams?.[index] ?? {}
+                        id: stream
+                        readonly property bool held: dragging || flush.running
+                        property int pending: -1
+                        Timer {
+                            id: flush
+                            interval: 60
+                            onTriggered: deck.act("app", stream.modelData, stream.pending)
+                        }
+                        width: parent.width
+                        icon: modelData.muted ? "mute" : "vol"
+                        iconAction: true
+                        label: modelData.app ?? Words.tr("App")
+                        detail: modelData.app ?? Words.tr("App")
+                        value: modelData.percent ?? 100
+                        onMoved: v => { pending = v; if (!flush.running) flush.start(); }
+                        onIconClicked: { flush.stop(); deck.act("app", modelData, modelData.muted ? "unmute" : "mute"); }
+                    }
+                }
+            }
+
+            // Inputs
+            Column {
+                visible: (deck.audio.inputs ?? []).length > 0
+                width: parent.width; spacing: Style.stepTight
+                DeckLabel { micro: true; text: Words.tr("Microphone") }
+                DeckGroup {
+                    Repeater {
+                        id: inputs
+                        model: Math.min(3, (deck.audio.inputs ?? []).length)
+                        delegate: DeckRow {
+                            id: inDev
+                            required property int index
+                            readonly property var modelData: deck.audio.inputs?.[index] ?? {}
+                            readonly property bool held: pressed
+                            readonly property bool isCur: !!modelData.default
+                            height: Style.rowHeightCompact
+                            current: isCur
+                            accessibleName: isCur ? Words.tr("{name}, active microphone", { name: modelData.plain ?? "" }) : modelData.plain ?? ""
+                            onClicked: deck.act("input", modelData)
+                            Icon { id: inIcon; x: Style.stepGroup; anchors.verticalCenter: parent.verticalCenter; name: inDev.modelData.muted ? "micOff" : "mic"; size: Style.iconSmall
+                                   color: inDev.isCur ? Theme.accent : Theme.withAlpha(Theme.foreground, 0.78) }
+                            Label {
+                                anchors { left: inIcon.right; leftMargin: Style.space(10); right: inDev.isCur ? micTest.left : parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
+                                text: Words.tr(SoundName.shortName(inDev.modelData.plain, "in")); font.weight: inDev.isCur ? Font.DemiBold : Font.Medium
+                            }
+                            // The microphone in use, heard: a press listens for five seconds (takumi audio level --mic) and
+                            // shows how loud it hears you, then lets the microphone go. Never on its own: an open deck
+                            // must not keep a microphone open.
+                            Item {
+                                id: micTest
+                                visible: inDev.isCur
+                                anchors { right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
+                                width: Style.space(96); height: Style.space(24)
+                                Pressable {
+                                    visible: !deck.hearing
+                                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                    width: testLbl.implicitWidth + Style.space(18); height: parent.height; radius: height / 2
+                                    accessibleName: Words.tr("Test the microphone"); raised: true; rim: false; keyboard: true
+                                    onClicked: deck.hearMic()
+                                    Label { id: testLbl; anchors.centerIn: parent; text: Words.tr("Test"); font.pixelSize: Style.caption; dim: Style.textDim }
+                                }
+                                // What it hears: a capsule that fills with the level, the last half second's peak as a tick.
                                 Rectangle {
-                                    width: Math.max(height, parent.width * Math.min(1, Math.sqrt(deck.micLevel) * 1.6)); height: parent.height; radius: height / 2
-                                    color: Theme.accent
+                                    visible: deck.hearing
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width; height: Style.space(6); radius: height / 2
+                                    color: Theme.tint(0.19)
+                                    Accessible.role: Accessible.ProgressBar
+                                    Accessible.name: Words.tr("Microphone level")
+                                    Rectangle {
+                                        width: Math.max(height, parent.width * Math.min(1, Math.sqrt(deck.micLevel) * 1.6)); height: parent.height; radius: height / 2
+                                        color: Theme.accent
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-        }
 
-        NowPlaying {
-            visible: player !== null
-            width: parent.width
-            active: deck.active
-            niri: deck.niri
-            core: deck.core
+            NowPlaying {
+                visible: player !== null
+                width: parent.width
+                active: deck.active
+                niri: deck.niri
+                core: deck.core
+            }
         }
     }
 }

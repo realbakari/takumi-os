@@ -20,7 +20,7 @@ Pressable {
     keyboard: true
     color: primary ? (pressed ? Qt.darker(Theme.accent, 1.08) : Theme.accent)
          : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
-    readonly property color ink: primary ? Theme.accentInk : danger ? Theme.danger : Theme.foreground
+    readonly property color ink: primary ? Theme.accentInk : danger ? Theme.dangerText : Theme.foreground
 
     Mark {
         id: mark
@@ -28,7 +28,7 @@ Pressable {
         anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
         glyph: row.glyph
         size: Style.icon
-        color: row.danger ? Theme.danger : row.current ? Theme.accent : Theme.withAlpha(Theme.foreground, row.enabled ? Style.textDim : Style.textFaint * 0.6)
+        color: row.danger ? Theme.danger : row.current ? Theme.accent : Theme.withAlpha(Theme.foreground, row.enabled ? Style.textDim : Style.textFaint)
     }
     Label {
         id: words

@@ -9,6 +9,7 @@ AppAction {
     property string text: ""
     flat: !primary
     property bool small: false            // inside a row: a little lower
+    readonly property real implicitText: label.implicitWidth
     width: label.implicitWidth + Style.space(primary ? 40 : 24)
     height: small ? Style.rowHeightCompact - Style.stepItem : Style.setupButton
     accessibleName: text

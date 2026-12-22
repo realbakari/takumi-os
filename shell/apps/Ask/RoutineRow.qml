@@ -72,7 +72,7 @@ Rectangle {
             width: parent.width
             text: !row.last ? Words.tr("Not run yet")
                 : Words.tr("Last run {when}: {result}", { when: row.stamp(row.last.at), result: row.last.said || row.last.result })
-            color: row.result === "failed" ? Theme.danger : row.result === "waiting" ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textMicro)
+            color: row.result === "failed" ? Theme.dangerText : row.result === "waiting" ? Theme.waitingText : Theme.withAlpha(Theme.foreground, Style.textMicro)
             font.pixelSize: Style.caption
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
@@ -87,7 +87,7 @@ Rectangle {
             Label {
                 anchors { left: parent.left; right: answers.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
                 text: remover.question ? remover.question.prompt : ""
-                color: Theme.waiting
+                color: Theme.waitingText
                 wrapMode: Text.WordWrap
                 elide: Text.ElideNone
             }
@@ -134,7 +134,7 @@ Rectangle {
             width: parent.width
             visible: text !== ""
             text: doer.problem !== "" ? doer.problem : (remover.ended && remover.code !== 0 ? remover.said : "")
-            color: Theme.danger
+            color: Theme.dangerText
             font.pixelSize: Style.caption
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
@@ -191,7 +191,7 @@ Rectangle {
                             Label {
                                 width: parent.width
                                 text: (stepItem.index + 1) + ". " + (stepItem.modelData.words || stepItem.modelData.run)
-                                color: stepItem.modelData.broken ? Theme.danger : Theme.foreground
+                                color: stepItem.modelData.broken ? Theme.dangerText : Theme.foreground
                                 wrapMode: Text.WordWrap
                                 elide: Text.ElideNone
                             }

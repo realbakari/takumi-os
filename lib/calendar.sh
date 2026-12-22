@@ -53,6 +53,20 @@ calendar_day() {
   r=$(clock_when_past=yes clock_when "$lower") || return 1
   clock_date "${r%%$'\t'*}" +%Y-%m-%d
 }
+# calendar_refusal <sentence>: why the engine below would not keep an event, in the person's language: it says it in
+# English, and the form shows it.
+calendar_refusal() {
+  case "$1" in
+    *" is not a day: write it like "*) words "{text} is not a day: write it like 11 December 2026 or 2026-12-11" text="${1% is not a day: *}" ;;
+    "Which day? "*) words "Which day? Write it like 11 December 2026 or 2026-12-11" ;;
+    "When does it start? "*) words "When does it start? Write a time like 9:00, 15:30 or 3pm" ;;
+    "An event needs a title") words "An event needs a title" ;;
+    "It ends before it starts") words "It ends before it starts" ;;
+    "It cannot stop repeating before it starts") words "It cannot stop repeating before it starts" ;;
+    "Calendar has no such event") words "Calendar has no such event" ;;
+    *) printf '%s\n' "$1" ;;
+  esac
+}
 # calendar_time <words>: a typed time ("9:00", "15h30", "3pm", "3 pm", "noon") as HH:MM. A bare hour from 1 to 7
 # is the afternoon, as it is after a day in takumi remind. False when it is not a time.
 calendar_time() {
@@ -1083,10 +1097,13 @@ def form_of(ev):
     sd, ed = (s, e) if allday else (s.date(), e.date())
     r = ev.get("rule") or {}
     a = ev.get("alert")
+    last = ed if ed > sd and (allday or ed > sd + ONE_DAY or e.time() > s.time()) else None
+    until = pdate(r["until"][:10]) if r.get("until") else None
     return {"id": ev["id"], "title": ev.get("title") or "", "allday": allday, "day": d_m_y(sd),
+            "dates": {"day": sd.isoformat(), "last": last.isoformat() if last else "", "until": until.isoformat() if until else ""},
             "from": "" if allday else hm(s), "to": "" if allday or e == s else hm(e),
-            "last": d_m_y(ed) if ed > sd and (allday or ed > sd + ONE_DAY or e.time() > s.time()) else "",
-            "repeat": rule_word(ev), "repeat_label": rule_label(ev), "until": d_m_y(pdate(r["until"][:10])) if r.get("until") else "",
+            "last": d_m_y(last) if last else "",
+            "repeat": rule_word(ev), "repeat_label": rule_label(ev), "until": d_m_y(until) if until else "",
             "alert": "none" if a is None else str(a), "alert_label": alert_label(a),
             "place": ev.get("place") or "", "note": (ev.get("note") or "").replace("\n", " ¶ ")}
 

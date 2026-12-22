@@ -68,7 +68,7 @@ Sheet {
             visible: sheet.trouble !== ""
             text: sheet.trouble
             font.pixelSize: Style.body
-            color: Theme.danger
+            color: Theme.dangerText
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
         }

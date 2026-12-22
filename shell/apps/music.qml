@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Music: the songs in your Music folder, by album. What plays, with its picture, where it is in the song and what
 // comes next; beside it your albums, or one album's songs. Songs play in mpv on their own (lib/music.sh), so the
 // music keeps playing with the window closed. A standalone Quickshell window (qs -p, started by takumi music
@@ -47,7 +48,7 @@ ShellRoot {
             MusicPage {
                 id: page
                 anchors.fill: parent
-                anchors.margins: Sizes.pad
+                anchors { leftMargin: Sizes.pad; rightMargin: Sizes.pad; topMargin: Sizes.pad }   // its lists run to the bottom edge
                 store: music
             }
         }

@@ -1,6 +1,7 @@
-// A person in the list: their face, small (their photo, or their initials), their name, under it the one thing most worth saying (a birthday this week, else their
-// role, email, number or city), and at the right the time where they are when their city is known. A pin marks
-// the people kept at the top. Chosen, it has the Palette's wash and the accent's rail.
+// A person in the list: their face, small (their photo, or their initials), their name, under it the one thing most
+// worth saying (a birthday this week, else their role, email, number or city), and at the right the time where they
+// are when their city is known. A pin marks the people kept at the top. Chosen, it has the Palette's wash and the
+// accent's rail.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -25,7 +26,7 @@ Pressable {
     }
     Portrait {
         id: face
-        x: Sizes.inset
+        x: Style.stepItem
         anchors.verticalCenter: parent.verticalCenter
         who: row.person.name ?? ""
         photo: row.person.photo ?? ""
@@ -51,13 +52,13 @@ Pressable {
                 : row.person.role || row.person.email || row.person.phone || row.person.city || ""
             font.pixelSize: Style.caption
             // Amber only on the day itself: then it waits on you.
-            color: row.person.born && row.person.born.in === 0 ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim)
+            color: row.person.born && row.person.born.in === 0 ? Theme.waitingText : Theme.withAlpha(Theme.foreground, Style.textDim)
         }
     }
     Row {
         id: side
         anchors.right: parent.right
-        anchors.rightMargin: Sizes.inset
+        anchors.rightMargin: Style.stepItem
         anchors.verticalCenter: parent.verticalCenter
         spacing: Style.stepSnug
         Icon {

@@ -6,6 +6,7 @@
 import QtQuick
 import Quickshell
 import "../Look"
+import "../Look/Rank.js" as Rank
 import "../Parts"
 
 Pressable {
@@ -14,19 +15,21 @@ Pressable {
     required property int index
     property bool current: false
     // A group's name says how many rows it holds only when that tells you something: the list holds more than it
-    // shows (it scrolls). When every row is in sight, the number only repeats what you see.
+    // shows (it scrolls) and the group is more than a glance. Otherwise the number only repeats what you see.
     property bool counted: true
     property bool armed: false
     property bool entering: false            // the Core just opened: come in from the field's side (up at the bottom, down at the top)
     property bool showKey: false             // Alt is held: show this row's Alt+number
-    opacity: 1
+    property real inSight: 1                 // how much of it the list shows (Open.qml): it goes as it passes the edge
+    property real arrived: 1
+    opacity: arrived * inSight * inSight
     transform: Translate { id: rise }
-    Component.onCompleted: if (entering && !Style.reduceMotion && index < 9) { opacity = 0; rise.y = Style.coreTop ? -Style.space(8) : Style.space(8); appear.start(); }
+    Component.onCompleted: if (entering && !Style.reduceMotion && index < 9) { arrived = 0; rise.y = Style.coreTop ? -Style.space(8) : Style.space(8); appear.start(); }
     SequentialAnimation {
         id: appear
         PauseAnimation { duration: row.index * Style.stagger }
         ParallelAnimation {
-            NumberAnimation { target: row; property: "opacity"; to: 1; duration: Style.enter; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
+            NumberAnimation { target: row; property: "arrived"; to: 1; duration: Style.enter; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
             NumberAnimation { target: rise; property: "y"; to: 0; duration: Style.enter * 1.4; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
         }
     }
@@ -34,8 +37,9 @@ Pressable {
     // A conversation's row: its question or note wraps onto up to four lines rather than being cut short.
     property bool wrap: false
     property int ordinal: index            // its place among the rows that are not names, for Alt+n
-    // Browsing (nothing typed): one line, the title alone. A row's words under it come with a search, where
-    // they tell results apart, or when they say something about now (press again, working, failed).
+    // Browsing (nothing typed): one line, its title and, dimmer after it, what it is about (brief), with when or how
+    // much at its end (aside). A row's words under it come with a search, where they tell results apart, or when they
+    // say something about now (press again, working, failed).
     property bool compact: false
     readonly property bool detailed: !compact || armed || busy || modelData.tone === "error"
     // A group's name ("Best match", "Apps"): a small label over its rows, never selected or run.
@@ -44,14 +48,14 @@ Pressable {
 
     height: isName ? Style.sectionHeight : wrap ? Math.max(Style.rowHeight, words.implicitHeight + Style.space(18)) : detailed ? Style.rowHeight : Style.rowHeightCompact
     enabled: !isName
-    accessibleName: [modelData.title, detail.text, (modelData.risk ?? 0) > 0 ? Words.tr("Asks first") : ""].filter(s => s).join(". ")
+    accessibleName: [modelData.title, detailed ? detail.text : modelData.brief ?? "", detailed ? "" : modelData.aside ?? "", (modelData.risk ?? 0) > 0 ? Words.tr("Asks first") : ""].filter(s => s).join(". ")
     Accessible.role: isName ? Accessible.Heading : Accessible.Button
     Accessible.selected: current && !isName
     selected: false                          // the list's own highlight sits under the current row
     color: hovered && !current && !isName ? Theme.tint(Style.fillHover) : "transparent"
     onClicked: activated()
 
-    readonly property string appPath: !modelData.appIcon ? "" : modelData.appIcon.startsWith("/") ? ("file://" + modelData.appIcon) : Quickshell.iconPath(modelData.appIcon, true)
+    readonly property string appPath: Faces.find(modelData.appIcon)
     readonly property string previewPath: modelData.preview ?? ""
     readonly property bool busy: modelData.tone === "busy"
     readonly property bool hasBars: modelData.bars !== undefined
@@ -61,20 +65,13 @@ Pressable {
         const t = modelData.title ?? "", q = query.trim();
         if (modelData.kind === "Intent") return "“" + esc(t) + "”";
         if (!q) return esc(t);
-        // Map each code unit of the folded title back to the original string so diacritics ("Rosé") and
-        // multi-word queries ("theme rose pine") highlight every matched word cleanly.
-        const chars = Array.from(t), folded = [], offsets = [];
-        for (let i = 0; i < chars.length; i++) {
-            const f = fold(chars[i]);
-            for (let k = 0; k < f.length; k++) { folded.push(f[k]); offsets.push(i); }
-        }
-        const hay = folded.join(""), words = fold(q).split(/[\s-]+/).filter(w => w.length > 0);
+        // What lights is what was found (Look/Rank.js): each typed word where it begins a word, accents and hyphens
+        // no matter ("rose" in Rosé, "wifi" in Wi-Fi).
+        const chars = Array.from(t), read = Rank.read(t), words = Rank.typed(q);
         const lit = new Array(chars.length).fill(false);
         for (const w of words) {
-            let pos = hay.indexOf(w);
-            if (pos >= 0) {
-                for (let k = pos; k < pos + w.length && k < offsets.length; k++) lit[offsets[k]] = true;
-            }
+            const at = Rank.stands(read, w);
+            for (let k = at; at >= 0 && k < at + w.length; k++) lit[read.from[k]] = true;
         }
         // Found by its initials ("vsc"): the first letters of its words are what you typed, so they light.
         if (!lit.includes(true) && words.length === 1) {
@@ -111,16 +108,12 @@ Pressable {
         visible: row.isName
         anchors { left: heading.right; right: countLabel.left; margins: Style.stepGroup; verticalCenter: heading.verticalCenter }
         height: Style.hairline
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Theme.tint(Style.lineHair) }
-            GradientStop { position: 1; color: Theme.tint(Style.lineHighlight) }
-        }
+        color: Theme.tint(Style.lineHair)
     }
     Label {
         id: countLabel
         anchors { right: parent.right; rightMargin: Style.stepBlock; verticalCenter: heading.verticalCenter }
-        visible: row.isName && row.counted && row.modelData.total > 1
+        visible: row.isName && row.counted && row.modelData.total > 4
         text: visible ? String(row.modelData.total) : ""
         font.pixelSize: Style.micro
         dim: Style.textMicro
@@ -192,10 +185,23 @@ Pressable {
         id: words
         visible: !row.isName
         anchors { left: slot.right; leftMargin: Style.space(12); right: trailing.left; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
-        Label {
-            width: parent.width; text: row.titleMarkup; textFormat: Text.StyledText
-            font.pixelSize: Style.subtitle
-            font.weight: row.current ? Font.DemiBold : Font.Medium
+        Item {
+            width: parent.width; height: title.implicitHeight
+            Label {
+                id: title
+                // The name has the line; what it is about takes what is left, and at least a third when it needs it.
+                width: Math.min(implicitWidth, parent.width - (brief.visible ? Math.min(brief.implicitWidth, Math.round(parent.width * 0.3)) + Style.stepGroup : 0))
+                text: row.titleMarkup; textFormat: Text.StyledText
+                font.pixelSize: Style.subtitle
+                font.weight: row.current ? Font.DemiBold : Font.Medium
+            }
+            Label {
+                id: brief
+                visible: !row.detailed && text !== ""
+                anchors { left: title.right; leftMargin: Style.stepGroup; right: parent.right; baseline: title.baseline }
+                text: row.modelData.brief ?? ""
+                dim: Style.textDim
+            }
         }
         Label {
             id: detail
@@ -205,7 +211,7 @@ Pressable {
             readonly property string lowered: /^de(_|$)/.test(Words.code) ? what : what.charAt(0).toLowerCase() + what.slice(1)
             text: row.armed ? ((row.modelData.risk ?? 0) >= 2 ? Words.tr("A big change. Press Shift+Enter to {what}", { what: lowered }) : Words.tr("Press Enter again to {what}", { what: lowered }))
                 : !row.wrap && row.current && row.modelData.kind === "Intent" ? Words.tr("Press Enter to ask Intent instead") : (row.modelData.subtitle ?? "")
-            color: row.armed ? Theme.waiting : row.busy ? Theme.accent : row.modelData.tone === "error" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+            color: row.armed ? Theme.waitingText : row.busy ? Theme.accent : row.modelData.tone === "error" ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
             font.pixelSize: row.wrap ? Style.body : Style.caption; visible: text !== "" && (row.detailed || row.wrap)
             font.family: row.modelData.font ?? Style.uiFamily
             wrapMode: row.wrap ? Text.WordWrap : Text.NoWrap
@@ -220,9 +226,10 @@ Pressable {
         spacing: Style.space(10)
         // A command that asks before it changes anything says so in a word, not a badge.
         Label { anchors.verticalCenter: parent.verticalCenter; micro: true; visible: (row.modelData.risk ?? 0) > 0; text: Words.tr("Asks first") }
+        Label { anchors.verticalCenter: parent.verticalCenter; visible: !row.detailed && text !== "" && !row.showKey; text: row.modelData.aside ?? ""; font.pixelSize: Style.caption; dim: Style.textFaint }
         Label { anchors.verticalCenter: parent.verticalCenter; micro: true; text: row.modelData.kindSaid || (row.modelData.kind ?? ""); visible: row.modelData.kindShown ?? true }
         Icon {
-            visible: !row.showKey && !row.wrap && !!(row.modelData.search || row.modelData.view)
+            visible: !row.showKey && !row.wrap && !!(row.modelData.search || (row.modelData.view && !row.modelData.aside))
             anchors.verticalCenter: parent.verticalCenter
             name: "chevron"
             size: Style.iconSmall

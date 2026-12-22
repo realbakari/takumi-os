@@ -13,6 +13,11 @@ and a second `Esc` closes it.
 
 ![The Palette](../docs/screens/palette.jpg)
 
+Before you type, it offers what you were in the middle of: under **Pick up
+again**, the windows you worked in last, today or yesterday (a closed one comes
+back with its document), then the last things apps said, and a row of the four
+apps you open most with **Settings** and **All apps** at its end.
+
 Every word you type must be in the row somewhere, in any order: "wifi off"
 and "turn off wifi" both find "Turn Wi-Fi off". Rows you pick often rise to
 the top. A slip is forgiven in a longer word: `firfox` and `thunderbrid`
@@ -46,8 +51,7 @@ Power & battery, Look, Apps, Privacy & security, Backups, and Help. Enter on
 a topic shows everything in it. Typing "preferences", "control panel" or
 "options" lists them too.
 
-**Help**, also in the empty Palette, opens this guide in the browser.
-"help", "guide" or "manual" find it.
+**Help** opens this guide in the browser; "help", "guide" or "manual" find it.
 
 Some rows change something big. Those ask in place first: the first Enter
 arms the row, the second runs it.

@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Radio: live stations from everywhere. What is on air, with the sound as it comes out, beside the world;
 // the tuner, every station listed on one scale of distance from here; and the stations, yours and the
 // directory's. Stations come from the open directory Radio
@@ -47,7 +48,7 @@ ShellRoot {
             RadioPage {
                 id: page
                 anchors.fill: parent
-                anchors.margins: Sizes.pad
+                anchors { leftMargin: Sizes.pad; rightMargin: Sizes.pad; topMargin: Sizes.pad }   // its lists run to the bottom edge
                 store: radio
             }
         }

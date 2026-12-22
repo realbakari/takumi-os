@@ -20,7 +20,7 @@ AppAction {
     Mark {
         id: mark
         visible: !verb.primary
-        anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+        anchors { left: parent.left; leftMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
         glyph: verb.glyph
         size: Style.icon
         color: verb.danger ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
@@ -45,7 +45,7 @@ AppAction {
     Label {
         id: hint
         visible: !verb.primary && text !== ""
-        anchors { right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+        anchors { right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
         text: verb.why || verb.keys
         micro: true
         dim: Style.textFaint

@@ -103,7 +103,9 @@ with **Use an Anthropic key** and **Use an OpenAI key** beside it. The setup
 talks in the window as it would in the Core.
 
 **Routines.** One card per routine: its name, when it runs, how many steps,
-the next run (from systemd), and how the last run went; a last run that
+the next run (from systemd), and how the last run went. When it runs is said in
+your language and on your clock ("Every Monday at 7:30 AM"), and a time is typed
+the way you write one ("7:30 pm", "19.30", "0730"); the file keeps `HH:MM`. A last run that
 failed is red and says why, one that waits for you is amber with **Go on
 from step n**. **Run now** runs it on the Ask page, as cards. **Pause** or
 **Resume** (for a scheduled one), **Edit** (the schedule, each step's "Ask
@@ -112,8 +114,8 @@ first in place. With none, the page says how one is made.
 
 ## Keep as a routine
 
-The sheet opens under the conversation: a name (the first words of the
-request), every step that ran and worked, each with a box to leave it out and
+The sheet opens under the conversation and scrolls into view: a name (the
+conversation's title), every step that ran and worked, each with a box to leave it out and
 one to make it ask every time, and the schedule. **Keep routine** runs
 `takumi routine keep <conversation id> <name> --only … --ask … --when …`; a
 name already in use is said under the field in red.

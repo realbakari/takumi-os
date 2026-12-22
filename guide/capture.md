@@ -54,9 +54,9 @@ you can do with it show on the right:
 Enter, or a double click, opens it in Image Viewer or plays it. The arrow keys
 move from one to the next.
 
-Along the top, the buttons take something new: **Take the screen**, **Take
-an area**, **Take a window** (the one you were in before), **Record the
-screen**, **Record me** and **Copy text on screen**. Capture Studio steps out
+Along the top are three things to do: **Take** the Screen, an Area or a Window
+(the one you were in before), now or after five seconds; **Record** the Screen
+or Me; and **Copy** the Text on the screen. Capture Studio steps out
 of the way while you take it, then comes back with it chosen. While a
 recording runs it stays away; it comes back when you stop.
 

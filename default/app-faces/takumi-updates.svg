@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="indigo" data-spark="accent">
+  <!-- Updates: the system as plates laid one on another, seen from above a corner, and the new one in the
+       spark coming down onto them. Takumi's drawing (shell/apps/updates.qml). -->
+  <defs>
+    <linearGradient id="up-ink" x1="18" y1="27" x2="42" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+    <linearGradient id="up-new" x1="22" y1="13" x2="42" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{spark-hi}}"/>
+      <stop offset="1" stop-color="{{spark-lo}}"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(4.5 4.6) scale(0.86)">
+  <path d="M17.5 45.5L32 52.5 46.5 45.5" transform="translate(1 1.6)" fill="none" stroke="{{tile-deep}}" stroke-opacity="0.34" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M17.5 45.5L32 52.5 46.5 45.5" fill="none" stroke="url(#up-ink)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M32 28.5L46.5 35.5 32 42.5 17.5 35.5Z" fill="url(#up-ink)" stroke="url(#up-ink)" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M32 14.5L46.5 21.5 32 28.5 17.5 21.5Z" fill="{{ink-lo}}" stroke="{{ink-lo}}" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M32 11.8L46.5 18.8 32 25.8 17.5 18.8Z" fill="url(#up-new)" stroke="url(#up-new)" stroke-width="5" stroke-linejoin="round"/>
+  </g>
+</svg>

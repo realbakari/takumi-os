@@ -146,6 +146,11 @@ as the code writes it; the value is the translation:
   Dez.", "12月22日(火)"; `inOrder` in `shell/Look/Dates.js`). `Qt.formatDate`
   with a form written out is always English, and `test/qml` refuses it. The
   first day of the week and the 12 or 24 hour clock follow the formats.
+- A date that is typed is read back the same way: `Words.day(text)` gives
+  `2026-12-22` for "22 December", "22. Dez.", "22/12", "12月22日", and for
+  "tomorrow" or a weekday in your language, or `""` when it is no day
+  (`plain` in `shell/Look/Dates.js`, checked by `test/look`). The commands keep reading what they always read; the window
+  hands them the plain date. In a terminal, dates are still typed in English.
 - A sentence with a number is kept under its English "other" form, as
   `one` and `other`. One is n = 1, except French and Portuguese (Brazil),
   where 0 is one too, as in [CLDR's plural rules](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html);
@@ -242,6 +247,17 @@ quote in it is written in single quotes in bash (`words 'Type "sound"'`):
 of {other}", not "{name} is" and "on the right of {other}", since other
 languages put the words in another order.
 
+One English word with two meanings is two keys, since only English says both
+the same way: the way on in Files is "Forward", not "On" (switched on); ruled
+paper is "Ruled", so "Lines" can be how many a file has; the short names of
+the days come from the locale (`Words.date(day, "ddd")`), so "Sun" is the
+star. When a one-word label is reused, look at what it says in German and
+Japanese in the new place.
+
+A name the shell picks from a table (`Words.tr(sectionNames[kind])`) is a
+heading on the screen: `test/words` reads the table and wants every one of
+its names in every catalogue, with no allowance.
+
 `test/words` also keeps the first screens whole: the setup screens, the login
 screen and the Lock may not write a sentence out instead of through `Words`
 (a line the code means to keep, such as a name from glibc, says
@@ -252,16 +268,15 @@ screen and the Lock may not write a sentence out instead of through `Words`
 - Takumi's own words in a language with no catalogue, and in right-to-left
   languages (Arabic, Hebrew, Persian, Urdu): the shell's layouts do not turn
   around yet, so they get no catalogue until they do.
-- Every sentence. Still English: the Palette's provider rows and the Core's
-  own frame (`shell/Core/Core.qml`, `Rest.qml`, `Open.qml`,
-  `Providers.qml`); the words a few libraries hand to the commands and the
-  apps (`lib/health.sh`'s areas and checks, `lib/routine.sh`'s schedules,
-  `lib/clock.sh`'s times, `lib/share.sh`, `lib/firewall.sh`,
+- Every sentence. What the shell and the commands mark for translation is in
+  all seven catalogues. Still English: the parts of the Palette's provider
+  rows that are put together from pieces (`commands/palette/*`); some words a
+  few libraries hand on (`lib/health.sh`'s checks, `lib/share.sh`,
   `lib/update.sh`, `lib/focus.sh`), so a translated line can carry an
-  English part; lists joined with "and"; and what other programs say
-  (polkit, pacman, the assistant). `TAKUMI_WORDS_LIST=1 test/words` lists
-  what is left: about 20 lines in the shell, nearly all in those four Core
-  files, and about 100 command lines that pass on a sentence built elsewhere.
+  English part; the names of cities and keyboard layouts; lists joined with
+  "and"; and what other programs say (polkit, pacman, the assistant).
+  `TAKUMI_WORDS_LIST=1 test/words` lists the command lines that pass on a
+  sentence built elsewhere.
 - Words a person types back stay English inside a translated sentence:
   `here`, `last`, "first 30 seconds", schedule words like `daily`, the
   word that confirms erasing a drive.

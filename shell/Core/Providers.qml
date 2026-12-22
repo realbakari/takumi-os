@@ -249,13 +249,15 @@ QtObject {
             rows = topics;
             return;
         }
-        // Empty: the first week's "Start here" rows, if any, and what apps said today.
+        // Empty: the first week's "Start here" rows, if any, what you were in, and what apps said today.
         if (q === "") {
             // The app you are in: its actions and the way to its menu, under its name.
             acc = menuFor(""); rows = rank(acc);
             const keep = r => { acc = acc.concat(r); rows = rank(acc); };
             start({ kind: "Start", weight: 1.0, icon: "cmd" }, ["takumi", "palette", "index", "start", ""], gen, keep);
             start({ kind: "Earlier", weight: 0.85, icon: "bell", appIcons: true }, ["takumi", "palette", "earlier", ""], gen, keep);
+            // What you were working in, with its title: not while other people see this screen.
+            if (niri.sharing !== true) start({ kind: "Again", weight: 1.0, icon: "history", appIcons: true }, ["takumi", "palette", "again", ""], gen, keep);
             return;
         }
         // ":" before words asks for emoji and nothing else (commands/palette/emoji).
@@ -273,13 +275,14 @@ QtObject {
             if (!fold((w.title ?? "") + " " + (w.app_id ?? "")).includes(l)) continue;
             const ws = niri.workspaces.find(x => x.id === w.workspace_id);
             const col = w.layout?.pos_in_scrolling_layout ? Words.tr("column {n}", { n: w.layout.pos_in_scrolling_layout[0] }) : (w.is_floating ? Words.tr("floating") : "");
-            const loc = [ws ? Words.tr("Workspace {n}", { n: ws.idx }) : "", col, w.app_id || ""].filter(s => s).join(" · ");
-            first.push({ id: "win:" + w.id, title: w.title || w.app_id, subtitle: loc, appIcon: w.app_id, icon: "globe", kind: "Window", score: 1.0,
+            const app = Faces.appOf(w.app_id, w.title), name = Faces.nameOf(app);
+            const loc = [ws ? Words.tr("Workspace {n}", { n: ws.idx }) : "", col, name !== w.title ? name : ""].filter(s => s).join(" · ");
+            first.push({ id: "win:" + w.id, title: w.title ? Words.tr(w.title) : name, subtitle: loc, appIcon: Faces.iconOf(app), icon: "globe", kind: "Window", score: 1.0,
                        run: ["niri", "msg", "action", "focus-window", "--id", String(w.id)] });
         }
         // Intent & Agent Cockpit quick jump when searching cockpit / agent / transcript.
         if (hasAny(l, ["cockpit", "agent", "transcript", "mcp"])) {
-            first.push({ id: "core:cockpit", title: "Intent Cockpit", subtitle: Words.tr("Active engine, audited transcript and MCP"), icon: "pulse", kind: "Setting", score: 0.95,
+            first.push({ id: "core:cockpit", title: Words.tr("What Ask and your agents did"), subtitle: Words.tr("Each request and what it changed, and who may do what"), icon: "pulse", kind: "Setting", score: 0.95,
                        view: "cockpit", run: ["true"] });
         }
         // Instant synchronous results from the cached static catalogues (apps, commands, keys, themes).
@@ -354,7 +357,7 @@ QtObject {
             kind: r.kind ?? prov.kind,
             terminal: r.terminal ?? false,
             icon: r.glyph ?? prov.icon ?? "cmd",
-            appIcon: prov.appIcons ? (r.icon ?? "") : "",
+            appIcon: !prov.appIcons ? "" : r.icon || (r.app ? Faces.iconOf(r.app) : ""),
             score: (r.score ?? 0.5) * prov.weight
         });
     }

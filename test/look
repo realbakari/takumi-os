@@ -174,19 +174,22 @@ for f in themes/*/theme.toml; do
       { split($0, kv, "="); c[kv[1]] = kv[2] }
       END {
         bg = c["background"]; sf = c["surface"]; fg = c["foreground"]
+        least = c["contrast"] == "high" ? 7 : 4.5
         ok = ratio(c["on_accent"], c["accent"]) >= 4.5 && ratio(c["on_danger"], c["red"]) >= 4.5
         for (k = 1; k <= 2; k++) { a = (k == 1 ? c["text_dim"] : c["text_faint"]) + 0
-          if (min(ratio(mixhex(fg, bg, a), bg), ratio(mixhex(fg, sf, a), sf)) < 4.5) ok = 0 }
+          if (min(ratio(mixhex(fg, bg, a), bg), ratio(mixhex(fg, sf, a), sf)) < least) ok = 0 }
         if (c["text_dim"] + 0 < c["text_faint"] + 0) ok = 0
         # The outline of a key (key_edge) at 3:1 on a field: the text at 5% over the background or the surface.
         x = mixhex(fg, bg, 0.05); y = mixhex(fg, sf, 0.05); a = c["key_edge"] + 0
         if (a < 0.3 || min(ratio(mixhex(fg, x, a), x), ratio(mixhex(fg, y, a), y)) < 3) ok = 0
-        for (k = 1; k <= 3; k++) { x = c[k == 1 ? "text_accent" : k == 2 ? "text_danger" : "text_waiting"]; if (min(ratio(x, bg), ratio(x, sf)) < 4.5) ok = 0 }
+        for (k = 1; k <= 3; k++) { x = c[k == 1 ? "text_accent" : k == 2 ? "text_danger" : "text_waiting"]; if (min(ratio(x, bg), ratio(x, sf)) < least) ok = 0 }
+        a = c["line_hair"] + 0; if (least == 7 ? min(ratio(mixhex(fg, bg, a), bg), ratio(mixhex(fg, sf, a), sf)) < 3 : a != 0.11) ok = 0
         exit ok ? 0 : 1
       }' || roles_bad+=" $(basename "$(dirname "$f")")/$p"
   done
 done
 check "fitted roles read in every theme and phase:${roles_bad:- all}" '[[ -z "$roles_bad" ]]'
+check "high contrast is the theme's own word, and its words read at 7:1" '[[ "$(grep -l "^contrast = \"high\"" themes/*/theme.toml | tr "\n" " ")" == "themes/kuro/theme.toml themes/shiro/theme.toml " ]] && [[ "$(lib theme_merged themes/shiro/theme.toml day | grep ^contrast)" == "contrast=high" ]] && ! lib theme_merged themes/ion/theme.toml day | grep -c ^contrast >/dev/null'
 TAKUMI_RENDER_OUT=$t/roles TAKUMI_RENDER_PALETTE_ONLY=1 takumi theme render kiln dusk >/dev/null
 check "palette.toml carries the fitted roles for the shell" 'grep -q "^on_accent = \"#" "$t/roles/palette.toml" && grep -q "^on_danger = " "$t/roles/palette.toml" && grep -q "^text_dim = \"0\.[0-9][0-9]\"" "$t/roles/palette.toml" && grep -q "^text_faint = " "$t/roles/palette.toml" && grep -q "^text_accent = \"#" "$t/roles/palette.toml" && grep -q "^text_danger = \"#" "$t/roles/palette.toml" && grep -q "^text_waiting = \"#" "$t/roles/palette.toml" && grep -q "^key_edge = \"0\.[0-9][0-9]\"" "$t/roles/palette.toml"'
 
@@ -488,6 +491,25 @@ if command -v node >/dev/null; then
     console.log([f("ddd d MMM", "en_US"), f("dddd d MMMM yyyy", "de_DE"), f("d MMMM yyyy", "es_ES"), f("ddd d MMM", "ja_JP"), f("d MMM yyyy", "zh_CN"), f("dddd d MMMM", "fr_FR"), f("ddd", "ja_JP"), f("d MMMM yyyy, hh:mm:ss", "de_DE")].join("|"));')
   check "dates in words: each language in its own order ($order)" '[[ "$order" == "ddd d MMM|dddd, d. MMMM yyyy|d '"'de'"' MMMM '"'de'"' yyyy|M月d日(ddd)|yyyy年M月d日|dddd d MMMM|ddd|d. MMMM yyyy, hh:mm:ss" ]]'
 fi
+# The other way (Words.day): a day typed in the person's language, in the words the commands read.
+if command -v node >/dev/null; then
+  read_days=$(node -e '
+    const src = require("fs").readFileSync("shell/Look/Dates.js", "utf8").replace(/^\.pragma .*$/m, "");
+    const m = { exports: {} }; new Function("module", src)(m); const { plain, monthLeads } = m.exports;
+    const of = (lang, opts, part, d) => new Intl.DateTimeFormat(lang, opts).formatToParts(d).find(p => p.type === part).value;
+    const names = (lang, today, tomorrow) => ({ today, tomorrow,
+      months: Array.from({ length: 12 }, (_, i) => ["long", "short"].map(k => of(lang, { month: k, day: "numeric" }, "month", new Date(2026, i, 14)))),
+      days: Array.from({ length: 7 }, (_, i) => ["long", "short"].map(k => of(lang, { weekday: k }, "weekday", new Date(2026, 10, 1 + i)))) });
+    const say = (n, first, ...t) => t.map(x => plain(x, n, first)).join(",");
+    console.log([
+      say(names("en-US", "Today", "Tomorrow"), true, "Dec 22, 2026", "12/11", "22/12", "2026-12-22", "03-14", "the 40th", "next monday", "Friday"),
+      say(names("de-DE", "Heute", "Morgen"), false, "22. Dez. 2026", "22.12.2026", "22.12.", "14. März", "morgen", "Freitag", "übermorgen"),
+      say(names("fr-FR", "Aujourd’hui", "Demain"), false, "1er mars", "14 juil.", "3 jui"),
+      say(names("es-ES", "Hoy", "Mañana"), false, "22 de diciembre de 2026", "sábado", "mañana"),
+      say(names("ja-JP", "今日", "明日"), true, "2026年12月22日", "12月22日(火)", "2026/12/22", "明日", "金曜日"),
+      monthLeads("dddd, MMMM d, yyyy") + "," + monthLeads("dddd, d. MMMM yyyy")].join("|"));')
+  check "a day typed in each language reads as the commands read it, and what is not a day stays as typed ($read_days)" '[[ "$read_days" == "22 December 2026,11 December,22 December,2026-12-22,03-14,the 40th,next monday,friday|22 December 2026,22 December 2026,22 December,14 March,tomorrow,friday,übermorgen|1 March,14 July,3 jui|22 December 2026,saturday,tomorrow|22 December 2026,22 December,22 December 2026,tomorrow,friday|true,false" ]]'
+fi
 check "sky dates: the screensaver and the reading on an empty strip follow the language" '! grep -q "\"dddd d MMMM\")" shell/Sky/Screensaver.qml shell/Sky/Daylight.qml && grep -q "Dates.dayMonth" shell/Sky/Screensaver.qml && grep -q "Dates.dayMonth" shell/Sky/Daylight.qml'
 
 # --- The Core in the phase's light (shell/Look/Sky.js tone(), Style.skyTint): every theme Takumi ships, in all four
@@ -520,6 +542,13 @@ if command -v node >/dev/null; then
     '[[ "$amount" =~ ^0\.(0[89]|1[0-2])$ ]] && read -r rows moved rest <<< "$toned" && (( rows == $(ls -d themes/*/ | wc -l) * 4 && moved * 10 >= rows * 4 )) && [[ -z "${rest:-}" ]]'
 fi
 check "the Core's body is the surface in the phase's light, taken once per palette" 'grep -q "Sky.tone(Theme.hex(Theme.surface), Theme.phase, Style.skyTint" shell/Core/Core.qml && grep -q "function onRevisionChanged() { win.takeSkyTone(); }" shell/Core/Core.qml && grep -q "color: Theme.withAlpha(win.skyTone, fillAlpha)" shell/Core/Core.qml'
+# A desktop at rest draws nothing (docs/shell.md, Motion): what moves without end has the whole screen drawn again sixty
+# times a second. Each such movement stands behind a state that ends, and nothing at rest has one.
+endless=$(grep -rl "Animation.Infinite" shell --include="*.qml" | sort | tr '\n' ' ')
+check "only what is happening moves without end ($endless)" '[[ "$endless" == "shell/Core/Open.qml shell/Core/Rest.qml shell/Parts/Arrival.qml shell/Parts/Shimmer.qml shell/Sky/SkyCanvas.qml shell/apps/Ask/Ring.qml " ]]'
+check "the emblem at rest is still, and the bar moves only while someone dictates, works or connects" '! grep -q "breathing" shell/Parts/Face.qml shell/Core/Rest.qml && [[ "$(grep -c "Animation.Infinite" shell/Core/Rest.qml)" -eq 3 && "$(grep -Eo "running: rest.speaking === \"(dictating|working|vpn)\" && Style.continuousMotion" shell/Core/Rest.qml | sort -u | wc -l | tr -d " ")" -eq 3 ]]'
+check "music and a recording, which go on for hours, move in steps" 'grep -A8 "id: bars" shell/Core/Rest.qml | grep -q "Four steps\|readonly property var steps" && grep -A12 "id: bars" shell/Core/Rest.qml | grep -q "interval: 250" && grep -q "opacity: Style.continuousMotion && recTime.secs % 2" shell/Core/Rest.qml'
+check "the stars twinkle only where the sky is looked at and does not stay" 'grep -q "readonly property bool still: !alive ||" shell/Sky/SkyCanvas.qml && [[ "$(grep -rlE "SkyCanvas .*alive: (true|win.visible)" shell --include="*.qml" | sort | tr "\n" " ")" == "shell/Lock/Lock.qml shell/Sky/Screensaver.qml shell/greeter.qml " ]]'
 check "no comment promises a solar azimuth the code does not have" '! grep -rqi "azimuth" shell/'
 
 echo "   $checks look checks against fake tools"

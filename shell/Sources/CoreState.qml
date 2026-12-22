@@ -30,7 +30,7 @@ QtObject {
     property var companion: null
     property var askRow: null
     function ask(row) { askRow = row; }
-    // Quick settings, Today, Keys, Sound, Display, Network and Cockpit: pressing the same door closes the Core.
+    // Quick settings, Today, Keys, Sound, Display, Network, and Ask and agents (cockpit): pressing the same door closes the Core.
     function open_(shape) { if (openOn && view === shape) { openOn = ""; return; } view = shape; openOn = target(); }
     function quick() { open_("quick"); }
     function today() { open_("today"); }
@@ -333,16 +333,13 @@ QtObject {
         });
     }
     function iconOf(n) {
-        // A name the icon theme does not have draws a checkerboard, so it is skipped: then the app's own
-        // icon, a picture, or Takumi's bell.
-        const named = name => name && Quickshell.hasThemeIcon(name) ? Quickshell.iconPath(name, true) : "";
-        const i = String(n.appIcon ?? "");
-        if (i.startsWith("/") || i.includes("://")) return i;
+        // Takumi's own drawing of it first (Look/Faces.qml). A name nothing has draws a checkerboard, so it is
+        // skipped: then the app's own icon, a picture, or Takumi's bell.
         const d = n.desktopEntry ? DesktopEntries.byId(n.desktopEntry) : null;
         // notify-send -i also sends the name as a picture, which reads "image://icon/<name>".
         const img = String(n.image ?? "");
-        const pic = img.startsWith("image://icon/") ? named(decodeURIComponent(img.slice(13))) : img;
-        return named(i) || (d ? named(d.icon) : "") || pic;
+        const pic = img.startsWith("image://icon/") ? Faces.find(decodeURIComponent(img.slice(13))) : img;
+        return Faces.find(n.appIcon) || (d ? Faces.iconOf(d.id, d) : "") || pic;
     }
     // What a message says now: an app may rewrite a message it already sent (a download's progress).
     function live(item, field) {

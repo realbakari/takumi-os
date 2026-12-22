@@ -47,26 +47,13 @@ ids=$(jq -c --argjson desk "$desk" "$same"' . as $w
           | if $x < 0 then . else .id[$i] = $x | .used += [$x] end end)
   | .id' <<< "$(windows)")
 
-# recent_file <title>: the file of yours whose name the title starts or ends with, from what apps wrote down as used.
-recent_file() {
-  local xbel="$HOME/.local/share/recently-used.xbel" uri f best=""
-  [[ -n "$1" && -s "$xbel" ]] || return 0
-  while IFS= read -r uri; do
-    uri=${uri//&amp;/&}; uri=${uri//&apos;/\'}; uri=${uri//&quot;/\"}
-    [[ "$uri" == *\\* ]] && continue
-    f=$(printf '%b' "${uri//%/\\x}")
-    [[ "$1" == *"${f##*/}"* && ${#f} -gt 0 && "${f##*/}" == *.* && "$f" == "$HOME"/* && -f "$f" ]] || continue
-    (( ${#f} > ${#best} )) && best=$f
-  done < <(sed -n 's/.*<bookmark href="file:\/\/\([^"]*\)".*/\1/p' "$xbel" | tail -n 200)
-  [[ -z "$best" ]] || printf '%s\n' "$best"
-}
 # open_again <desk entry JSON>: its app, with the file it had. False when the app is gone.
 open_again() {
   local id file d entry=""
   id=$(jq -r .id <<< "$1")
   while IFS= read -r d; do [[ -f "$d/$id.desktop" ]] && { entry=$d/$id.desktop; break; }; done < <(earlier_app_dirs)
   [[ -n "$entry" ]] || return 1
-  file=$(recent_file "$(jq -r .title <<< "$1")")
+  file=$(earlier_recent_file "$(jq -r .title <<< "$1")")
   if command -v gtk-launch >/dev/null; then
     if [[ -n "$file" ]]; then gtk-launch "$id" "$file" >/dev/null 2>&1; else gtk-launch "$id" >/dev/null 2>&1; fi
   elif [[ -n "$file" ]]; then gio launch "$entry" "$file" >/dev/null 2>&1

@@ -9,7 +9,7 @@ import "../Look/Dates.js" as Dates
 Item {
     id: dial
     required property bool empty
-    property bool photo: false            // the sky is a picture, not the painting (Sky.qml)
+    required property var sky             // the SkyCanvas behind: over a picture it says how deep the shade must be
     signal openToday()
     width: Style.skyDial
     height: stack.implicitHeight
@@ -24,30 +24,12 @@ Item {
     SystemClock { id: clock; precision: SystemClock.Minutes }
     // The weekday, day and month as the person's language writes them (Dates.js).
     readonly property string dayFormat: Dates.dayMonth(Words.locale.dateFormat(Locale.LongFormat))
-    // Local contrast leaves most of a photograph untouched, including the horizon. Over the painted sky, whose
-    // colours the theme already keeps readable, the wash is only a breath: strong enough there, it reads as a smudge.
-    Canvas {
-        anchors.centerIn: parent
-        width: dial.width * 2.8
-        height: dial.height * 3.4
-        readonly property color ink: Theme.background
-        readonly property real depth: dial.photo ? 0.82 : 0.32
-        onInkChanged: requestPaint()
-        onDepthChanged: requestPaint()
-        onVisibleChanged: if (visible) requestPaint()
-        onPaint: {
-            const c = getContext("2d");
-            c.reset();
-            c.scale(width, height);
-            // Eased to nothing, so no edge is ever seen.
-            const g = c.createRadialGradient(0.5, 0.5, 0, 0.5, 0.5, 0.5);
-            g.addColorStop(0, Theme.withAlpha(ink, depth));
-            g.addColorStop(0.45, Theme.withAlpha(ink, depth * 0.7));
-            g.addColorStop(0.75, Theme.withAlpha(ink, depth * 0.22));
-            g.addColorStop(1, Theme.withAlpha(ink, 0));
-            c.fillStyle = g;
-            c.fillRect(0, 0, 1, 1);
-        }
+    // Over a picture the words get a soft shade, as deep as the picture there needs and no deeper; over the painted
+    // sky, whose colours the theme already keeps readable, only a breath of it, for the sun or a cloud behind them.
+    Shade {
+        anchors.fill: stack
+        depth: dial.sky.targetWallpaper !== "" ? dial.sky.hazeAt(dial.x, dial.y, dial.width, dial.height, Style.textDim) : 0.28
+        feather: Style.space(120)
     }
 
     Column {

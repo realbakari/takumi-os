@@ -20,7 +20,7 @@ Popover {
         UseRow { id: plainRow; glyph: "paperPlain"; text: Words.tr("Plain"); current: menu.model.paper === "plain"; onClicked: menu.use("plain") }
         UseRow { id: dotsRow; glyph: "paperDots"; text: Words.tr("Dots"); current: menu.model.paper === "dots"; onClicked: menu.use("dots") }
         UseRow { id: squaresRow; glyph: "paperSquares"; text: Words.tr("Squares"); current: menu.model.paper === "squares"; onClicked: menu.use("squares") }
-        UseRow { id: linesRow; glyph: "paperLines"; text: Words.tr("Lines"); current: menu.model.paper === "lines"; onClicked: menu.use("lines") }
+        UseRow { id: linesRow; glyph: "paperLines"; text: Words.tr("Ruled"); current: menu.model.paper === "lines"; onClicked: menu.use("lines") }
         Label {
             width: parent.width
             leftPadding: Style.stepGroup; rightPadding: Style.stepGroup

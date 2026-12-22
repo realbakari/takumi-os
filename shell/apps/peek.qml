@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Quick preview for other apps (default/files/previewer.py, which owns GNOME's previewer name): the file the app
 // asked about, in the same Peek as Space in Takumi's Files, read by takumi files peek. The previewer writes the
 // path to show into TAKUMI_PEEK_SHOW, and the window follows it as the app's selection moves; an arrow is written

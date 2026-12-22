@@ -27,11 +27,12 @@ Item {
             width: parent.width
             spacing: Style.stepRegion
 
-            Field {
+            TypeBox {
                 id: line
                 width: parent.width
-                large: true
+                mark: "bell"
                 hint: Words.tr("Remind me: call Ana at 3")
+                most: 200
                 onAccepted: if (text.trim() !== "" && page.store) page.store.remind(text)
             }
             Label {
@@ -50,10 +51,11 @@ Item {
                     delegate: Item {
                         id: reminder
                         required property var modelData
+                        required property int index
                         width: parent.width
                         height: Math.max(Sizes.rowHeight, lines.implicitHeight + Style.stepItem * 2)
 
-                        Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(0.08) }
+                        Rectangle { visible: reminder.index > 0; width: parent.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
                         Mark {
                             id: mark
                             anchors.verticalCenter: parent.verticalCenter
@@ -78,7 +80,7 @@ Item {
                                 width: parent.width
                                 text: reminder.modelData.alert ? Words.tr("{when} · an event’s alert", { when: reminder.modelData.when })
                                                                : reminder.modelData.when
-                                color: Theme.muted
+                                color: Theme.withAlpha(Theme.foreground, Style.textDim)
                                 elide: Text.ElideRight
                                 font.family: Style.uiFamily
                                 font.pixelSize: Style.caption

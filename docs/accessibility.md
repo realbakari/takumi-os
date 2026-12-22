@@ -86,8 +86,36 @@ libadwaita take their own high-contrast look
 (`org.gnome.desktop.a11y.interface high-contrast`). The theme you had waits in
 `~/.local/state/takumi/contrast` and comes back when you turn it off, or Ion
 when that theme is gone. Choosing another theme while it is on ends it.
-Windows stay solid under high contrast even with glass on
-([look.md](look.md)): words over a blurred picture are harder to read.
+
+Both themes say `contrast = "high"` ([phase-themes.md](phase-themes.md)), and
+that reaches everything Takumi draws: every word reads at 7:1 or better, the
+faint ones, the red and the amber too, and the lines between things are strong
+enough to see (3:1), as are the days of the month before and after. Windows
+stay solid even with glass on ([look.md](look.md)): words over a blurred
+picture are harder to read.
+
+## Larger text
+
+`takumi display text bigger`, or **Text bigger** in the Palette ("text size"
+finds it), makes the words
+larger and everything round them with it ([display.md](display.md)). A panel
+that no longer fits the screen scrolls, by the wheel, a finger, or the arrows
+and Page Up and Page Down ([shell.md](shell.md)).
+
+## Before you log in
+
+The login screen is yours too: it takes your text size, Reduce Motion, your
+clock (12 or 24 hours) and your theme, high contrast included, as you change
+them ([shell.md](shell.md#the-login-screen)). The screen reader does not speak
+there yet.
+
+## With a finger
+
+On a touchscreen one finger scrolls every page and list, and a finger held
+still on something opens the menu the right button opens. What shows only under
+a pointer, such as the cross that takes a song or a code out, shows for a
+finger once its row is tapped ([laptop-keys.md](laptop-keys.md) turns the
+touchscreen off).
 
 ## Zoom
 
@@ -180,4 +208,6 @@ without a password, with Harmony off), high contrast after dark and light
 themes, the Palette's rows under "accessibility", the keys in
 `defaults.kdl`, zoom against a fake shell (each call, the level, no shell),
 the strip's settings that keep it from taking input or showing itself, and
-animations off and on in both files.
+animations off and on in both files, and at the login screen. The contrast each
+theme reaches is `test/look` and `test/themes`; the finger is `test/parts`,
+simulated: nobody has tried it on a real touchscreen yet.

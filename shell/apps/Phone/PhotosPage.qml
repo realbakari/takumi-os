@@ -33,23 +33,17 @@ Item {
 
     PageHead {
         id: head
-        anchors.left: parent.left
-        anchors.right: copyButton.visible ? copyButton.left : parent.right
-        anchors.rightMargin: Style.stepBlock
-        anchors.top: parent.top
-        title: Words.tr("Photos")
+        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Sizes.pad; rightMargin: Sizes.pad; topMargin: Style.stepBlock }
+        ps: page.ps
         note: !page.ready ? "" : page.ps.pickedCount > 0 ? Words.tr("{n} picked of {total}", { n: page.ps.pickedCount, total: page.ps.photos.length })
             : Words.n(page.ps.photos.length, "{n} in the camera", "{n} in the camera")
-    }
-    Button {
-        id: copyButton
-        anchors.right: parent.right
-        anchors.verticalCenter: head.verticalCenter
-        visible: page.ready && page.ps.pickedCount > 0
-        primary: true
-        glyph: "down"
-        text: Words.tr("Copy to Pictures")
-        onClicked: page.ps.copyPicked()
+        Button {
+            visible: page.ready && page.ps.pickedCount > 0
+            primary: true
+            glyph: "down"
+            text: Words.tr("Copy to Pictures")
+            onClicked: page.ps.copyPicked()
+        }
     }
 
     Why {
@@ -84,11 +78,10 @@ Item {
     GridView {
         id: grid
         visible: page.ready
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: head.bottom
-        anchors.topMargin: Style.stepGroup
-        anchors.bottom: parent.bottom
+        // The pictures stand on the window's margin: half the gap between two is a cell's own.
+        anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom }
+        anchors { leftMargin: Sizes.pad - Style.stepTight; rightMargin: Sizes.pad - Style.stepTight; topMargin: Style.stepTight }
+        bottomMargin: Style.stepRegion
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         readonly property int columns: Math.max(1, Math.floor(width / (Sizes.tileMin + Style.stepItem)))

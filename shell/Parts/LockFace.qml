@@ -107,29 +107,24 @@ Item {
     property real frame: 0
     NumberAnimation on frame { from: 0; to: 1; duration: Style.enter; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter }
 
-    // A photograph can put bright sky directly behind the clock. Feather
-    // the theme background around the reading area without dimming the edges.
-    Canvas {
-        id: contrast
-        visible: face.horizon < 0
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.max(upper.width, lower.width, bigTime.implicitWidth + ampm.implicitWidth * 2) * 2
-        height: (lower.y + lower.height - upper.y) * 1.8
-        y: (upper.y + lower.y + lower.height - height) / 2
-        opacity: face.reveal
-        readonly property color ground: Theme.background
-        onGroundChanged: requestPaint()
-        onVisibleChanged: if (visible) requestPaint()
-        onPaint: {
-            const ctx = getContext("2d");
-            ctx.reset();
-            ctx.scale(width, height);
-            const wash = ctx.createRadialGradient(0.5, 0.5, 0.15, 0.5, 0.5, 0.5);
-            wash.addColorStop(0, Theme.withAlpha(ground, 0.76));
-            wash.addColorStop(1, Theme.withAlpha(ground, 0));
-            ctx.fillStyle = wash;
-            ctx.fillRect(0, 0, 1, 1);
-        }
+    // Over a picture the light goes down as the screen locks: the theme's ground lies over all of it, evenly, as deep as
+    // the clock, the date and the name need to read there and no deeper (SkyCanvas.hazeAt). A shade behind the words
+    // alone would be a dark patch on somebody's photograph. The painted sky needs none.
+    property var sky: null
+    readonly property bool photo: !!sky && sky.probed && sky.targetWallpaper !== ""
+    readonly property real quiet: photo ? 1 : Style.textDim     // the date and AM or PM: over a picture in full ink
+    function needs(x, y, w, h, strength, ratio) { return sky.hazeAt(x * fit, y * fit, w * fit, h * fit, strength, ratio); }
+    Rectangle {
+        readonly property real clockAt: upper.y + mark.height + Style.space(26)
+        readonly property real reach: bigTime.implicitWidth / 2 + (ampm.visible ? ampm.implicitWidth + Style.space(8) : 0)
+        width: face.width; height: face.height
+        color: Theme.background
+        opacity: !face.photo ? 0 : face.reveal * Math.max(
+            face.needs(face.width / 2 - reach, clockAt, 2 * reach, bigTime.implicitHeight, 1, 3),
+            face.needs(face.width / 2 - dateLabel.implicitWidth / 2, clockAt + bigTime.implicitHeight + Style.space(10), dateLabel.implicitWidth, dateLabel.implicitHeight, face.quiet),
+            face.needs(face.width / 2 - whose.width / 2, lower.y + avatarWrap.height + Style.space(12), whose.width, whose.implicitHeight, 0.88))
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: Style.retint; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter } }
     }
 
     // A thin mark at each corner of the screen, like the corners of a viewfinder.
@@ -231,13 +226,13 @@ Item {
                     text: Style.formatMeridiem(clock.date)
                     font.pixelSize: Style.heading
                     font.weight: Font.Medium
-                    dim: Style.textDim
+                    dim: face.quiet
                     elide: Text.ElideNone
                 }
             }
             Item { width: 1; height: Style.space(10) }
             // The date belongs to the clock: close under it, large enough to read from across a room.
-            Label { anchors.horizontalCenter: parent.horizontalCenter; text: Words.locale.toString(clock.date, Dates.dayMonth(Words.locale.dateFormat(Locale.LongFormat))); font.pixelSize: Style.title; dim: Style.textDim; elide: Text.ElideNone }
+            Label { id: dateLabel; anchors.horizontalCenter: parent.horizontalCenter; text: Words.locale.toString(clock.date, Dates.dayMonth(Words.locale.dateFormat(Locale.LongFormat))); font.pixelSize: Style.title; dim: face.quiet; elide: Text.ElideNone }
         }
     }
 
@@ -279,11 +274,12 @@ Item {
         }
         Item { width: 1; height: Style.space(12) }
         Label {
+            id: whose
             anchors.horizontalCenter: parent.horizontalCenter
             text: face.capsOn ? Words.tr("Caps Lock is on") : face.shownName
             width: Math.min(implicitWidth, face.width - Style.stepRegionWide * 2)
             font.pixelSize: Style.subtitle; font.weight: Font.Medium
-            color: face.capsOn ? Theme.waiting : Theme.withAlpha(Theme.foreground, 0.88)
+            color: face.capsOn ? Theme.waitingText : Theme.withAlpha(Theme.foreground, 0.88)
         }
         Item { width: 1; height: Style.space(16) }
         Item {
@@ -411,7 +407,7 @@ Item {
             Label {
                 anchors { top: fingerMark.bottom; topMargin: Style.space(4); horizontalCenter: parent.horizontalCenter }
                 visible: face.fingerMissed
-                text: Words.tr("Not recognised"); font.pixelSize: Style.caption; color: Theme.danger
+                text: Words.tr("Not recognised"); font.pixelSize: Style.caption; color: Theme.dangerText
             }
         }
     }
@@ -550,7 +546,7 @@ Item {
                     color: (face.poll?.battery ?? 100) <= 15 && !face.poll?.charging ? Theme.waiting : Theme.tint(0.7)
                 }
             }
-            Label { anchors.verticalCenter: parent.verticalCenter; text: (face.poll?.battery ?? 0) + "%" + (face.poll?.charging ? " · charging" : ""); font.pixelSize: Style.caption; dim: Style.textDim; elide: Text.ElideNone }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: (face.poll?.battery ?? 0) + "%" + (face.poll?.charging ? " · " + Words.tr("charging") : ""); font.pixelSize: Style.caption; dim: Style.textDim; elide: Text.ElideNone }
         }
     }
 }

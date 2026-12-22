@@ -13,7 +13,9 @@ Item {
     property string askOn: ""                // and which day of it
     readonly property var day: store ? store.day : null
     readonly property bool writable: store !== null && store.problem === ""
+    property bool folds: false               // it came beside the week when it was pressed, and can be put away
     signal settled()                         // nothing here wants the keys any more
+    signal folded()
 
     function write(fields) {
         if (!writable || !day) return;
@@ -21,7 +23,7 @@ Item {
         store.hush();
         writing = true;
         scroller.toTop();
-        form.open(fields, day.typed);
+        form.open(fields, day);
     }
     function writeAt(hm) { write(null); if (writing) form.startAt(hm); }
     function stepBack() { writing = false; if (store) store.hush(); settled(); }
@@ -46,14 +48,31 @@ Item {
             spacing: Style.stepBlock
 
             // ---- The day
-            Label {
+            Item {
                 visible: !pane.writing
                 width: parent.width
-                wrapMode: Text.Wrap
-                elide: Text.ElideNone
-                font.pixelSize: Style.title
-                font.weight: Font.DemiBold
-                text: pane.day ? pane.day.long : ""
+                height: dayTitle.implicitHeight
+                Label {
+                    id: dayTitle
+                    width: parent.width - (away.visible ? away.width : 0)
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideNone
+                    font.pixelSize: Style.title
+                    font.weight: Font.DemiBold
+                    // The month on show names the year already.
+                    text: pane.day ? Words.date(pane.store.at(pane.day.date, 0), "dddd d MMMM") : ""
+                }
+                Pressable {
+                    id: away
+                    visible: pane.folds
+                    anchors.right: parent.right; anchors.rightMargin: -Style.stepItem
+                    y: Math.round((dayTitle.implicitHeight / Math.max(1, dayTitle.lineCount) - height) / 2)
+                    width: Sizes.buttonHeight; height: Sizes.buttonHeight
+                    keyboard: true
+                    accessibleName: Words.tr("The whole week")
+                    onClicked: pane.folded()
+                    Icon { anchors.centerIn: parent; name: "chevron" }
+                }
             }
             Label {
                 visible: !pane.writing && pane.day !== null && pane.day.items.length === 0

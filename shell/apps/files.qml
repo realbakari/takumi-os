@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Files: your folders, in a window of Takumi's own. One folder at a time, through two lenses (a ledger and a
 // grid of what things look like), the places you go down the left, how full each disk is, and when everything
 // here last changed along the foot. Every figure on it is something a takumi files command read; every act is a

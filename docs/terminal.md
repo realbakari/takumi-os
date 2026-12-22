@@ -37,6 +37,12 @@ everything below is built on them.
   runs in it reaches further than your own account: "as the administrator"
   for `sudo`, `doas`, `run0` and `pkexec`, and "on garden.local" for `ssh`
   and `mosh`.
+- **Lines that meet.** Boxes, tables, bars and graphs (the line, block and
+  dot characters, and the ends of a prompt's coloured parts) are drawn by the
+  terminal, not by the font. They fill their cell exactly, so a box has no gap
+  between two rows and a progress bar no seams. A cell is a whole number of the
+  screen's pixels, at any scale, so a letter has the same shape wherever it
+  stands.
 - **Splits.** Each pane has corner marks, and the pane with the keys has
   accent ones. Drag the line between two panes to move it, and double-click
   the line to make the panes equal again.
@@ -54,7 +60,7 @@ everything below is built on them.
 | `Ctrl+Tab`, `Ctrl+Shift+Tab`, `Ctrl+PgDown`, `Ctrl+PgUp` | Next and previous tab |
 | `Ctrl+Shift+Left`, `Ctrl+Shift+Right`, `Alt+Shift+Up`, `Alt+Shift+Down` | Move between panes |
 | `Ctrl+Shift+Up`, `Ctrl+Shift+Down` | Jump to the previous or next command |
-| `Ctrl+Shift+F` | Find; Enter goes to the next match |
+| `Ctrl+Shift+F` | Find; Enter goes to the next match, and the field says which it is ("3 of 12") |
 | `Ctrl+Shift+C`, `Ctrl+Shift+V`, `Super+C`, `Super+V`, `Shift+Insert` | Copy, paste |
 | `Ctrl+Shift+A` | Select all |
 | `Ctrl+=`, `Ctrl+-`, `Ctrl+0` | Bigger, smaller, back to the usual size |

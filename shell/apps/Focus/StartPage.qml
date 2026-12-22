@@ -40,11 +40,12 @@ Item {
             spacing: Style.stepRegion
 
             // What you are focusing on: the subject, so it gets the largest type on the page.
-            FocusField {
+            TypeBox {
                 id: intent
                 width: parent.width
                 size: Style.title
                 hint: Words.tr("What are you focusing on?")
+                most: 200
                 onAccepted: page.begin()
             }
 
@@ -61,7 +62,7 @@ Item {
                         delegate: Chip {
                             required property var modelData
                             number: String(modelData)
-                            unit: "min"
+                            unit: Words.tr("min")
                             selected: !page.own && page.minutes === modelData
                             onClicked: { page.own = false; page.minutes = modelData; }
                         }
@@ -71,15 +72,15 @@ Item {
                         visible: !page.own
                         onClicked: { page.own = true; ownField.text = String(page.minutes); ownField.take(); }
                     }
-                    FocusField {
+                    TypeBox {
                         id: ownField
                         visible: page.own
                         width: Style.space(112)
-                        height: Sizes.chip
-                        radius: Style.buttonRadius        // as the chips beside it
-                        numeric: true
-                        maxLength: 3
-                        unit: "min"
+                        compact: true
+                        size: Style.body
+                        height: Sizes.chip                // as the chips beside it
+                        upTo: Sizes.maxMinutes
+                        unit: Words.tr("min")
                         hint: "45"
                         onAccepted: page.begin()
                     }
@@ -146,18 +147,15 @@ Item {
                         : Words.tr("Start")
                     onClicked: page.begin()
                 }
-                Label {
+                Centred {
                     width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
                     font.pixelSize: Style.caption
-                    color: page.store && page.store.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+                    color: page.store && page.store.failed ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
                     text: !page.store ? ""
                         : page.store.failed ? page.store.said
                         : page.length < 1 || page.length > Sizes.maxMinutes ? Words.tr("A session is 1 to {n} minutes", { n: Sizes.maxMinutes })
                         : page.chosen && !page.chosen.dnd ? Words.tr("Ends at {time} · do not disturb stays as it is", { time: page.store.hm(page.store.clock + page.length * 60) })
-                        : Words.tr("Do not disturb until {time} · {who}", { time: page.store.hm(page.store.clock + page.length * 60),
-                                                                         who: page.store.through(page.chosen ? page.chosen.allow : []) })
+                        : page.store.quietWords(page.store.hm(page.store.clock + page.length * 60), page.chosen ? page.chosen.allow : [])
                 }
             }
 

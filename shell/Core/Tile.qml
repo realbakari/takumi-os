@@ -72,7 +72,7 @@ Item {
         Icon {
             anchors.centerIn: parent
             name: tile.icon; size: Style.icon
-            color: !tile.available ? Theme.withAlpha(Theme.foreground, Style.textFaint * 0.7) : tile.on ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
+            color: !tile.available ? Theme.withAlpha(Theme.foreground, Style.textFaint) : tile.on ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
             Behavior on color { ColorAnimation { duration: Style.recolor } }
         }
         FocusRing { shown: tile.activeFocus }
@@ -112,19 +112,20 @@ Item {
             text: tile.detail; font.pixelSize: Style.caption
             fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro
             // The lit disc already says on; the words under it stay grey, so several switches on is not a row of accent.
-            color: Theme.withAlpha(Theme.foreground, tile.available ? Style.textDim : Style.textFaint * 0.7)
+            color: Theme.withAlpha(Theme.foreground, tile.available ? Style.textDim : Style.textFaint)
         }
     }
 
-    MouseArea {
+    PressArea {
         id: area
         anchors.fill: parent
         enabled: tile.available
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onAsked: if (tile.more) tile.moreRequested()
         onClicked: mouse => {
-            if (mouse.button === Qt.RightButton || tile.overWords) { if (tile.more) tile.moreRequested(); }
+            if (mouse.button !== Qt.LeftButton) return;
+            if (tile.overWords) { if (tile.more) tile.moreRequested(); }
             else tile.toggled();
         }
     }

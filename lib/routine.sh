@@ -15,6 +15,9 @@
 # touches rooms and disks, so it asks every time, whatever its file says. Its last run is kept in
 # ~/.local/state/takumi/routines/<file>.json; its schedule is a systemd user unit, takumi-routine-<file>.
 
+# A schedule is said on the person's clock (clock_say).
+declare -F clock_say >/dev/null || . "${BASH_SOURCE[0]%/*}/clock.sh"
+
 routine_dir="$HOME/.config/takumi/routines"
 routine_state="$HOME/.local/state/takumi/routines"
 routine_units="$HOME/.config/systemd/user"
@@ -89,7 +92,6 @@ routine_words() {  # <call>: the step in plain words, its summary, as a person r
 # --- Schedules ---
 
 routine_days="mon tue wed thu fri sat sun"
-routine_day_name() { case "$1" in mon) echo Monday ;; tue) echo Tuesday ;; wed) echo Wednesday ;; thu) echo Thursday ;; fri) echo Friday ;; sat) echo Saturday ;; sun) echo Sunday ;; esac; }
 
 # routine_schedule <words...>: the schedule as the file keeps it, from what a person or the window says:
 # "on demand", "daily 7:30", "every day at 07:30", "weekly monday 7:30", "login", "plugged in", "drive".
@@ -115,14 +117,21 @@ routine_schedule() {
 }
 
 routine_schedule_words() {  # <schedule>: for people
-  local s=$1
+  local s=$1 t
+  t=$(clock_say "${s##* }")
   case "$s" in
-    daily\ *) echo "Every day at ${s#daily }" ;;
-    weekly\ *) s=${s#weekly }; echo "Every $(routine_day_name "${s%% *}") at ${s#* }" ;;
-    login) echo "At login" ;;
-    "plugged in") echo "When plugged in" ;;
-    drive) echo "When a drive is connected" ;;
-    *) echo "On demand" ;;
+    daily\ *) words "Every day at {time}" time="$t" ;;
+    "weekly mon "*) words "Every Monday at {time}" time="$t" ;;
+    "weekly tue "*) words "Every Tuesday at {time}" time="$t" ;;
+    "weekly wed "*) words "Every Wednesday at {time}" time="$t" ;;
+    "weekly thu "*) words "Every Thursday at {time}" time="$t" ;;
+    "weekly fri "*) words "Every Friday at {time}" time="$t" ;;
+    "weekly sat "*) words "Every Saturday at {time}" time="$t" ;;
+    "weekly sun "*) words "Every Sunday at {time}" time="$t" ;;
+    login) words "At login" ;;
+    "plugged in") words "When plugged in" ;;
+    drive) words "When a drive is connected" ;;
+    *) words "On demand" ;;
   esac
 }
 

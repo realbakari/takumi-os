@@ -29,30 +29,17 @@ the window says "KDE Connect is not running" with **Start it**, which starts
 `takumi-phone.service` (`systemctl --user start`), instead of offering to pair
 a phone that is already paired.
 
-**Paired**, the phone is on the left:
+**Paired**, the window's bar holds its five sections as tabs, at every width:
+**Messages** and **Notifications**, each with its count when there is one
+(unread conversations, notifications), **Photos**, **Send** and **This phone**.
+At the bar's end is the phone itself, "Pixel 8 · 82%", when there is room for
+it: amber only when the battery is at 20% or under and not charging, nothing
+while it is not connected.
 
-- its name, and **Connected** or **Not connected** (the page beside it says how
-  to bring it back: open KDE Connect on it, on the same Wi-Fi);
-- the battery as the one large number, the % dimmer beside it; amber only when
-  it is at 20% or under and not charging;
-- its mobile network and bars, when the phone reports them (Android);
-- the sections: **Messages**, **Notifications**, **Photos**, **Send**, with a
-  count where one helps (unread conversations, notifications);
-- **Ring my phone**, and **Share clipboard both ways**;
-- **Forget Pixel 8…**, asked twice.
-
-The section open fills the right. The rail scrolls when the window is too
-short for it, the foot under the sections. The window's bar says the phone's
-own readings while it is connected: "Pixel 8 · 82% · 2 unread".
-
-**Narrow** (under 900 points wide), the rail becomes one row on top: the name,
-whether it is here and its battery, then the sections as their marks with their
-counts (when the marks leave no room the name goes first, then the dot; the
-battery stays), and **This phone**, which opens the rest of the rail (the battery and
-signal, Ring my phone, the clipboard switch, Forget) as a page of its own.
-Messages shows the conversations or the one open, one at a time: a
-conversation pressed opens it, and **‹ Conversations** or Esc goes back. It
-does the same whenever its page is too narrow for both side by side.
+Messages shows the conversations beside the one open. In a page too narrow for
+both it shows one at a time: a conversation pressed opens it, and
+**‹ Conversations** or Esc goes back. Who wrote a message shows above it only
+where several people are in the conversation.
 
 | Section | Does |
 |---|---|
@@ -60,6 +47,7 @@ does the same whenever its page is too narrow for both side by side.
 | Notifications | what the phone shows now, newest first, with Dismiss (off the phone too) and Dismiss all; one the phone keeps (a call) says so. New ones still come into the Core as they arrive, window open or not. |
 | Photos | the camera, newest first, 60 at a time; pick some, then **Copy to Pictures**: they go into Pictures › Pixel 8, and a name already there gets " (2)", so a copy never replaces a file. |
 | Send | drop files on it, **Choose files…**, or send the files you copied in Files; **Send the clipboard** sends copied text, ready to paste there. |
+| This phone | its name, whether it is here, its mobile network and bars when it reports them (Android), and the battery as the page's one large number; **Ring my phone**, **Share clipboard both ways**, another paired phone to show instead, and **Forget Pixel 8…**, asked twice. |
 
 Whatever the phone cannot do says why, in the place the thing would be, never
 as a button that does nothing: not connected; turned off for this phone in KDE
@@ -73,15 +61,15 @@ has since been edited. Changing phones discards the drafts and pending
 previews, and ignores late conversation, notification and photo reads from
 the previous device.
 
-Keys: `Ctrl+1` to `Ctrl+4` the sections; Up and Down move between
+Keys: `Ctrl+1` to `Ctrl+5` the sections; Up and Down move between
 conversations or notifications at once (nothing glides for a key pressed
 often); Enter goes to the answer field, and sends from it; Esc leaves it, and
 in a narrow page goes back to the conversations;
 Delete dismisses a notification; in Photos the arrows move, Space picks and
 Enter copies; `Ctrl+W` closes.
 
-What a verb said shows under the page for a few seconds, red only when it went
-wrong.
+What a verb said takes the place of the line over the page for a few seconds
+(in Messages it stands over the answer field), red only when it went wrong.
 
 ## Commands
 

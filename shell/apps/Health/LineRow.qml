@@ -16,7 +16,7 @@ Item {
     signal act(var verb)
     width: parent ? parent.width : implicitWidth
     implicitHeight: Math.max(Sizes.line, texts.implicitHeight + Style.stepItem * 2, button.visible ? button.height + Style.stepItem : 0)
-    readonly property color ink: tone === "failed" ? Theme.danger : tone === "waits" ? Theme.waiting : Theme.foreground
+    readonly property color ink: tone === "failed" ? Theme.dangerText : tone === "waits" ? Theme.waitingText : Theme.foreground
 
     Column {
         id: texts

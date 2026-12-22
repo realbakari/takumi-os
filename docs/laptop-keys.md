@@ -16,6 +16,8 @@ the touchpad, key repeat and the top row are set from the Core.
   switch on a laptop without the key.
 - A touchscreen can be turned off the same way: "touchscreen" in the Palette,
   for cleaning the screen or with a child nearby, and again to turn it on.
+  While it is on, a finger scrolls any page of Takumi's, and held still it
+  opens the menu the right button opens.
 - The microphone key mutes the microphone in use, and the light on that key
   shows whether it is muted, whatever muted it: the key, the Core, an app.
   It follows the microphone you are using, a headset's too, not only the

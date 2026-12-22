@@ -28,6 +28,7 @@ Item {
     readonly property real leftWidth: wide ? Math.round((width - Style.stepRegionWide) * 0.52) : width
     readonly property real rightWidth: wide ? width - leftWidth - Style.stepRegionWide : width
     property real offset: 0              // how far the page is scrolled
+    property int foot: Style.stepRegion  // the room left under its last line
     readonly property real room: Math.max(0, sheet.height - height)
     onRoomChanged: offset = Math.min(offset, room)
     clip: true
@@ -39,11 +40,11 @@ Item {
         ask.command = ["takumi", "weather", "days", "--json"].concat(pressed ? [] : ["--if-on"]).concat(where !== "" ? [where] : []);
         ask.running = true;
     }
-    function hourWord(h) { return twelve ? ((h % 12) || 12) + (h < 12 ? " am" : " pm") : (h < 10 ? "0" : "") + h; }
+    function hourWord(h) { return twelve ? ((h % 12) || 12) + (h < 12 ? " AM" : " PM") : (h < 10 ? "0" : "") + h; }
     function clockWord(hm) {   // "17:14" as the clock is set
         if (!twelve || !hm) return hm || "";
         const h = Number(hm.slice(0, 2));
-        return ((h % 12) || 12) + hm.slice(2) + (h < 12 ? " am" : " pm");
+        return ((h % 12) || 12) + hm.slice(2) + (h < 12 ? " AM" : " PM");
     }
     function dayWord(d, i) { return i === 0 ? Words.tr("Today") : Words.locale.standaloneDayName(d.weekday, Locale.LongFormat); }
     function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ""; }
@@ -66,13 +67,7 @@ Item {
     }
     Process { id: turnOn; command: ["takumi", "weather", "on"]; onExited: weather.look("", true) }
 
-    WheelHandler {
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        onWheel: event => {
-            const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;
-            weather.offset = Math.max(0, Math.min(weather.room, weather.offset - d));
-        }
-    }
+    Travel { at: weather.offset; room: weather.room; onMoved: to => weather.offset = to }
 
     // A Canvas retains pixels until painted again. Use the finished palette, including
     // phase and preview changes, even when this forecast stays cached for half an hour.
@@ -104,7 +99,8 @@ Item {
     // A section's name, small, over a hairline.
     component Part: Item {
         property string text: ""
-        height: partText.implicitHeight + Style.stepItem
+        implicitHeight: partText.implicitHeight + Style.stepItem
+        height: implicitHeight
         Text {
             id: partText
             width: parent.width
@@ -164,7 +160,7 @@ Item {
         width: parent.width
         y: -weather.offset
         spacing: Style.stepBlock
-        bottomPadding: Style.stepRegion
+        bottomPadding: weather.foot
 
         // The places: Today's, then your other cities. Pressing one asks about it.
         Flow {
@@ -265,11 +261,11 @@ Item {
                 Row {
                     width: parent.width
                     spacing: Style.stepItem
-                    Icon { id: currentSky; anchors.verticalCenter: parent.verticalCenter; name: weather.has ? weather.got.now.glyph : "sun"; size: Style.space(22); color: Theme.accent }
+                    Icon { id: currentSky; anchors.verticalCenter: parent.verticalCenter; name: weather.has ? weather.got.now.glyph : "sun"; size: Style.space(22); color: weather.detailInk }
                     Text {
                         width: Math.max(0, parent.width - currentSky.width - parent.spacing)
                         wrapMode: Text.Wrap
-                        text: weather.has ? weather.cap(weather.got.now.words) + " in " + weather.got.place : ""
+                        text: weather.has ? Words.tr("{sky} in {place}", { sky: weather.cap(weather.got.now.words), place: weather.got.place }) : ""
                         color: Theme.foreground
                         font.family: Style.uiFamily
                         font.pixelSize: Style.heading
@@ -286,8 +282,11 @@ Item {
                 Text {
                     width: parent.width
                     wrapMode: Text.Wrap
-                    text: weather.has ? Words.tr("High {high}° · low {low}° · feels like {feels}°", { high: weather.got.now.high, low: weather.got.now.low, feels: weather.got.now.feels }) + ": "
-                        + weather.got.now.feels_why.charAt(0).toLowerCase() + weather.got.now.feels_why.slice(1) : ""
+                    // What it feels like is said only where it differs, with why
+                    readonly property bool differs: weather.has && Math.abs(weather.got.now.temp - weather.got.now.feels) >= 2
+                    text: !weather.has ? "" : !differs ? Words.tr("High {high}° · low {low}°", { high: weather.got.now.high, low: weather.got.now.low })
+                        : Words.tr("High {high}° · low {low}° · feels like {feels}°", { high: weather.got.now.high, low: weather.got.now.low, feels: weather.got.now.feels }) + ": "
+                        + weather.got.now.feels_why.charAt(0).toLowerCase() + weather.got.now.feels_why.slice(1)
                     color: weather.detailInk
                     font.family: Style.uiFamily
                     font.pixelSize: Style.caption
@@ -334,7 +333,7 @@ Item {
                             ctx.fillRect(x0, 0, x1 - x0, day.floor);
                         }
                         // The chance of rain, standing on the floor
-                        ctx.fillStyle = Theme.accentTint(0.30);
+                        ctx.fillStyle = Theme.tint(0.24);
                         const tall = Style.space(22), wide = Math.max(2, day.step * 0.5);
                         for (let i = 0; i < h.length; i++) {
                             if (h[i].rain < 5) continue;
@@ -354,12 +353,12 @@ Item {
                                               day.across(i + 1), ys[i + 1]);
                         }
                         ctx.lineWidth = Math.max(1.5, Style.hairline * 2);
-                        ctx.strokeStyle = Theme.accent;
+                        ctx.strokeStyle = Theme.tint(Style.textDim);
                         ctx.stroke();
                         ctx.lineTo(day.across(h.length - 1), day.floor);
                         ctx.lineTo(day.across(0), day.floor);
                         ctx.closePath();
-                        ctx.fillStyle = Theme.accentTint(0.06);
+                        ctx.fillStyle = Theme.tint(0.04);
                         ctx.fill();
                         // The floor
                         ctx.fillStyle = Theme.tint(0.10);
@@ -391,7 +390,7 @@ Item {
                             y: day.up(mark.modelData.temp) - height / 2
                             width: Style.space(6); height: width; radius: width / 2
                             color: Theme.background
-                            border.width: Math.max(1.5, Style.hairline * 2); border.color: Theme.accent
+                            border.width: Math.max(1.5, Style.hairline * 2); border.color: mark.index === 0 ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)   // the accent is now
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -424,7 +423,9 @@ Item {
             Column {
                 id: days
                 width: weather.leftWidth
-                Part { width: parent.width; text: Words.tr("Ten days · each day’s low and high, set against the whole stretch") }
+                // Two headings side by side stand on one line, whichever of them wraps.
+                Part { id: daysHead; width: parent.width; height: weather.wide ? Math.max(implicitHeight, nowHead.implicitHeight) : implicitHeight
+                       text: Words.tr("Ten days · each day’s low and high, set against the whole stretch") }
                 Repeater {
                     model: weather.has ? weather.got.days : []
                     delegate: Item {
@@ -505,7 +506,7 @@ Item {
                                 x: Math.round(parent.width * (row.modelData.low - weather.spanLow) / row.span)
                                 width: Math.max(parent.height, Math.round(parent.width * (row.modelData.high - row.modelData.low) / row.span))
                                 height: parent.height; radius: height / 2
-                                color: Theme.accent
+                                color: row.index === 0 ? Theme.accent : Theme.tint(Style.textDim)   // the accent is today
                             }
                         }
                         Text {
@@ -528,7 +529,8 @@ Item {
                 x: weather.wide ? weather.leftWidth + Style.stepRegionWide : 0
                 y: weather.wide ? 0 : days.height + Style.stepBlock
                 width: weather.rightWidth
-                Part { width: parent.width; text: Words.tr("Now, measured") }
+                Part { id: nowHead; width: parent.width; height: weather.wide ? Math.max(implicitHeight, daysHead.implicitHeight) : implicitHeight
+                       text: Words.tr("Now, measured") }
                 Grid {
                     id: grid
                     width: parent.width
@@ -557,7 +559,7 @@ Item {
                                     ctx.beginPath(); ctx.moveTo(c + Math.sin(a) * r, c - Math.cos(a) * r); ctx.lineTo(c + Math.sin(a) * (r - (k === 0 ? 7 : 4)), c - Math.cos(a) * (r - (k === 0 ? 7 : 4))); ctx.stroke();
                                 }
                                 const a = from * Math.PI / 180, sx = Math.sin(a), sy = -Math.cos(a), len = r - 9;
-                                ctx.strokeStyle = Theme.accent; ctx.fillStyle = Theme.accent;
+                                ctx.strokeStyle = Theme.foreground; ctx.fillStyle = Theme.foreground;
                                 ctx.lineWidth = Math.max(1.5, Style.hairline * 2);
                                 ctx.beginPath(); ctx.moveTo(c + sx * len, c + sy * len); ctx.lineTo(c - sx * (len - 5), c - sy * (len - 5)); ctx.stroke();
                                 const tx = c - sx * len, ty = c - sy * len, px = -sy, py = sx;
@@ -608,14 +610,14 @@ Item {
                     Measure {
                         width: grid.cell
                         label: Words.tr("Air")
-                        value: weather.has ? weather.got.air.humidity + "% humid" : ""
-                        note: weather.has ? weather.cap(weather.got.air.words) + " · dew point " + weather.got.air.dew + "°" : ""
+                        value: weather.has ? Words.tr("{n}% humid", { n: weather.got.air.humidity }) : ""
+                        note: weather.has ? weather.cap(weather.got.air.words) + " · " + Words.tr("dew point {n}°", { n: weather.got.air.dew }) : ""
                     }
                     Measure {
                         width: grid.cell
                         label: Words.tr("You can see")
                         value: weather.has ? weather.got.far.reach + " " + weather.got.unit.far : ""
-                        note: weather.has ? weather.cap(weather.got.far.words) + " · " + weather.got.now.cloud + "% cloud" : ""
+                        note: weather.has ? weather.cap(weather.got.far.words) + " · " + Words.tr("{n}% cloud", { n: weather.got.now.cloud }) : ""
                     }
                     Measure {
                         width: grid.cell
@@ -627,7 +629,7 @@ Item {
                         width: grid.cell
                         label: Words.tr("Moon")
                         value: weather.has ? weather.cap(weather.got.moon.words) : ""
-                        note: weather.has ? Math.round(weather.got.moon.lit * 100) + "% lit" : ""
+                        note: weather.has ? Words.tr("{n}% lit", { n: Math.round(weather.got.moon.lit * 100) }) : ""
                         // The moon as it is lit tonight: waxing lit on the right, waning on the left
                         ForecastDrawing {
                             anchors.fill: parent
@@ -655,7 +657,7 @@ Item {
         Text {
             visible: weather.has
             width: parent.width
-            text: Words.tr("From Open-Meteo, asked at {time}", { time: weather.has ? Qt.formatTime(new Date(weather.got.fetched * 1000), weather.twelve ? "h:mm ap" : "HH:mm") : "" })
+            text: Words.tr("From Open-Meteo, asked at {time}", { time: weather.has ? weather.clockWord(Qt.formatTime(new Date(weather.got.fetched * 1000), "HH:mm")) : "" })
                 + " by this computer's clock; the hours above are " + (weather.has ? weather.got.place : "") + "'s" + (weather.busy ? " · asking…" : "")
             color: weather.detailInk
             wrapMode: Text.WordWrap

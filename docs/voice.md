@@ -6,10 +6,9 @@ typed them into the Palette. Intent asks before anything risky, exactly as it
 does when you type ([intent.md](intent.md)).
 
 The Core is the one who listens. Its emblem, the 匠 tile at the left of the
-capsule, is a face: it breathes, very slowly, while it rests and nothing
-else in the capsule is moving; it opens into a wave that follows your voice
-when you call it; it answers in words, and aloud
-when spoken replies are on. There is no window, bubble or orb beside it
+capsule, is a face: still at rest, it opens into a wave that follows your
+voice when you call it; it answers in words, and aloud when spoken replies
+are on. There is no window, bubble or orb beside it
 ([design-language.md](design-language.md), "One object").
 
 ## What you see
@@ -29,7 +28,7 @@ Small moods, played once on the face: a little bounce when it worked, a droop
 when it did not, a tilt when it heard nothing it could write down. They stay
 calm enough to work beside, take their colours from the theme, and draw the
 same with and without a GPU (rectangles and one glyph, no shaders). With
-reduced motion nothing moves by itself: no breath, no moods, a still edge
+reduced motion nothing moves by itself: no moods, a still edge
 light; the bars still follow a voice.
 
 When Intent needs an answer ("Keep this?", a password, "Run takumi install
@@ -149,8 +148,7 @@ read.
 **Drawing.** `shell/Parts/Face.qml` is the face (the tile, the glyph, five
 bars, the moods); `shell/Core/Voice.qml` the capsule while it talks;
 `shell/Parts/Shimmer.qml` the light along the edge, which also runs for a
-typed request while Intent thinks. The breath is a scale of 4.5% over six
-seconds.
+typed request while Intent thinks.
 
 ## Not yet
 

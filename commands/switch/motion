@@ -43,6 +43,7 @@ tmp=$(mktemp "$shell_toml.XXXXXX")
 grep -v '^reduce_motion[[:space:]]*=' "$shell_toml" > "$tmp" 2>/dev/null || true
 printf 'reduce_motion = %s\n' "$value" >> "$tmp"
 mv "$tmp" "$shell_toml"
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/greeter.sh" ]] && { . "$l/greeter.sh"; greeter_reading; break; }; done
 niri msg action load-config-file >/dev/null 2>&1 || true
 if [[ $want == off ]]; then
   takumi notice pulse "Animations off" "type animations in the Core to turn them on" >/dev/null 2>&1 || true

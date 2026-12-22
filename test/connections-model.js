@@ -4,7 +4,7 @@ const source = require("node:fs").readFileSync("shell/apps/Connections/Connectio
 const body = source.slice(source.indexOf("    function far("), source.indexOf("    Process {"))
     .replace(/^    .*property .*$/gm, "");
 const store = {held: false, chosen: "\n", seen: null, log: [], trend: [],
-    Words: {tr: s => s}, Sizes: {kept: 100, logged: 200}};
+    Words: {tr: s => s}, Sizes: {kept: 100, logged: 200}, Style: {formatTime: () => "9:41 AM"}};
 const model = new Function("store", "with(store){" + body + "return {filtered,take};}")(store);
 const read = (...names) => model.take({links:names.map(program => ({program, kind: "self"}))});
 read("constructor","__proto__","", "Music");

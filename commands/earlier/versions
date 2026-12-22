@@ -8,7 +8,7 @@ hidden: yes
 ABOUT
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; [[ -f "$l/backup.sh" ]] && . "$l/backup.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; [[ -f "$l/backup.sh" ]] && . "$l/backup.sh"; . "$l/clock.sh"; break; }; done
 # Prints {time, snapshot} a line, newest first. Exit status: 0 (nothing printed: no version indexed) · 2 not a file
 # in your home folder · 3 backups are off and none were ever indexed, so there can be no earlier copies (Files says
 # so, with the way to set them up).

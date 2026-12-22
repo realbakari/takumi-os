@@ -39,7 +39,7 @@ Item {
     }
     // What the window's bar says beside the name
     readonly property string sentence: !store || !store.loaded ? "" : store.failed && store.readAt === "" ? Words.tr("This computer’s sockets could not be read")
-        : store.failed ? Words.tr("Not read again since {time}", { time: store.readAt.slice(0, 5) }) + " · " + said() : said()
+        : store.failed ? Words.tr("Not read again since {time}", { time: store.readMinute }) + " · " + said() : said()
     function said() {
         const n = store.links.length;
         if (n === 0) return Words.tr("Nothing is connected right now");
@@ -79,24 +79,6 @@ Item {
             weight: Font.DemiBold
         }
     }
-    // A column that scrolls under the wheel when it is taller than its room.
-    component Scroll: Item {
-        id: scroll
-        default property alias content: inner.data
-        property real offset: 0
-        readonly property real room: Math.max(0, inner.childrenRect.height + Style.stepBlock - height)
-        clip: true
-        onRoomChanged: offset = Math.min(offset, room)
-        Item { id: inner; width: scroll.width; height: scroll.height; y: -scroll.offset }
-        WheelHandler {
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onWheel: event => {
-                page.following = false;
-                const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;
-                scroll.offset = Math.max(0, Math.min(scroll.room, scroll.offset - d));
-            }
-        }
-    }
     // One line in the fixed-width face: an address, a port, a time.
     component Fixed: Text {
         color: Theme.withAlpha(Theme.foreground, Style.textDim)
@@ -108,8 +90,7 @@ Item {
 
     Item {
         id: frame
-        anchors.fill: parent
-        anchors.margins: Sizes.pad
+        anchors { fill: parent; margins: Sizes.pad; bottomMargin: 0 }   // the lists run to the window's edge
         // The counts take two rows in a narrow frame, one in a wide one. Worked out from the frame's width, not
         // read back from the counts: they hang under the map, so moving them is part of setting the map's height,
         // and a height that read theirs would be asked for again while it is being set (a binding loop).
@@ -155,7 +136,6 @@ Item {
                 columns: counts.columns
                 rowSpacing: Style.stepItem
                 anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
                 Readout { name: Words.tr("The world"); count: page.ready ? page.store.world : 0 }
                 Readout { name: Words.tr("This network"); count: page.ready ? page.store.network : 0 }
                 Readout { name: Words.tr("This computer"); count: page.ready ? page.store.self : 0 }
@@ -164,7 +144,6 @@ Item {
             Column {
                 anchors.left: countRow.right; anchors.leftMargin: Style.stepBlock
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
                 spacing: Style.stepTight
                 visible: width > Sizes.readout
                 // Its name gives way to the figure: a long name is cut short, never laid over the number.
@@ -203,62 +182,43 @@ Item {
             anchors.top: counts.bottom; anchors.topMargin: Style.stepItem
             anchors.left: parent.left; anchors.right: parent.right
             height: Style.hairline
-            color: Theme.tint(0.08)
+            color: Theme.tint(Style.lineHair)
         }
 
         // --- The programs ---
         Item {
             id: programHead
             anchors.top: rule.bottom; anchors.topMargin: Style.stepItem
-            anchors.left: ledger.left
-            width: ledger.width
+            anchors.left: parent.left
+            width: ledger.width - Style.stepItem * 2
             height: Sizes.buttonHeight
             Label { id: programsLabel; anchors.verticalCenter: parent.verticalCenter; micro: true; text: Words.tr("Programs") }
-            Rectangle {
-                anchors.right: parent.right
-                width: Math.min(Sizes.readout * 2, parent.width - programsLabel.width - Style.stepGroup)
-                height: parent.height
-                color: Theme.tint(Style.fillHover)
-                radius: Style.rowRadius
-                border.width: search.activeFocus ? Style.hairline : 0
-                border.color: Theme.accent
-                TextInput {
-                    id: search
-                    anchors { left: parent.left; leftMargin: Style.stepGroup; right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-                    font.family: Style.uiFamily
-                    font.pixelSize: Style.body
-                    selectionColor: Theme.accentTint(Style.fillTileOn)
-                    selectedTextColor: Theme.foreground
-                    color: Theme.foreground
-                    selectByMouse: true
-                    clip: true
-                    Accessible.name: Words.tr("Filter programs")
-                    onTextChanged: {
-                        if (!page.store) return;
-                        page.store.query = text;
-                        if (!page.store.matches.some(p => p.name === page.store.chosen)) page.store.chosen = "\n";
-                        ledger.offset = 0;
-                    }
-                    Keys.onReturnPressed: {
-                        page.forceActiveFocus();
-                        if (page.store.chosen === "\n") page.move(1);
-                    }
-                    Label {
-                        anchors.fill: parent
-                        visible: !search.text && !search.preeditText
-                        text: Words.tr("Filter programs")
-                        dim: Style.textDim
-                        elide: Text.ElideRight
-                    }
+            FindBox {
+                id: search
+                compact: true
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                width: Math.min(Sizes.find, parent.width - programsLabel.width - Style.stepGroup)
+                hint: Words.tr("Find a program")
+                onTextChanged: {
+                    if (!page.store) return;
+                    page.store.query = text;
+                    if (!page.store.matches.some(p => p.name === page.store.chosen)) page.store.chosen = "\n";
+                    ledger.offset = 0;
+                }
+                Keys.onReturnPressed: {
+                    page.forceActiveFocus();
+                    if (page.store.chosen === "\n") page.move(1);
                 }
             }
         }
-        Scroll {
+        // Names on the page's edge; a row's light reaches a step past them on both sides.
+        Scroller {
             id: ledger
+            onMoved: page.following = false
             anchors.top: programHead.bottom; anchors.topMargin: Style.stepTight
-            anchors.left: parent.left
+            anchors.left: parent.left; anchors.leftMargin: -Style.stepItem
             anchors.right: page.beside ? side.left : parent.right
-            anchors.rightMargin: page.beside ? Style.stepRegion : 0
+            anchors.rightMargin: (page.beside ? Style.stepRegion : 0) - Style.stepItem
             anchors.bottom: parent.bottom
             Column {
                 width: ledger.width
@@ -266,15 +226,17 @@ Item {
                 onPositioningComplete: Qt.callLater(page.reveal)
                 Label {
                     visible: page.ready && page.store.programs.length > 0 && !page.store.matches.length
+                    x: Style.stepItem
                     dim: Style.textDim
                     text: Words.tr("No matching programs")
                 }
                 Label {
                     visible: page.ready && page.store.programs.length === 0
                     dim: Style.textDim
-                    width: parent.width
+                    x: Style.stepItem
+                    width: parent.width - x * 2
                     wrapMode: Text.WordWrap
-                    text: Words.tr("Nothing is connected. A program that reaches out will appear here.")
+                    text: Words.tr("Nothing is connected. A program that reaches out shows here.")
                 }
                 Repeater {
                     id: entries
@@ -292,7 +254,7 @@ Item {
                             // Its name, and one detail under it: where it reaches. What each connection is for is
                             // said when the program is opened, one line each.
                             Column {
-                                anchors.left: parent.left; anchors.leftMargin: Style.stepGroup
+                                anchors.left: parent.left; anchors.leftMargin: Style.stepItem
                                 anchors.right: share.left; anchors.rightMargin: Style.stepBlock
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: Style.stepHair
@@ -327,7 +289,7 @@ Item {
                             }
                             Text {
                                 id: tally
-                                anchors.right: parent.right; anchors.rightMargin: Style.stepGroup
+                                anchors.right: parent.right; anchors.rightMargin: Style.stepItem
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: Sizes.tally
                                 horizontalAlignment: Text.AlignRight
@@ -349,7 +311,7 @@ Item {
                                 width: entry.width; height: Sizes.lineHeight * (stacked ? 2 : 1)
                                 Label {
                                     id: lineFar
-                                    anchors.left: parent.left; anchors.leftMargin: Style.stepGroup
+                                    anchors.left: parent.left; anchors.leftMargin: Style.stepItem
                                     height: Sizes.lineHeight
                                     width: Math.round(parent.width * (line.stacked ? 0.42 : 0.26))
                                     font.pixelSize: Style.caption
@@ -362,32 +324,33 @@ Item {
                                     anchors.leftMargin: line.stacked ? 0 : Style.stepItem
                                     anchors.bottom: parent.bottom
                                     height: Sizes.lineHeight
-                                    width: line.stacked ? parent.width - Style.stepGroup * 2 : Math.round(parent.width * 0.40)
+                                    width: line.stacked ? parent.width - Style.stepItem * 2 : Math.round(parent.width * 0.40)
                                     text: line.modelData.to + "  " + line.modelData.proto + " " + line.modelData.port
                                 }
                                 Label {
                                     anchors.left: line.stacked ? lineFar.right : lineTo.right
                                     anchors.leftMargin: Style.stepItem
-                                    anchors.right: parent.right; anchors.rightMargin: Style.stepGroup
+                                    anchors.right: parent.right; anchors.rightMargin: Style.stepItem
                                     height: Sizes.lineHeight
                                     font.pixelSize: Style.caption
                                     dim: Style.textMicro
-                                    text: line.modelData.what
+                                    text: page.store.purpose(line.modelData.what)
                                 }
                             }
                         }
                         Item { width: 1; height: entry.open ? Style.stepItem : 0 }
                     }
                 }
-                Item { id: narrowHome; width: ledger.width; height: page.beside ? 0 : sideContent.height }
+                Item { id: narrowHome; x: Style.stepItem; width: ledger.width - x * 2; height: page.beside ? 0 : sideContent.height }
             }
         }
+        EdgeShade { anchors { left: ledger.left; right: ledger.right; top: ledger.top } visible: ledger.offset > 0 }
 
         // --- What is listening, and what has changed ---
-        Scroll {
+        Scroller {
             id: side
             visible: page.beside
-            anchors.top: rule.bottom; anchors.topMargin: Style.stepGroup
+            anchors.top: rule.bottom; anchors.topMargin: Style.stepItem + (Sizes.buttonHeight - Sizes.lineHeight) / 2   // its heading on the programs' line
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             width: Sizes.sideWidth
@@ -424,7 +387,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             font.pixelSize: Style.caption
                             dim: door.open ? 1 : Style.textMicro
-                            text: (door.modelData.program !== "" ? door.modelData.program + " · " : "") + door.modelData.what
+                            text: (door.modelData.program !== "" ? door.modelData.program + " · " : "") + page.store.purpose(door.modelData.what)
                         }
                         Label {
                             id: doorFor
@@ -466,7 +429,7 @@ Item {
                             dim: change.modelData.opened ? 1 : Style.textMicro
                             text: (change.modelData.opened ? Words.tr("{program} opened to {place}", { program: page.store.named(change.modelData.program), place: change.modelData.far })
                                                            : Words.tr("{program} closed to {place}", { program: page.store.named(change.modelData.program), place: change.modelData.far }))
-                                  + " · " + change.modelData.what
+                                  + " · " + page.store.purpose(change.modelData.what)
                         }
                     }
                 }

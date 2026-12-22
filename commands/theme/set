@@ -19,7 +19,6 @@ choice=$(mktemp "$HOME/.config/takumi/.theme.XXXXXX")
 trap 'rm -f "$choice"' EXIT
 printf '%s\n' "$name" > "$choice"
 mv -f "$choice" "$HOME/.config/takumi/theme"
-takumi theme apply
 title=$(theme_meta "$dir/theme.toml" title)
 # Chromium's colour is a file only root writes (takumi theme browsers), so a new theme reaches it when you
 # say so; the notice says when it is behind.
@@ -28,4 +27,7 @@ if [[ -f "$theme_browsers_flag" ]]; then
   was=$(theme_chromium_colour); now=$(theme_merged "$dir/theme.toml" day | sed -n 's/^accent=//p')
   [[ -n "$was" && "$was" != "$now" ]] && detail="Chromium keeps the last colours until you colour the browsers again"
 fi
+# Said now: the shell wears the theme as soon as it is rendered, and telling every app takes a few seconds on a
+# small computer.
 takumi notice sun "Theme ${title:-$name}" "$detail"
+takumi theme apply

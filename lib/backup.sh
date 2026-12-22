@@ -153,14 +153,17 @@ backup_size() {  # <bytes>: "41 GB", "1.5 TB", "820 MB", with a point whatever t
 
 backup_date() { date -d "@$1" "+$2" 2>/dev/null || date -r "$1" "+$2"; }   # <epoch> <format>
 
+# The time as the clock is set, where lib/clock.sh is loaded too; else 24 hours.
+backup_clock() { if declare -F clock_hm >/dev/null; then clock_hm "$1"; else backup_date "$1" %H:%M; fi; }
+
 backup_ago() {  # <epoch> [now]: "just now", "3 min ago", "2 h ago", "today at 07:10", "yesterday at 14:30", "on 3 Nov"
   local then=$1 now=${2:-$(date +%s)} d
   d=$(( now - then ))
   if (( d < 60 )); then echo "just now"
   elif (( d < 3600 )); then echo "$(( d / 60 )) min ago"
   elif (( d < 12 * 3600 )); then echo "$(( d / 3600 )) h ago"
-  elif [[ "$(backup_date "$then" %F)" == "$(backup_date "$now" %F)" ]]; then echo "today at $(backup_date "$then" %H:%M)"
-  elif [[ "$(backup_date "$then" %F)" == "$(backup_date $(( now - 86400 )) %F)" ]]; then echo "yesterday at $(backup_date "$then" %H:%M)"
+  elif [[ "$(backup_date "$then" %F)" == "$(backup_date "$now" %F)" ]]; then echo "today at $(backup_clock "$then")"
+  elif [[ "$(backup_date "$then" %F)" == "$(backup_date $(( now - 86400 )) %F)" ]]; then echo "yesterday at $(backup_clock "$then")"
   elif [[ "$(backup_date "$then" %Y)" == "$(backup_date "$now" %Y)" ]]; then echo "on $(backup_date "$then" '%d %b' | sed 's/^0//')"
   else echo "on $(backup_date "$then" '%d %b %Y' | sed 's/^0//')"; fi
 }

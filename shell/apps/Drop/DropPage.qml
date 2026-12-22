@@ -153,11 +153,9 @@ Flickable {
             width: Math.min(Math.max(Math.ceil(shutMeasure.advanceWidth), letIn.width), face.width - Style.stepRegionWide * 2)
             TextMetrics { id: shutMeasure; font: shutWords.font; text: shutWords.text }
             spacing: Style.stepGroup
-            Label {
+            Centred {
                 id: shutWords
                 width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WordWrap
                 font.pixelSize: Style.body
                 font.weight: Font.Medium
                 color: Theme.waitingText
@@ -186,8 +184,9 @@ Flickable {
                     id: leftWords
                     spacing: Style.stepHair
                     Head { text: Words.tr("Closes in") }
-                    Roll { text: page.live ? page.time(page.store.remaining) : ""; pixelSize: Style.title; weight: Font.DemiBold; family: Style.monoFamily
-                           color: page.live && page.store.remaining < 60 ? Theme.waiting : Theme.foreground }
+                    // It changes every second, so it changes at once: rolling digits would move without a rest.
+                    Label { text: page.live ? page.time(page.store.remaining) : ""; font { pixelSize: Style.title; weight: Font.DemiBold; family: Style.monoFamily }
+                            color: page.live && page.store.remaining < 60 ? Theme.waitingText : Theme.foreground }
                 }
                 Column {
                     id: addressWords

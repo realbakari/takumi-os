@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Ask: Intent, the assistant, as a window of its own (docs/routines.md, docs/intent.md). Talk or type; each step
 // Intent proposes is a card with what it will run in plain words and its risk, and a step that changes the
 // system waits for Approve or Skip; what it printed comes in under it, and the conversation is the one Intent

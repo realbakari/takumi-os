@@ -1,3 +1,4 @@
+//@ pragma NativeTextRendering
 // Updates: what an update changes, the update being made, and what the last one brought, in one window.
 // Waiting: the count as the number that matters, a line of what is in it, Prepare the update, and every
 // change: Takumi's own in sentences, then each package with its versions. Preparing: the steps on a rail with
@@ -79,7 +80,7 @@ ShellRoot {
                     : (root.stepWords[store.watch.step] || Words.tr("Starting"));
             case "ready": return Words.tr("Ready · restart to use it");
             case "failed": return Words.tr("Did not finish");
-            case "waiting": return [Words.n(store.waiting.count, "{n} update", "{n} updates"), root.lookedAt()].filter(Boolean).join(" · ");
+            case "waiting": return store.checked > 0 ? Words.tr("Looked at {time}", { time: Style.formatTime(new Date(store.checked * 1000)) }) : "";   // how many is the page's own first line
             case "unlisted": return Words.n(store.status.count, "{n} update", "{n} updates");
             default: return store.loaded ? Words.tr("Up to date") : "";
             }

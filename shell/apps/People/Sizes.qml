@@ -15,7 +15,6 @@ Singleton {
     readonly property int column:       Style.space(440)     // the line length a person's page and the form keep to
     readonly property int pad:          Style.stepRegionWide // the window's margin
     readonly property int inset:        Style.space(14)      // words from the edge of a row or a field
-    readonly property int field:        Style.space(44)
     readonly property int row:          Style.space(56)
     readonly property int verb:         Style.space(40)
     readonly property int verbSmall:    Style.space(28)

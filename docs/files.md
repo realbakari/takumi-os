@@ -29,6 +29,9 @@ filename. Choosing a folder, the button names what it gives: "Choose “b”" fo
 or the open one when none is. The portal returns the local file address to the app, which writes the download.
 Each request has its own private response directory in the session runtime folder.
 
+The chooser's places are Files' own side, drawn the same. It floats over the app that asked, whatever language
+the desktop speaks: niri knows it by its title, which is not translated.
+
 For uploads, Files shows the app’s requested file type and keeps folders visible. The type is a
 button like the others, with a chevron. Click the type or press Alt+Down to choose another. Use the arrow keys and Enter to
 apply a type or Escape to keep the original. Changing types clears a selection that
@@ -105,7 +108,8 @@ chosen it reads those instead: "3 chosen · 41 MB · 1 folder not counted".
 
 **Two lenses of the same folder.** The list (Ctrl+2) is a ledger: each row its kind's mark, its name, a bar
 on one size scale from bytes to a terabyte (marked KB, MB, GB, TB, so a 2 GB disk image and a 20-byte note
-sit where they truly are), the size or how many items a folder holds, and when it changed. A file in a
+sit where they truly are; a folder that holds only folders shows no scale), the size or how many items a folder
+holds, and when it changed ("now", "12 min ago", "14:02", "Yesterday 14:02", "Mon 14:02", "12 Mar"). A file in a
 programming language wears that language's dot in the colour GitHub's
 [Linguist](https://github.com/github-linguist/linguist) gives it. The headings set
 the order: Name, Size, Changed, folders always first. The grid (Ctrl+1) shows pictures as themselves, folders with a
@@ -121,6 +125,9 @@ clears the selection and makes a right-click act on the folder. A folder that
 cannot be read says so in the middle of the page, with **Go back** (or **Go
 home**, when there is nowhere back) under it. Holding
 Delete, Enter or a paste shortcut performs the action once per press.
+
+On a touchscreen a finger scrolls the folder, and held still on something it opens its menu; carrying files is the
+mouse's and the touchpad's. The search button opens the field under the bar and stays washed while it is open.
 
 Navigation, view and sort each share a rounded control group. At narrow
 widths the view labels collapse together and one button cycles the order.

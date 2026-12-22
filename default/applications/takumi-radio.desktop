@@ -2,7 +2,7 @@
 Type=Application
 Name=Radio
 GenericName=Live stations from everywhere
-Comment=Live radio from around the world on a map, found by name, genre or place; it keeps playing with the window closed
+Comment=Live radio from around the world, on a map
 Exec=takumi radio open
 Icon=takumi-radio
 Terminal=false

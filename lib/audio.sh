@@ -15,6 +15,35 @@ audio_run="${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}"
 audio_player_file="$HOME/.local/state/takumi/player"
 audio_quality_file="$HOME/.config/pipewire/pipewire.conf.d/60-takumi-quality.conf"
 
+# What Takumi calls a device or a codec's sound, each by its English, as one JSON object in the person's language;
+# in English there is nothing to say. A device's own name stays its own.
+declare -F words >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
+audio_said() {
+  if [[ -z "$(words_language)" ]]; then echo '{}'; return; fi
+  {
+    echo "Speakers"; words "Speakers"
+    echo "Speaker"; words "Speaker"
+    echo "Headphones"; words "Headphones"
+    echo "Headset"; words "Headset"
+    echo "Earbuds"; words "Earbuds"
+    echo "Line out"; words "Line out"
+    echo "Line in"; words "Line in"
+    echo "Microphone"; words "Microphone"
+    echo "Built-in microphone"; words "Built-in microphone"
+    echo "Headset microphone"; words "Headset microphone"
+    echo "An app"; words "An app"
+    echo "standard quality"; words "standard quality"
+    echo "good quality"; words "good quality"
+    echo "good quality, short delay"; words "good quality, short delay"
+    echo "high quality"; words "high quality"
+    echo "very high quality"; words "very high quality"
+    echo "basic quality, short delay"; words "basic quality, short delay"
+    echo "call quality"; words "call quality"
+    echo "phone-call quality"; words "phone-call quality"
+    echo "{codec}, while an app uses the microphone"; words "{codec}, while an app uses the microphone"
+  } | jq -Rnc '[inputs] | [range(0; length; 2) as $i | {key: .[$i], value: .[$i + 1]}] | from_entries'
+}
+
 # The whole graph. Fails when PipeWire is not running.
 audio_dump() { pw-dump 2>/dev/null; }
 
@@ -52,8 +81,8 @@ audio_jq='
       faststream: ["FastStream", "basic quality, short delay"], faststream_duplex: ["FastStream", "basic quality, short delay"],
       msbc: ["mSBC", "call quality"], cvsd: ["CVSD", "phone-call quality"], lc3_swb: ["LC3", "call quality"],
       g722: ["G.722", "call quality"]}[$c] // [($c | ascii_upcase), ""]) as $w
-    | $w[0] + (if $w[1] != "" then " · " + $w[1] else "" end)
-      + (if ($profile // "" | test("headset|hfp|hsp")) then ", while an app uses the microphone" else "" end);
+    | ($w[0] + (if $w[1] != "" then " · " + ($said[$w[1]] // $w[1]) else "" end)) as $codec
+    | if ($profile // "" | test("headset|hfp|hsp")) then "{codec}, while an app uses the microphone" as $k | ($said[$k] // $k) | split("{codec}") | join($codec) else $codec end;
 '
 
 # Outputs and inputs, one JSON line each, from a dump on stdin: outputs first, the one in use first among
@@ -62,10 +91,11 @@ audio_jq='
 # and is never chosen by itself), so both are left out. Neither is a jack with nothing in it: a node whose
 # route the card reports as unplugged (available "no", a headset microphone with no headset) is left out,
 # unless it is the one in use. A Bluetooth device says how its sound travels.
-#   {dir, id, serial, name, description, plain, short, glyph, default, priority, percent, muted, route,
+# "plain" is in the person's language, "called" is the same in English, so either finds it.
+#   {dir, id, serial, name, description, plain, called, short, glyph, default, priority, percent, muted, route,
 #    bluetooth, address, codec, codecWords}
 audio_devices() {
-  jq -c "$audio_jq"'
+  jq -c --argjson said "$(audio_said)" "$audio_jq"'
     ([.[] | select(.type == "PipeWire:Interface:Metadata" and .props["metadata.name"] == "default")
           | .metadata[]? | select(.key == "default.audio.sink" or .key == "default.audio.source") | {(.key): .value.name}] | add // {}) as $def
     | (map(select(.type == "PipeWire:Interface:Device")
@@ -80,11 +110,11 @@ audio_devices() {
         | (if (prop("node.name") // "" | startswith("bluez_")) then "bluez5" else (prop("device.api") // $d.api) end) as $api
         | select($route == null or ($route.available // "unknown") != "no"
                  or prop("node.name") == $def[if $dir == "out" then "default.audio.sink" else "default.audio.source" end])
-        | plain($dir; $api; $route; $desc; $d.desc) as $plain
+        | plain($dir; $api; $route; $desc; $d.desc) as $called | ($said[$called] // $called) as $plain
         | (first(.info.params.Props[]? | select(has("channelVolumes"))) // {}) as $p
         | (prop("api.bluez5.codec") // "") as $codec
-        | {dir: $dir, id: .id, serial: (prop("object.serial") // .id), name: prop("node.name"), description: $desc, plain: $plain,
-           short: ($plain | sub("^Bluetooth: "; "")), glyph: glyph($dir; $plain),
+        | {dir: $dir, id: .id, serial: (prop("object.serial") // .id), name: prop("node.name"), description: $desc, plain: $plain, called: $called,
+           short: ($plain | sub("^Bluetooth: "; "")), glyph: glyph($dir; $called),
            default: (prop("node.name") == $def[if $dir == "out" then "default.audio.sink" else "default.audio.source" end]),
            priority: (prop("priority.session") // 0 | tonumber? // 0), percent: ($p | percent), muted: ($p.mute == true),
            route: ($route.name // ""), bluetooth: ($api == "bluez5"), address: (prop("api.bluez5.address") // ""), codec: $codec,
@@ -98,12 +128,12 @@ audio_devices() {
 # group and belong to no app, so they are left out.
 #   {dir, id, serial, app, what, percent, muted, running, monitor}
 audio_streams() {
-  jq -c "$audio_jq"'
+  jq -c --argjson said "$(audio_said)" "$audio_jq"'
     .[] | select(.type == "PipeWire:Interface:Node" and prop("node.link-group") == null)
     | (prop("media.class") // "") as $class
     | (if $class == "Stream/Output/Audio" then "out" elif $class == "Stream/Input/Audio" then "in" else empty end) as $dir
     | (first(.info.params.Props[]? | select(has("channelVolumes"))) // {}) as $p
-    | {dir: $dir, id: .id, serial: (prop("object.serial") // .id), app: (prop("application.name") // prop("node.name") // "An app"), what: (prop("media.name") // ""),
+    | {dir: $dir, id: .id, serial: (prop("object.serial") // .id), app: (prop("application.name") // prop("node.name") // $said["An app"] // "An app"), what: (prop("media.name") // ""),
        percent: ($p | percent), muted: ($p.mute == true), running: (.info.state == "running"),
        monitor: (prop("stream.capture.sink") | truthy)}'
 }
@@ -124,8 +154,8 @@ audio_hearing() {
 # lines on stdin; prints nothing when none matches.
 audio_find() {
   jq -cn --arg d "$1" --arg q "$2" '[inputs | select(.dir == $d)] as $all | ($q | ascii_downcase) as $l
-    | (first($all[] | select((.id | tostring) == $q or .name == $q or any(.plain, .short, .description; ascii_downcase == $l)))
-       // first($all[] | select(.plain | ascii_downcase | startswith($l)))) // empty'
+    | (first($all[] | select((.id | tostring) == $q or .name == $q or any(.plain, .called, .short, .description; ascii_downcase == $l)))
+       // first($all[] | select(any(.plain, .called; ascii_downcase | startswith($l))))) // empty'
 }
 
 # Say why, in words, where the person is (a notice in the Core, the line at a terminal), and exit.
@@ -312,7 +342,7 @@ audio_marks() {
     done < "$marker.parts"
   fi
   dump=$(audio_dump) || dump='[]'
-  jq -r --arg camera "$camera" --arg sound "$sound" --arg mode "${1:-}" "$audio_jq"'
+  jq -r --argjson said '{}' --arg camera "$camera" --arg sound "$sound" --arg mode "${1:-}" "$audio_jq"'
     def kind:
       if prop("media.role") == "Screen" then "screen"
       elif prop("media.role") == "Camera" or prop("device.api") == "v4l2" or prop("device.api") == "libcamera"
@@ -515,7 +545,7 @@ audio_tuning_missing() {
 # The built-in speakers, from a dump on stdin: {id, name, route} of the output whose device has a speaker
 # route, whichever route is in use now (headphones may be plugged in), or nothing.
 audio_speakers() {
-  jq -c "$audio_jq"'
+  jq -c --argjson said '{}' "$audio_jq"'
     (map(select(.type == "PipeWire:Interface:Device")
          | {key: (.id | tostring), value: ((.info.params.EnumRoute // []) + (.info.params.Route // []))}) | from_entries) as $routes
     | first(.[] | select(.type == "PipeWire:Interface:Node" and ((prop("media.class") // "") | startswith("Audio/Sink"))
