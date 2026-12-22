@@ -4,6 +4,7 @@
 [meta]
 name = "solarized-light"
 mode = "light"
+horizon = 0.467   # where its picture has its horizon, a share of the height: the day is drawn on it
 title = "Solarized Light"
 about = "Solarized on warm cream"
 credit = "Solarized by Ethan Schoonover (https://ethanschoonover.com/solarized/)"

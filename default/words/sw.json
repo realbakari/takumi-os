@@ -186,7 +186,8 @@
     "Exit node in use · Enter to stop": "\"nodi ya kutokea\" for a Tailscale exit node, as in the catalogue; literal.",
     "Hibernate now": "\"usingizi mzito\" for hibernation, as in the catalogue; check it is understood.",
     "Key repeat: faster": "Key repeat rate; literal.",
-    "Swap Alt and Super": "\"Badilishanisha\" for swapping two keys."
+    "Swap Alt and Super": "\"Badilishanisha\" for swapping two keys.",
+    "{n} hours in": "\"Saa {n} hadi sasa\" for time spent at the computer so far; check it is not read as a time of day."
   },
   "Too many wrong tries: wait a few minutes": "Umejaribu vibaya mara nyingi mno: subiri dakika chache",
   "Wrong password. Try again": "Nenosiri si sahihi. Jaribu tena",
@@ -5790,5 +5791,62 @@
     "one": "{n} inasubiri",
     "other": "{n} zinasubiri"
   },
-  "The secret part is not shown here: only you see it, in the Core": "Sehemu ya siri haionyeshwi hapa: ni wewe tu unayeiona, kwenye Core"
+  "The secret part is not shown here: only you see it, in the Core": "Sehemu ya siri haionyeshwi hapa: ni wewe tu unayeiona, kwenye Core",
+  "Go back along the day": "Rudi nyuma katika siku",
+  "Names stay off the screen while it is shared.": "Majina hayaonekani wakati skrini inashirikiwa.",
+  "Not here: {apps}": "Hazipo: {apps}",
+  "Not put back": "Haikutenduliwa",
+  "Nothing else today.": "Hakuna kingine leo.",
+  "nothing else today": "hakuna kingine leo",
+  "Nothing was in front": "Hakuna kilichokuwa mbele",
+  "Open it like this": "Fungua hivi",
+  "Press the line to go back to a moment.": "Bonyeza mstari kurudi kwenye wakati fulani.",
+  "Putting it back": "Inatenduliwa",
+  "Show this moment in Earlier": "Onyesha wakati huu katika Awali",
+  "The windows did not come back": "Madirisha hayakurudi",
+  "The windows were not noted": "Madirisha hayakurekodiwa",
+  "What you work on will stand on this line.": "Unachofanya kitaonekana juu ya mstari huu.",
+  "Your day is hidden.": "Siku yako imefichwa.",
+  "{n} can be put back.": {
+    "one": "{n} linaweza kutenduliwa.",
+    "other": "{n} yanaweza kutenduliwa."
+  },
+  "{n} earlier changes": {
+    "one": "Badiliko {n} la awali",
+    "other": "Mabadiliko {n} ya awali"
+  },
+  "{n} h": "saa {n}",
+  "{n} hours in": {
+    "one": "Saa {n} hadi sasa",
+    "other": "Saa {n} hadi sasa"
+  },
+  "{n} minutes in": {
+    "one": "Dakika {n} hadi sasa",
+    "other": "Dakika {n} hadi sasa"
+  },
+  "{n} of {all} windows are back": "Madirisha {n} kati ya {all} yamerudi",
+  "{n} things ahead": {
+    "one": "jambo {n} linakuja",
+    "other": "mambo {n} yanakuja"
+  },
+  "{n} things ahead today.": {
+    "one": "Jambo {n} linakuja leo.",
+    "other": "Mambo {n} yanakuja leo."
+  },
+  "{n} things were changed for you.": {
+    "one": "Jambo {n} limebadilishwa kwa ajili yako.",
+    "other": "Mambo {n} yamebadilishwa kwa ajili yako."
+  },
+  "{n} things were changed for you. All of them can be put back.": {
+    "one": "Jambo {n} limebadilishwa kwa ajili yako. Linaweza kutenduliwa.",
+    "other": "Mambo {n} yamebadilishwa kwa ajili yako. Yote yanaweza kutenduliwa."
+  },
+  "{spent}, {next}.": "{spent}, {next}.",
+  "{what} in {time}": "{what} baada ya {time}",
+  "Your day on the desktop": "Siku yako kwenye eneo-kazi",
+  "Your day on the empty desktop, on or off: what you worked on, what was changed for you and what is still to come; off leaves the clock": "Siku yako kwenye eneo-kazi tupu, washa au zima: ulichofanya, kilichobadilishwa kwa ajili yako na kinachokuja; ukizima, saa hubaki",
+  "Open my windows as they were": "Fungua madirisha yangu kama yalivyokuwa",
+  "Put your windows back as they stood at a moment (\"10:34\", \"yesterday 3pm\"): open ones come here, closed ones open again": "Rudisha madirisha yako yalivyokuwa wakati fulani (\"10:34\", \"yesterday 3pm\"): yaliyo wazi huja hapa, yaliyofungwa hufunguka tena",
+  "Your day shows on the empty desktop": "Siku yako inaonekana kwenye eneo-kazi tupu",
+  "The empty desktop shows the clock": "Eneo-kazi tupu linaonyesha saa"
 }

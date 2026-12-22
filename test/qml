@@ -227,5 +227,12 @@ for f in shell/apps/Focus/Chip.qml shell/apps/Focus/KindRow.qml shell/apps/Ask/C
 done
 grep -q "activeFocusOnTab: true" shell/apps/Pulse/PulsePage.qml || { echo "Pulse's quit buttons cannot be reached from the keys"; status=1; }
 
+# An id wins over a property of the same name in the same file, silently: a number read that way is NaN and a whole
+# surface stops being drawn. The desktop's own files have none.
+for f in shell/Sky/*.qml; do
+  both=$( { grep -oE '\bid: *[A-Za-z_]+' "$f" | sed 's/id: *//' | sort -u; grep -oE '\bproperty +[A-Za-z.<>]+ +[A-Za-z_]+' "$f" | sed 's/.* //' | sort -u; } | sort | uniq -d | tr '\n' ' ')
+  [[ -z "$both" ]] || { echo "$f gives an id and a property one name, and the id wins: $both"; status=1; }
+done
+
 echo "   $(echo "$qml" | wc -l | tr -d ' ') shell files, $(echo "$used" | wc -w | tr -d ' ') icons, $(echo "$glyphs" | wc -w | tr -d ' ') row glyphs, tokens checked"
 exit $status

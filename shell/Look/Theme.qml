@@ -44,6 +44,7 @@ Singleton {
     property string name:  "ion"
     property string title: "Ion"     // words: a theme's name, as its theme.toml gives it ([meta] title)
     property string previewWallpaper: ""
+    property real horizon: 0         // where the theme's own picture has its horizon, a share of its height; 0 when it has none
     // The phase you chose: "auto" while the sky follows the clock, or the phase you pinned (takumi phase set),
     // read from ~/.config/takumi/phase.toml's [override]. `phase` is the one showing now either way.
     property string phasePin: "auto"
@@ -172,7 +173,7 @@ Singleton {
                     if (sect === "look") out[m[1]] = m[2];
                     else if (sect === "palette" && !(m[1] in out)) out[m[1]] = m[2];
                     else if (sect === "phase." + activePhase) out[m[1]] = m[2];
-                    else if (sect === "meta" && m[1] === "mode") out.mode = m[2];
+                    else if (sect === "meta" && (m[1] === "mode" || m[1] === "horizon")) out[m[1]] = m[2];
                 }
                 out.phase = activePhase;
                 theme.previewWallpaper = wp;
@@ -216,6 +217,7 @@ Singleton {
         textDim = alpha(next.text_dim) || 0.78;
         textFaint = alpha(next.text_faint) || 0.59;
         keyEdge = (Number(next.key_edge) >= 0.3 && Number(next.key_edge) <= 1) ? Number(next.key_edge) : 0.62;
+        const line = Number(next.horizon); horizon = line > 0 && line < 1 ? line : 0;
         if (next.mode)  mode = next.mode;
         if (next.phase) phase = next.phase;
         if (next.phase && !isPreview) phaseInUse = next.phase;

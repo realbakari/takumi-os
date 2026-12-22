@@ -4,6 +4,7 @@
 [meta]
 name = "nord"
 mode = "dark"
+horizon = 0.485   # where its picture has its horizon, a share of the height: the day is drawn on it
 title = "Nord"
 about = "arctic frost blues on polar night"
 credit = "Nord by Arctic Ice Studio (https://www.nordtheme.com)"

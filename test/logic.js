@@ -165,6 +165,78 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
   check("room enough: all, nothing counted", JSON.stringify(Strip.span(many.slice(0, 4), 7)) === JSON.stringify({ first: 0, last: 4, before: 0, after: 0 }));
   const spaces = [{ id: 1, idx: 1, output: "eDP-1", active_window_id: 3 }, { id: 2, idx: 2, output: "eDP-1", name: "Work", active_window_id: 4 },
                   { id: 3, idx: 3, output: "eDP-1", active_window_id: null }, { id: 4, idx: 1, output: "DP-1", active_window_id: 9 }];
+  // The Horizon (Sky/Horizon.qml): labels over the line and notes under it, whatever the day holds.
+  const Line = load("shell/Look/Horizon.js");
+  check("the hours are every three, on the clock's own, from a late start too",
+        Line.hours(21600, 86400, 0).join() === "6,9,12,15,18,21,24" && Line.hours(10800, 86400, 0).join() === "3,6,9,12,15,18,21,24");
+  const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.lo < b.hi && b.lo < a.hi;
+  let clash = 0, lost = 0, cut = 0, crossed = 0, outside = 0, seed = 7;
+  const roll = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+  for (let day = 0; day < 400; day++) {
+    const items = []; let x = 60;
+    while (x < 1300) { const w = 6 + roll(150), ahead = x > 800; items.push({ x: x, w: w, up: 14 + roll(140), lw: 40 + roll(140), need: ahead }); x += w + roll(ahead ? 200 : 60); }
+    const spots = Line.above(items, 38, 8, 1420, 430);
+    const labels = items.map((it, i) => spots[i] && { x: spots[i].x, w: it.lw, lo: spots[i].lo, hi: spots[i].lo + 38 });
+    labels.forEach((l, i) => { if (!l) { if (items[i].need) lost++; return; }
+      if (spots[i].led) labels.forEach((o, j) => { if (o && j !== i && hit(o, { x: items[i].x, w: 1, lo: items[i].up, hi: l.lo })) cut++; });
+      if (l.x + l.w > 1420 || l.hi > 430) outside++;
+      labels.forEach((o, j) => { if (o && j > i && hit(l, o)) clash++; });
+      items.forEach((o, j) => { if (j !== i && hit(l, { x: o.x, w: o.w, lo: 0, hi: o.up })) clash++; }); });
+  }
+  check("over 400 days no label touches another or a block, or leaves the screen; what is to come always has one (" + [clash, outside, lost, cut].join(" ") + ")", !clash && !outside && !lost && !cut);
+  check("side by side, a wide block and its narrow neighbour both keep their words",
+        Line.above([{ x: 213, w: 34, up: 36, lw: 52 }, { x: 262, w: 128, up: 134, lw: 123 }, { x: 392, w: 71, up: 74, lw: 85 }], 38, 8, 1420, 430).every(s => s));
+  check("a long name does not push its neighbour off its own block",
+        Line.above([{ x: 757, w: 54, up: 57, lw: 56, need: true }, { x: 867, w: 72, up: 77, lw: 200, need: true }], 38, 8, 1420, 430).map(s => s.x).join() === "757,867");
+  const cross = (items, out) => { let c = 0; items.forEach((a, i) => items.forEach((b, j) => { if (i === j) return;
+    const l = out[j].left ? b.x - 8 - b.w : b.x + 8; if (a.x > l && a.x < l + b.w && out[i].down > out[j].down - 36) c++; })); return c; };
+  for (let day = 0; day < 200; day++) {
+    const items = []; let x = 70 + roll(200); for (let i = 0; i < 1 + day % 4; i++) { items.push({ x: x, w: 120 + roll(120) }); x += 30 + roll(240); }
+    const out = Line.below(items, 128, 56, 36, 8, 8, 1432);
+    crossed += cross(items, out);
+    out.forEach((o, i) => { const l = o.left ? items[i].x - 8 - items[i].w : items[i].x + 8; if (l < 8 || l + items[i].w > 1432) outside++; });
+    if (new Set(out.map(o => o.down)).size !== items.length) crossed += 100;
+  }
+  check("one to four notes hang at depths of their own and no leader runs through another's words (" + [crossed, outside].join(" ") + ")", !crossed && !outside);
+  check("nothing hangs when nothing was changed", Line.below([], 1, 1, 1, 1, 0, 9).length === 0);
+  const desks = [{ t: 1000, w: 1 }, { t: 2000, w: 2 }];
+  check("the desk of a moment is the last noted before it", Line.deskAt(desks, 1500).w === 1 && Line.deskAt(desks, 5000).w === 2 && Line.deskAt(desks, 100) === null);
+  check("a moment nobody worked in has none", Line.busyAt([{ t: 1000, end: 1600 }], 1500) && !Line.busyAt([{ t: 1000, end: 1600 }], 1900));
+  const small = Line.miniature([{ col: 1, wide: 0.6 }, { col: 2, wide: 0.4 }, { col: 2, wide: 0.4 }], 440, 190, 8);
+  check("a small desk keeps its columns' shares and its stacks, inside its box",
+        small.length === 3 && small[1].x === small[2].x && small[2].y > small[1].y && Math.abs(small[0].w / small[1].w - 1.5) < 0.01
+        && Math.max(...small.map(s => s.x + s.w)) <= 440.01 && Math.max(...small.map(s => s.y + s.h)) <= 190.01);
+  const px = (...c) => [].concat(...c), night = [0.04, 0.05, 0.07], snow = [0.9, 0.93, 0.95], white = [1, 1, 1], black = [0, 0, 0];
+  const reads = (p, bg, ink, a) => { const d = Line.haze(p, bg, ink, a, 1), u = p.slice(0, 3).map((c, k) => c * (1 - d) + bg[k] * d), w = u.map((c, k) => c * (1 - a) + ink[k] * a);
+    return Line.contrast(Line.light(...u), Line.light(...w)); };
+  check("no haze over a dark picture with light words, enough of it over a bright one, and one bright spot in ten does not decide, two do",
+        Line.haze(px(night, black), night, snow, 0.85, 0.9) === 0 && reads(white, night, snow, 0.85) >= 4.5 && reads(black, snow, night, 0.85) >= 4.5
+        && Line.haze(px(...Array(9).fill(night), white), night, snow, 0.85, 0.9) === 0
+        && Line.haze(px(...Array(8).fill(night), white, white), night, snow, 0.85, 0.9) === Line.haze(white, night, snow, 0.85, 0.9));
+  check("a short block's name stands on its own left edge when it fits beside a taller neighbour", Line.above([{ x: 213, w: 34, up: 36, lw: 47 }, { x: 262, w: 128, up: 134, lw: 119 }], 38, 8, 1420, 430)[0].x === 213);
+  const low = [{ x: 867, w: 72, up: 77, lw: 222, need: true }, { x: 879, w: 20, up: 26, lw: 62, need: true }, { x: 891, w: 1, up: 26, lw: 120, need: true }, { x: 1050, w: 147, up: 153, lw: 110, need: true }];
+  check("a label with the sky free over it may rise past the ceiling of the others", Line.above(low, 38, 8, 1420, 190)[0] === null && !!Line.above(low.map(i => ({ ...i, ceiling: 340 })), 38, 8, 1420, 190)[0]);
+  check("a name never stands over another block than its own", (() => {
+    const day = [{ x: 428, w: 24, up: 24, lw: 58 }, { x: 460, w: 16, up: 18, lw: 50 }, { x: 494, w: 43, up: 43, lw: 44 }];
+    const at = Line.above(day, 38, 8, 1260, 340);
+    return at.every((s, i) => !s || s.x === day[i].x || !day.some((d, k) => k !== i && d.x < s.x + day[i].lw && s.x < d.x + d.w)); })());
+  check("a name keeps clear of the painted sun: one ahead rises over it, one behind waits to be pointed at", (() => {
+    const sun = [{ x: 860, w: 90, lo: 90, hi: 180 }], ahead = { x: 867, w: 72, up: 77, lw: 200, need: true };
+    const [over] = Line.above([ahead], 38, 8, 1420, 430, sun);
+    return over.lo >= 180 && over.led && Line.above([{ ...ahead, need: false }], 38, 8, 1420, 430, sun)[0] === null && Line.above([ahead], 38, 8, 1420, 430)[0].lo === 85; })());
+  check("with more ahead than there is room for, the soonest keeps its name", (() => {
+    const day = [867, 879, 891, 989, 1050].map((x, i) => ({ x: x, w: i === 4 ? 147 : 20, up: i === 4 ? 153 : 26, lw: 120, need: true }));
+    const at = Line.above(day, 38, 8, 1420, 330);
+    return !!at[0] && at.filter(s => !s).length === 1 && Line.above(day, 38, 8, 1420, 900).every(s => s); })());
+  const strip = lit => [].concat(...Array.from({ length: 28 }, (_, j) => [].concat(...Array(4).fill(j >= 13 && j <= 15 ? [lit, lit, lit, 255] : [20, 30, 40, 255]))));
+  check("a bright line in a picture is seen, a plain one or a lit bank is not",
+        Line.ridged(strip(180), 4, 28) && !Line.ridged(strip(40), 4, 28) && !Line.ridged([].concat(...Array.from({ length: 28 }, (_, j) => [].concat(...Array(4).fill(j > 13 ? [200, 200, 200, 255] : [20, 20, 20, 255])))), 4, 28));
+  const fits = (l, d) => { const at = Line.dashes(l, d); return at[0] === 0 && (l <= d || at.length < 2 || at[at.length - 1] === l - d) && at.every((v, i) => !i || v - at[i - 1] > d); };
+  check("dashes are whole and end in the corners, at any length", Array.from({ length: 300 }, (_, i) => i + 1).every(l => fits(l, 4)));
+  check("a window's title loses its app's name and its folder, and nothing else",
+        Line.bare("Prices 2027 \u2014 Mozilla Firefox", "Firefox") === "Prices 2027" && Line.bare("Budget.txt (/home/me/Documents) - Text Editor", "Text Editor") === "Budget.txt"
+        && Line.bare("Report - final.pdf", "Document Viewer") === "Report - final.pdf" && Line.bare("Notes", "Notes") === "Notes" && Line.bare("Plan (draft)", "Writer") === "Plan (draft)" && Line.bare("", "Files") === "");
+  check("a strip wider than the screen is drawn whole", Line.miniature([1, 2, 3, 4].map(c => ({ col: c, wide: 0.5 })), 440, 190, 8).every(s => s.x + s.w <= 440.01));
   const Atlas = load("shell/Look/Atlas.js");
   const local = spaces.slice(0, 3);
   const lanes = Atlas.rows(local, ws2.slice().reverse(), [], null);

@@ -5700,5 +5700,62 @@
     "one": "{n} en espera",
     "other": "{n} en espera"
   },
-  "The secret part is not shown here: only you see it, in the Core": "La parte secreta no se muestra aquí: solo tú la ves, en el Core"
+  "The secret part is not shown here: only you see it, in the Core": "La parte secreta no se muestra aquí: solo tú la ves, en el Core",
+  "Go back along the day": "Volver atrás en el día",
+  "Names stay off the screen while it is shared.": "Los nombres no se ven mientras se comparte la pantalla.",
+  "Not here: {apps}": "No están: {apps}",
+  "Not put back": "No se deshizo",
+  "Nothing else today.": "Nada más por hoy.",
+  "nothing else today": "nada más por hoy",
+  "Nothing was in front": "No había nada delante",
+  "Open it like this": "Abrirlo así",
+  "Press the line to go back to a moment.": "Pulsa la línea para volver a un momento.",
+  "Putting it back": "Deshaciendo",
+  "Show this moment in Earlier": "Ver este momento en Antes",
+  "The windows did not come back": "Las ventanas no volvieron",
+  "The windows were not noted": "No se anotaron las ventanas",
+  "What you work on will stand on this line.": "Lo que hagas aparecerá sobre esta línea.",
+  "Your day is hidden.": "Tu día está oculto.",
+  "{n} can be put back.": {
+    "one": "{n} se puede deshacer.",
+    "other": "{n} se pueden deshacer."
+  },
+  "{n} earlier changes": {
+    "one": "{n} cambio anterior",
+    "other": "{n} cambios anteriores"
+  },
+  "{n} h": "{n} h",
+  "{n} hours in": {
+    "one": "Llevas {n} hora",
+    "other": "Llevas {n} horas"
+  },
+  "{n} minutes in": {
+    "one": "Llevas {n} minuto",
+    "other": "Llevas {n} minutos"
+  },
+  "{n} of {all} windows are back": "Han vuelto {n} de {all} ventanas",
+  "{n} things ahead": {
+    "one": "queda {n} cosa",
+    "other": "quedan {n} cosas"
+  },
+  "{n} things ahead today.": {
+    "one": "Queda {n} cosa hoy.",
+    "other": "Quedan {n} cosas hoy."
+  },
+  "{n} things were changed for you.": {
+    "one": "Se cambió {n} cosa por ti.",
+    "other": "Se cambiaron {n} cosas por ti."
+  },
+  "{n} things were changed for you. All of them can be put back.": {
+    "one": "Se cambió {n} cosa por ti. Se puede deshacer.",
+    "other": "Se cambiaron {n} cosas por ti. Todas se pueden deshacer."
+  },
+  "{spent}, {next}.": "{spent}, {next}.",
+  "{what} in {time}": "{what} en {time}",
+  "Your day on the desktop": "Tu día en el escritorio",
+  "Your day on the empty desktop, on or off: what you worked on, what was changed for you and what is still to come; off leaves the clock": "Tu día en el escritorio vacío, sí o no: en qué trabajaste, qué se cambió por ti y qué falta; si no, queda el reloj",
+  "Open my windows as they were": "Abrir mis ventanas como estaban",
+  "Put your windows back as they stood at a moment (\"10:34\", \"yesterday 3pm\"): open ones come here, closed ones open again": "Volver a poner tus ventanas como estaban en un momento («10:34», «yesterday 3pm»): las abiertas vienen aquí, las cerradas se abren de nuevo",
+  "Your day shows on the empty desktop": "Tu día se ve en el escritorio vacío",
+  "The empty desktop shows the clock": "El escritorio vacío muestra el reloj"
 }

@@ -3,6 +3,7 @@ name = "ion"
 title = "Ion"
 about = "electric blue on near-black, the default"
 mode = "dark"
+horizon = 0.591   # where its picture has its horizon, a share of the height: the day is drawn on it
 
 [palette]
 accent     = "#5ad7ff"

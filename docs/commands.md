@@ -116,7 +116,7 @@ password helper is `/usr/lib/takumi/commands/approve/askpass`
 | `printer`, `scan`, `drive` | printers, scanning into Documents, USB drives and cards, writing disk images, disk health, OneDrive, Google Drive and Dropbox as folders: [printing.md](printing.md), [drives.md](drives.md) |
 | `backup`, `phone`, `share` | hourly encrypted backups, your phone through KDE Connect, sending nearby through LocalSend, making photos and videos smaller to send: [backup.md](backup.md), [sharing.md](sharing.md) |
 | `dev`, `agent` | languages, containers, Git and GitHub; coding agents in a terminal: [development.md](development.md) |
-| `switch` | Bluetooth, Wi-Fi, night light, do not disturb, the touchpad, the screen reader, pointer size, sticky keys, high contrast, zoom, animations ([accessibility.md](accessibility.md)), glass ([look.md](look.md)); `state` (hidden) is what Quick settings shows |
+| `switch` | Bluetooth, Wi-Fi, night light, do not disturb, the touchpad, the screen reader, pointer size, sticky keys, high contrast, zoom, animations ([accessibility.md](accessibility.md)), glass ([look.md](look.md)), your day on the empty desktop (`horizon`, [earlier.md](earlier.md#the-horizon)); `state` (hidden) is what Quick settings shows |
 | `wifi` | list, join, forget, share, a hotspot, sign in: [wifi.md](wifi.md) |
 | `dns` | who looks up names: each network, or a provider on all of them: [wifi.md](wifi.md#who-looks-up-names) |
 | `bluetooth` | connect, disconnect, pair, forget (hidden: reached through the Palette's rows): [bluetooth.md](bluetooth.md) |
@@ -160,8 +160,9 @@ password helper is `/usr/lib/takumi/commands/approve/askpass`
 
 `earlier`: your day as a timeline ([earlier.md](earlier.md)). `open` (at a
 moment: "yesterday 3pm"; `--files`), `restore` (a version beside the file,
-never over it), `apps` (app history on, off, forgotten); hidden: `day`,
-`index`, `copy`, `app`, `file`, `record`.
+never over it), `reopen` (your windows as they stood at a moment), `apps` (app
+history on, off, forgotten); hidden: `day`, `index`, `copy`, `app`, `file`,
+`record`, `horizon`, `desks`.
 
 <!-- Capture Studio -->
 `studio` is Capture Studio: `open` the window, `list` the library, `blur` faces

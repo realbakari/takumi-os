@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print how your windows stood through today, for going back along the Horizon
+usage:
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# Window titles are in this. The Sky asks for it only when you go back along the line, and never while the screen is
+# shared; it lets go of it again when you leave. See docs/earlier.md, "The Horizon".
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/horizon.sh" ]] && { . "$l/earlier.sh"; . "$l/horizon.sh"; break; }; done
+declare -F horizon_desks_json >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "takumi: the Horizon needs jq" >&2; exit 1; }
+horizon_desks_json

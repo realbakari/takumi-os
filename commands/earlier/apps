@@ -8,9 +8,9 @@ risk: 1
 ABOUT
 set -euo pipefail
 # App history is on until you turn it off: ~/.config/takumi/app-history-off stops takumi-activity.service, which
-# checks for it before it starts and every minute. forget deletes what it noted. See docs/earlier.md.
+# checks for it before it starts and every minute. forget deletes what it noted, how the windows stood too. See docs/earlier.md.
 here=$(dirname "$(readlink -f "$0")")
-for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; [[ -f "$l/horizon.sh" ]] && . "$l/horizon.sh"; break; }; done
 declare -F earlier_apps_on >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 case "${1:-status}" in
   on)
@@ -22,7 +22,7 @@ case "${1:-status}" in
     systemctl --user stop takumi-activity.service >/dev/null 2>&1 || true
     echo "App history is off; what it noted stays until you forget it" ;;
   forget)
-    rm -f "$earlier_activity" "$earlier_activity.new"
+    rm -f "$earlier_activity" "$earlier_activity.new" "${horizon_desks:-$earlier_activity}" "${horizon_desks:-$earlier_activity}.new"
     echo "App history forgotten" ;;
   status)
     n=0; [[ -f "$earlier_activity" ]] && n=$(wc -l < "$earlier_activity" | tr -d ' ')

@@ -160,6 +160,66 @@ or their name, among the `.desktop` entries (yours first, then Flatpak's, then
 the system's). **Open** goes to a window of that app when one is open (niri),
 else opens it.
 
+## The Horizon
+
+On a workspace with nothing open the Sky draws today along the line of its
+picture (`shell/Sky/Horizon.qml`, placed by `shell/Look/Horizon.js`):
+
+- **Behind now** stand the apps you worked in, as wide as the time they took
+  and as tall as how long it was, with their minutes.
+- **Ahead** the day's events, reminders and timers are outlined in dashes.
+  When not every name fits, the soonest keep theirs and the rest show when you
+  point at them.
+- **Below** hangs what an agent or Ask changed for you, each with **Undo**
+  (the same way back as `takumi agent undo`, asked for by the time it ran), or
+  the words that it cannot be taken back.
+- **A sentence** at the top left says it: "5 hours in, 3 things ahead."
+
+Press or drag along the elapsed line to go back. The words then say the moment
+and a small drawing shows how the windows stood. **Open it like this** runs
+`takumi earlier reopen <epoch>`; **Show this moment in Earlier** opens this
+app there. Pressing elsewhere returns to now.
+
+**Reopening.** `takumi earlier reopen "10:34"` does the same from anywhere, for
+any day app history still holds. Windows still open are brought to this
+workspace, closed ones open again, then the order, the stacks and the widths
+are put back. Nothing is closed. A document comes back when its app wrote it
+into `~/.local/share/recently-used.xbel`. A page, a tab or a scroll position is
+the app's own to remember: a browser opens where it opens. A private window was
+never noted, so it does not come back. The last line says how many did.
+
+**What it reads.** `takumi earlier horizon` prints the day as one object. It
+holds app names and minutes, never a window's title, a file or what you copied,
+because anyone passing sees the desktop. The titles of today's events and
+reminders are on it. Window titles are read only when you go back
+(`takumi earlier desks`) and dropped when you leave. While the screen is shared
+no name is drawn at all. With app history off, the line shows what is ahead and
+what was changed, and there is nothing to go back to.
+
+**How the windows stood** is noted by the same recorder as app history, when it
+changed, in `~/.local/state/takumi/desks.jsonl`: `{t, w: [{app, title, col,
+row, wide, tall, float, front}]}`, the workspace in front, widths as shares of
+the screen. It follows app history in everything: only you can read it, 14
+days, never backed up, off with it and forgotten with it.
+
+**Reading it over a picture.** Each theme says where its picture's line lies
+(`[meta] horizon`, [phase-themes.md](phase-themes.md)). The picture is sampled
+once, small, and only as much of the theme's background as the words need for
+4.5:1 is laid over it, in one band that fades out above and below (`haze` in
+`Horizon.js`; the brightest tenth of the samples does not decide, and each word
+has a faint edge in the background's colour for what is left). A dark, calm
+picture gets none. An hour that still could not be read is not drawn. A picture
+with a bright line of its own at that height (Ion's; `ridged`) has it covered
+with the picture just above and below, so the day's line is the only one. Over
+the painted sky, names keep clear of its sun and moon (`disc()` in `Sky.js`).
+
+It needs room: 960 points across, 300 above the line and 270 below. A smaller
+screen keeps the clock (`Daylight.qml`), and so does
+`takumi switch horizon off` ("Your day on the desktop" in the Palette), which
+writes `sky_day = "clock"` in `~/.config/takumi/shell.toml`. The Sky takes the
+pointer and never the keyboard; with keys, Earlier and `takumi earlier reopen`
+do the same.
+
 ## App history
 
 Nothing else on the computer records which app you use, so Earlier has a small
@@ -175,8 +235,8 @@ a minute it notes the app in front and its window's title:
   by its app alone, never its title.
 - Nothing older than 14 days: it is let go every hour.
 - It stays on this computer. Backups leave it out (`backup_excludes` in
-  `lib/backup.sh`), and only Earlier reads the file (`test/earlier-app`
-  checks). The assistant is given none of it, with one exception you press
+  `lib/backup.sh`), and only Earlier and its Horizon read the file
+  (`test/earlier-app` checks). The assistant is given none of it, with one exception you press
   for yourself: **Summarise my session** in Focus sends the apps and window
   titles of that one session, and says so on the button's line
   ([focus.md](focus.md#the-assistants-summary)).
@@ -197,17 +257,21 @@ takumi earlier versions <path>                hidden: list indexed versions, new
 takumi earlier backups                        hidden: open the Palette on backups, for Files' "Set up backups"
 takumi earlier restore [--json] <backup> <path>   a version beside the file, never over it
 takumi earlier apps <on|off|forget|status>    app history
+takumi earlier reopen <when>                  your windows as they stood then
 takumi earlier day [<day>]                    hidden: one day as JSON, for the window
 takumi earlier index [--quiet]                hidden: read what new backups changed
 takumi earlier copy <id> | --text <text>      hidden: put a copy or a message back on the clipboard
 takumi earlier app <app>                      hidden: go to an app's window, or open it
 takumi earlier file [--show] <path>           hidden: open a file, or show it in Files
 takumi earlier record [--once]                hidden: the recorder, once a minute
+takumi earlier horizon                        hidden: today as the Sky draws it, as JSON, without titles
+takumi earlier desks                          hidden: how the windows stood through today, as JSON
 ```
 
 `restore` exits 0 saved · 1 failed · 2 not set up, or not a file in your home
 folder · 3 the backup disk is not plugged in (the window says it in amber).
 `index` exits 0 read or nothing to read · 1 failed · 3 the disk is away.
+`reopen` exits 0 all back · 4 some are not · 1 none · 2 usage.
 
 `takumi earlier day` prints one object: `day`, `title`, `subtitle`, `prev`,
 `next`, `prevName`, `nextName`, `start`, `end`, `now`, `today`, `sources`
@@ -225,11 +289,14 @@ shell/apps/earlier.qml                 the window: one Quickshell process (qs -p
 shell/apps/Earlier/                    EarlierModel (the day, the choice, the actions), EarlierPage, DayScale,
                                        MomentRow, ActionButton, EmptyDay
 lib/earlier.sh                         the sources, words for a time, the index, a day as JSON
+lib/horizon.sh                         the Horizon: today as a line, how the windows stood
+shell/Sky/Horizon.qml, shell/Look/Horizon.js   the Horizon drawn, and where everything on it goes
 commands/earlier/                      the commands above
 default/applications/takumi-earlier.desktop, default/app-faces/takumi-earlier.svg   the app and its icon
 default/systemd/user/takumi-activity.service   app history, started by takumi-session
 ~/.local/state/takumi/earlier/         snapshots.tsv, backups.tsv, indexed: the backups as read
 ~/.local/state/takumi/activity.tsv     app history
+~/.local/state/takumi/desks.jsonl      how the windows stood, when it changed
 ~/.local/state/takumi/clipboard-times.tsv   when each copy was kept
 ~/.config/takumi/app-history-off       app history is off
 ```
@@ -243,9 +310,14 @@ default/systemd/user/takumi-activity.service   app history, started by takumi-se
 - **Rooms' files.** An update or a restore point is a moment, but files of the
   system are not offered: going back to a system is `takumi rollback`.
 - **Searching across days.** The search is the day's.
+- **What was inside a window** when it is reopened: the app decides, beyond a
+  document it noted as used.
 - **Browser history** is the browser's own; Earlier shows the window's title.
 
 ## Testing
+
+`test/horizon` runs the Horizon's commands against a fake niri; `test/logic`
+checks where its blocks, labels and haze go.
 
 `test/earlier-app` runs on any machine with fake restic, cliphist, niri,
 wl-copy, qs and systemd: the backups read once (offsets in restic's times,

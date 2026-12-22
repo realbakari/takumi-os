@@ -4,6 +4,7 @@
 [meta]
 name = "tokyo-storm"
 mode = "dark"
+horizon = 0.530   # where its picture has its horizon, a share of the height: the day is drawn on it
 title = "Tokyo Night Storm"
 about = "Tokyo Night under a softer, stormy sky"
 credit = "Tokyo Night by folke (https://github.com/folke/tokyonight.nvim)"

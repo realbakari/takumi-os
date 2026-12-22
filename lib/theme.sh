@@ -85,7 +85,8 @@ theme_meta() {
 }
 
 # theme_merged <theme.toml> <phase>: key=value lines, the [palette] keys with [phase.<phase>] over them,
-# then mode, name, title (its [meta] title, else its name), phase and glass (true only when [meta] says glass = true).
+# then mode, name, title (its [meta] title, else its name), phase, glass (true only when [meta] says glass = true) and,
+# when [meta] says where its picture has one, horizon (a share of the picture's height).
 theme_merged() {
   awk -v phase="$2" '
     /^\[/ { sect = $0; gsub(/[][ ]/, "", sect); next }
@@ -99,6 +100,7 @@ theme_merged() {
     END {
       for (k in pal) printf "%s=%s\n", k, (k in ph ? ph[k] : pal[k])
       printf "mode=%s\nname=%s\ntitle=%s\nphase=%s\nglass=%s\n", meta["mode"], meta["name"], (meta["title"] != "" ? meta["title"] : meta["name"]), phase, (meta["glass"] == "true" ? "true" : "false")
+      if (meta["horizon"] ~ /^0?\.[0-9]+$/) printf "horizon=%s\n", meta["horizon"]
     }' "$1"
 }
 

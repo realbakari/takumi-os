@@ -33,6 +33,22 @@ Item {
     readonly property real horizonY: width <= 0 || height <= 0 || !probed || targetWallpaper !== "" ? -1
         : SkyPaint.horizon(width, height, effectiveTheme)
     readonly property real ridgeTop: horizonY < 0 ? -1 : horizonY - 180 * Math.max(width / 1600, height / 1000)
+    // Where the day is drawn (Sky/Horizon.qml): on the horizon the painter drew, or on the one the theme's own picture
+    // has, which its theme.toml says ([meta] horizon, a share of the picture's height). Any other picture, and one
+    // whose horizon leaves no room over or under it, gets the line three fifths down.
+    readonly property real dayLine: {
+        const usual = height * 0.59;
+        let y = usual;
+        if (targetWallpaper === "") y = horizonY < 0 ? usual : horizonY;
+        else if (Theme.horizon > 0 && targetWallpaper.indexOf("/themes/" + effectiveTheme + "/skies/") >= 0 && wallpaper.implicitWidth > 0) {
+            const s = Math.max(width / wallpaper.implicitWidth, height / wallpaper.implicitHeight), h = wallpaper.implicitHeight * s;
+            y = height / 2 + ((height - h) / 2 + Theme.horizon * h - height / 2) * stage.scale;
+        }
+        return Math.round(y < height * 0.4 || y > height * 0.7 ? usual : y);
+    }
+    readonly property real pictureScale: stage.scale
+    property var disc: null                 // the painted sun or moon {x, y, r}, null before the first painting
+    readonly property real pictureShape: wallpaper.implicitHeight > 0 ? wallpaper.implicitWidth / wallpaper.implicitHeight : 16 / 9
     readonly property real parallaxOffset: {
         if (!parallaxActive) return 0;
         const cols = niri.columnsOn(output);
@@ -143,7 +159,8 @@ Item {
                 if (!sky.probed || sky.shownWallpaper !== "" || (!sky.drawn && sky.targetWallpaper !== "")) return;
                 sky.paintedName = sky.effectiveTheme;
                 const now = new Date(), m = now.getHours() * 60 + now.getMinutes();
-                const follows = SkyPaint.phaseAt(m, sky.sched) === Theme.phase;
+                const follows = SkyPaint.phaseAt(m, sky.sched) === Theme.phase, way = SkyPaint.arc(Theme.phase, m, sky.sched, follows);
+                sky.disc = SkyPaint.disc(width, height, sky.effectiveTheme, Theme.phase, way);
                 SkyPaint.paint(getContext("2d"), width, height,
                     { accent: Theme.hex(Theme.accent), background: Theme.hex(Theme.background),
                       surface: Theme.hex(Theme.surface), foreground: Theme.hex(Theme.foreground),
@@ -151,7 +168,7 @@ Item {
                       blue: Theme.hex(Theme.blue), magenta: Theme.hex(Theme.magenta),
                       yellow: Theme.hex(Theme.yellow), green: Theme.hex(Theme.green),
                       red: Theme.hex(Theme.red) },
-                    Theme.phase, SkyPaint.arc(Theme.phase, m, sky.sched, follows), sky.effectiveTheme);
+                    Theme.phase, way, sky.effectiveTheme);
             }
             onPainted: {
                 if (!sky.probed || sky.shownWallpaper !== "") return;

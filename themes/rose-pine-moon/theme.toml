@@ -4,6 +4,7 @@
 [meta]
 name = "rose-pine-moon"
 mode = "dark"
+horizon = 0.425   # where its picture has its horizon, a share of the height: the day is drawn on it
 title = "Rosé Pine Moon"
 about = "Rosé Pine under a paler moon"
 credit = "Rosé Pine (https://rosepinetheme.com)"

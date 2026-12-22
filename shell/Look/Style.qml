@@ -314,6 +314,9 @@ Singleton {
     // Where the Core rests: the bottom centre, or the top centre (shell.toml: core_place = "top", takumi switch
     // capsule). At the top everything it opens grows down from it, the field nearest the capsule.
     property bool coreTop: false
+    // What an empty strip shows: your day as the Horizon (Sky/Horizon.qml), or the clock alone (shell.toml:
+    // sky_day = "clock", takumi switch horizon).
+    property bool skyHorizon: true
     // The whole screen for the windows (shell.toml: core_tucked = true, takumi window full): the Core keeps out of
     // sight and keeps no room, and comes back only to say something or when Super+Space opens it.
     property bool coreTucked: false
@@ -404,6 +407,8 @@ Singleton {
             glassTint = gt ? gt[1] : "adaptive";
             const cp = text.match(/^core_place\s*=\s*"(top|bottom)"/m);
             coreTop = !!cp && cp[1] === "top";
+            const sd = text.match(/^sky_day\s*=\s*"(horizon|clock)"/m);
+            skyHorizon = !sd || sd[1] === "horizon";
             const ct = text.match(/^core_tucked\s*=\s*(true|false)/m);
             coreTucked = !!ct && ct[1] === "true";
         } catch (e) { console.warn("shell.toml:", e); }

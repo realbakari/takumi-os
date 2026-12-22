@@ -96,7 +96,8 @@
     "Exit node in use · Enter to stop": "'Exit node' as 出口ノード, as in the catalogue.",
     "Let someone help remotely": "'Let someone help remotely' as リモートサポートを受ける, the catalogue's term.",
     "To see that it works": "Written for printing a test page, its only use.",
-    "Turn it on and connect it to this network, or plug it in": "Subtitle for a device that was not found."
+    "Turn it on and connect it to this network, or plug it in": "Subtitle for a device that was not found.",
+    "{n} hours in": "\"{n}時間経過\" for time spent at the computer so far, before \"この後 {n}件\"; check it reads naturally."
   },
   "Too many wrong tries: wait a few minutes": "試行回数が多すぎます。数分待ってください",
   "Wrong password. Try again": "パスワードが違います。もう一度お試しください",
@@ -5544,5 +5545,54 @@
   "{n} waiting": {
     "other": "{n} 件待機中"
   },
-  "The secret part is not shown here: only you see it, in the Core": "秘密の部分はここには表示されません。見られるのはあなただけで、Core に表示されます"
+  "The secret part is not shown here: only you see it, in the Core": "秘密の部分はここには表示されません。見られるのはあなただけで、Core に表示されます",
+  "Go back along the day": "今日をさかのぼる",
+  "Names stay off the screen while it is shared.": "画面の共有中は名前を表示しません。",
+  "Not here: {apps}": "戻らなかったもの：{apps}",
+  "Not put back": "元に戻せませんでした",
+  "Nothing else today.": "今日の予定はもうありません。",
+  "nothing else today": "今日の予定はもうありません",
+  "Nothing was in front": "前面には何もありませんでした",
+  "Open it like this": "この状態で開く",
+  "Press the line to go back to a moment.": "線を押すと、その時点に戻れます。",
+  "Putting it back": "元に戻しています",
+  "Show this moment in Earlier": "この時点を「以前」で見る",
+  "The windows did not come back": "ウインドウは戻りませんでした",
+  "The windows were not noted": "ウインドウは記録されていません",
+  "What you work on will stand on this line.": "作業したことが、この線の上に並びます。",
+  "Your day is hidden.": "今日の内容は隠れています。",
+  "{n} can be put back.": {
+    "other": "{n}件は元に戻せます。"
+  },
+  "{n} earlier changes": {
+    "other": "以前の変更 {n}件"
+  },
+  "{n} h": "{n}時間",
+  "{n} hours in": {
+    "other": "{n}時間経過"
+  },
+  "{n} minutes in": {
+    "other": "{n}分経過"
+  },
+  "{n} of {all} windows are back": "{all}個中{n}個のウインドウが戻りました",
+  "{n} things ahead": {
+    "other": "この後 {n}件"
+  },
+  "{n} things ahead today.": {
+    "other": "今日はこの後 {n}件あります。"
+  },
+  "{n} things were changed for you.": {
+    "other": "{n}件が代わりに変更されました。"
+  },
+  "{n} things were changed for you. All of them can be put back.": {
+    "other": "{n}件が代わりに変更されました。すべて元に戻せます。"
+  },
+  "{spent}, {next}.": "{spent}、{next}。",
+  "{what} in {time}": "{time}後に{what}",
+  "Your day on the desktop": "デスクトップに今日を表示",
+  "Your day on the empty desktop, on or off: what you worked on, what was changed for you and what is still to come; off leaves the clock": "何も開いていないデスクトップに今日を表示するかどうか：作業したこと、代わりに変更されたこと、この後の予定。オフなら時計だけ",
+  "Open my windows as they were": "ウインドウを前の状態で開く",
+  "Put your windows back as they stood at a moment (\"10:34\", \"yesterday 3pm\"): open ones come here, closed ones open again": "ある時点（「10:34」「yesterday 3pm」）のウインドウの並びに戻す：開いているものはここへ、閉じたものは開き直します",
+  "Your day shows on the empty desktop": "何も開いていないデスクトップに今日を表示します",
+  "The empty desktop shows the clock": "何も開いていないデスクトップに時計を表示します"
 }

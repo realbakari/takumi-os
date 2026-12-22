@@ -45,7 +45,7 @@ Sources/Approvals.qml the questions the Core asks (docs/approvals.md); AgentAct.
 Parts/                Label, Icon, SignalIcon, Emblem, AppIcon (every app's icon, on Takumi's plate), Pressable, Switch (the one on/off), Arrival, Trace (the light along the Core's top edge as it opens),
                       Face (the emblem as the companion's face: its breath, its wave, its moods), Shimmer (the light along the edge while Intent thinks)
 Hands/                Hands working the computer with you (docs/hands.md): HandsState.qml (a singleton: state.json, draw.json and ask.json watched, the answer and touched files, the idle monitor), Overlay.qml (a layer per screen above everything, taking no input), Drawing.qml (words, labels, rings, arrows, lists, sketches, its pointer), checked by test/hands-shell
-Sky/                  Sky.qml (background layer surface), SkyCanvas.qml (the painting), Daylight.qml (the clock on an empty workspace), Screensaver.qml
+Sky/                  Sky.qml (background layer surface), SkyCanvas.qml (the painting), Horizon.qml (your day along the line, on an empty workspace; ../Look/Horizon.js places it), Daylight.qml (the clock there instead, on a small screen or when chosen), Screensaver.qml
 Core/                 Core.qml, Rest.qml, Segment.qml, Notice.qml, Voice.qml (the Core talking with you), Open.qml, ResultRow.qml, Providers.qml, Card.qml, Scrim.qml,
                       AppGrid.qml (the app row and the grid of every app), ThemeGrid.qml (visual theme gallery with live phase preview),
                       EmojiGrid.qml (visual emoji grid), KeysSheet.qml (native shortcut cheat sheet), SoundDeck.qml (in-Core
@@ -449,7 +449,12 @@ At the top everything is the same Core turned to face down the screen:
 
 ## The Sky
 
-On each empty workspace, Daylight shows the date (the weekday, day and month as
+On each empty workspace the Sky draws your day along its line: the Horizon
+([earlier.md](earlier.md#the-horizon)). It is not drawn where there is too
+little room for it (`wide` in `Sky.qml`) or after `takumi switch horizon off`;
+Daylight is there instead.
+
+Daylight shows the date (the weekday, day and month as
 the person's language writes them: its long date without the year,
 `Look/Dates.js`, which the screensaver uses too), the current phase's sun or moon
 and local time. Behind it the theme's background fades softly out from the

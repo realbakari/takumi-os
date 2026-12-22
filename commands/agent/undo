@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Put back a Takumi command an agent ran: the list of what can be undone today, or undo one by its number
-usage: [number] [--json]
+usage: [number|time] [--json]
 example: takumi agent undo 1
 risk: 1
 title: Undo what an agent changed
@@ -14,13 +14,14 @@ declare -F agents_note >/dev/null || { echo "takumi: the Takumi libraries are mi
 # Each Takumi command an agent ran through takumi mcp serve is in the ledger with the line that puts it back
 # (lib/undo.sh: the command's ABOUT block declares it, or the command said it as it ran, such as the old
 # brightness). Today's, newest first, numbered; one already undone is not offered again, nor one that cannot be
-# taken back (said beside it in takumi agent ledger). A coding agent's files are put back by takumi agent back.
+# taken back (said beside it in takumi agent ledger). A number counts from the newest, so it moves as an agent works;
+# the Sky's Undo names the change by the second it ran instead (its time in --json), which does not. A coding agent's files are put back by takumi agent back.
 # Exit status: 0 · 1 nothing by that number · 2 usage · otherwise the inverse's own.
 n="" json=""
 for a in "$@"; do
   case "$a" in
     --json) json=yes ;;
-    *[!0-9]* | "") echo "usage: takumi agent undo [number] [--json]" >&2; exit 2 ;;
+    *[!0-9]* | "") echo "usage: takumi agent undo [number|time] [--json]" >&2; exit 2 ;;
     *) n=$a ;;
   esac
 done
@@ -44,7 +45,7 @@ if [[ -z "$n" ]]; then
   done <<< "$rows"
   exit 0
 fi
-row=$(sed -n "${n}p" <<< "$rows")
+if (( ${#n} >= 9 )); then row=$(awk -F '\t' -v t="$n" '$1 == t { print; exit }' <<< "$rows"); else row=$(sed -n "${n}p" <<< "$rows"); fi
 [[ -n "$row" ]] || { echo "Nothing to put back by number $n; takumi agent undo lists what can be"; exit 1; }
 IFS=$'\t' read -r t a w u <<< "$row"
 # The inverse is a takumi line (lib/undo.sh quotes each word); undo_words reads the quoted words back, so

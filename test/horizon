@@ -1,0 +1,210 @@
+#!/usr/bin/env bash
+# Contract checks for the Horizon (lib/horizon.sh, commands/earlier/{horizon,desks,reopen}, shell/Look/Horizon.js,
+# docs/earlier.md "The Horizon"), against a fake niri that keeps its windows and moves them: the stretches of a day
+# from app history, never a window's title on the line, what was changed for you by Ask, Hands and an agent with what
+# puts it back, what is still to come, how the windows stood noted only when it changed (never a private one, nothing
+# while app history is off), and the windows put back as they stood: open ones brought, closed ones opened, their
+# order, widths and stacks, and what could not come said by name.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null && command -v python3 >/dev/null || { echo "   (jq or python3 not installed; horizon checks skipped)"; exit 0; }
+repo=$PWD; status=0; checks=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-horizon.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+t=$(cd "$t" && pwd -P)
+unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME TAKUMI_CORE TAKUMI_COMMANDS
+export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run TZ=UTC TAKUMI_REOPEN_WAIT=2 LC_ALL=C
+mkdir -p "$t/bin" "$FAKE" "$XDG_RUNTIME_DIR" "$HOME/.local/state/takumi/intent" "$HOME/.local/state/takumi/hands" \
+  "$HOME/.local/state/takumi/agents" "$HOME/.config/takumi/calendar" "$HOME/.local/share/applications" "$HOME/Documents"
+jqdir=$(dirname "$(command -v jq)"); pydir=$(dirname "$(command -v python3)")
+export PATH="$t/bin:$repo/bin:/usr/bin:/bin:$jqdir:$pydir"
+check() { checks=$((checks + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
+# shellcheck source=lib/earlier.sh
+. "$repo/lib/earlier.sh"
+today=$(date +%Y-%m-%d); yesterday=$(earlier_day_before "$today")
+at() { earlier_epoch "$1" "$2"; }
+now=$(at "$today" 14:20); export TAKUMI_EARLIER_NOW=$now TAKUMI_NOW=$now
+iso() { earlier_fmt "$(at "$1" "$2")" %Y-%m-%dT%H:%M:%SZ; }
+state=$HOME/.local/state/takumi
+
+# A niri that keeps its windows in $FAKE/windows and does what it is told to them.
+cat > "$t/bin/niri" <<'PY'
+#!/usr/bin/env python3
+import json, os, sys
+f = os.environ["FAKE"]; a = sys.argv[1:]
+def load():
+    try: return json.load(open(f + "/windows"))
+    except OSError: return []
+def save(w): json.dump(w, open(f + "/windows", "w"))
+def flag(name): return a[a.index(name) + 1]
+if a[:2] == ["msg", "--json"]:
+    w = load()
+    if a[2] == "windows": print(json.dumps(w))
+    elif a[2] == "focused-window": print(json.dumps(next((x for x in w if x.get("is_focused")), None)))
+    elif a[2] == "focused-output": print('{"logical": {"width": 1440, "height": 900}}')
+    elif a[2] == "workspaces": print(open(f + "/workspaces").read())
+    sys.exit(0)
+open(f + "/calls", "a").write("niri " + " ".join(a[2:]) + "\n")
+w, act = load(), a[2]
+ids = {x["id"]: x for x in w}
+me = ids.get(int(flag("--id"))) if "--id" in a else next((x for x in w if x.get("is_focused")), None)
+ends = [x["layout"]["pos_in_scrolling_layout"] for x in w if x["layout"].get("pos_in_scrolling_layout")]
+if act == "move-window-to-workspace":
+    me = ids[int(flag("--window-id"))]; spaces = json.load(open(f + "/workspaces"))
+    me["workspace_id"] = next(s["id"] for s in spaces if s["idx"] == int(a[-1]))
+elif act == "focus-window":
+    for x in w: x["is_focused"] = x is me
+elif act == "move-column-to-last": me["layout"]["pos_in_scrolling_layout"] = [max(e[0] for e in ends) + 1, 1]
+elif act == "consume-or-expel-window-left":
+    p = me["layout"]["pos_in_scrolling_layout"]
+    left = max((x["layout"]["pos_in_scrolling_layout"] for x in w if x is not me and x["workspace_id"] == me["workspace_id"]
+                and x["layout"]["pos_in_scrolling_layout"] and x["layout"]["pos_in_scrolling_layout"][0] < p[0]), default=None)
+    me["layout"]["pos_in_scrolling_layout"] = [left[0], left[1] + 1]
+elif act == "set-window-width": me["wide"] = a[-1]
+elif act == "move-window-to-floating": me["is_floating"] = True
+save(w)
+PY
+chmod +x "$t/bin/niri"
+echo '[{"id": 11, "idx": 1, "output": "A", "is_focused": false}, {"id": 12, "idx": 2, "output": "A", "is_focused": true}]' > "$FAKE/workspaces"
+fake pgrep '[[ -e "$FAKE/locked" ]]'
+fake systemctl 'exit 0'
+# An app that opens shows its window on the workspace in front; one named in $FAKE/broken never does.
+fake gtk-launch 'printf "gtk-launch %s\n" "$*" >> "$FAKE/calls"; grep -qx "$1" "$FAKE/broken" 2>/dev/null && exit 0
+python3 - "$1" <<"P"
+import json, os, sys
+p = os.environ["FAKE"] + "/windows"; w = json.load(open(p))
+name = {"takumi-notes": ("org.quickshell", "Notes")}.get(sys.argv[1], (sys.argv[1], "New window"))
+w.append({"id": max([x["id"] for x in w] + [100]) + 1, "app_id": name[0], "title": name[1], "workspace_id": 12, "is_focused": False,
+          "is_floating": False, "layout": {"pos_in_scrolling_layout": [1, 1], "tile_size": [700, 800]}})
+json.dump(w, open(p, "w"))
+P'
+app() { printf '[Desktop Entry]\nName=%s\nIcon=%s\n%s' "$2" "$1" "${3:-}" > "$HOME/.local/share/applications/$1.desktop"; }
+app firefox Firefox; app org.gnome.Papers Papers; app takumi-notes Notes; app takumi-files Files; app foot Terminal
+
+# --- An empty home ---
+h=$(takumi earlier horizon); q() { jq -r "$1" <<< "$h"; }
+check "an empty day: nothing done, nothing ahead, from six in the morning" '[[ "$(q "[.minutes, (.work | length), (.changes | length), (.coming | length), (.from - .start)] | map(tostring) | join(\"|\")")" == "0|0|0|0|21600" ]]'
+check "and no desks" '[[ "$(takumi earlier desks)" == "[]" ]]'
+
+# --- What the day was spent on ---
+note() {  # <day> <from HH:MM> <minutes> <app> <title>
+  local a i; a=$(at "$1" "$2"); for (( i = 0; i < $3; i++ )); do printf '%s\t%s\t%s\n' $(( a + i * 60 )) "$4" "$5"; done
+}
+{
+  note "$yesterday" 10:00 60 foot "yesterday"
+  note "$today" 08:10 25 firefox "Bank balance"
+  note "$today" 09:00 45 org.gnome.Papers "Secret plan.pdf"
+  note "$today" 09:45 9 firefox "Looked something up"
+  note "$today" 09:54 6 org.gnome.Papers "Secret plan.pdf"
+  note "$today" 10:00 60 org.gnome.Papers "Secret plan.pdf"
+  note "$today" 12:00 3 foot "a moment"
+  note "$today" 13:00 30 org.quickshell "Notes"
+  note "$today" 13:30 30 org.quickshell "Files"
+} > "$state/activity.tsv"
+h=$(takumi earlier horizon)
+check "stretches, in order, by app ($(q '[.work[] | .name + " " + (.minutes | tostring)] | join(", ")'))" '[[ "$(q "[.work[] | .name + \" \" + (.minutes | tostring)] | join(\"|\")")" == "Firefox 25|Papers 111|Notes 30|Files 30" ]]'
+check "a quarter of something else inside does not break one, nor count for it" '[[ "$(q ".work[1] | (.end - .t) / 60")" == 120 ]]'
+check "a glance of three minutes is not a stretch, but it is time at the computer" '[[ "$(q .minutes)" == 208 ]]'
+check "Takumi's own apps are told apart by their window" '[[ "$(q "[.work[2,3].id] | join(\"|\")")" == "takumi-notes|takumi-files" ]]'
+check "no title reaches the line" '! grep -qE "Secret|Bank|Looked" <<< "$h"'
+printf '%s\tfoot\tx\n' $(( $(at "$today" 03:30) )) > "$t/early"; note "$today" 03:31 20 foot x >> "$t/early"; cp "$state/activity.tsv" "$t/keep"
+cat "$t/early" "$t/keep" > "$state/activity.tsv"
+check "a day that began before six starts the line at its hour" '[[ "$(takumi earlier horizon | jq "(.from - .start) / 3600")" == 3 ]]'
+cp "$t/keep" "$state/activity.tsv"
+
+# --- What was changed for you ---
+{
+  printf '{"at":"%s","id":"20261222094200-1","request":"quiet please"}\n' "$(iso "$today" 09:42)"
+  printf '{"at":"%s","id":"20261222094200-1","ran":"takumi switch dnd on","status":0,"undo":"takumi switch dnd off"}\n' "$(iso "$today" 09:42)"
+  printf '{"at":"%s","id":"20261222100000-2","ran":"takumi switch wifi","status":0,"undo":"takumi switch wifi"}\n' "$(iso "$today" 10:00)"
+  printf '{"at":"%s","id":"20261222100000-2","undone":"takumi switch wifi","status":0}\n' "$(iso "$today" 10:05)"
+  printf '{"at":"%s","id":"20261221100000-3","ran":"takumi switch dnd on","status":0,"undo":"takumi switch dnd off"}\n' "$(iso "$yesterday" 10:00)"
+} > "$state/intent/transcript.jsonl"
+printf '{"t":%s,"act":"Hands ran takumi switch nightlight","kind":"command","ran":"takumi switch nightlight","status":0,"undo_argv":["takumi","switch","nightlight"]}\n{"t":%s,"act":"Hands pressed Send","kind":"press"}\n' \
+  "$(at "$today" 11:26)" "$(at "$today" 11:27)" > "$state/hands/1.jsonl"
+{
+  printf '%s\tclaude\t/x\ttakumi\tswitch glass on\tdone\ttakumi switch glass off\n' "$(at "$today" 13:31)"
+  printf '%s\tclaude\t/x\ttakumi\tpower lock\tdone\t\n' "$(at "$today" 13:32)"
+  printf '%s\tcodex\t/x\ttakumi\tswitch motion off\tdone\ttakumi switch motion on\n' "$(at "$today" 13:40)"
+} > "$state/agents/ledger.tsv"
+h=$(takumi earlier horizon)
+check "from Ask, Hands and an agent, oldest first, in the commands' own words" '[[ "$(q "[.changes[] | .who + \" \" + .title + \" \" + .state] | join(\"|\")")" == "ask Do not disturb left|ask Wi-Fi undone|hands Night light left|claude Glass windows left|codex Animations left" ]]'
+check "each with what puts it back" '[[ "$(q "[.changes[] | .run // [\"-\"] | join(\" \")] | join(\"|\")")" == "takumi intent undo --json 20261222094200-1|-|takumi switch nightlight|takumi agent undo $(at "$today" 13:31)|takumi agent undo $(at "$today" 13:40)" ]]'
+# An agent goes on working between the line being read and Undo being pressed: the same change still goes back.
+printf '%s\tclaude\t/x\ttakumi\tswitch touchpad off\tdone\ttakumi switch touchpad on\n' "$(at "$today" 13:50)" >> "$state/agents/ledger.tsv"
+mkdir -p "$t/commands/switch"; printf '#!/bin/sh\necho "$@" >> "$FAKE/glass"\n' > "$t/commands/switch/glass"; chmod +x "$t/commands/switch/glass"
+TAKUMI_COMMANDS="$t/commands:$repo/commands" takumi agent undo "$(at "$today" 13:31)" >/dev/null || true
+check "Undo puts back that change, whatever came after it" '[[ "$(cat "$FAKE/glass" 2>/dev/null)" == off ]] && [[ "$(takumi earlier horizon | jq -r ".changes[] | select(.title == \"Glass windows\") | .state")" == undone ]]'
+
+# --- What is still to come ---
+mkdir -p "$HOME/.local/state/takumi"
+( . lib/clock.sh; mkdir -p "$clock_state"; printf '4\treminder\t%s\t%s\tCall Dad\n5\treminder\t%s\t%s\tTomorrow thing\n' "$(at "$today" 17:00)" "$now" $(( now + 86400 )) "$now" > "$remind_file" )
+fake systemctl 'exit 0'
+printf '{"events":[{"id":"aaaaaaaa","uid":"a","title":"Dentist","allday":false,"start":"%sT15:00","end":"%sT15:45","zone":"UTC"},{"id":"bbbbbbbb","uid":"b","title":"Rent","allday":true,"start":"%s","end":"%s","zone":"UTC"},{"id":"cccccccc","uid":"c","title":"Over","allday":false,"start":"%sT09:00","end":"%sT10:00","zone":"UTC"}]}\n' \
+  "$today" "$today" "$today" "$today" "$today" "$today" > "$HOME/.config/takumi/calendar/events.json"
+h=$(takumi earlier horizon)
+check "the calendar and reminders left today, all-day things last ($(q '[.coming[] | .title] | join(", ")'))" '[[ "$(q "[.coming[] | .title] | join(\"|\")")" == "Dentist|Call Dad|Rent" ]]'
+check "at their own times" '[[ "$(q ".coming[0] | [.t, .end] | map(tostring) | join(\" \")")" == "$(at "$today" 15:00) $(at "$today" 15:45)" ]]'
+
+# --- How the windows stood ---
+win() { printf '{"id":%s,"app_id":"%s","title":"%s","workspace_id":%s,"is_focused":%s,"is_floating":%s,"layout":{"pos_in_scrolling_layout":[%s,%s],"tile_size":[%s,880]}}' "$@"; }
+printf '[%s,%s,%s,%s]\n' "$(win 1 org.gnome.Papers "Report.pdf" 11 true false 1 1 847)" "$(win 2 firefox "Prices" 11 false false 2 1 562)" \
+  "$(win 3 firefox "Bank — Private Browsing" 11 false false 3 1 562)" "$(win 4 foot "elsewhere" 12 false false 1 1 700)" > "$FAKE/windows"
+desks=$state/desks.jsonl
+TAKUMI_EARLIER_NOW=$(at "$today" 10:30) takumi earlier record --once
+TAKUMI_EARLIER_NOW=$(at "$today" 10:31) takumi earlier record --once
+check "noted once while nothing changes, the workspace in front alone, no private window" '[[ $(wc -l < "$desks") -eq 1 ]] && [[ "$(jq -r "[.w[] | .app + \" \" + .title] | join(\"|\")" "$desks")" == "org.gnome.Papers Report.pdf|firefox Prices" ]]'
+check "widths as niri would give them back (three fifths, two fifths)" '[[ "$(jq -c "[.w[].wide]" "$desks")" == "[0.599,0.4]" ]]'
+check "only you can read it" '[[ "$(ls -l "$desks" | cut -c1-10)" == "-rw-------" ]]'
+touch "$FAKE/locked"; jq '.[1].title = "Changed"' "$FAKE/windows" > "$FAKE/w2" && mv "$FAKE/w2" "$FAKE/windows"
+TAKUMI_EARLIER_NOW=$(at "$today" 10:32) takumi earlier record --once
+check "nothing while the screen is locked" '[[ $(wc -l < "$desks") -eq 1 ]]'
+rm -f "$FAKE/locked"
+printf '{"t":%s,"w":[{"app":"foot","title":"old"}]}\n' $(( now - 20 * 86400 )) | cat - "$desks" > "$desks.x" && mv "$desks.x" "$desks"
+takumi earlier record --once
+check "older than 14 days is let go" '! grep -q "\"old\"" "$desks"'
+check "backups leave it out" '( . lib/backup.sh; backup_excludes "$t/excludes" ) && grep -qx "$desks" "$t/excludes"'
+check "only Earlier reads it" '! grep -rlE "desks\.jsonl|horizon_desks\b" commands lib shell | grep -vE "^(commands/earlier/|lib/horizon.sh|lib/backup.sh)"'
+
+# --- The windows, as they stood ---
+rows() { printf '{"t":%s,"w":[%s]}\n' "$1" "$2"; }
+one() { printf '{"app":"%s","title":"%s","col":%s,"row":%s,"wide":%s,"tall":1,"float":%s,"front":%s}' "$@"; }
+rows "$(at "$today" 10:30)" "$(one org.gnome.Papers Report.pdf 1 1 0.6 false true),$(one firefox Prices 2 1 0.4 false false)" > "$desks"
+rows "$(at "$today" 11:00)" "$(one foot build 1 1 0.5 false false),$(one org.quickshell Notes 1 2 0.5 false true),$(one gone.app Gone 2 1 0.5 false false)" >> "$desks"
+rows "$(at "$today" 12:00)" "$(one org.gnome.Papers "Q3 plan.pdf" 1 1 0.5 false true)" >> "$desks"
+check "a moment's windows are named" '[[ "$(takumi earlier desks | jq -r ".[0].w | map(.name) | join(\"|\")")" == "Papers|Firefox" ]]'
+
+printf '[%s,%s]\n' "$(win 1 firefox "Other" 11 false false 1 1 700)" "$(win 2 firefox "Prices" 11 true false 2 1 700)" > "$FAKE/windows"; : > "$FAKE/calls"
+rc=0; out=$(takumi earlier reopen "$(at "$today" 10:40)") || rc=$?
+here_now() { jq -r '[.[] | select(.workspace_id == 12)] | sort_by(.layout.pos_in_scrolling_layout) | map(.app_id + " " + (.wide // "-")) | join("|")' "$FAKE/windows"; }
+check "one brought, one opened, in their order and widths ($out: $(here_now))" '[[ $rc == 0 && "$out" == "As it was" && "$(here_now)" == "org.gnome.Papers 60%|firefox 40%" ]]'
+check "the window with that title comes, not another of the app" '[[ "$(jq -r ".[] | select(.id == 1) | .workspace_id" "$FAKE/windows")" == 11 ]]'
+check "the one that was in front is in front" '[[ "$(jq -r ".[] | select(.is_focused) | .app_id" "$FAKE/windows")" == org.gnome.Papers ]]'
+
+echo '[]' > "$FAKE/windows"; rc=0; out=$(takumi earlier reopen "$(at "$today" 11:10)") || rc=$?
+check "an app that is gone is said by name, the rest come, one under the other ($out)" '[[ $rc == 4 && "$out" == "2 of 3 back. Not here: app" ]] && [[ "$(jq -c "map(.layout.pos_in_scrolling_layout)" "$FAKE/windows")" == "[[3,1],[3,2]]" || "$(jq -r "map(.layout.pos_in_scrolling_layout[0]) | unique | length" "$FAKE/windows")" == 1 ]]'
+echo foot > "$FAKE/broken"; echo '[]' > "$FAKE/windows"; rc=0; out=$(takumi earlier reopen "$(at "$today" 11:10)") || rc=$?
+check "an app that never shows a window is not waited for for ever ($out)" '[[ $rc == 4 && "$out" == "1 of 3 back. Not here: "*Terminal* ]]'
+rm -f "$FAKE/broken"
+
+echo x > "$HOME/Documents/Q3 plan.pdf"
+printf '<xbel>\n  <bookmark href="file://%s/Documents/Q3%%20plan.pdf" added="x">\n  <bookmark href="file:///etc/passwd" added="x">\n</xbel>\n' "$HOME" > "$HOME/.local/share/recently-used.xbel"
+echo '[]' > "$FAKE/windows"; : > "$FAKE/calls"; takumi earlier reopen "$(at "$today" 12:00)" >/dev/null
+check "a document comes back open in its app" 'grep -qx "gtk-launch org.gnome.Papers $HOME/Documents/Q3 plan.pdf" "$FAKE/calls"'
+check "nothing is closed" '! grep -q "close" "$FAKE/calls"'
+rc=0; out=$(takumi earlier reopen "$(at "$today" 07:00)") || rc=$?
+check "a moment nothing was noted says so" '[[ $rc == 1 && "$out" == "Nothing was noted at that moment" ]]'
+rows "$(at "$yesterday" 15:00)" "$(one foot "old build" 1 1 0.5 false true)" | cat - "$desks" > "$desks.x" && mv "$desks.x" "$desks"
+echo '[]' > "$FAKE/windows"; rc=0; out=$(takumi earlier reopen "yesterday 3:30pm") || rc=$?
+check "asked for in words, yesterday too ($out)" '[[ $rc == 0 && "$(here_now)" == "foot 50%" ]]'
+rc=0; takumi earlier reopen "now; ls" >/dev/null 2>&1 || rc=$?
+check "anything but a moment is refused" '[[ $rc == 2 ]]'
+
+# --- Off, and forgotten ---
+takumi earlier apps off >/dev/null
+check "app history off: no stretches, no desks, and the line says so" '[[ "$(takumi earlier horizon | jq -r "[.history, (.work | length), .minutes] | map(tostring) | join(\"|\")")" == "off|0|0" && "$(takumi earlier desks)" == "[]" ]]'
+takumi earlier apps on >/dev/null; takumi earlier apps forget >/dev/null
+check "forget takes how the windows stood too" '[[ ! -e "$desks" && ! -e "$state/activity.tsv" ]]'
+
+echo "   $checks horizon checks"
+exit $status

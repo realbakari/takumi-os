@@ -4,6 +4,7 @@
 [meta]
 name = "iceberg"
 mode = "dark"
+horizon = 0.515   # where its picture has its horizon, a share of the height: the day is drawn on it
 title = "Iceberg"
 about = "cool, quiet blues of deep water"
 credit = "Iceberg by cocopon (https://github.com/cocopon/iceberg.vim)"

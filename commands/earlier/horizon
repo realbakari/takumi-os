@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print today as the Sky draws it: what you worked on, what was changed for you and what is still to come
+usage:
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# Read by shell/Sky/Horizon.qml while no window covers it. App names and minutes, never a window's title, a file or
+# what you copied: the Sky is what anyone passing the screen sees. See docs/earlier.md, "The Horizon".
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do
+  [[ -f "$l/horizon.sh" ]] || continue
+  for f in core earlier undo agents clock calendar horizon; do
+    # shellcheck source=/dev/null
+    [[ -f "$l/$f.sh" ]] && . "$l/$f.sh"
+  done
+  break
+done
+declare -F horizon_json >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "takumi: the Horizon needs jq" >&2; exit 1; }
+horizon_json

@@ -4,6 +4,7 @@
 [meta]
 name = "flexoki"
 mode = "dark"
+horizon = 0.490   # where its picture has its horizon, a share of the height: the day is drawn on it
 title = "Flexoki Dark"
 about = "inky, paper-born colour for reading"
 credit = "Flexoki by Steph Ango (https://stephango.com/flexoki)"

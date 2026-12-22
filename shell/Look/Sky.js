@@ -147,9 +147,7 @@ function paint(ctx, W, H, p, phase, t, name) {
 
     // Photorealistic celestial optics: true solar scale, limb-darkened photosphere, Rayleigh + Mie scattering,
     // subtle atmospheric horizon flare, and shaded lunar crescent with faint earthshine at night.
-    var R = night ? 26 : 34;
-    var sx = 220 + t * 1160;
-    var sy = HZ - Math.sin(Math.PI * t) * (night ? 470 : 420) + (night ? 0 : 18);
+    var orb = path(HZ, phase, t), R = orb.r, sx = orb.x, sy = orb.y;
     var sunWarm = lights[phase] || lights.day;
     var sunCore = night ? mix(sunWarm, "#ffffff", 0.55) : mix(sunWarm, "#ffffff", phase === "day" ? 0.88 : 0.72);
     var sunLimb = night ? mix(sunWarm, p.accent, 0.22) : mix(sunWarm, p.accent, light ? 0.16 : 0.24);
@@ -418,6 +416,18 @@ function horizon(W, H, name) {
     var VW = 1600, VH = 1000, s = Math.max(W / VW, H / VH);
     var HZ = 665 + Math.round((rng(hashStr(name || "ion"))() - 0.5) * 65);
     return (H - VH * s) / 2 + HZ * s;
+}
+
+// The sun's or the moon's way over the painting, in the painter's own measure (1600 x 1000).
+function path(HZ, phase, t) {
+    var night = phase === "night";
+    return { x: 220 + t * 1160, y: HZ - Math.sin(Math.PI * t) * (night ? 470 : 420) + (night ? 0 : 18), r: night ? 26 : 34 };
+}
+// Where it stands on a W x H screen: words keep clear of it (Sky/Horizon.qml).
+function disc(W, H, name, phase, t) {
+    var VW = 1600, VH = 1000, s = Math.max(W / VW, H / VH);
+    var o = path(665 + Math.round((rng(hashStr(name || "ion"))() - 0.5) * 65), phase, t);
+    return { x: (W - VW * s) / 2 + o.x * s, y: (H - VH * s) / 2 + o.y * s, r: o.r * s };
 }
 
 function twinkles(W, H, name) {

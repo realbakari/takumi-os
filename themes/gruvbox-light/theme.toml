@@ -4,6 +4,7 @@
 [meta]
 name = "gruvbox-light"
 mode = "light"
+horizon = 0.460   # where its picture has its horizon, a share of the height: the day is drawn on it
 title = "Gruvbox Light"
 about = "retro warmth on old paper"
 credit = "Gruvbox by morhetz (https://github.com/morhetz/gruvbox)"

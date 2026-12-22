@@ -5536,5 +5536,54 @@
   "{n} waiting": {
     "other": "{n} 个待更新"
   },
-  "The secret part is not shown here: only you see it, in the Core": "机密部分不在此处显示：只有你能在 Core 中看到"
+  "The secret part is not shown here: only you see it, in the Core": "机密部分不在此处显示：只有你能在 Core 中看到",
+  "Go back along the day": "沿着今天往回看",
+  "Names stay off the screen while it is shared.": "共享屏幕时不显示名称。",
+  "Not here: {apps}": "未回来：{apps}",
+  "Not put back": "未能撤销",
+  "Nothing else today.": "今天没有别的安排了。",
+  "nothing else today": "今天没有别的安排了",
+  "Nothing was in front": "当时前台没有窗口",
+  "Open it like this": "按这样打开",
+  "Press the line to go back to a moment.": "点按这条线，回到某一刻。",
+  "Putting it back": "正在撤销",
+  "Show this moment in Earlier": "在“早些时候”中查看这一刻",
+  "The windows did not come back": "窗口没有回来",
+  "The windows were not noted": "当时没有记录窗口",
+  "What you work on will stand on this line.": "你做的事会出现在这条线上。",
+  "Your day is hidden.": "你的一天已隐藏。",
+  "{n} can be put back.": {
+    "other": "其中 {n} 项可以撤销。"
+  },
+  "{n} earlier changes": {
+    "other": "更早的 {n} 项更改"
+  },
+  "{n} h": "{n} 小时",
+  "{n} hours in": {
+    "other": "已用 {n} 小时"
+  },
+  "{n} minutes in": {
+    "other": "已用 {n} 分钟"
+  },
+  "{n} of {all} windows are back": "{all} 个窗口中有 {n} 个已回来",
+  "{n} things ahead": {
+    "other": "还有 {n} 件事"
+  },
+  "{n} things ahead today.": {
+    "other": "今天还有 {n} 件事。"
+  },
+  "{n} things were changed for you.": {
+    "other": "已为你更改 {n} 项。"
+  },
+  "{n} things were changed for you. All of them can be put back.": {
+    "other": "已为你更改 {n} 项，全部可以撤销。"
+  },
+  "{spent}, {next}.": "{spent}，{next}。",
+  "{what} in {time}": "{time}后：{what}",
+  "Your day on the desktop": "在桌面上显示你的一天",
+  "Your day on the empty desktop, on or off: what you worked on, what was changed for you and what is still to come; off leaves the clock": "在空桌面上显示你的一天，开或关：做过什么、为你更改了什么、接下来有什么；关闭后只显示时钟",
+  "Open my windows as they were": "按原样打开我的窗口",
+  "Put your windows back as they stood at a moment (\"10:34\", \"yesterday 3pm\"): open ones come here, closed ones open again": "把窗口恢复成某一刻的样子（“10:34”“yesterday 3pm”）：开着的移到这里，关闭的重新打开",
+  "Your day shows on the empty desktop": "空桌面会显示你的一天",
+  "The empty desktop shows the clock": "空桌面显示时钟"
 }

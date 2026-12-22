@@ -213,6 +213,14 @@ Drag along the line at the top, or use the keys: `↑` `↓` from moment to
 moment, `←` `→` from hour to hour, `Page Up` and `Page Down` from day to day,
 `Tab` to choose a button and Enter to press it. Typing searches the day.
 
+**On an empty workspace your day is on the desktop.** What you worked on stands
+on the line, what is coming is outlined ahead, and what the assistant changed
+hangs below with **Undo**. Drag back along the line to see how your windows
+stood, and press **Open it like this** to have them back. Or type it:
+`takumi earlier reopen "10:34"`. Apps open again where they choose to, so a
+browser may not be on the same page. Type `your day on the desktop` in the
+Palette to have only the clock there instead.
+
 **App history stays on this computer.** To show the apps you used, Takumi
 notes the app and window in front once a minute, keeps it 14 days, and never
 sends it anywhere, not even in a backup. A private browser window is noted

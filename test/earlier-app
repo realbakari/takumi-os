@@ -137,7 +137,7 @@ printf '%s\t12\n%s\t11\n%s\t9\n' "$(at "$today" 10:00)" "$(at "$today" 10:30)" "
   printf '%s\tfirefox\told\n' $(( now - 20 * 86400 ))
   for m in 00 01 02 03 04 05; do printf '%s\tfirefox\tDocs — Mozilla Firefox\n' "$(at "$today" "13:$m")"; done
   printf '%s\tfirefox\tMail — Mozilla Firefox\n' "$(at "$today" 13:06)"
-  printf '%s\torg.gnome.Nautilus\tDocuments\n%s\torg.gnome.Nautilus\tDocuments\n' "$(at "$today" 13:10)" "$(at "$today" 13:11)"
+  printf '%s\torg.example.Folders\tDocuments\n%s\torg.example.Folders\tDocuments\n' "$(at "$today" 13:10)" "$(at "$today" 13:11)"
 } > "$HOME/.local/state/takumi/activity.tsv"
 printf 'status=good\npoint=yes\nname=Before trying Docker\n' > "$TAKUMI_STATE/$(TZ=UTC earlier_fmt "$(at "$today" 08:00)" %Y%m%d-%H%M%S)"
 printf 'status=good\n' > "$TAKUMI_STATE/$(TZ=UTC earlier_fmt "$(at "$yesterday" 08:00)" %Y%m%d-%H%M%S)"
@@ -171,7 +171,7 @@ check "copies by their times: a text and a picture, not one the history let go" 
 check "a picture copy says what it is" '[[ "$(q ".moments[] | select(.title == \"A picture\") | [.detail, .glyph] | join(\"|\")")" == "1920 × 1080 · 23 KB|picture" ]]'
 check "Copy again names the copy" '[[ "$(q ".moments[] | select(.title == \"hello world\") | .actions[0].run | join(\" \")")" == "takumi earlier copy 12" ]]'
 check "app history folds the same window into one moment, with how long" '[[ "$(q ".moments[] | select(.kind == \"app\" and .title == \"Docs — Mozilla Firefox\") | [.detail, .icon, (.end - .t | tostring)] | join(\"|\")")" == "Firefox · 6 min|firefox|360" ]]'
-check "a new window is a new moment, and an app with no entry keeps its id" '[[ "$(q "[.moments[] | select(.kind == \"app\") | .title] | join(\"|\")")" == "Docs — Mozilla Firefox|Mail — Mozilla Firefox|Documents" ]] && [[ "$(q ".moments[] | select(.title == \"Documents\") | .detail")" == "org.gnome.Nautilus · 2 min" ]]'
+check "a new window is a new moment, and an app with no entry keeps its id" '[[ "$(q "[.moments[] | select(.kind == \"app\") | .title] | join(\"|\")")" == "Docs — Mozilla Firefox|Mail — Mozilla Firefox|Documents" ]] && [[ "$(q ".moments[] | select(.title == \"Documents\") | .detail")" == "org.example.Folders · 2 min" ]]'
 check "Open the app names it" '[[ "$(q ".moments[] | select(.title == \"Docs — Mozilla Firefox\") | .actions[0] | [.label, (.run | join(\" \"))] | join(\"|\")")" == "Open Firefox|takumi earlier app firefox" ]]'
 check "a restore point made today, by its name" '[[ "$(q ".moments[] | select(.kind == \"room\") | [.title, .detail] | join(\"|\")")" == "Restore point saved|Before trying Docker · a system to go back to" ]]'
 check "Ask: one moment a conversation that changed something, never an agent's or one that only looked" '[[ "$(q "[.moments[] | select(.kind == \"change\") | .title] | join(\"|\")")" == "Ask changed 2 things|Ask changed 1 thing" ]]'

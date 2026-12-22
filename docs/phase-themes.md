@@ -23,6 +23,7 @@ title = "Ion"            # optional: the name the Palette shows
 about = "electric blue on near-black, the default"   # optional: one line of mood
 credit = "…"             # optional: whose palette it follows, with a link
 glass = true             # optional: foot and GTK windows slightly see-through over the sky
+horizon = 0.59           # optional: how far down the picture its own line lies, 0 to 1; your day stands on it
 
 [palette]                # the day palette; every key is required
 accent      = "#5ad7ff"

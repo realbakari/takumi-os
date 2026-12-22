@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Your day on the empty desktop, on or off: what you worked on, what was changed for you and what is still to come; off leaves the clock
+usage: [on|off]
+example: takumi switch horizon off
+risk: 0
+undo: said
+title: Your day on the desktop
+words: horizon day line sky empty desktop background timeline clock today past ahead
+glyph: history
+ABOUT
+set -euo pipefail
+# The shell reads sky_day from ~/.config/takumi/shell.toml, watched, so the Sky changes at once (shell/Sky/Sky.qml,
+# docs/earlier.md "The Horizon"). On is the default. Without a word it switches over. App history is a switch of its
+# own (takumi earlier apps off). Exit status: 0 done · 2 usage.
+shell_toml="$HOME/.config/takumi/shell.toml"
+now=on
+grep -qE '^sky_day[[:space:]]*=[[:space:]]*"clock"' "$shell_toml" 2>/dev/null && now=off
+case "${1:-}" in
+  on | off) want=$1 ;;
+  "") if [[ $now == on ]]; then want=off; else want=on; fi ;;
+  *) echo "usage: takumi switch horizon [on|off]" >&2; exit 2 ;;
+esac
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/undo.sh" ]] && { . "$l/undo.sh"; break; }; done
+[[ $want == "$now" ]] || ! declare -F undo_note >/dev/null || undo_note switch horizon "$now"   # the way back, for the record of what an agent or Ask changed (lib/undo.sh)
+mkdir -p "${shell_toml%/*}"
+# Only the sky_day line changes; the rest of the file is yours.
+tmp=$(mktemp "$shell_toml.XXXXXX")
+grep -v '^sky_day[[:space:]]*=' "$shell_toml" > "$tmp" 2>/dev/null || true
+if [[ $want == on ]]; then echo 'sky_day = "horizon"'; else echo 'sky_day = "clock"'; fi >> "$tmp"
+mv "$tmp" "$shell_toml"
+if [[ $want == on ]]; then say="Your day shows on the empty desktop"; else say="The empty desktop shows the clock"; fi
+takumi notice history "$say" >/dev/null 2>&1 || true
+echo "$say"

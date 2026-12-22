@@ -4,6 +4,7 @@
 [meta]
 name = "catppuccin-latte"
 mode = "light"
+horizon = 0.500   # where its picture has its horizon, a share of the height: the day is drawn on it
 title = "Catppuccin Latte"
 about = "pastel ink on cool paper"
 credit = "Catppuccin (https://catppuccin.com)"

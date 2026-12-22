@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Put your windows back as they stood at a moment ("10:34", "yesterday 3pm"): open ones come here, closed ones open again
+usage: <when>
+example: takumi earlier reopen "10:34"
+example: takumi earlier reopen "yesterday 3pm"
+risk: 1
+title: Open my windows as they were
+words: reopen restore windows layout arrangement desk session back earlier horizon
+glyph: history
+ABOUT
+set -euo pipefail
+# Pressed on the Sky ("Open it like this", which gives the moment as an epoch; shell/Sky/Horizon.qml), or asked for
+# by time; they come to the workspace you are on. Reaches back the 14 days app history is kept. A window that
+# is still open is brought here from its workspace; one that was closed opens again, a document when its app wrote it
+# down as used lately (~/.local/share/recently-used.xbel). An app's own page or tab is the app's to remember: a
+# browser comes back where it opens. Then the order and the widths are put back. Nothing is closed.
+# The last line says how it went. Exit status: 0 all back · 4 some are not · 1 none · 2 usage.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/horizon.sh" ]] && { . "$l/earlier.sh"; . "$l/horizon.sh"; break; }; done
+declare -F horizon_desks_json >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+(( $# )) || { echo "usage: takumi earlier reopen <when>" >&2; exit 2; }
+if [[ "$*" =~ ^[0-9]{9,12}$ ]]; then at=$1
+else at=$(earlier_when "$*") || { echo "takumi: Earlier does not know when \"$*\" is; try \"10:34\" or \"yesterday 3pm\"" >&2; exit 2; }; fi
+command -v jq >/dev/null && command -v niri >/dev/null || { echo "takumi: this needs jq and niri" >&2; exit 1; }
+wait_for=${TAKUMI_REOPEN_WAIT:-10}      # seconds a closed app is given to show its window
+
+desk=$(horizon_desks_json "$at" | jq -c --argjson at "$at" 'map(select(.t <= $at + 59)) | last // empty | .w')
+[[ -n "$desk" && "$desk" != "[]" ]] || { echo "Nothing was noted at that moment"; exit 1; }
+ws=$(niri msg --json workspaces 2>/dev/null | jq -r 'first(.[] | select(.is_focused == true) | .id) // empty')
+[[ -n "$ws" ]] || { echo "niri does not answer"; exit 1; }
+act() { niri msg action "$@" >/dev/null 2>&1; }
+windows() { niri msg --json windows 2>/dev/null || echo '[]'; }
+
+# Which window is which: the same app with the same title first, then any other of the same app; each is used once.
+# Takumi's own windows share an app id, so theirs is the title too. -1 is one to open.
+same='def key: (.app_id // .app) as $a | $a + (if $a == "org.quickshell" then "\t" + (.title // "") else "" end);'
+ids=$(jq -c --argjson desk "$desk" "$same"' . as $w
+  | reduce range($desk | length) as $i ({id: [$desk[] | -1], used: []};
+      . as $s | $desk[$i] as $d
+      | (first($w[] | select(key == ($d | key) and .title == $d.title and ((.id as $x | $s.used | index($x)) == null)) | .id) // -1) as $x
+      | if $x < 0 then . else .id[$i] = $x | .used += [$x] end)
+  | reduce range($desk | length) as $i (.;
+      . as $s | $desk[$i] as $d
+      | if $s.id[$i] >= 0 then . else
+          (first($w[] | select(key == ($d | key) and ((.id as $x | $s.used | index($x)) == null)) | .id) // -1) as $x
+          | if $x < 0 then . else .id[$i] = $x | .used += [$x] end end)
+  | .id' <<< "$(windows)")
+
+# recent_file <title>: the file of yours whose name the title starts or ends with, from what apps wrote down as used.
+recent_file() {
+  local xbel="$HOME/.local/share/recently-used.xbel" uri f best=""
+  [[ -n "$1" && -s "$xbel" ]] || return 0
+  while IFS= read -r uri; do
+    uri=${uri//&amp;/&}; uri=${uri//&apos;/\'}; uri=${uri//&quot;/\"}
+    [[ "$uri" == *\\* ]] && continue
+    f=$(printf '%b' "${uri//%/\\x}")
+    [[ "$1" == *"${f##*/}"* && ${#f} -gt 0 && "${f##*/}" == *.* && "$f" == "$HOME"/* && -f "$f" ]] || continue
+    (( ${#f} > ${#best} )) && best=$f
+  done < <(sed -n 's/.*<bookmark href="file:\/\/\([^"]*\)".*/\1/p' "$xbel" | tail -n 200)
+  [[ -z "$best" ]] || printf '%s\n' "$best"
+}
+# open_again <desk entry JSON>: its app, with the file it had. False when the app is gone.
+open_again() {
+  local id file d entry=""
+  id=$(jq -r .id <<< "$1")
+  while IFS= read -r d; do [[ -f "$d/$id.desktop" ]] && { entry=$d/$id.desktop; break; }; done < <(earlier_app_dirs)
+  [[ -n "$entry" ]] || return 1
+  file=$(recent_file "$(jq -r .title <<< "$1")")
+  if command -v gtk-launch >/dev/null; then
+    if [[ -n "$file" ]]; then gtk-launch "$id" "$file" >/dev/null 2>&1; else gtk-launch "$id" >/dev/null 2>&1; fi
+  elif [[ -n "$file" ]]; then gio launch "$entry" "$file" >/dev/null 2>&1
+  else gio launch "$entry" >/dev/null 2>&1; fi
+}
+had=$(windows | jq -c '[.[].id]')
+count=$(jq length <<< "$desk"); gone=()
+for (( i = 0; i < count; i++ )); do
+  [[ "$(jq ".[$i]" <<< "$ids")" == -1 ]] || continue
+  one=$(jq -c ".[$i]" <<< "$desk")
+  open_again "$one" || { gone+=("$(jq -r .name <<< "$one")"); ids=$(jq -c ".[$i] = -2" <<< "$ids"); }   # -2: not coming
+done
+until_t=$(( $(date +%s) + wait_for ))
+while [[ "$(jq 'index(-1) != null' <<< "$ids")" == true ]] && (( $(date +%s) < until_t )); do
+  ids=$(jq -c --argjson desk "$desk" --argjson had "$had" --argjson ids "$ids" "$same"' . as $w
+    | reduce range($desk | length) as $i ($ids; . as $s | $desk[$i] as $d
+        | if .[$i] != -1 then . else
+            (first($w[] | select(.id as $x | ($had | index($x)) == null and ($s | index($x)) == null) | select(key == ($d | key)) | .id) // -1) as $x
+            | .[$i] = $x end)' <<< "$(windows)")
+  [[ "$(jq 'index(-1) != null' <<< "$ids")" == true ]] && sleep 0.2
+done
+
+# Here, in order: each window to this workspace, then to the end of the strip; one that stood under another joins it.
+back=0 front="" column=""
+while IFS=$'\t' read -r id col wide float lead name; do
+  if (( id < 0 )); then (( id == -1 )) && gone+=("$name"); continue; fi
+  now=$(windows | jq -c --argjson id "$id" 'first(.[] | select(.id == $id)) // empty')
+  [[ -n "$now" ]] || { gone+=("$name"); continue; }
+  if [[ "$(jq -r .workspace_id <<< "$now")" != "$ws" ]]; then
+    # A workspace's number moves when the one before it empties, so it is read again for each window.
+    ref=$(niri msg --json workspaces | jq -r --argjson ws "$ws" 'first(.[] | select(.id == $ws) | .idx) // empty')
+    [[ -n "$ref" ]] && act move-window-to-workspace --window-id "$id" --focus false "$ref" || { gone+=("$name"); continue; }
+  fi
+  back=$(( back + 1 )); [[ "$lead" == true || -z "$front" ]] && front=$id
+  if [[ "$float" == true ]]; then act move-window-to-floating --id "$id" || true; continue; fi
+  act move-window-to-tiling --id "$id" || true
+  act focus-window --id "$id" || true
+  act move-column-to-last || true
+  if [[ -n "$column" && "$column" == "$col" ]]; then act consume-or-expel-window-left --id "$id" || true
+  elif [[ "$wide" != 0 ]]; then act set-window-width --id "$id" "$wide%" || true; fi
+  column=$col
+done < <(jq -r --argjson ids "$ids" 'to_entries[] | [$ids[.key], .value.col, (.value.wide * 1000 | round / 10), .value.float, (.value.front == true), .value.name] | map(tostring) | @tsv' <<< "$desk")
+[[ -z "$front" ]] || act focus-window --id "$front" || true
+
+(( back > 0 )) || { echo "${gone[*]:-Nothing} did not open"; exit 1; }
+if (( ${#gone[@]} )); then
+  printf -v list '%s, ' "${gone[@]}"
+  echo "$back of $count back. Not here: ${list%, }"; exit 4
+fi
+echo "As it was"
