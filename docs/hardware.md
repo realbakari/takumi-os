@@ -349,7 +349,9 @@ first days on a new laptop. One line a part, `ok`, `problem` or `none`:
   it again to see whether that sleep woke;
 - **firmware**: files the kernel asked for this start and did not find
   (`takumi doctor` names the package that has them);
-- **kernel**: how many error lines this start, and the two most common;
+- **kernel**: how many error lines this start, and the two most common. Lines
+  known to mean nothing (`hw_kernel_errors` in `lib/hardware.sh` names each and
+  why) are counted apart and are never a `problem`;
 - **graphics**, **wifi**, **bluetooth**: the driver each answers with, and a
   radio switched off by a key or by airplane mode;
 - **sound**: a sound card, and an output that is not PipeWire's "nowhere";

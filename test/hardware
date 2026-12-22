@@ -302,6 +302,12 @@ r4=$(newroom 20261113-090000)
 takumi hardware apply --root "$r4" >/dev/null 2>&1 && rc=0 || rc=$?
 check "a Framework 16: framework-system, and its keyboard modules and LED matrix yours at the computer ($rc)" '[[ $rc -eq 0 ]] && grep -qx framework-system "$FAKE/installed" && grep -q "ATTRS{idVendor}==\"32ac\", ATTRS{idProduct}==\"0012|0013|0014|0018|0019\", MODE=\"0660\", TAG+=\"uaccess\"" "$r4/etc/udev/rules.d/90-takumi-hardware.rules" && grep -q "ATTRS{idProduct}==\"0020\"" "$r4/etc/udev/rules.d/90-takumi-hardware.rules"'
 
+# What a healthy kernel also writes in red (a cheap laptop's own log): not a problem, unless it goes on.
+harmless=$(printf '%s\n' "virt/tdx: TDX not supported by the host platform" "EDAC pnd2: Failed to register device with error -22." \
+  "i2c_hid_acpi i2c-FTSC1000:00: i2c_hid_get_input: incomplete report (14/65535)" "i2c_hid_acpi i2c-FTSC1000:00: i2c_hid_get_input: incomplete report (22/65535)")
+check "lines a healthy kernel writes as errors are left out" '[[ -z "$(lib hw_kernel_errors <<< "$harmless")" ]]'
+check "a real error stays, and a touch chip that goes on failing is one" '[[ "$(printf "%s\n%s\n" "$harmless" "ata1.00: failed command: READ FPDMA QUEUED" | lib hw_kernel_errors)" == "ata1.00: failed command: READ FPDMA QUEUED" ]] && [[ "$(for i in $(seq 30); do echo "i2c_hid_get_input: incomplete report ($i/65535)"; done | lib hw_kernel_errors | wc -l | tr -d " ")" == 30 ]]'
+
 # --- What takumi doctor says.
 machine surface; export TAKUMI_HW_ROOM=20261112-000000
 doc=$(lib hw_doctor)

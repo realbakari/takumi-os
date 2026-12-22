@@ -28,6 +28,15 @@ memory() {
        END { printf "Memory: %.1f GiB free of %.1f GiB\nSwap: %.1f GiB used of %.1f GiB\n",
              v["MemAvailable"], v["MemTotal"], v["SwapTotal"] - v["SwapFree"], v["SwapTotal"] }' "$root/proc/meminfo" 2>/dev/null || echo "unknown"
 }
+# What the desktop itself has cost since it started. At rest it draws nothing (docs/shell.md, Motion), so a few
+# percent is a day's work, and much more is something that never stops moving.
+drawing() {
+  { ps -eo etimes=,times=,args= 2>/dev/null || true; } | awk '
+    function say(what) { if ($1 > 0) { printf "%s: %d min %d s of the processor in %d min (%.1f%% of one core)\n", what, $2 / 60, $2 % 60, $1 / 60, $2 * 100 / $1; seen = 1 } }
+    $3 ~ /(^|\/)niri$/ && $4 != "msg" { say("niri") }
+    $3 ~ /(^|\/)(qs|quickshell)$/ && $4 == "-c" && $5 == "takumi" { say("The shell") }
+    END { if (!seen) print "unknown" }'
+}
 # Lines with a password, a token, a key, an Authorization header or a Wi-Fi passphrase are replaced whole.
 scrub() {
   awk '{ l = tolower($0)
@@ -75,6 +84,20 @@ traces() {
        END { if (!n) print "none"; else if (n > 4) printf "(and %d more)\n", n - 4 }'
 }
 
+# The last lines of a log, at most $1, with what was said again made one line that says how often and when last: a
+# timer that starts and ends every two minutes, or a file left out at every look, pushes nothing out of the report.
+# Two lines are the same without their time and the number of the process.
+fold() {
+  awk -v most="$1" '
+    function clock(s) { return match(s, /[0-9][0-9]:[0-9][0-9]:[0-9][0-9]/) ? substr(s, RSTART, 8) : "" }
+    { k = $0; sub(/^[A-Z][a-z][a-z] +[0-9]+ [0-9:]+ [^ ]+ /, "", k); gsub(/[0-9-]+T[0-9:.]+Z */, "", k); sub(/\[[0-9]+\]:/, ":", k)
+      sub(/optional include not found: .*/, "optional include not found", k)
+      if (k in n) { n[k]++; last[k] = clock($0); next }
+      n[k] = 1; line[++c] = $0; key[c] = k }
+    END { for (i = (c > most ? c - most + 1 : 1); i <= c; i++) { k = key[i]
+      print line[i] (n[k] > 1 ? "  (" n[k] " times" (last[k] != "" ? ", last " last[k] : "") ")" : "") } }'
+}
+
 {
   echo "takumi $(takumi --version 2>/dev/null || echo unknown)"; uname -a
   echo; echo "## computer"
@@ -86,6 +109,8 @@ traces() {
   newest=$(ls -1 "$rooms_state" 2>/dev/null | sort | tail -n 1 || true)
   if [[ -n "$newest" ]]; then echo "Room $newest:"; cat "$rooms_state/$newest" 2>/dev/null || true; else echo "No update recorded"; fi
   if [[ -s "$state/update.log" ]]; then echo; echo "The end of update.log:"; tail -n 20 "$state/update.log"; fi
+  # A look for updates that found none starts that log again; what the last one that made a system wrote is kept apart.
+  if [[ -s "$state/update-made.log" ]]; then echo; echo "The end of the last update that made a system:"; tail -n 20 "$state/update-made.log"; fi
   echo; echo "## theme/phase"; cat "$HOME/.config/takumi/theme" 2>/dev/null || true; takumi phase current 2>&1 || true
   echo; echo "## versions"; for b in niri qs keyd foot; do printf '%s: ' "$b"; if command -v "$b" >/dev/null; then { "$b" --version 2>&1 || true; } | head -n 1; else echo missing; fi; done
   # Which terminal Super+Return opens, and, when it is the spare, why (docs/terminal.md).
@@ -120,18 +145,28 @@ traces() {
   echo; echo "Crashes this start:"; klog -b 0 | traces
   echo; echo "Crashes in the start before:"; klog -b -1 | traces
   echo; echo "Kept from a crash that stopped the computer:"; find "$root/var/lib/systemd/pstore" "$root/sys/fs/pstore" -type f 2>/dev/null | sort | tail -n 10 | grep . || echo "none"
+  # What a slow start waited for, longest first: the computer's part, then your session's.
+  echo; echo "## how long the start took"
+  if command -v systemd-analyze >/dev/null; then
+    { systemd-analyze time; systemd-analyze blame --no-pager | grep -v '\.device$' | head -n 12; echo; echo "Your session:"
+      systemd-analyze --user time; systemd-analyze --user blame --no-pager | grep -v '\.device$' | head -n 12; } 2>&1 || true
+  else echo unknown; fi
   echo; echo "## memory"; memory
+  echo; echo "## what drawing the desktop has cost"; drawing
   echo; echo "## last crash or closed to free memory"; takumi debug crash 2>&1 || true
   echo; echo "## doctor"
-  if [[ -n "$(find "$state/doctor.txt" -mmin -1440 2>/dev/null)" ]]; then cat "$state/doctor.txt"; else echo "takumi doctor has not run in the last day"; fi
+  # The doctor mends what it can, so it is not run for a report: the last one, and whether things may have changed since.
+  if [[ -n "$(find "$state/doctor.txt" -mmin -1440 2>/dev/null)" ]]; then
+    [[ -n "$(find "$state/doctor.txt" -mmin -60)" ]] || echo "(from more than an hour before this report: what has changed since is not in it)"
+    cat "$state/doctor.txt"
+  else echo "takumi doctor has not run in the last day"; fi
   # The firewall writes a line for each thing it turns away (a router asks who listens once a minute): counted, not
-  # listed, or they push the real warnings out of the last 200.
+  # listed.
   echo; echo "## journal, warnings and worse, this boot (200)"
-  journalctl -b -p warning --no-pager 2>&1 | awk '/\[UFW [A-Z ]+\]/ { ufw++; next }
-    { line[++n % 200] = $0 }
+  journalctl -b -p warning --no-pager 2>&1 | awk '/\[UFW [A-Z ]+\]/ { ufw++; next } { line[++n] = $0 }
     END { if (ufw) printf "(%d lines from the firewall left out: it turned something away)\n", ufw
-          for (i = (n > 200 ? n - 199 : 1); i <= n; i++) print line[i % 200] }' || true
-  echo; echo "## journal (user, 200)"; journalctl --user -n 200 --no-pager 2>&1 || true
+          for (i = 1; i <= n; i++) print line[i] }' | fold 200 || true
+  echo; echo "## journal (user, this boot, 200)"; journalctl --user -b -n 20000 --no-pager 2>&1 | fold 200 || true
   # The whole start, where a driver says how it found its part; a long-running computer's middle is left out.
   echo; echo "## the end of the start before, from its log (40)"; journalctl -b -1 -n 40 --no-pager -o short-monotonic 2>&1 || true
   echo; echo "## kernel log, this start"

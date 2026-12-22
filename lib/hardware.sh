@@ -526,6 +526,18 @@ hw_rows() {
     jq -nc --arg fp "$fp" "$hw_jq_common$hw_jq_rows"' input as $F | input as $R | input as $M | input as $X | hw_rows($F; $M; $X; $R; $fp)[]'
 }
 
+# The kernel's error lines on stdin, without those that mean nothing is wrong, so that a "problem" is one:
+#   virt/tdx: TDX not supported        a feature of servers: other processors have none
+#   EDAC … Failed to register device   it counts faults in memory that corrects itself (ECC): this memory does not
+#   i2c_hid … incomplete report (n/65535)   a touch chip asked before it had woken, a few times at a start; one that
+#                                      goes on saying it is failing, so more than twenty are kept
+hw_kernel_errors() {
+  awk '/virt\/tdx: TDX not supported|EDAC [a-z0-9_]+: Failed to register device/ { next }
+    /i2c_hid_get_input: incomplete report \([0-9]+\/65535\)/ { touch[++t] = $0; next }
+    NF { print }
+    END { if (t > 20) for (i = 1; i <= t; i++) print touch[i] }'
+}
+
 # Firmware the kernel asked for and did not find, one line each: file <tab> package (or aur:name, or nothing)
 # <tab> the part it is for. A newer firmware version a driver tried before an older one it then loaded, and a
 # board-specific variant beside a general one, are not missing.

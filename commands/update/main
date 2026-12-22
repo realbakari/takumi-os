@@ -45,6 +45,7 @@ core_fail() { local __c=$1 __t; shift; words_as_is __t "$*"; update_step "" fail
 fail_say() {
   (( view )) || { printf '%s\n' "$1"; return 0; }
   if (( drawn )); then view_last; else echo; fi
+  # shellcheck disable=SC2088  # said to a person, not opened
   view_say "$v_fg" "$1"; view_say "$v_faint" "~/.local/state/takumi/update.log"; echo
 }
 # declined: a No to a question; the same exit as before, but calm in the window (cancelled, not failed).
@@ -62,7 +63,10 @@ elif ! core_in_core && [[ -t 0 ]]; then core_note() { local __t; words_as_is __t
 # Not asleep halfway: an update stopped by sleep starts again from the beginning (lib/power.sh).
 if declare -F power_hold_awake >/dev/null; then power_hold_awake "Preparing an update"; fi
 state="$HOME/.local/state/takumi"; mkdir -p "$state"
-log="$state/update.log"; : > "$log"
+log="$state/update.log"
+# The log of an update that made a system outlasts the looks after it that find nothing (takumi debug shows both).
+if grep -q '^room [0-9-]* copied from ' "$log" 2>/dev/null; then mv -f "$log" "$state/update-made.log"; fi
+: > "$log"
 if core_in_core; then
   quiet() { "$@" >> "$log" 2>&1; }
 elif (( view )); then

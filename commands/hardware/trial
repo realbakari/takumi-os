@@ -60,11 +60,14 @@ fw=$(TAKUMI_HW_KERNEL_LOG=<(printf '%s\n' "$now") hw_firmware_missing 2>/dev/nul
   awk -F '\t' '{ printf "%s%s%s", (NR > 1 ? ", " : ""), $1, ($2 != "" ? " (in " $2 ")" : "") }' || true)
 if [[ -n "$fw" ]]; then say firmware problem "missing: ${fw:0:300}"; else say firmware ok "every file the kernel asked for loaded"; fi
 
-# Kernel errors this start, the most common first.
+# Kernel errors this start, the most common first; the ones that mean nothing (hw_kernel_errors) are only counted.
 errs=$(journalctl -k -b 0 -p err --no-pager -o cat 2>/dev/null || true)
-nerr=$(grep -c . <<< "$errs" || true)
+known=$(grep -c . <<< "$errs" || true); errs=$(hw_kernel_errors <<< "$errs"); nerr=$(grep -c . <<< "$errs" || true)
+known=$(( known - nerr ))
 if (( nerr > 0 )); then
   say kernel problem "$nerr error lines; most: $(sed -E 's/[0-9a-fx]{6,}/#/g' <<< "$errs" | sort | uniq -c | sort -rn | head -n 2 | sed -E 's/^ *[0-9]+ //' | paste -sd ';' - | cut -c1-240)"
+elif (( known > 0 )); then
+  say kernel ok "no error that matters this start ($known known harmless ones)"
 else
   say kernel ok "no error lines this start"
 fi
