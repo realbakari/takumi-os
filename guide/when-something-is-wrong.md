@@ -144,8 +144,8 @@ settings") puts back just that one.
 
 Type `debug` and press Enter on **Collect a debug report**. It puts the
 computer's model, versions, the system in use, how the last update went,
-the last app that quit, the memory, warnings and recent logs into one file,
-says where the file is, and Enter copies its path. Passwords, keys and
+the last app that quit, the memory, what the kernel and its drivers say,
+warnings and recent logs into one file, says where the file is, and Enter copies its path. Passwords, keys and
 Wi-Fi passphrases are left out, and nothing is sent anywhere: send that
 file to whoever is helping you.
 

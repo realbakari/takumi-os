@@ -181,8 +181,8 @@ and, when you say yes, puts it on GitHub as a secret gist under your own
 account (`gh`, signed in by `takumi dev git`): only people with the link can
 read it, and you can delete it at gist.github.com. The copy that goes has
 your user name and the computer's name taken out (whole words only), with
-hardware addresses, IPv6 addresses and the ids of disks and partitions, on top
-of the lines with a password, token or key that every report leaves out.
+hardware addresses, IPv6 addresses, the ids of disks and partitions, serial
+numbers and what you named your Bluetooth things, on top of the lines with a password, token or key that every report leaves out.
 Takumi uses no anonymous paste site, because what goes there cannot be taken
 back. Nothing leaves without a yes: in the Core it asks, at a terminal only a
 typed yes counts, not Enter alone. The last line is the link, copied. Exit
@@ -207,12 +207,23 @@ command line, the room in use, how the last update went (its room's record in
 the versions of niri, Quickshell, keyd and foot, free memory and swap, the
 last crash or the last apps closed to free memory (what `takumi debug crash`
 prints), a hardware trial run for the report ([hardware.md](hardware.md)),
-`takumi doctor`'s report if it ran in the last day, the last 200 journal lines
+what the kernel says (below), `takumi doctor`'s report if it ran in the last day, the last 200 journal lines
 at warning level or worse for this boot (the firewall's are counted, not
 listed), and the last 200 of your own journal. A line that holds `password=`, `passphrase=`, `token=`,
 `key=`, `secret=`, `psk=` or `Authorization:` is replaced whole by a line
 saying it was left out. Nothing is uploaded: the file stays until you send
 it.
+
+Its kernel part answers what a driver question starts with: the kernel's own
+marks against itself in words ([tainted
+kernels](https://docs.kernel.org/admin-guide/tainted-kernels.html)), the
+modules loaded and those that did not come with the kernel, who complains,
+counted by driver, what the kernel wrote when something in it broke, this
+start and the one before, and any record kept of a crash that stopped the
+computer. The report ends with the last 40 lines of the start before and the
+kernel's whole log of this one, without the firewall's and the audit trail's
+lines; past 1600 lines the middle is left out. It is a record, not a debugger:
+a fault the kernel never wrote about is not in it.
 
 ## How it works
 

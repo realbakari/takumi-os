@@ -41,6 +41,7 @@ printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices
 cat > "$t/bin/journalctl" <<'FAKE'
 #!/bin/sh
 printf '%s\n' "$*" >> "$FAKE/journalctl"
+case " $* " in *" -k "*" -b -1 "*) [ -f "$FAKE/klog-before" ] && exec cat "$FAKE/klog-before" ;; *" -k "*) [ -f "$FAKE/klog" ] && exec cat "$FAKE/klog" ;; esac
 cat "$FAKE/journal"
 FAKE
 chmod +x "$t/bin/"* "$t/commands/notice/main"
@@ -198,6 +199,13 @@ printf '%s\n' "kernel: ACPI Warning: something odd" "NetworkManager: wifi psk=hu
   "app: login password=hunter2" "iwd: Passphrase=correcthorse" "app: token=xyz" > "$FAKE/journal"
 for ((k = 0; k < 230; k++)); do echo "kernel: [UFW BLOCK] IN=wlan0 SRC=0.0.0.0 DST=224.0.0.1 PROTO=2"; done >> "$FAKE/journal"
 echo "takumi hardware trial, 2020-01-01 09:00" > "$HOME/.local/state/takumi/trial.txt"
+mkdir -p "$dbg/proc/sys/kernel" "$dbg/sys/module/wl" "$dbg/sys/module/i915" "$dbg/var/lib/systemd/pstore/1766"
+echo 4608 > "$dbg/proc/sys/kernel/tainted"; echo OE > "$dbg/sys/module/wl/taint"; echo > "$dbg/sys/module/i915/taint"; echo x > "$dbg/var/lib/systemd/pstore/1766/dmesg.txt"
+printf '%s\n' "wl 1 0 - Live 0x0" "i915 2 1 - Live 0x0" > "$dbg/proc/modules"
+{ echo "[    0.000000] host kernel: Linux version 7.3.8"; echo "[    1.5] host kernel: [UFW BLOCK] IN=wlan0"; echo '[    1.6] host kernel: audit: type=1130 audit(1.6:2): pid=1'
+  for ((k = 0; k < 3; k++)); do echo "[    2.$k] host kernel: i915 0000:00:02.0: [drm] *ERROR* pipe A underrun"; done
+  echo "[    3.0] host kernel: wl: something odd"; for ((k = 0; k < 1700; k++)); do echo "[   10.$k] host kernel: usb line $k"; done; } > "$FAKE/klog"
+{ echo "[  900.0] host kernel: usb before it"; echo "[  901.0] host kernel: BUG: kernel NULL pointer dereference, address: 0"; echo "[  901.1] host kernel: Call Trace:"; } > "$FAKE/klog-before"
 : > "$FAKE/clipboard"
 res=$(TAKUMI_DEBUG_ROOT=$dbg TAKUMI_STATE=$t/rooms commands/debug/main < /dev/null)
 f=$(tail -n 1 <<< "$res")
@@ -211,6 +219,14 @@ check "the firewall's lines are counted and never push a warning out" '[[ "$r" =
 check "the hardware trial is today's, never an old one kept" '[[ "$r" == *"takumi hardware trial, $(date +%Y-%m-%d)"* && "$r" != *"trial, 2020-01-01"* ]]'
 check "the last crash" '[[ "$r" == *"## last crash or closed to free memory"*"Text Editor quit unexpectedly"* ]]'
 check "memory and swap" '[[ "$r" == *"Memory: 4.0 GiB free of 15.5 GiB"*"Swap: 1.0 GiB used of 16.0 GiB"* ]]'
+part() { awk -v h="$1" '/^## / { on = ($0 == h) } on' <<< "$r"; }
+k=$(part "## kernel"); l=$(part "## kernel log, this start"); rm -f "$FAKE/klog" "$FAKE/klog-before"
+check "the kernel's marks in words" '[[ "$k" == *"Marks: the kernel has warned of a fault in itself; a module built outside the kernel is loaded (4608)"* ]]'
+check "its modules, those from elsewhere apart" '[[ "$k" == *"Modules not from the kernel: wl (OE)"$'"'\n'"'"Modules loaded (2): wl i915"* ]]'
+check "who complains, most first" '[[ "$k" == *"    3 x  i915 0000:00:02.0: [drm] *ERROR* pipe A underrun"$'"'\n'"'* && "$k" == *"    1 x  wl: something odd"* ]]'
+check "what broke this start and the one before, from its own line on" '[[ "$k" == *"Crashes this start:"$'"'\n'"'"none"* && "$k" == *"Crashes in the start before:"$'"'\n'"'"[  901.0] host kernel: BUG: kernel NULL"*"Call Trace:"* && "$k" != *"usb before it"* ]]'
+check "what a crash that stopped the computer left" '[[ "$k" == *"pstore/1766/dmesg.txt"* ]]'
+check "the kernel's log whole, but for the firewall, the audit trail and a long middle" '[[ "$l" == *"Linux version 7.3.8"*"(105 lines left out)"*"usb line 1699" && "$l" != *UFW* && "$l" != *audit* && "$(grep -c . <<< "$l")" -eq 1602 ]]'
 check "a doctor report from today" '[[ "$r" == *"## doctor"*"All good: 14 checks passed"* ]]'
 check "no password, token, key, Authorization or Wi-Fi passphrase" '[[ -n "$r" && "$r" != *password=* && "$r" != *hunter2* && "$r" != *correcthorse* && "$r" != *"Bearer abc"* && "$r" != *token=xyz* && "$r" == *"(a line with a password, token or key was left out)"* ]]'
 res=$(echo yes | TAKUMI_DEBUG_ROOT=$dbg TAKUMI_STATE=$t/rooms commands/debug/main)
@@ -638,7 +654,9 @@ mkdir -p "$t/commands/debug"
 printf '#!/bin/sh\nf="$HOME/report.txt"; printf "user %%s on %%s, banana\\n" "$(id -un)" "$(uname -n)" > "$f"; cat "$HOME/ids" >> "$f"; echo "$f"\n' > "$t/commands/debug/main"
 printf '#!/bin/sh\nprintf "gh %%s\\n" "$*" >> "$FAKE/calls"\n[ -f "$FAKE/gh-out" ] || exit 1\ncase "$1" in auth) exit 0 ;; gist) for a; do f=$a; done; cp "$f" "$FAKE/gist"; echo https://gist.github.com/x/abc ;; esac\n' > "$t/bin/gh"
 printf '%s\n' "MAC=01:00:5e:00:00:01:3c:78:95:94:8e:0e:08:00 SRC=0.0.0.0" "hci0/dev_50_B1_27_10_0F_A9 up" "rd.luks.name=0f94966b-59b4-4941-92cd-60b42b8fa861=cryptdisk" \
-  'dev-disk-by\x2duuid-0f94966b\x2d59b4\x2d4941\x2d92cd\x2d60b42b8fa861.device' "SRC=2a03:2880:f12f::25 DST=fe80::3e78:95ff:fe94:8e0e LEN=36" "at 13:34:09, pci 0000:00:1f.1 [8086:5a85] room 20261222-033025" > "$HOME/ids"
+  'dev-disk-by\x2duuid-0f94966b\x2d59b4\x2d4941\x2d92cd\x2d60b42b8fa861.device' "SRC=2a03:2880:f12f::25 DST=fe80::3e78:95ff:fe94:8e0e LEN=36" "at 13:34:09, pci 0000:00:1f.1 [8086:5a85] room 20261222-033025" \
+  "usb 1-2: SerialNumber: 4C530001" "usb 1-2: New USB device strings: Mfr=1, Product=2, SerialNumber=3" "input: Ana's buds (AVRCP) as /devices/virtual/input/input9" \
+  "hid-generic 0005:046D:B33B: input,hidraw1: BLUETOOTH HID v0.15 Keyboard [Ana's keys] on 01" "input: AT Keyboard as /devices/platform/i8042" > "$HOME/ids"
 chmod +x "$t/commands/debug/main" "$t/bin/gh"; : > "$FAKE/calls"
 out=$(commands/debug/share < /dev/null 2>&1) && rc=0 || rc=$?
 check "share: not signed in to GitHub, nothing goes and it says where the report is ($out)" '[[ $rc == 3 && "$out" == *"takumi dev git"* ]] && ! grep -q "gh gist" "$FAKE/calls"'
@@ -649,7 +667,9 @@ out=$(printf 'yes\n' | commands/debug/share 2>&1) && rc=0 || rc=$?
 check "share: a typed yes puts it in a secret gist and gives the link ($(tail -n 1 <<< "$out"))" '[[ $rc == 0 && "$out" == *"https://gist.github.com/x/abc"* ]] && grep -q "^gh gist create --desc Takumi debug report " "$FAKE/calls" && ! grep -q -- "--public" "$FAKE/calls"'
 check "share: the copy that went has your name and the computer's taken out, other words kept" '[[ "$(head -n 1 "$FAKE/gist")" == "user you on the-computer, banana" ]]'
 check "share: hardware and internet addresses and disk ids are out, times, parts and rooms kept ($(tail -n +2 "$FAKE/gist" | tr '\n' '|'))" \
-  '[[ "$(tail -n +2 "$FAKE/gist")" == "$(printf "%s\n" "MAC=(address) SRC=0.0.0.0" "hci0/dev_(address) up" "rd.luks.name=(id)=cryptdisk" "dev-disk-by\\x2duuid-(id).device" "SRC=(address) DST=(address) LEN=36" "at 13:34:09, pci 0000:00:1f.1 [8086:5a85] room 20261222-033025")" ]]'
+  '[[ "$(tail -n +2 "$FAKE/gist")" == "$(printf "%s\n" "MAC=(address) SRC=0.0.0.0" "hci0/dev_(address) up" "rd.luks.name=(id)=cryptdisk" "dev-disk-by\\x2duuid-(id).device" "SRC=(address) DST=(address) LEN=36" "at 13:34:09, pci 0000:00:1f.1 [8086:5a85] room 20261222-033025" \
+  "usb 1-2: SerialNumber: (serial)" "usb 1-2: New USB device strings: Mfr=1, Product=2, SerialNumber=3" "input: (name) as /devices/virtual/input/input9" \
+  "hid-generic 0005:046D:B33B: input,hidraw1: BLUETOOTH HID v0.15 Keyboard [(name)] on 01" "input: AT Keyboard as /devices/platform/i8042")" ]]'
 rm -f "$t/commands/debug/main" "$t/bin/gh" "$HOME/ids"
 
 # A failure reads as one (shell/Core/Notice.qml): the warn mark in the danger ink, a red hairline round the Core,

@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Collect the computer, versions, room, last update, warnings, the last crash and memory into one file
+summary: Collect the computer, versions, room, last update, the kernel and its log, warnings, the last crash and memory into one file
 risk: 0
 interactive: yes
 title: Collect a debug report
-words: debug logs problem report help
+words: debug logs problem report help kernel dmesg driver
 ABOUT
 set -euo pipefail
 # One file in ~/.local/state/takumi that answers what someone helping asks next: which computer and firmware,
 # how it started, which room and how the last update went, what went wrong this boot, the last app that quit or
-# was closed to free memory, the memory, each part, the last hardware trial and how sleep went. Nothing is
+# was closed to free memory, the memory, each part, the last hardware trial, how sleep went, and what the kernel
+# says: which drivers complain, what it recorded of a crash, how the start before ended, and its log. Nothing is
 # sent anywhere. Lines that look like a password, a token, a key or a Wi-Fi passphrase are left out of the file
 # (docs/notifications.md).
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
@@ -32,6 +33,46 @@ scrub() {
   awk '{ l = tolower($0)
          if (l ~ /(password|passwd|passphrase|secret|token|key|psk)[ \t]*=/ || l ~ /authorization:/) print "(a line with a password, token or key was left out)"
          else print }'
+}
+
+# The kernel's log, without the lines that are not about the computer: the firewall's and the audit trail's.
+klog() { journalctl -k --no-pager -o short-monotonic "$@" 2>/dev/null | grep -vE '\[UFW [A-Z ]+\]|audit: type=|audit\([0-9.:]+\)' || true; }
+# What the kernel holds against itself, in words: https://docs.kernel.org/admin-guide/tainted-kernels.html
+taint() {
+  local v b said=""
+  local -a why=("a proprietary module is loaded" "a module was forced in" "the processor is outside its specification"
+    "a module was forced out" "the processor reported a hardware error" "a damaged memory page was found"
+    "a program asked for the mark" "the kernel has crashed since it started" "an ACPI table was replaced"
+    "the kernel has warned of a fault in itself" "a driver still being tried out is loaded" "it works around a firmware fault"
+    "a module built outside the kernel is loaded" "an unsigned module is loaded" "a processor was stuck"
+    "the kernel was patched while running" "a mark of its distribution" "built with its structures shuffled" "a kernel test ran")
+  v=$(cat "$root/proc/sys/kernel/tainted" 2>/dev/null || true)
+  [[ "$v" =~ ^[0-9]+$ ]] || { echo "Marks: unknown"; return; }
+  for b in "${!why[@]}"; do (( v >> b & 1 )) && said+="${said:+; }${why[b]}"; done
+  echo "Marks: ${said:-none} ($v)"
+}
+# The modules loaded, and apart, those that did not come with the kernel.
+modules() {
+  local f m out=""
+  for f in "$root"/sys/module/*/taint; do
+    [[ -s "$f" ]] && m=$(cat "$f" 2>/dev/null) && [[ -n "$m" ]] || continue
+    f=${f%/taint}; out+="${out:+, }${f##*/} ($m)"
+  done
+  echo "Modules not from the kernel: ${out:-none}"
+  awk '{ n++; l = l " " $1 } END { printf "Modules loaded (%d):%s\n", n, l }' "$root/proc/modules" 2>/dev/null || true
+}
+# Who complains, most first: lines at warning level or worse, by the driver that begins each (i915 0000:00:02.0: …).
+complaints() {
+  awk '{ sub(/^\[[^]]*\] +/, ""); sub(/^[^ ]+ kernel: /, ""); w = $1; sub(/[:(\[].*/, "", w); if (w == "") w = $1
+         if (!(w in n)) { order[++k] = w; first[w] = $0 } n[w]++ }
+       END { for (i = 1; i <= k; i++) printf "%d\t%s\n", n[order[i]], substr(first[order[i]], 1, 220) }' |
+    sort -rn | head -n 15 | awk -F'\t' '{ printf "%5d x  %s\n", $1, $2 } END { if (!NR) print "none" }'
+}
+# What the kernel wrote when something in it broke: the line and the 30 after it, the first four times.
+traces() {
+  awk '/kernel BUG|BUG: |Oops: |Kernel panic|WARNING: |general protection fault|soft lockup|hard LOCKUP|blocked for more than|\[Hardware Error\]|GPU HANG|rcu.*stall/ && left <= 0 { if (++n > 4) next; left = 31 }
+       left > 0 { print; left-- }
+       END { if (!n) print "none"; else if (n > 4) printf "(and %d more)\n", n - 4 }'
 }
 
 {
@@ -61,6 +102,11 @@ scrub() {
   echo; echo "## sleep this start and the one before"
   { journalctl -k -b -1 --no-pager -o short-monotonic 2>/dev/null; journalctl -k -b 0 --no-pager -o short-monotonic 2>/dev/null; } |
     grep -E "PM: (suspend|hibernation) (entry|exit)|PM: .*failed|ACPI: PM:|resume" | tail -n 40 || true
+  echo; echo "## kernel"; taint; modules
+  echo; echo "Complaints this start, by driver:"; klog -b 0 -p warning | complaints
+  echo; echo "Crashes this start:"; klog -b 0 | traces
+  echo; echo "Crashes in the start before:"; klog -b -1 | traces
+  echo; echo "Kept from a crash that stopped the computer:"; find "$root/var/lib/systemd/pstore" "$root/sys/fs/pstore" -type f 2>/dev/null | sort | tail -n 10 | grep . || echo "none"
   echo; echo "## memory"; memory
   echo; echo "## last crash or closed to free memory"; takumi debug crash 2>&1 || true
   echo; echo "## doctor"
@@ -73,6 +119,11 @@ scrub() {
     END { if (ufw) printf "(%d lines from the firewall left out: it turned something away)\n", ufw
           for (i = (n > 200 ? n - 199 : 1); i <= n; i++) print line[i % 200] }' || true
   echo; echo "## journal (user, 200)"; journalctl --user -n 200 --no-pager 2>&1 || true
+  # The whole start, where a driver says how it found its part; a long-running computer's middle is left out.
+  echo; echo "## the end of the start before, from its log (40)"; journalctl -b -1 -n 40 --no-pager -o short-monotonic 2>&1 || true
+  echo; echo "## kernel log, this start"
+  klog -b 0 | awk 'NR <= 1200 { print; next } { line[NR % 400] = $0 }
+    END { if (NR > 1600) printf "(%d lines left out)\n", NR - 1600; for (i = (NR > 1600 ? NR - 399 : 1201); i <= NR; i++) print line[i % 400] }'
 } 2>&1 | scrub > "$out"
 
 shown=${out/#$HOME/\~}

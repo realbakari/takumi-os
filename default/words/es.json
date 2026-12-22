@@ -584,7 +584,7 @@
   "Why an app quit": "Por qué se cerró una app",
   "Show why an app quit unexpectedly or was closed to free memory: what stopped, when, and where in its code": "Mostrar por qué una app se cerró de forma inesperada o se cerró para liberar memoria: qué se detuvo, cuándo y en qué parte de su código",
   "Collect a debug report": "Reunir un informe de depuración",
-  "Collect the computer, versions, room, last update, warnings, the last crash and memory into one file": "Reunir en un archivo el equipo, las versiones, el sistema, la última actualización, los avisos, el último fallo y la memoria",
+  "Collect the computer, versions, room, last update, the kernel and its log, warnings, the last crash and memory into one file": "Reunir en un archivo el equipo, las versiones, el sistema, la última actualización, el núcleo y su registro, los avisos, el último fallo y la memoria",
   "Set up containers": "Configurar contenedores",
   "Set up containers: rootless Podman, with the docker command and Compose working through it": "Configurar contenedores: Podman sin root, con el comando docker y Compose funcionando a través de él",
   "Set up Git and GitHub": "Configurar Git y GitHub",

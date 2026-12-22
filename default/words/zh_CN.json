@@ -575,7 +575,7 @@
   "Why an app quit": "应用为何退出",
   "Show why an app quit unexpectedly or was closed to free memory: what stopped, when, and where in its code": "显示应用意外退出或为释放内存而被关闭的原因：什么停止了、何时停止、停在代码的哪个位置",
   "Collect a debug report": "收集调试报告",
-  "Collect the computer, versions, room, last update, warnings, the last crash and memory into one file": "将电脑信息、版本、当前系统、上次更新、警告、最近一次崩溃和内存信息收集到一个文件中",
+  "Collect the computer, versions, room, last update, the kernel and its log, warnings, the last crash and memory into one file": "将电脑信息、版本、当前系统、上次更新、内核及其日志、警告、最近一次崩溃和内存信息收集到一个文件中",
   "Set up containers": "设置容器",
   "Set up containers: rootless Podman, with the docker command and Compose working through it": "设置容器：无需 root 的 Podman，并可通过它使用 docker 命令和 Compose",
   "Set up Git and GitHub": "设置 Git 和 GitHub",
