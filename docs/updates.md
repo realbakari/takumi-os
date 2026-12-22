@@ -94,12 +94,28 @@ running `takumi update` again finishes.
 `takumi update watch` reads that file and pacman's own lines in
 `~/.local/state/takumi/update.log`: "Packages (42)" for the total, each
 "downloading…", and each "(12/42) upgrading firefox" (or "upgrading
-firefox..." where pacman has no terminal). In a terminal it draws the steps
-as dots, a bar with a cell for every package, and what pacman does now, and
-redraws until the update ends. `--json` gives one reading, which the window
-asks for again while an update runs. At a terminal, `takumi update` itself
-prints what changes before it asks, and each step stands out from pacman's
-lines.
+firefox..." where pacman has no terminal). `--json` gives one reading, which
+the window asks for again while an update runs.
+
+At a terminal, `takumi update` and `takumi update watch` draw the same picture
+(`lib/update-view.sh`), in place and once a second, in the theme's colours:
+
+- what is being made, and the clock of the whole update at the right;
+- every step on a rail: done with how long it took, the one it is on in the
+  accent with its own clock, the rest faint. A step there was no need for
+  gets a dot instead of a tick;
+- under "Downloading and installing", one line for all the packages, half ink
+  as they are downloaded and full ink as they are installed, with how many
+  and what pacman does now.
+
+`takumi update` first looks afresh and shows what changes, then asks. The
+password is asked before the drawing starts. When sudo has forgotten it by a
+later step, the picture steps aside for the question and comes back. Pacman's
+own lines go to `update.log` only. When it ends, the picture stays as it
+ended, with the reason under it when it failed or was stopped (Ctrl+C).
+In a window under 18 lines only the current step is drawn. `NO_COLOR` is
+respected, and where nothing can be drawn (a pipe, `TERM=dumb`) the lines are
+printed as they come, as before.
 
 Type "update" in the Palette. The rows come from `commands/palette/time`:
 

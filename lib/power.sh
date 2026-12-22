@@ -712,8 +712,9 @@ power_firmware_setup() {
 
 # power_hold_awake <why>: while the calling script runs, the computer does not go to sleep by itself: a logind
 # inhibitor lock (the same as takumi power awake's) held by a watcher that ends with the script, however the
-# script ends. Closing the lid still sleeps it (logind's LidSwitchIgnoreInhibited): that is a decision.
+# script ends. Closing the lid still sleeps it (logind's LidSwitchIgnoreInhibited): that is a decision. Never asks
+# for a password: over ssh logind wants one, and its question, from the background, took the next answer you typed.
 power_hold_awake() {
   command -v systemd-inhibit >/dev/null 2>&1 || return 0
-  systemd-inhibit --what=sleep:idle --who=Takumi --why="$1" --mode=block tail --pid=$$ -f /dev/null >/dev/null 2>&1 &
+  systemd-inhibit --no-ask-password --what=sleep:idle --who=Takumi --why="$1" --mode=block tail --pid=$$ -f /dev/null </dev/null >/dev/null 2>&1 &
 }

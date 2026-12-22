@@ -271,6 +271,36 @@ update_human() {
   awk -v k="${1:-0}" 'BEGIN { if (k >= 1048576) printf "%.1f GB\n", k / 1048576; else if (k >= 1024) printf "%d MB\n", k / 1024; else print "under 1 MB" }'
 }
 
+# update_tally <log> [1]: pacman's own lines counted: packages in all, downloaded, installed, how much to download
+# ("612 MB", or -) and what it does now, with a tab between them; with 1, then the log's last eight lines.
+update_tally() {
+  local src=$1; [[ -f "$src" ]] || src=/dev/null
+  LC_ALL=C awk -v more="${2:-0}" '
+  function said(s) { gsub(/[[:cntrl:]]/, "", s); return s }
+  length($0) > 0 { nl++; last[nl % 8] = said($0) }
+  # Each try starts over (a retry after a mirror or the keyring appends to the same log): the lists synced
+  # again clear the counts, and only downloads after ":: Retrieving packages" are packages, not the lists.
+  /^:: Synchronizing package databases/ { total = 0; dl = 0; installed = 0; plain = 0; hooks = 0; fetching = 0; next }
+  /^Total Download Size:/ { size = sprintf("%d %s", $4 + 0.5, $5); gsub(/iB$/, "B", size); next }
+  /^:: Retrieving packages/ { fetching = 1; next }
+  /^Packages \([0-9]+\)/ { t = $2; gsub(/[()]/, "", t); total = t + 0 }
+  /^\([0-9]+\/[0-9]+\) (installing|upgrading|reinstalling|downgrading|removing) / {
+    split(substr($1, 2, length($1) - 2), n, "/"); if (!hooks) { installed = n[1] + 0; if (n[2] + 0 > total) total = n[2] + 0 }
+    doing = $2 " " $3; next }
+  /^(installing|upgrading|reinstalling|downgrading|removing) [^ ]+\.\.\.$/ { plain++; installed = plain; doing = substr($0, 1, length($0) - 3); next }
+  / downloading\.\.\.$/ { if (fetching) dl++; doing = "downloading " $1; next }
+  /^downloading [^ ]+\.\.\.$/ { if (fetching) dl++; doing = substr($0, 1, length($0) - 3); next }
+  /^:: Running post-transaction hooks/ { hooks = 1; doing = "finishing"; next }
+  /^:: Processing package changes/ { doing = "installing"; next }
+  /^(checking keyring|checking package integrity|loading package files|checking for file conflicts|checking available disk space)/ { doing = $0; sub(/\.\.\.$/, "", doing); next }
+  hooks && /^\([0-9]+\/[0-9]+\) / { doing = said(substr($0, index($0, " ") + 1)); sub(/\.\.\.$/, "", doing); next }
+  END {
+    if (dl > total) total = dl
+    printf "%d\t%d\t%d\t%s\t%s\n", total, dl, installed, (size == "" ? "-" : size), doing
+    if (more) for (i = (nl > 8 ? nl - 7 : 1); i <= nl; i++) print last[i % 8]
+  }' "$src"
+}
+
 # The update being prepared, for the Updates window (docs/updates.md, "Watching an update"): one JSON object in
 # $XDG_RUNTIME_DIR/takumi/update.json, rewritten at every step by takumi update. It holds the step (space,
 # takumi, snapshot, upgrade, install, stage, migrate), when the update and the step began, the process (so a
@@ -286,7 +316,9 @@ update_step() {
   if [[ -n "$step" ]]; then update_cur=$step; elif [[ "${2:-}" == failed ]]; then step=$update_cur; fi
   command -v jq >/dev/null 2>&1 || return 0
   mkdir -p "$(dirname "$f")" 2>/dev/null || return 0
-  [[ -n "$update_started" ]] || update_started=$now
+  # When each step began, one a line, for the terminal's picture of it (lib/update-view.sh).
+  if [[ -z "$update_started" ]]; then update_started=$now; : > "${f%/*}/update-steps" 2>/dev/null || true; fi
+  if [[ -n "$step" && -z "${2:-}" ]]; then printf '%s %s\n' "$step" "$now" >> "${f%/*}/update-steps" 2>/dev/null || true; fi
   [[ -z "${2:-}" ]] || update_ended=$2
   jq -cn --arg step "$step" --arg end "${2:-}" --arg why "${3:-}" --arg room "$update_room" --argjson pid "$$" \
     --argjson started "$update_started" --argjson since "$now" \

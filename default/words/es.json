@@ -5800,5 +5800,20 @@
   "It asked you something {time} ago.": "Te preguntó algo hace {time}.",
   "Answer it": "Responder",
   "Ran {command}": "Ejecutó {command}",
-  "Changed {file}": "Cambió {file}"
+  "Changed {file}": "Cambió {file}",
+  "Building Takumi's terminal": "Compilando el terminal de Takumi",
+  "In place, on the system you are using": "En el mismo sitio, en el sistema que estás usando",
+  "Super+Return opens it": "Super+Return lo abre",
+  "Takumi's terminal could not be built": "No se pudo compilar el terminal de Takumi",
+  "Takumi's terminal is ready": "El terminal de Takumi está listo",
+  "The password was not right, so the update stopped.": "La contraseña no era correcta, así que la actualización se detuvo.",
+  "The plain one opened meanwhile": "Mientras tanto se abrió el sencillo",
+  "The plain one opens instead · takumi debug says why": "Se abre el sencillo en su lugar · takumi debug dice por qué",
+  "Updating Takumi needs your password": "Actualizar Takumi necesita tu contraseña",
+  "Yours is not touched until you restart": "El tuyo no se toca hasta que reinicies",
+  "{n} of {total} downloaded": "{n} de {total} descargados",
+  "Prepare a new system anyway?": "¿Preparar un sistema nuevo de todos modos?",
+  "An earlier install stopped halfway and left pacman locked. Unlock it and try again?": "Una instalación anterior se detuvo a medias y dejó pacman bloqueado. ¿Desbloquearlo e intentarlo de nuevo?",
+  "An update is already prepared. Restart now to use it? If the new system does not start, you are back on this one.": "Ya hay una actualización preparada. ¿Reiniciar ahora para usarla? Si el sistema nuevo no arranca, vuelves a este.",
+  "Ready. Restart now? If the new system does not start, you are back on this one.": "Listo. ¿Reiniciar ahora? Si el sistema nuevo no arranca, vuelves a este."
 }

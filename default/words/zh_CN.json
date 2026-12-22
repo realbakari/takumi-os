@@ -5627,5 +5627,20 @@
   "It asked you something {time} ago.": "{time}前它问了你一个问题。",
   "Answer it": "去回答",
   "Ran {command}": "运行了 {command}",
-  "Changed {file}": "更改了 {file}"
+  "Changed {file}": "更改了 {file}",
+  "Building Takumi's terminal": "正在构建 Takumi 的终端",
+  "In place, on the system you are using": "就地更新你正在使用的系统",
+  "Super+Return opens it": "按 Super+Return 打开",
+  "Takumi's terminal could not be built": "无法构建 Takumi 的终端",
+  "Takumi's terminal is ready": "Takumi 的终端已就绪",
+  "The password was not right, so the update stopped.": "密码不正确，更新已停止。",
+  "The plain one opened meanwhile": "这期间先打开简易终端",
+  "The plain one opens instead · takumi debug says why": "将改为打开简易终端 · takumi debug 会说明原因",
+  "Updating Takumi needs your password": "更新 Takumi 需要你的密码",
+  "Yours is not touched until you restart": "重启之前，你的系统不会改变",
+  "{n} of {total} downloaded": "已下载 {n}/{total}",
+  "Prepare a new system anyway?": "仍要准备新系统吗？",
+  "An earlier install stopped halfway and left pacman locked. Unlock it and try again?": "之前的安装中途停止，pacman 仍处于锁定状态。解锁并重试吗？",
+  "An update is already prepared. Restart now to use it? If the new system does not start, you are back on this one.": "已有一个准备好的更新。现在重启以使用它吗？如果新系统无法启动，你会回到当前系统。",
+  "Ready. Restart now? If the new system does not start, you are back on this one.": "已就绪。现在重启吗？如果新系统无法启动，你会回到当前系统。"
 }

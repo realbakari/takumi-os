@@ -241,7 +241,7 @@ check "stopped while a new system was made: the one in use is as it was" '[[ "$(
 ( . lib/update.sh; update_room="in place"; update_step migrate; update_step_close 1 )
 check "stopped partway in place: packages may be in already, and how to finish" '[[ "$(jq -r .why "$p")" == "The update stopped partway. Some packages may be updated already: run takumi update again to finish." ]]'
 ( . lib/update.sh; update_step space; update_step "" cancelled "Nothing changed."; update_step_close 1 )
-check "a No is cancelled, not failed, and the close leaves it so" '[[ "$(jq -r .end "$p")" == cancelled ]] && grep -q "Prepare it?\" || declined" commands/update/main'
+check "a No is cancelled, not failed, and the close leaves it so" '[[ "$(jq -r .end "$p")" == cancelled ]] && grep -qF "yes_or_no \"\$ask_prepare\" || declined" commands/update/main'
 mkdir -p "$state"
 jq -cn --argjson pid $$ '{step: "space", since: 1, started: 1, pid: $pid, room: "", end: "", why: ""}' > "$p"
 rm -f "$state/update.log"
@@ -266,6 +266,74 @@ check "watch at a terminal, after a failure: why" '[[ "$(takumi update watch)" =
 rm -f "$p"
 check "watch with nothing running says how to start one" '[[ "$(takumi update watch)" == "No update is being prepared. takumi update starts one" ]]'
 check "takumi update writes every step, keeps what went in before it is ready, and closes the step file" 'for s in space takumi snapshot upgrade install stage migrate; do grep -q "update_step $s" commands/update/main || exit 1; done; grep -q "trap .update_step_close" commands/update/main && [[ "$(grep -n "keep_changes \"\$room\"" commands/update/main | cut -d: -f1)" -lt "$(grep -n "^update_step \"\" ready" commands/update/main | cut -d: -f1)" ]]'
+# Drawn at a terminal (lib/update-view.sh): whole words, the steps, and a whole update on a terminal of its own.
+wrapped() { bash -c '. lib/update-view.sh; view_wrap "$1" "$2"; IFS="|"; echo "${view_lines[*]}"' _ "$@"; }
+check "a long sentence breaks between words" '[[ "$(wrapped 16 "you are back on this one")" == "you are back on|this one" ]]'
+check "a date is no major version" '[[ "$(printf "%s\n" "linux-firmware 20251125-1 -> 20251210-1" > "$FAKE/updates"; takumi update check >/dev/null; takumi update changes --json | jq -r ".groups[].items[].step")" == minor ]]'
+check "keeping awake never asks for a password behind the question" 'grep -q "systemd-inhibit --no-ask-password" lib/power.sh'
+if command -v python3 >/dev/null; then
+  mkdir -p "$t/commands/room"; r=$t/commands/room
+  printf '#!/bin/sh\nexit 0\n' > "$r/enabled"
+  for c in snapshot stage discard takumi; do printf '#!/bin/sh\necho "room %s $*" >> "$FAKE/calls"\n' "$c" > "$r/$c"; done
+  cat > "$r/upgrade" <<'FAKE'
+#!/bin/sh
+printf '%s\n' ":: Starting full system upgrade..." "Packages (2) firefox-133.0-1 zlib-1.3.1-2" "Total Download Size:   61.40 MiB" ":: Retrieving packages..." " firefox-133.0-1-x86_64 downloading..."
+if [ -f "$FAKE/slow" ]; then echo $$ > "$FAKE/upgrading"; exec /bin/sleep 20; fi
+/bin/sleep 1.3
+if [ -f "$FAKE/404" ]; then echo "error: failed retrieving file 'zlib.pkg.tar.zst' from mirror : The requested URL returned error: 404"; echo "error: failed to commit transaction (failed to retrieve some files)"; exit 1; fi
+printf '%s\n' "upgrading firefox..." "upgrading zlib..."
+FAKE
+  # sudo as itself: it forgets the password when told to, and asks for it on the terminal.
+  cat > "$t/bin/sudo" <<'FAKE'
+#!/bin/bash
+case "$1" in
+  -n) [[ ! -f "$FAKE/forgot" ]]; exit ;;
+  -v) printf '%s' "$3" > /dev/tty; IFS= read -r a < /dev/tty; echo "sudo asked" >> "$FAKE/calls"; rm -f "$FAKE/forgot"; exit 0 ;;
+esac
+while [[ "${1:-}" == -* ]]; do shift; done; exec "$@"
+FAKE
+  chmod +x "$r/"* "$t/bin/sudo"
+  # at_terminal "<what to wait for>=<what to type>"…: takumi update on a terminal, each answer typed when its question shows.
+  cat > "$t/at-terminal.py" <<'PY'
+import os, pty, select, signal, struct, sys, time, fcntl, termios
+plan = [a.split("=", 1) for a in sys.argv[1:]]
+pid, fd = pty.fork()
+if pid == 0:
+    signal.signal(signal.SIGINT, signal.SIG_DFL)   # a suite run in the background is started ignoring it
+    time.sleep(0.2); os.execvp("takumi", ["takumi", "update"])
+fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("4H", 40, 90, 0, 0))
+out = b""; seen = 0; end = time.time() + 20
+while time.time() < end:
+    if plan and plan[0][0].encode() in out[seen:]:
+        seen = len(out); time.sleep(0.3); os.write(fd, plan.pop(0)[1].encode().decode("unicode_escape").encode())
+    if select.select([fd], [], [], 0.1)[0]:
+        try: d = os.read(fd, 65536)
+        except OSError: break
+        if not d: break
+        out += d
+sys.stdout.buffer.write(out)
+# The same as one line of words, however the window wrapped them.
+import re
+open(sys.argv[0] + ".words", "wb").write(b" ".join(re.sub(rb"\x1b\[[0-9;?]*[A-Za-z]", b" ", out).split()))
+PY
+  at_terminal() { rm -f "$state/updates-list.txt"; printf 'firefox 132.0-1 -> 133.0-1\nzlib 1.3.1-1 -> 1.3.1-2\n' > "$FAKE/updates"; : > "$FAKE/calls"
+    env -u NO_COLOR TERM=xterm-256color python3 "$t/at-terminal.py" "$@" > "$t/seen" 2>&1 || true; }
+  esc=$(printf '\033'); shown_again() { [[ "$(grep -o "$esc\[?25[hl]" "$t/seen" | tail -n 1)" == *h ]]; }
+  reset
+  at_terminal 'Prepare it?=y\n' 'Restart now?=n\n'
+  check "drawn: what changes, then the steps in place, a line that fills and what it is on" 'grep -q "2 updates are waiting" "$t/seen" && grep -q "Preparing a new system" "$t/seen" && grep -q "1 of 2 downloaded · 61 MB" "$t/seen" && grep -q "Ready to restart" "$t/seen"'
+  check "drawn: the lines pacman prints go to the log only" '! grep -q "Retrieving packages" "$t/seen" && grep -q "Retrieving packages" "$state/update.log"'
+  check "drawn: the cursor is given back, and a No leaves it for the next start" 'shown_again && grep -q "starts the next time you restart" "$t/at-terminal.py.words" && [[ "$(calls "systemctl reboot")" == 0 ]]'
+  reset; touch "$FAKE/404"
+  at_terminal 'Prepare it?=y\n' 'yet. Try=n\n'
+  check "drawn: a failure is asked about, then the step is marked and why is said" 'grep -q "The update did not finish" "$t/seen" && grep -q "✕" "$t/seen" && grep -q "Nothing changed; your system is as it was" "$t/at-terminal.py.words" && shown_again'
+  reset; touch "$FAKE/forgot" "$FAKE/slow"
+  at_terminal 'Prepare it?=y\n' 'Password=pw\n' '1 of 2 downloaded=\x03'
+  check "drawn: the password is asked on the screen, before the drawing, and is nowhere in the log" 'grep -q "sudo asked" "$FAKE/calls" && grep -q "needs your password" "$t/seen" && ! grep -q "Password" "$state/update.log"'
+  check "drawn: Ctrl+C says what it means and gives the cursor back" 'grep -q "The one you use is as it was" "$t/at-terminal.py.words" && shown_again && [[ "$(jq -r .end "$p")" == failed ]]'
+  rm -rf "${r:?}" "${t:?}/bin/sudo"
+fi
+reset; takumi update check >/dev/null
 check "the Palette opens Updates while updates wait" '[[ "$(takumi palette time update | jq -r "select(.id == \"update:open\") | .run | join(\" \")")" == "takumi update open" ]] || [[ ! -s "$state/updates.json" ]]'
 
 echo "   $n update checks against fake checkupdates, NetworkManager and systemd"

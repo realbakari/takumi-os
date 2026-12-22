@@ -5796,5 +5796,20 @@
   "It asked you something {time} ago.": "Perguntou algo a você há {time}.",
   "Answer it": "Responder",
   "Ran {command}": "Executou {command}",
-  "Changed {file}": "Alterou {file}"
+  "Changed {file}": "Alterou {file}",
+  "Building Takumi's terminal": "Compilando o terminal do Takumi",
+  "In place, on the system you are using": "No próprio lugar, no sistema que você está usando",
+  "Super+Return opens it": "Super+Return o abre",
+  "Takumi's terminal could not be built": "Não foi possível compilar o terminal do Takumi",
+  "Takumi's terminal is ready": "O terminal do Takumi está pronto",
+  "The password was not right, so the update stopped.": "A senha não estava correta, então a atualização parou.",
+  "The plain one opened meanwhile": "Enquanto isso, o simples foi aberto",
+  "The plain one opens instead · takumi debug says why": "O simples abre no lugar · takumi debug diz por quê",
+  "Updating Takumi needs your password": "Atualizar o Takumi precisa da sua senha",
+  "Yours is not touched until you restart": "O seu não é alterado até você reiniciar",
+  "{n} of {total} downloaded": "{n} de {total} baixados",
+  "Prepare a new system anyway?": "Preparar um novo sistema mesmo assim?",
+  "An earlier install stopped halfway and left pacman locked. Unlock it and try again?": "Uma instalação anterior parou no meio e deixou o pacman bloqueado. Desbloquear e tentar de novo?",
+  "An update is already prepared. Restart now to use it? If the new system does not start, you are back on this one.": "Já há uma atualização preparada. Reiniciar agora para usá-la? Se o novo sistema não iniciar, você volta para este.",
+  "Ready. Restart now? If the new system does not start, you are back on this one.": "Pronto. Reiniciar agora? Se o novo sistema não iniciar, você volta para este."
 }

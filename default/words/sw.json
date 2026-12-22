@@ -5895,5 +5895,20 @@
   "It asked you something {time} ago.": "Alikuuliza jambo {time} iliyopita.",
   "Answer it": "Mjibu",
   "Ran {command}": "Imeendesha {command}",
-  "Changed {file}": "Imebadilisha {file}"
+  "Changed {file}": "Imebadilisha {file}",
+  "Building Takumi's terminal": "Inaunda terminali ya Takumi",
+  "In place, on the system you are using": "Papo hapo, kwenye mfumo unaotumia",
+  "Super+Return opens it": "Super+Return huifungua",
+  "Takumi's terminal could not be built": "Terminali ya Takumi haikuweza kuundwa",
+  "Takumi's terminal is ready": "Terminali ya Takumi iko tayari",
+  "The password was not right, so the update stopped.": "Nenosiri halikuwa sahihi, kwa hiyo sasisho limesimama.",
+  "The plain one opened meanwhile": "Kwa sasa ya kawaida imefunguliwa",
+  "The plain one opens instead · takumi debug says why": "Ya kawaida hufunguka badala yake · takumi debug husema kwa nini",
+  "Updating Takumi needs your password": "Kusasisha Takumi kunahitaji nenosiri lako",
+  "Yours is not touched until you restart": "Wako hauguswi hadi uwashe upya",
+  "{n} of {total} downloaded": "{n} kati ya {total} zimepakuliwa",
+  "Prepare a new system anyway?": "Uandae mfumo mpya hata hivyo?",
+  "An earlier install stopped halfway and left pacman locked. Unlock it and try again?": "Usakinishaji wa awali ulisimama katikati na kuacha pacman imefungwa. Uifungue na ujaribu tena?",
+  "An update is already prepared. Restart now to use it? If the new system does not start, you are back on this one.": "Sasisho tayari limeandaliwa. Uwashe upya sasa ili kulitumia? Mfumo mpya usipoanza, unarudi kwenye huu.",
+  "Ready. Restart now? If the new system does not start, you are back on this one.": "Tayari. Uwashe upya sasa? Mfumo mpya usipoanza, unarudi kwenye huu."
 }

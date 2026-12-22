@@ -660,7 +660,7 @@ cp "$t/niri.plain" "$t/bin/niri"; unset TAKUMI_CLOSE_WAIT
 # An update holds sleep off while it runs, with a lock that ends with it (power_hold_awake).
 : > "$FAKE/calls"
 bash -c '. "$1/lib/power.sh"; power_hold_awake "Preparing an update"; sleep 0.3' _ "$repo"; sleep 0.3
-check "an update holds sleep and idle off for as long as it runs" 'grep -q "^systemd-inhibit --what=sleep:idle --who=Takumi --why=Preparing an update --mode=block tail --pid=[0-9]* -f /dev/null$" "$FAKE/calls"'
+check "an update holds sleep and idle off for as long as it runs" 'grep -q "^systemd-inhibit --no-ask-password --what=sleep:idle --who=Takumi --why=Preparing an update --mode=block tail --pid=[0-9]* -f /dev/null$" "$FAKE/calls"'
 check "the update and its preparing both hold it" 'grep -q "power_hold_awake \"Preparing an update\"" commands/update/main && grep -q "power_hold_awake \"Preparing an update\"" commands/update/prepare'
 
 # What used the battery: a line every run of takumi power battery, read back as the last day and the time on

@@ -5637,5 +5637,20 @@
   "It asked you something {time} ago.": "{time}前に質問がありました。",
   "Answer it": "答える",
   "Ran {command}": "{command} を実行",
-  "Changed {file}": "{file} を変更"
+  "Changed {file}": "{file} を変更",
+  "Building Takumi's terminal": "Takumi のターミナルをビルドしています",
+  "In place, on the system you are using": "今使っているシステムをそのまま更新します",
+  "Super+Return opens it": "Super+Return で開きます",
+  "Takumi's terminal could not be built": "Takumi のターミナルをビルドできませんでした",
+  "Takumi's terminal is ready": "Takumi のターミナルの準備ができました",
+  "The password was not right, so the update stopped.": "パスワードが正しくないため、更新を中止しました。",
+  "The plain one opened meanwhile": "それまでの間、簡易ターミナルを開きました",
+  "The plain one opens instead · takumi debug says why": "代わりに簡易ターミナルが開きます · 理由は takumi debug で分かります",
+  "Updating Takumi needs your password": "Takumi の更新にはパスワードが必要です",
+  "Yours is not touched until you restart": "再起動するまで今のシステムは変わりません",
+  "{n} of {total} downloaded": "{total} 件中 {n} 件ダウンロード済み",
+  "Prepare a new system anyway?": "それでも新しいシステムを準備しますか?",
+  "An earlier install stopped halfway and left pacman locked. Unlock it and try again?": "以前のインストールが途中で止まり、pacman がロックされたままです。ロックを解除してもう一度試しますか?",
+  "An update is already prepared. Restart now to use it? If the new system does not start, you are back on this one.": "更新はすでに準備できています。今すぐ再起動して使いますか? 新しいシステムが起動しない場合は、今のシステムに戻ります。",
+  "Ready. Restart now? If the new system does not start, you are back on this one.": "準備ができました。今すぐ再起動しますか? 新しいシステムが起動しない場合は、今のシステムに戻ります。"
 }

@@ -10,7 +10,7 @@ words: changelog whats new what changed release notes versions
 glyph: restart
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/source.sh"; . "$l/rooms.sh"; . "$l/core.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/source.sh"; . "$l/rooms.sh"; . "$l/core.sh"; . "$l/update.sh"; . "$l/update-view.sh"; break; }; done
 declare -F updates_get >/dev/null && declare -F source_installed >/dev/null && declare -F words_n >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # docs/updates.md, "What changes". takumi update check keeps checkupdates' lines ("firefox 132.0-1 -> 133.0-1")
 # in ~/.local/state/takumi/updates-list.txt; this reads them into four groups a person can read:
@@ -80,6 +80,7 @@ else
     def core: sub("^[0-9]+:"; "") | sub("-[^-]*$"; "");
     def step($a; $b):
       if ($a | core) == ($b | core) then "rebuild"
+      elif ($b | core | test("^20[0-9]{6}")) then "minor"   # a date, not a number that counts versions
       elif (($a | core | split(".")[0] | split("+")[0]) != ($b | core | split(".")[0] | split("+")[0])) then "major"
       else "minor" end;
     def known: {
@@ -114,11 +115,13 @@ fi
 
 if (( json )); then printf '%s\n' "$data"; exit 0; fi
 
-# At a terminal: a sentence, then each group with its versions in columns. Bold and dim only where a terminal
-# takes them; colour belongs to the terminal's own theme.
-if [[ -t 1 || "${TAKUMI_UPDATE_TTY:-}" == 1 ]]; then b=$'\033[1m'; d=$'\033[2m'; o=$'\033[0m'; else b=""; d=""; o=""; fi
+# At a terminal: a sentence, then each group with its versions in columns, in the theme's inks and the width the
+# update itself is drawn in (lib/update-view.sh). Sent on to another command, the same in plain lines.
+draw=0; if [[ -t 1 ]] && view_can; then draw=1; view_inks; view_size; fi
+b=""; d=""; o=""
 count=$(jq -r '.count' <<< "$data")
 if (( count == 0 )); then
+  if (( draw )); then words -v s "Nothing is waiting: Takumi is up to date"; printf '\n  %s%s%s\n' "$v_b$v_fg" "$s" "$v_o"; exit 0; fi
   words "Nothing is waiting: Takumi is up to date"; echo
   exit 0
 fi
@@ -130,12 +133,62 @@ if (( last )); then
 else
   head=$(words_n "$count" "{n} update is waiting" "{n} updates are waiting")
 fi
-printf '%s%s%s\n' "$b" "$head" "$o"
 heading() {
   case "$1" in
     takumi) words "Takumi itself" ;; apps) words "Your apps" ;; system) words "The system" ;; underneath) words "Underneath" ;;
   esac
 }
+# drawn: names in the text's ink, where each comes from faint, where it goes beside it; a sentence of Takumi's own
+# is wrapped under itself. Columns are set by position, so a name in any script keeps them.
+drawn() {
+  local g n shown items name from to step mark s line t nw vw fw
+  printf '\n  %s%s%s\n' "$v_b$v_fg" "$head" "$v_o"
+  if jq -e '.takumi' <<< "$data" >/dev/null; then
+    from=$(jq -r '.takumi.from[0:7]' <<< "$data"); to=$(jq -r '.takumi.to[0:7]' <<< "$data"); t="${from:-?} → $to"
+    printf '\n  %s%s%s\e[%dG%s%s → %s%s%s\n' "$v_accent" "$(heading takumi)" "$v_o" $(( view_w + 3 - ${#t} )) "$v_faint" "${from:-?}" "$v_fg" "$to" "$v_o"
+    n=$(jq '.takumi.changes | length' <<< "$data")
+    (( n > 0 )) || printf '  %s%s%s\n' "$v_dim" "$(words "A new version of Takumi's desktop and commands")" "$v_o"
+    while IFS= read -r s; do
+      [[ -n "$s" ]] || continue
+      mark="${v_faint}·$v_o"; view_wrap "$(( view_w - 3 ))" "$s"
+      for line in "${view_lines[@]}"; do printf '  %s  %s%s%s\n' "$mark" "$v_fg" "$line" "$v_o"; mark=" "; done
+    done < <(jq -r '.takumi.changes[0:8][]' <<< "$data")
+    (( n <= 8 )) || printf '     %s%s%s\n' "$v_faint" "$(words "and {n} more" n="$(( n - 8 ))")" "$v_o"
+  fi
+  nw=$(jq -r '[.groups[].items[] | .name | length] | max // 10' <<< "$data"); fw=$(jq -r '[.groups[].items[] | .from | length] | max // 8' <<< "$data")
+  (( nw <= 30 )) || nw=30
+  # A narrow window keeps the new version, and leaves the old one out.
+  vw=1; (( 3 + nw + 2 + fw + 3 + fw + 10 <= view_cols )) || vw=0
+  for g in takumi apps system underneath; do
+    items=$(jq -c --arg g "$g" '.groups[] | select(.id == $g) | .items' <<< "$data"); [[ -n "$items" ]] || continue
+    n=$(jq 'length' <<< "$items"); shown=$n
+    if [[ "$g" == takumi ]] && jq -e '.takumi' <<< "$data" >/dev/null; then echo
+    else printf '\n  %s%s%s  %s%s%s\n' "$([[ "$g" == takumi ]] && printf '%s' "$v_accent" || printf '%s' "$v_b$v_fg")" "$(heading "$g")" "$v_o" "$v_faint" "$n" "$v_o"; fi
+    if [[ "$g" == underneath ]]; then
+      # What the rest stands on: named on one line, as many as fit, so your apps and Takumi stay in sight.
+      line=""; shown=0
+      while IFS= read -r name; do
+        (( ${#line} + ${#name} + 2 <= view_w - 22 )) || break
+        line+="${line:+, }$name"; shown=$((shown + 1))
+      done < <(jq -r '.[].name' <<< "$items")
+      (( shown == n )) || line+=" $(words "and {n} more" n="$(( n - shown ))")"
+      printf '     %s%s%s\n' "$v_dim" "$line" "$v_o"
+      continue
+    fi
+    while IFS=$'\t' read -r name from to step; do
+      case "$step" in major) words -v mark "major" ;; rebuild) words -v mark "rebuilt" ;; *) mark="" ;; esac
+      words_as_is name "$name"
+      (( ${#name} <= nw )) || name="${name:0:nw - 1}…"
+      printf '     %s%s%s\e[%dG' "$v_fg" "$name" "$v_o" $(( nw + 8 ))
+      if (( vw )); then printf '%s%s\e[%dG→ %s' "$v_faint" "$from" $(( nw + fw + 9 )) "$v_o"; fi
+      printf '%s%s%s' "$v_dim" "$to" "$v_o"
+      [[ -z "$mark" ]] || printf '  %s%s%s' "$([[ "$step" == major ]] && printf '%s' "$v_fg" || printf '%s' "$v_faint")" "$mark" "$v_o"
+      echo
+    done < <(jq -r --argjson k "$shown" '.[0:$k][] | [.name, .from, .to, .step] | @tsv' <<< "$items")
+  done
+}
+if (( draw )); then drawn; exit 0; fi
+printf '%s%s%s\n' "$b" "$head" "$o"
 if jq -e '.takumi' <<< "$data" >/dev/null; then
   from=$(jq -r '.takumi.from[0:7]' <<< "$data"); to=$(jq -r '.takumi.to[0:7]' <<< "$data")
   printf '\n%s%s%s  %s%s → %s%s\n' "$b" "$(heading takumi)" "$o" "$d" "${from:-?}" "$to" "$o"

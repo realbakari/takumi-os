@@ -12,11 +12,13 @@ words: upgrade updates new version
 glyph: restart
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/rooms.sh" ]] && { . "$l/rooms.sh"; . "$l/core.sh"; . "$l/power.sh"; . "$l/update.sh"; . "$l/source.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/rooms.sh" ]] && { . "$l/rooms.sh"; . "$l/core.sh"; . "$l/power.sh"; . "$l/update.sh"; . "$l/update-view.sh"; . "$l/source.sh"; break; }; done
 declare -F rooms_current >/dev/null && declare -F update_why >/dev/null || { echo "takumi: the rooms library is missing" >&2; exit 1; }
 # See docs/atomic-rooms.md. Every step is its own command so it can be run and re-run alone. In the Core
 # (TAKUMI_CORE=1, from the Palette) this is a conversation: one question, a note for each step, the
-# password asked in the Core, and the steps' own output kept in the log. At a terminal it prints as it goes.
+# password asked in the Core, and the steps' own output kept in the log. At a terminal the steps are drawn in
+# place (lib/update-view.sh), with pacman's lines in the log too; where nothing can be drawn (a pipe, no cursor
+# movement) it prints as it goes.
 unattended=0; bootstrap=""
 case "${1:-}" in
   "") ;;
@@ -35,25 +37,54 @@ case "${1:-}" in
 esac
 exec 9> "${XDG_RUNTIME_DIR:-/tmp}/takumi-update.lock"
 flock -n 9 || core_fail 1 "An update is already being prepared."
+view=0; drawn=0; asked=0; if view_can; then view=1; view_inks; view_words; exec 7>&1; fi   # 7: the terminal, while a step's words go to the log
 # Every step goes to $XDG_RUNTIME_DIR/takumi/update.json for the Updates window (update_step in lib/update.sh),
 # and so does how it ended: a failure says its sentence there too.
-core_fail() { local __c=$1 __t; shift; words_as_is __t "$*"; update_step "" failed "$__t"; printf '%s\n' "$__t"; exit "$__c"; }
+core_fail() { local __c=$1 __t; shift; words_as_is __t "$*"; update_step "" failed "$__t"; fail_say "$__t"; exit "$__c"; }
+# At a terminal, the picture as it ended (when there is one), the sentence under it, and where the rest is written.
+fail_say() {
+  (( view )) || { printf '%s\n' "$1"; return 0; }
+  if (( drawn )); then view_last; else echo; fi
+  view_say "$v_fg" "$1"; view_say "$v_faint" "~/.local/state/takumi/update.log"; echo
+}
 # declined: a No to a question; the same exit as before, but calm in the window (cancelled, not failed).
-declined() { local __t; words_as_is __t "Nothing changed."; update_step "" cancelled "$__t"; printf '%s\n' "$__t"; exit 1; }
-trap 'update_step_close $?' EXIT
+declined() { local __t; words_as_is __t "Nothing changed."; update_step "" cancelled "$__t"; if (( view )); then echo; view_say "$v_dim" "$__t"; echo; else printf '%s\n' "$__t"; fi; exit 1; }
+trap 'update_step_close $?; view_end' EXIT
+# Stopped while it was drawing (Ctrl+C): the terminal is given back, with what that means.
+view_end() { [[ -n "$view_pid" ]] || return 0; exec 1>&7; fail_say "$(jq -r '.why // ""' "$(update_progress_file)" 2>/dev/null || true)"; }
 update_step space
-# At a terminal each step stands out from pacman's lines.
-if ! core_in_core && [[ -t 0 ]]; then core_note() { local __t; words_as_is __t "$*"; printf '\n\033[1m› %s\033[0m\n' "$__t"; }; fi
+# While the steps are drawn, a note on the way is the picture's to say: it goes to the log. Printed as it goes, each
+# stands out from pacman's lines.
+if (( view )); then
+  core_note() { local __t; words_as_is __t "$*"; if [[ -n "$view_pid" ]]; then printf ':: %s\n' "$__t" >> "$log"; else echo; view_say "$v_dim" "$__t"; fi; }
+  core_done() { local __t; words_as_is __t "$*"; view_stop; (( ! asked )) || echo; view_say "$v_fg" "$__t"; echo; }
+elif ! core_in_core && [[ -t 0 ]]; then core_note() { local __t; words_as_is __t "$*"; printf '\n\033[1m› %s\033[0m\n' "$__t"; }; fi
 # Not asleep halfway: an update stopped by sleep starts again from the beginning (lib/power.sh).
 if declare -F power_hold_awake >/dev/null; then power_hold_awake "Preparing an update"; fi
 state="$HOME/.local/state/takumi"; mkdir -p "$state"
 log="$state/update.log"; : > "$log"
 if core_in_core; then
   quiet() { "$@" >> "$log" 2>&1; }
+elif (( view )); then
+  quiet() { [[ "$1" != admin ]] || view_password; "$@" >> "$log" 2>&1 < /dev/null; }
 else
   exec > >(tee -a "$log") 2>&1
   quiet() { "$@"; }
 fi
+# The password, asked before the steps are drawn, and again between two of them when sudo has forgotten it.
+view_password() {
+  local was=$view_pid said
+  (( view )) && ! sudo -n true 2>/dev/null || return 0
+  view_stop
+  words -v said "Updating Takumi needs your password"; printf '\n  %s%s%s\n' "$v_dim" "$said" "$v_o"
+  words -v said "Password"; sudo -v -p "  $said: " || core_fail 1 "The password was not right, so the update stopped."
+  [[ -z "$was" ]] || view_start
+}
+# view_begin: from the yes on, the update is drawn, and its clock starts here, not at the question.
+view_begin() { (( view )) || return 0; view_password; update_started=""; update_step space; drawn=1; view_start; }
+# view_done: the picture as it ended, and under it what was moved aside on the way.
+aside=""
+view_done() { (( view )) || return 0; view_last; [[ -z "$aside" ]] || { view_say "$v_dim" "$aside"; echo; }; }
 admin() {
   if [[ -n "$bootstrap" && "$1" == takumi && "${2:-}" == room ]]; then
     # sudo resets PATH. Use the new room commands for /var/lib/takumi and the ESP.
@@ -67,6 +98,18 @@ admin() {
 yes_or_no() {
   (( unattended )) && return 0
   if core_in_core; then core_confirm "$1"; return; fi
+  if (( view )); then
+    local __q __l __in="" __a="" __was=$view_pid; words_as_is __q "$1"; view_stop
+    asked=1; [[ -z "$__was" ]] || echo
+    view_size; view_wrap "$(( view_w - 9 ))" "$__q"
+    printf '  %s›%s ' "$v_accent" "$v_o"
+    for __l in "${view_lines[@]}"; do printf '%s%s%s%s' "$__in" "$v_fg" "$__l" "$v_o"; __in=$'\n    '; done
+    printf ' %s[y/N]%s ' "$v_faint" "$v_o"
+    IFS= read -r __a || echo
+    [[ "$__a" == [yY]* ]] || return 1
+    [[ -z "$__was" ]] || view_start
+    return 0
+  fi
   local a; read -r -p "$1 [y/N] " a; [[ "$a" == [yY] ]]
 }
 why_kind=""; why_text=""; why_said=""
@@ -91,7 +134,7 @@ explain() {
 free_up_space() {
   (( unattended )) && return 0
   yes_or_no "$1 Free up space now?" || return 0
-  update_step "" failed "$1"
+  update_step "" failed "$1"; view_stop
   TAKUMI_UPDATE_LOCK_HELD=1 exec takumi update clean
 }
 
@@ -133,7 +176,18 @@ if ! quiet takumi update check-space; then
 fi
 
 # At a terminal, what the update changes, before the question (takumi update changes).
-show_changes() { if ! core_in_core && (( ! unattended )) && [[ -t 0 ]]; then TAKUMI_UPDATE_TTY=1 takumi update changes 2>/dev/null || true; echo; fi; }
+# Looked for afresh where it is drawn: the daily look may be from before what you came for.
+ask_prepare="Prepare it?"
+show_changes() {
+  if core_in_core || (( unattended )) || [[ ! -t 0 ]]; then return 0; fi
+  if (( view )); then
+    local said; words -v said "Looking for updates…"; printf '\n  %s%s%s' "$v_dim" "$said" "$v_o"
+    takumi update check >/dev/null 2>&1 9>&- < /dev/null || true
+    printf '\r\e[K\e[A'
+    [[ "$(takumi update changes --json --fetch 2>/dev/null | jq -r '.count' 2>/dev/null)" != 0 ]] || ask_prepare="Prepare a new system anyway?"
+  fi
+  TAKUMI_UPDATE_TTY=1 takumi update changes 2>/dev/null || true; echo
+}
 # keep_changes [room] [changes read before]: what went in, for "What's new in this system" (takumi update changes
 # --last). In place, the reading from before the upgrade is given, since Takumi's new version is in use by now.
 keep_changes() {
@@ -150,6 +204,7 @@ if ! takumi room enabled; then
   # In place changes the system you are using, with no room to go back to: no default in the Core.
   if core_in_core; then core_decide "Update in place?" || declined
   else yes_or_no "Update in place?" || declined; fi
+  view_begin
   fetch_takumi
   # What goes in, read now: once Takumi's new version is installed, it is the one in use and no longer a change.
   changes_before=$(takumi update changes --json 2>/dev/null || true)
@@ -158,14 +213,14 @@ if ! takumi room enabled; then
   # sudo: pacman changes /usr, /etc and /var/lib/pacman; files in its way, and a stray
   # /etc/pacman.d/gnupg/pubring.kbx, go to /var/lib/takumi/conflicts; archlinux-keyring-wkd-sync.timer waits meanwhile
   root_pacman() {
-    if core_in_core; then quiet admin bash -c 'set -uo pipefail; . "$0"; update_pacman / "$@"' "$TAKUMI_UPDATE_LIB/update.sh" "$@"
+    if core_in_core || (( view )); then quiet admin bash -c 'set -uo pipefail; . "$0"; update_pacman / "$@"' "$TAKUMI_UPDATE_LIB/update.sh" "$@"
     else sudo bash -c 'set -uo pipefail; . "$0"; update_pacman / "$@"' "$TAKUMI_UPDATE_LIB/update.sh" "$@"; fi
   }
   tries=0; sync=-Syu
   update_step upgrade
   while true; do
     start=$(lines)
-    if core_in_core; then root_pacman "$sync" --noconfirm && break
+    if core_in_core || (( view )); then root_pacman "$sync" --noconfirm && break
     else root_pacman "$sync" && break; fi
     explain "$start"; tries=$((tries + 1))
     [[ -n "$why_kind" ]] || core_fail 1 "The update did not finish: $(said)"
@@ -191,18 +246,18 @@ if ! takumi room enabled; then
     esac
     core_fail 1 "$(words "The update did not finish. {why_said}" why_said="$why_said")"
   done
-  if aside=$(tail -n +"$(( start + 1 ))" "$log" | update_aside); then core_note "$aside"; fi
+  if aside=$(tail -n +"$(( start + 1 ))" "$log" | update_aside) && (( ! view )); then core_note "$aside"; fi
   if [[ -n "$new_takumi" ]]; then
     core_note "Installing the new version of Takumi…"
-    update_step install
+    update_step install; view_password   # its steps ask sudo themselves
     start=$(lines)
     quiet env TAKUMI_COMMIT="$new_takumi" bash "$(source_dir)/install/run.sh" || core_fail 1 "$(words "The software is updated, but the new version of Takumi did not install: {why}" why="$(said)")"
   fi
-  update_step migrate
+  update_step migrate; view_password
   quiet takumi migrate
   keep_changes "$(rooms_current 2>/dev/null || true)" "$changes_before"
   takumi update check --local >/dev/null 2>&1 || true   # the waiting count clears: they are installed
-  update_step "" "done"
+  update_step "" "done"; view_done
   core_done "Updated in place."
   exit 0
 fi
@@ -227,9 +282,10 @@ if ! boot=$(rooms_boot_ready 2>/dev/null) && [[ "$boot" != *ermission* ]] && [[ 
   core_fail 1 "$(words "Updates cannot be prepared here: {boot}. Nothing changed." boot="$boot")"
 fi
 room=$(date -u +%Y%m%d-%H%M%S); update_room=$room
-core_note "Preparing a new system. The one you are using is not touched."
+(( view )) || core_note "Preparing a new system. The one you are using is not touched."
 show_changes
-yes_or_no "Prepare it?" || declined
+yes_or_no "$ask_prepare" || declined
+view_begin
 fetch_takumi
 update_step snapshot
 start=$(lines)
@@ -258,7 +314,7 @@ while true; do
   [[ "$why_kind" == space ]] && free_up_space "$why_text"
   not_prepared
 done
-if aside=$(tail -n +"$(( start + 1 ))" "$log" | update_aside); then core_note "$aside"; fi
+if aside=$(tail -n +"$(( start + 1 ))" "$log" | update_aside) && (( ! view )); then core_note "$aside"; fi
 if [[ -n "$new_takumi" ]]; then
   core_note "Installing the new version of Takumi in the new system…"
   update_step install
@@ -281,7 +337,7 @@ update_step migrate
 quiet takumi migrate --stage
 keep_changes "$room"
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hooks.sh" ]] && { . "$l/hooks.sh"; quiet hooks_run update-ready "$room"; break; }; done
-update_step "" ready
+update_step "" ready; view_done
 takumi notice restart "Update ready" "restart to use it" -1 6
 takumi update check --local >/dev/null 2>&1 || true   # the waiting count clears: they are in the new system
 if (( unattended )); then core_done "Ready. Restart to use the new system."; exit 0; fi

@@ -9,7 +9,7 @@ words: progress upgrade status installing
 glyph: restart
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/update.sh" ]] && { . "$l/update.sh"; . "$l/core.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/update.sh" ]] && { . "$l/update.sh"; . "$l/core.sh"; . "$l/update-view.sh"; break; }; done
 declare -F update_progress_file >/dev/null && declare -F words >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # docs/updates.md, "Watching an update". takumi update writes its step to $XDG_RUNTIME_DIR/takumi/update.json
 # (update_step in lib/update.sh) and pacman's own lines to ~/.local/state/takumi/update.log; this reads both:
@@ -17,9 +17,10 @@ declare -F update_progress_file >/dev/null && declare -F words >/dev/null || { e
 #   live                                   the update is still running (its process is there, and it has not ended)
 #   total, downloaded, installed           packages: pacman's "Packages (42)", each "downloading…", and each
 #                                          "(12/42) upgrading firefox" (or "upgrading firefox..." without a terminal)
+#   size                                   how much there is to download, in pacman's words ("612 MB"), or -
 #   doing                                  pacman's last line about a package or a step ("upgrading firefox")
 #   lines                                  the log's last eight lines, as they are
-# At a terminal it draws the steps and a tick for every package, and redraws until the update ends; --json
+# At a terminal it draws the steps and the packages, and redraws until the update ends; --json
 # prints one reading and exits (the Updates window asks again while it runs). Exit status: 0 · 2 usage.
 json=0
 case "${1:-}" in "") ;; --json) json=1 ;; *) echo "usage: takumi update watch [--json]" >&2; exit 2 ;; esac
@@ -32,74 +33,13 @@ reading() {
   pid=$(jq -r '.pid // empty' <<< "$p")
   if [[ "$pid" =~ ^[0-9]+$ && -z "$(jq -r '.end // empty' <<< "$p")" ]] && kill -0 "$pid" 2>/dev/null; then live=true; fi
   # The log may not be there yet (no update since this home began): read as empty, the reading still printed.
-  local src=/dev/null; [[ -f "$log" ]] && src=$log
-  { LC_ALL=C awk '
-      function said(s) { gsub(/[[:cntrl:]]/, "", s); return s }
-      length($0) > 0 { nl++; last[nl % 8] = said($0) }
-      # Each try starts over (a retry after a mirror or the keyring appends to the same log): the lists synced
-      # again clear the counts, and only downloads after ":: Retrieving packages" are packages, not the lists.
-      /^:: Synchronizing package databases/ { total = 0; dl = 0; installed = 0; plain = 0; hooks = 0; fetching = 0; next }
-      /^:: Retrieving packages/ { fetching = 1; next }
-      /^Packages \([0-9]+\)/ { t = $2; gsub(/[()]/, "", t); total = t + 0 }
-      /^\([0-9]+\/[0-9]+\) (installing|upgrading|reinstalling|downgrading|removing) / {
-        split(substr($1, 2, length($1) - 2), n, "/"); if (!hooks) { installed = n[1] + 0; if (n[2] + 0 > total) total = n[2] + 0 }
-        doing = $2 " " $3; next }
-      /^(installing|upgrading|reinstalling|downgrading|removing) [^ ]+\.\.\.$/ { plain++; installed = plain; doing = substr($0, 1, length($0) - 3); next }
-      / downloading\.\.\.$/ { if (fetching) dl++; doing = "downloading " $1; next }
-      /^downloading [^ ]+\.\.\.$/ { if (fetching) dl++; doing = substr($0, 1, length($0) - 3); next }
-      /^:: Running post-transaction hooks/ { hooks = 1; doing = "finishing"; next }
-      /^:: Processing package changes/ { doing = "installing"; next }
-      /^(checking keyring|checking package integrity|loading package files|checking for file conflicts|checking available disk space)/ { doing = $0; sub(/\.\.\.$/, "", doing); next }
-      hooks && /^\([0-9]+\/[0-9]+\) / { doing = said(substr($0, index($0, " ") + 1)); sub(/\.\.\.$/, "", doing); next }
-      END {
-        if (dl > total) total = dl
-        printf "%d\t%d\t%d\t%s\n", total, dl, installed, doing
-        for (i = (nl > 8 ? nl - 7 : 1); i <= nl; i++) print last[i % 8]
-      }' "$src"; } | jq -Rs --argjson p "$p" --argjson live "$live" '
+  update_tally "$log" 1 | jq -Rs --argjson p "$p" --argjson live "$live" '
       split("\n") as $l | ($l[0] | split("\t")) as $h
       | $p + {live: $live, total: (($h[0] // "0") | tonumber), downloaded: (($h[1] // "0") | tonumber),
-              installed: (($h[2] // "0") | tonumber), doing: ($h[3] // ""), lines: ($l[1:] | map(select(length > 0)))}'
+              installed: (($h[2] // "0") | tonumber), size: ($h[3] // "-"), doing: ($h[4] // ""), lines: ($l[1:] | map(select(length > 0)))}'
 }
 
 if (( json )); then reading; exit 0; fi
-
-# At a terminal: redrawn in place twice a second. Bold and dim only; colour is the terminal theme's.
-steps=(space takumi snapshot upgrade install stage migrate)
-label() {
-  case "$1" in
-    space) words "Room on the disk" ;; takumi) words "Takumi itself" ;; snapshot) words "A new system beside yours" ;;
-    upgrade) words "Downloading and installing" ;; install) words "Takumi's new version" ;; stage) words "Ready to start" ;;
-    migrate) words "Your settings" ;;
-  esac
-}
-draw() {
-  local r=$1 step end live total dl inst doing started now at i width bar k line
-  step=$(jq -r '.step // ""' <<< "$r"); end=$(jq -r '.end // ""' <<< "$r"); live=$(jq -r '.live' <<< "$r")
-  total=$(jq -r '.total' <<< "$r"); dl=$(jq -r '.downloaded' <<< "$r"); inst=$(jq -r '.installed' <<< "$r")
-  doing=$(jq -r '.doing' <<< "$r"); started=$(jq -r '.started // 0' <<< "$r"); now=$(date +%s)
-  at=-1; for i in "${!steps[@]}"; do [[ "${steps[$i]}" == "$step" ]] && at=$i; done
-  [[ "$end" == ready || "$end" == "done" ]] && at=${#steps[@]}
-  printf '\033[1m%s\033[0m  \033[2m%s\033[0m\033[K\n' "$(words "Preparing the update")" "$(update_clock $(( now - started )))"
-  # One dot a step, then the step it is on: short enough for any terminal, so the redraw never wraps.
-  line=""
-  for i in "${!steps[@]}"; do
-    if (( i < at )); then line+="●"; elif (( i == at )); then line+=$'\033[1m◉\033[0m'; else line+=$'\033[2m○\033[0m'; fi
-  done
-  (( at >= 0 && at < ${#steps[@]} )) && line+="  $(label "${steps[$at]}")"
-  printf '  %s\033[K\n' "$line"
-  if (( total > 0 )); then
-    width=$(( $(tput cols 2>/dev/null || echo 80) - 30 )); (( width > 60 )) && width=60; (( width < 10 )) && width=10
-    bar=""
-    for (( k = 0; k < width; k++ )); do
-      if (( k * total < inst * width )); then bar+="█"; elif (( k * total < dl * width )); then bar+="▒"; else bar+=$'\033[2m░\033[0m'; fi
-    done
-    printf '  %s  %s\033[K\n' "$bar" "$(words "{n} of {total} installed" n="$inst" total="$total")"
-  else
-    printf '\033[K\n'
-  fi
-  printf '  \033[2m%s\033[0m\033[K\n' "${doing:-…}"
-}
-update_clock() { local s=$1; if (( s >= 3600 )); then printf '%d:%02d:%02d' $(( s / 3600 )) $(( s % 3600 / 60 )) $(( s % 60 )); else printf '%d:%02d' $(( s / 60 )) $(( s % 60 )); fi; }
 
 r=$(reading)
 if [[ "$(jq -r '.live' <<< "$r")" != true ]]; then
@@ -112,16 +52,14 @@ if [[ "$(jq -r '.live' <<< "$r")" != true ]]; then
   esac
   echo; exit 0
 fi
-drawn=0
-trap 'printf "\033[?25h"' EXIT
-printf '\033[?25l'
-while true; do
-  (( drawn )) && printf '\033[4A'
-  draw "$r"; drawn=1
-  [[ "$(jq -r '.live' <<< "$r")" == true ]] || break
-  sleep 0.5
-  r=$(reading)
-done
+# The same picture takumi update draws (lib/update-view.sh), until the update ends.
+if view_can; then
+  trap 'view_stop' EXIT; trap 'exit 130' INT
+  view_start; while [[ -z "$(jq -r '.end // empty' "$progress" 2>/dev/null)" ]] && kill -0 "$(jq -r '.pid' <<< "$r")" 2>/dev/null; do sleep 1; done
+  view_last; r=$(reading)
+else
+  while [[ "$(jq -r '.live' <<< "$r")" == true ]]; do sleep 1; r=$(reading); done
+fi
 case "$(jq -r '.end // ""' <<< "$r")" in
   ready) words "Ready: restart to use the new system" ;;
   done) words "Done" ;;
