@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Start the last system that worked, before your latest update
 risk: 2
+undo: said
 sudo: yes
 converse: yes
 title: Go back to the previous system
@@ -25,6 +26,7 @@ core_note "$(words "Your files stay as they are; the system you use now is kept,
 words -v q "Go back to the system from {date}?" date="$(rooms_when "$target")"
 if core_in_core; then core_decide "$q" || core_fail 1 "Nothing changed."
 else yes_or_no "$q" || core_fail 1 "Nothing changed."; fi
+was=$(rooms_default); rooms_undo "${was:-$cur}" "$target"
 core_sudo "Going back to an earlier system needs your password" takumi room use "$target" >/dev/null || core_fail 1 "It could not be chosen; nothing changed."
 if yes_or_no "Done. Restart now to start it?"; then systemctl reboot; fi
 core_done "$(words "The system from {date} starts the next time you restart." date="$(rooms_when "$target")")"

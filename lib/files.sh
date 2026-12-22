@@ -3,6 +3,8 @@
 # times as people say them. Sourced by commands, not run; bash 3.2 (the tests use fakes on macOS). See
 # docs/documents.md and docs/capture.md.
 
+declare -F undo_note >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/undo.sh"
+
 # files_lower <text>: in lower case.
 files_lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
@@ -740,6 +742,8 @@ files_unuri() { printf '%b' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/%\([0-9A-F
 # Prints {"from", "trashed"}: "trashed" is its name in the Trash, for putting it back. A path on another disk
 # goes into that disk's own Trash through gio (then "trashed" is null: gio keeps the record); without gio it
 # stays where it is and the answer is 5.
+# What a run puts in the Trash, for its way back (lib/undo.sh, takumi files trash).
+files_trashed=() files_trashed_else=no files_restored=()
 files_trash() {
   local p trash name base info now
   p=$(files_abs "$1") || return 4
@@ -749,7 +753,7 @@ files_trash() {
   [[ "$p" != "$HOME" ]] || { echo "Your home folder stays where it is" >&2; return 2; }
   mkdir -p "$trash/files" "$trash/info" 2>/dev/null; chmod 700 "$trash" 2>/dev/null || true
   if [[ "$(files_mount "$p")" != "$(files_mount "$trash/files")" ]]; then
-    if command -v gio >/dev/null && gio trash -- "$p" 2>/dev/null; then files_json_line from="$p" trashed:=null; return 0; fi
+    if command -v gio >/dev/null && gio trash -- "$p" 2>/dev/null; then files_trashed_else=yes; files_json_line from="$p" trashed:=null; return 0; fi
     echo "$(basename "$p") is on a disk without a Trash, so it stays where it is" >&2; return 5
   fi
   base=$(basename "$p"); name=$base
@@ -765,7 +769,15 @@ files_trash() {
     [[ -e "$trash/info/$name.trashinfo" ]] && name="$name.$$"
   done
   if ! mv -- "$p" "$trash/files/$name" 2>/dev/null; then rm -f "$info"; echo "$base could not be moved to the Trash" >&2; return 3; fi
+  files_trashed+=("$name")
   files_json_line from="$p" trashed="$name"
+}
+
+# files_way_back: how what files_trash moved in this run goes back.
+files_way_back() {
+  local where="What went to another disk's Trash is put back from there"
+  if (( ${#files_trashed[@]} == 0 )); then [[ $files_trashed_else != yes ]] || undo_hand "$where"; return 0; fi
+  if [[ $files_trashed_else == yes ]]; then undo_part "$where" files restore "${files_trashed[@]}"; else undo_note files restore "${files_trashed[@]}"; fi
 }
 
 # files_restore <name in the Trash>: puts it back where it was, under a free name if something has taken its
@@ -867,6 +879,19 @@ files_zip() {
   files_json_line made="$out" count:="${#names[@]}"
 }
 
+# files_back <where it is> <where it was>…: takes each back to the folder and the name it had, never over what is there
+# now (that stays, and it is said). A folder that is gone is made again. Exit 0 all went · 3 some did not.
+files_back() {
+  local is was rc=0
+  while (( $# )); do
+    is=$1 was=$2; shift 2
+    if [[ -e "$was" || -L "$was" ]]; then echo "$(basename "$was") is there again, so the other one stays where it is" >&2; rc=3; continue; fi
+    mkdir -p -- "$(dirname "$was")" 2>/dev/null || { echo "$(dirname "$was") cannot be made again" >&2; rc=3; continue; }
+    FILES_AS=$(basename "$was") files_transfer move no "$(dirname "$was")" "$is" || rc=3
+  done
+  return "$rc"
+}
+
 files_restore() {
   local trash name info from dir to
   trash=$(files_trash_dir); name=$(basename "$1")
@@ -879,6 +904,7 @@ files_restore() {
   to="$dir/$(files_free_name "$dir" "$(basename "$from")")"
   mv -- "$trash/files/$name" "$to" || return 3
   rm -f "$info"
+  files_restored+=("$to")
   files_json_line to="$to"
 }
 
@@ -895,11 +921,13 @@ files_rename() {
     if [[ "$(files_lower "$new")" == "$(files_lower "$(basename "$p")")" ]]; then
       local via; via="$dir/.$new.takumi-$$"
       mv -- "$p" "$via" && mv -- "$via" "$dir/$new" || return 3
+      undo_note files rename "$dir/$new" "$(basename "$p")"
       files_json_line from="$p" to="$dir/$new"; return 0
     fi
     echo "Something called $new is here already" >&2; return 4
   fi
   mv -- "$p" "$dir/$new" || return 3
+  undo_note files rename "$dir/$new" "$(basename "$p")"
   files_json_line from="$p" to="$dir/$new"
 }
 
@@ -923,7 +951,14 @@ files_new_folder() {
 #   {"event":"failed","from","why","reason"[,"to"]}  reason: gone, move, copy or kept (copied, original not removed)
 #   {"event":"done","verb","items","total","into","failed"}
 # A path that is not there is that item's failure, not the end of the rest. Without json, says the same in
-# words. Exit 0 all went · 3 some did not · 2 usage, or a folder into itself · 4 no such folder.
+# words. As each one is there, it notes the way back of all of them so far (lib/undo.sh). Exit 0 all went · 3 some did not · 2 usage, or a folder into itself · 4 no such folder.
+files_undo=""   # the line that takes back what files_transfer did in this run
+files_went() {  # <copy|move> <from> <to>
+  local q
+  if [[ $1 == copy ]]; then [[ -n "$files_undo" ]] || files_undo="takumi files trash"; printf -v q ' %q' "$3"
+  else [[ -n "$files_undo" ]] || files_undo="takumi files move --back"; printf -v q ' %q %q' "$3" "$2"; fi
+  files_undo+=$q; __undo_write "$files_undo"
+}
 files_transfer() {
   local verb=$1 json=$2 into=$3 p total=0 done=0 n=0 failed=0 to size pid now last=0 src name want=${FILES_AS:-}
   shift 3
@@ -956,7 +991,7 @@ files_transfer() {
     to="$into/$(files_free_name "$into" "$name")"
     size=$(files_bytes "$src")
     if [[ $verb == move && "$(files_mount "$src")" == "$(files_mount "$into")" ]]; then
-      if mv -- "$src" "$to" 2>/dev/null; then n=$((n + 1)); done=$((done + size)); files_say event=item from="$src" to="$to"
+      if mv -- "$src" "$to" 2>/dev/null; then n=$((n + 1)); done=$((done + size)); files_went move "$src" "$to"; files_say event=item from="$src" to="$to"
       else files_fail "$src" move "it could not be moved"; fi
       continue
     fi
@@ -976,7 +1011,7 @@ files_transfer() {
         done=$((done + size)); files_fail "$src" kept "it was copied, but the original could not be removed" to="$to"
         continue
       fi
-      n=$((n + 1)); done=$((done + size)); files_say event=item from="$src" to="$to"
+      n=$((n + 1)); done=$((done + size)); files_went "$verb" "$src" "$to"; files_say event=item from="$src" to="$to"
     else
       rm -rf -- "$to" 2>/dev/null || true   # a half copy is not left behind (what can be removed of it); the original is untouched
       files_fail "$src" copy "there was not room, or it could not be read"

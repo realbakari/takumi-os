@@ -4,6 +4,7 @@ summary: Restart Wi-Fi, Bluetooth, sound, the touchpad or the desktop when one s
 usage: <wifi|bluetooth|sound|touchpad|desktop>
 example: takumi doctor restart wifi
 risk: 1
+undo: nothing
 glyph: restart
 converse: yes
 ABOUT

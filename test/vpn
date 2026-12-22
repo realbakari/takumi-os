@@ -274,5 +274,21 @@ check "Tailscale will not hand them over: 1" '[[ "$(said_last "" takumi vpn rece
 check "receive with anything else: usage" '[[ "$(said_last "" takumi vpn receive --now)" == 2\|usage:* ]]'
 check "the service waits for files at login, when Tailscale is installed" 'grep -qx "ExecStart=/usr/bin/takumi vpn receive --watch" default/systemd/user/takumi-taildrop.service && grep -q "command -v tailscale >/dev/null && systemctl --user start takumi-taildrop.service" default/takumi-session'
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+ts_running; cat > "$t/tsbin/tailscale" <<'FAKE'
+#!/usr/bin/env bash
+j=$FAKE/ts.json
+case "$1 ${2:-}" in
+  "status "*) cat "$j" ;;
+  "down "*) jq '.BackendState = "Stopped"' "$j" > "$j.new" && mv "$j.new" "$j" ;;
+  "up "*) jq '.BackendState = "Running"' "$j" > "$j.new" && mv "$j.new" "$j" ;;
+  "set --exit-node="*) A=${2#--exit-node=} jq '.Peer |= map_values(.ExitNode = (.TailscaleIPs[0] == env.A))' "$j" > "$j.new" && mv "$j.new" "$j" ;;
+esac
+FAKE
+cp "$t/tsbin/tailscale" "$t/bin/tailscale"; jq . "$FAKE/ts.json" > "$FAKE/ts.new"; mv "$FAKE/ts.new" "$FAKE/ts.json"
+goes_back --but "^[<>] /run/" vpn tailscale off
+goes_back --settle --but "^[<>] /run/" vpn tailscale exit 100.64.0.7
+
 echo "   $n VPN checks against a fake nmcli and tailscale"
 exit $status

@@ -8,6 +8,7 @@ title: Follow a calendar
 words: calendar subscribe follow ics holidays feed webcal
 glyph: calendar
 risk: 1
+undo: said
 converse: yes
 ABOUT
 set -euo pipefail
@@ -53,6 +54,7 @@ for c in $calendar_colours; do
   [[ "$(C=$c jq -r 'any(.calendars[]; .colour == env.C)' <<< "$list")" == false ]] && { colour=$c; break; }
 done
 if [[ -z "$colour" ]]; then set -- $calendar_colours; shift $(( count % $# )); colour=$1; fi
+undo_note calendar unsubscribe "$name"
 N=$name F=$file C=$colour A=$address jq -c --argjson now "$(clock_now)" '.calendars += [{name: env.N, file: env.F, colour: env.C, address: env.A, fetched: $now}]' <<< "$list" \
   | calendar_subs_write || { rm -f "$to"; core_fail 1 "The calendar could not be kept"; }
 words_n -v said "$(jq -r .events <<< "$info")" "Following {name}: {n} event" "Following {name}: {n} events" name="$name"

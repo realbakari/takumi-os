@@ -6,6 +6,8 @@ example: takumi settings reset
 example: takumi settings reset foot
 example: takumi settings reset --diff foot
 risk: 1
+undo: --diff: nothing
+undo: said
 interactive: yes
 title: Reset settings to Takumi defaults
 words: reset defaults factory settings
@@ -35,22 +37,29 @@ shipped() {
   done
 }
 # keep <relative path>: what a person chose stays: niri overrides, the screens kept from the Core, the sky's
-# clock, text size and night light. The same list is rsync's --exclude below.
-keep() { case "/$1" in */takumi/overrides.kdl|*/takumi/outputs.kdl|*/phase.toml|*/display.toml) return 0 ;; esac; return 1; }
+# clock, text size and night light, and the place backups go to (a reset never turns them off). The same list is rsync's --exclude below.
+keep() { case "/$1" in */takumi/overrides.kdl|*/takumi/outputs.kdl|*/phase.toml|*/display.toml|*/backup.toml) return 0 ;; esac; return 1; }
 # differing <folder>: Takumi's files in it that yours do not match, or that you do not have.
 differing() {
   local rel
   while IFS= read -r rel; do cmp -s "$src/$1/$rel" "$HOME/.config/$1/$rel" 2>/dev/null || printf '%s\n' "$rel"; done < <(shipped "$1")
 }
-put_back=0; kept_aside=0
+put_back=0; kept_aside=0; reset=0
 reset_app() {  # <folder>: yours aside as <folder>.bak-<stamp>, then Takumi's over it, keeping what you chose
   [[ -d "$src/$1" ]] || return 0
   local n; n=$(differing "$1" | grep -c . || true)
   (( n )) || return 0   # already Takumi's: nothing to put back and nothing to keep aside
-  put_back=$(( put_back + n ))
+  put_back=$(( put_back + n )); reset=$(( reset + 1 ))
   if [[ -d "$HOME/.config/$1" ]]; then cp -r "$HOME/.config/$1" "$HOME/.config/$1.bak-$stamp"; kept_aside=$(( kept_aside + 1 )); fi
   mkdir -p "$HOME/.config/$1"
-  rsync -a --exclude 'takumi/overrides.kdl' --exclude 'takumi/outputs.kdl' --exclude 'phase.toml' --exclude 'display.toml' "$src/$1/" "$HOME/.config/$1/"
+  rsync -a --exclude 'takumi/overrides.kdl' --exclude 'takumi/outputs.kdl' --exclude 'phase.toml' --exclude 'display.toml' --exclude 'backup.toml' "$src/$1/" "$HOME/.config/$1/"
+}
+reset_undo() {  # how it goes back: the folders kept aside; one that was not there before stays
+  local made="A folder of settings that was not there before stays"
+  if (( put_back == 0 )); then return 0
+  elif (( kept_aside == 0 )); then undo_hand "Delete the folder in ~/.config: there was none of yours before"
+  elif (( kept_aside < reset )); then undo_part "$made" settings reset --back "$stamp"
+  else undo_note settings reset --back "$stamp"; fi
 }
 # show_diff <folder>: yours against Takumi's, as a unified diff, changing nothing. Files you added are not
 # shown: a reset leaves them where they are.
@@ -63,6 +72,24 @@ show_diff() {
   done < <(differing "$1")
 }
 
+# --back <stamp>: yours, kept aside by the reset of that moment, are your settings again, and Takumi's go aside in
+# their place, so nothing is lost either way: how Undo puts a reset back (lib/undo.sh).
+if [[ "${1:-}" == --back ]]; then
+  [[ $# -eq 2 && "$2" =~ ^[0-9]+$ ]] || { echo "usage: takumi settings reset --back <stamp>" >&2; exit 2; }
+  stamp=$(date +%s); back=0
+  [[ "$stamp" != "$2" ]] || stamp=$(( stamp + 1 ))
+  undo_note settings reset --back "$stamp"
+  for d in "$HOME/.config/"*".bak-$2"; do
+    [[ -d "$d" ]] || continue
+    a=${d%".bak-$2"}
+    if [[ -e "$a" ]]; then mv "$a" "$a.bak-$stamp"; fi
+    mv "$d" "$a"; back=$(( back + 1 ))
+  done
+  (( back )) || core_fail 1 "The settings kept aside then are no longer in ~/.config"
+  takumi phase tick --force
+  core_done "Your settings are as they were before the reset"
+  exit 0
+fi
 diff_only=0; [[ "${1:-}" == --diff ]] && { diff_only=1; shift; }
 app=${1:-}
 if [[ -z "$app" ]]; then
@@ -73,6 +100,7 @@ if [[ -z "$app" ]]; then
   yes_or_no "Put Takumi's settings back under ~/.config? Your current ones are kept aside." || exit 1
   stamp=$(date +%s)
   for a in niri takumi foot quickshell; do reset_app "$a"; done
+  reset_undo
   takumi phase tick --force
   if (( put_back == 0 )); then core_done "Your settings already were Takumi's; nothing changed."
   elif (( kept_aside )); then core_done "$(words_n "$put_back" "Put back {n} file of Takumi's settings; your earlier ones are in ~/.config, in the folders ending .bak-{stamp}." "Put back {n} files of Takumi's settings; your earlier ones are in ~/.config, in the folders ending .bak-{stamp}." stamp="$stamp")"
@@ -95,6 +123,7 @@ fi
 yes_or_no "$(words "Put Takumi's settings for {name} back? Yours are kept aside." name="$said")" || core_fail 1 "Nothing changed."
 stamp=$(date +%s)
 for f in $folders; do reset_app "$f"; done
+reset_undo
 takumi phase tick --force
 backups="" home="~"   # said as a person writes it
 for f in $folders; do

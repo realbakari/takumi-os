@@ -4,6 +4,9 @@ summary: Unlock and approve with your finger: on adds a finger, off removes your
 usage: [on|off|--check]
 example: takumi security fingerprint on
 risk: 1
+undo: -|--check: nothing
+undo: on: hand · Take your fingerprints away in Settings, then add the ones you keep
+undo: hand · Add your fingerprint again
 converse: yes
 words: fingerprint finger touch id hello biometric sensor reader unlock security
 ABOUT

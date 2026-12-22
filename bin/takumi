@@ -71,7 +71,7 @@ load_command() {
       interactive) interactive=$value ;;  # yes: needs a terminal (asks questions, sudo)
       glyph) glyph=$value ;;              # the Palette's stroke icon (shell/Look/Icons.js)
       converse) converse=$value ;;        # yes: talks in the Core (lib/core.sh), so the Palette runs it there
-      undo) undo=$value ;;                # its inverse: "group name {1}", "said" (it says it, lib/undo.sh) or "never"
+      undo) undo+="${undo:+$'\n'}$value" ;;  # how it goes back (lib/undo.sh), one line, or one for each word it depends on
       secret) secret=$value ;;            # yes: it prints a password, key or code meant for you alone (lib/intent.sh)
     esac
   done < "$file"
@@ -139,7 +139,7 @@ print_manifest() {
     first=0
     local key=${KEYS[$i]} sudo_json=false inter_json=false conv_json=false secret_json=false s u t w g o e
     json_escape s "${SUMMARY[$i]}"; json_escape u "${USAGE[$i]}"; json_escape t "${TITLE[$i]}"
-    json_escape w "${WORDS[$i]}"; json_escape g "${GLYPH[$i]}"; json_escape o "${UNDO[$i]}"
+    json_escape w "${WORDS[$i]}"; json_escape g "${GLYPH[$i]}"; json_escape o "${UNDO[$i]}"; o=${o//$'\n'/\\n}
     [[ "${SUDO[$i]}" == yes ]] && sudo_json=true
     [[ "${INTERACTIVE[$i]}" == yes ]] && inter_json=true
     [[ "${CONVERSE[$i]}" == yes ]] && conv_json=true

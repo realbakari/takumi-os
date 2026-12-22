@@ -1,7 +1,7 @@
 .pragma library
 // What an agent's request does, in words, for the card the Core shows (Sources/Approvals.qml, docs/approvals.md):
 // "Claude Code wants to turn Bluetooth off", from the command's summary in its ABOUT block and the line it would
-// run, and whether it can be put back, from its `undo:` line (D15). Plain JavaScript; test/approvals runs it
+// run. Whether it can be put back is Look/Undo.js's to say (D15). Plain JavaScript; test/approvals runs it
 // under node.
 
 // The words of a takumi line, quotes taken off: "takumi wifi forget 'Café Wi-Fi'" is takumi, wifi, forget, Café Wi-Fi.
@@ -20,6 +20,13 @@ function key(line, manifest) {
     return manifest[w[0] + " main"] ? w[0] + " main" : "";
 }
 
+// The arguments of a line: what is left of it after its command.
+function args(line, manifest) {
+    var w = words(line);
+    if (w[0] === "takumi") w = w.slice(1);
+    return w.slice(w.length > 1 && manifest[w[0] + " " + w[1]] ? 2 : 1);
+}
+
 // The act as the end of "… wants to": the summary up to its first pause, its first letter small unless the
 // word is a name ("Bluetooth"), "on or off" made the one the line asks for.
 function act(entry, line) {
@@ -33,10 +40,4 @@ function act(entry, line) {
     return s;
 }
 
-// "undo" for something Earlier can put back, "never" for what cannot be taken back, "" when the command says nothing.
-function undo(entry) {
-    var u = entry ? String(entry.undo || "") : "";
-    return u === "" ? "" : u === "never" ? "never" : "undo";
-}
-
-if (typeof module !== "undefined") module.exports = { words: words, key: key, act: act, undo: undo };
+if (typeof module !== "undefined") module.exports = { words: words, key: key, act: act, args: args };

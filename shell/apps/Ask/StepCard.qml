@@ -4,6 +4,7 @@
 import QtQuick
 import "../Look"
 import "../Parts"
+import "../Look/Undo.js" as Undo
 
 Rectangle {
     id: card
@@ -204,13 +205,13 @@ Rectangle {
                 x: heading.stacked ? 0 : action.x
                 y: decision.stacked ? 0 : (parent.height - height) / 2
                 width: parent.width - x - (decision.stacked ? 0 : buttons.width + Style.stepGroup)
-                // What the person weighs before they approve: whether it can be put back (the command's undo: line,
-                // docs/intent.md "Undo") and, only for a command that declares sudo, that it asks for a password.
+                // What the person weighs before they approve: whether it can be put back and what would not come back (the
+                // command's undo: line, docs/undo.md) and, only for a command that declares sudo, that it asks for a password.
                 // The keys are said once, in the field below (Composer.qml).
-                readonly property string back: card.store ? card.store.undo(card.step.line ?? "") : ""
+                readonly property var back: card.store ? card.store.undo(card.step.line ?? "") : ({ how: "", stays: "" })
                 readonly property bool password: card.store ? card.store.sudo(card.step.line ?? "") : false
                 text: [card.risk >= 2 ? Words.tr("A big change") : "",
-                       back === "never" ? Words.tr("Cannot be taken back") : back ? Words.tr("Can be put back") : Words.tr("Undo cannot put it back"),
+                       Undo.sentence(back.how, back.stays, Words.tr),
                        password ? Words.tr("Asks for your password") : ""].filter(x => x !== "").join(" · ")
                 font.pixelSize: Style.caption
                 dim: Style.textDim

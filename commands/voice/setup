@@ -5,6 +5,7 @@ usage: [base|small|large-v3-turbo-q5_0]
 example: takumi voice setup
 example: takumi voice setup small
 risk: 1
+undo: hand · Delete the speech model from ~/.local/share/takumi/voice
 sudo: yes
 title: Set up dictation
 words: dictation dictate voice speech typing text transcribe model download setup set up microphone

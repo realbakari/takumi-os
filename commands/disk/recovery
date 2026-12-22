@@ -2,12 +2,12 @@
 : <<'ABOUT'
 summary: Make a new recovery code for the encrypted disk; the old one stops opening it
 risk: 1
+undo: never · The recovery code before it no longer works
 sudo: yes
 converse: yes
 title: New recovery code
 words: recovery code key encryption encrypted disk forgot password locked out
 glyph: key
-undo: never
 secret: yes
 ABOUT
 #

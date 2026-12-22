@@ -115,24 +115,24 @@ intent_log() {  # <json object>: one line of the transcript: what was asked, run
 
 # Undo (lib/undo.sh, docs/intent.md "Undo"): intent_undo_arm before a run lets the command say its own inverse
 # (an old brightness) in this run's folder; intent_undo_read after it sets intent_undo to the takumi line that puts
-# it back, "never" for one that cannot be taken back, or nothing (it failed, or its command declares no inverse).
+# it back, "hand", "never" or "nothing" (lib/undo.sh), and intent_stays to what does not come back; both empty when it failed.
 # The transcript keeps it beside what ran, for takumi intent undo and Earlier. The caller sources lib/undo.sh.
-intent_undo=""
+intent_undo="" intent_stays=""
 intent_undo_arm() {
-  intent_undo=""
+  intent_undo="" intent_stays=""
   if [[ -n "$intent_tmp" ]]; then : > "$intent_tmp/undo"; export TAKUMI_UNDO_FILE="$intent_tmp/undo"; fi
   return 0
 }
 intent_undo_read() {  # <call> <exit status>
-  intent_undo=""
-  if [[ "$2" == 0 ]] && declare -F undo_resolve >/dev/null; then intent_undo=$(undo_resolve "$1" "${TAKUMI_UNDO_FILE:-}"); fi
+  intent_undo="" intent_stays=""
+  if [[ "$2" == 0 ]] && declare -F undo_read >/dev/null; then undo_read "$1" "${TAKUMI_UNDO_FILE:-}"; intent_undo=$undo_is intent_stays=$undo_stays; fi
   unset TAKUMI_UNDO_FILE
   return 0
 }
 intent_ran_json() {  # <line> <exit status> <step number> [approved]: what ran, for the transcript
-  jq -cn --arg l "$1" --argjson s "$2" --argjson n "${3:-0}" --arg a "${4:-}" --arg u "$intent_undo" \
+  jq -cn --arg l "$1" --argjson s "$2" --argjson n "${3:-0}" --arg a "${4:-}" --arg u "$intent_undo" --arg st "$intent_stays" \
     '{ran: $l, status: $s} + (if $n > 0 then {step: $n} else {} end) + (if $a == "" then {} else {approved: true} end)
-     + (if $u == "" then {} else {undo: $u} end)'
+     + (if $u == "" then {} else {undo: $u} end) + (if $st == "" then {} else {stays: $st} end)'
 }
 
 intent_say() {  # <text>: one line for the Core: no control characters or markdown marks, at most 300 characters

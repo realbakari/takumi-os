@@ -6,6 +6,7 @@ example: takumi power charge-limit 80
 example: takumi power charge-limit 60
 example: takumi power charge-limit once
 risk: 1
+undo: said
 sudo: yes
 converse: yes
 ABOUT
@@ -173,6 +174,9 @@ if [[ "$(power_charge_limit_now)" == "$want" ]] && { { (( want == 100 )) && [[ !
   exit 0
 fi
 if (( want == 100 )); then why="Letting the battery charge to 100% needs your password"; else words -v why "Keeping the battery at {percent}% needs your password" percent="$want"; fi
+kept=$(power_charge_kept); kept=${kept:-100}
+if [[ -n "$(power_charge_once)" ]]; then undo_part "It holds there at once: it was charging to full this once" power charge-limit "$kept"
+else undo_note power charge-limit "$kept"; fi
 rc=0
 # The root part writes each battery's charge_control_*_threshold and /var/lib/takumi/charge-limit, and turns
 # on takumi-charge-limit.service (its links in /etc/systemd/system).

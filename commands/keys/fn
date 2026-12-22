@@ -4,6 +4,8 @@ summary: Choose what the keyboard's top row does first: F1 to F12, or brightness
 usage: [fkeys|media|show]
 example: takumi keys fn fkeys
 risk: 1
+undo: show: nothing
+undo: said
 sudo: yes
 converse: yes
 ABOUT
@@ -40,6 +42,7 @@ esac
 [[ -n "$now" ]] || core_fail 4 "This keyboard decides in its firmware: an Fn lock key (Fn+Esc on many) switches it"
 
 why="Changing the top row needs your password"
+[[ "$want" == "$now" ]] || undo_note keys fn "$now"
 if [[ $want == fkeys ]]; then mode=2 lock=1; else mode=1 lock=0; fi
 core_note "Changing the top row…"
 if apple=$(keys_fn_apple); then

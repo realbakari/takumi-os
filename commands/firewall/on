@@ -2,9 +2,9 @@
 : <<'ABOUT'
 summary: Turn the firewall on: other devices cannot connect to this computer unless you allow an app
 risk: 1
+undo: said
 sudo: yes
 converse: yes
-undo: firewall off
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/firewall.sh" ]] && { . "$l/firewall.sh"; . "$l/core.sh"; break; }; done
@@ -20,6 +20,7 @@ if ! firewall_installed; then
   core_note "Installing the firewall…"
   run admin pacman -S --needed --noconfirm ufw || core_fail 1 "$(words "The firewall did not install: {log}" log="$log")"   # pacman
 fi
+[[ "$(firewall_state)" == on ]] || undo_note firewall off
 core_note "Turning the firewall on…"
 run admin takumi firewall apply on || core_fail 1 "$(words "The firewall did not turn on: {log}" log="$log")"   # /etc/default/ufw, /etc/ufw/ufw.conf, /etc/systemd/system/multi-user.target.wants/ufw.service, /etc/takumi/firewall
 core_done "The firewall is on: other devices cannot connect unless you allow an app"

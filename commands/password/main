@@ -2,7 +2,7 @@
 : <<'ABOUT'
 summary: A new password for logging in, the lock screen, the login keyring and the encrypted disk, all at once
 risk: 2
-undo: never
+undo: hand · Change your password again
 sudo: yes
 converse: yes
 title: Change your password

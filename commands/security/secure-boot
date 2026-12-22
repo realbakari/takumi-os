@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Secure Boot in words; with the firmware ready for keys, this computer's own keys, Microsoft's kept, and Takumi signed with them
 risk: 2
+undo: hand · Turn Secure Boot off in the firmware's settings
 sudo: yes
 converse: yes
 words: secure boot uefi firmware keys signed signature sbctl security

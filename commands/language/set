@@ -5,6 +5,7 @@ usage: [<code>]
 example: takumi language set de_DE.UTF-8
 example: takumi language set pt-BR
 risk: 1
+undo: said
 sudo: yes
 converse: yes
 ABOUT
@@ -30,6 +31,9 @@ fi
 name=$(language_name "$code")
 packs=$(language_packs "$code")
 if [[ "$code" == "$(language_now)" && -z "$packs" ]]; then core_done "$(words "Your apps already speak {name}." name="$name")"; exit 0; fi
+if [[ "$code" != "$(language_now)" ]]; then
+  case "$(language_now)" in C | C.* | POSIX) undo_hand "Choose a language again in Settings" ;; *) undo_note language set "$(language_now)" ;; esac
+fi
 language_apply "$code" "$(language_assign language "$code")" "$packs" "Changing the language needs your password"
 # Takumi follows where it has its own words in the language (default/words); elsewhere it stays English, and says so.
 if words_spoken "$code"; then

@@ -261,5 +261,14 @@ check "every root change in remote help names its files" '[[ -z "$(grep -E "core
 said=$(commands/screen/remote sideways 2>&1; echo "rc=$?")
 check "a wrong word: 2" '[[ "$said" == *"rc=2" ]]'
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+reset; goes_back --settle firewall on
+turned_on; goes_back firewall off
+goes_back --settle firewall allow LocalSend
+yes | takumi firewall allow LocalSend >/dev/null 2>&1 || true; goes_back firewall deny LocalSend
+remote_reset; turned_on; goes_back --settle screen remote on
+goes_back --settle drop let-in
+
 echo "   $n firewall checks against a fake ufw"
 exit $status

@@ -4,6 +4,7 @@ summary: Add a VPN from a WireGuard (.conf) or OpenVPN (.ovpn) file; asks for it
 usage: [file]
 example: takumi vpn import ~/Downloads/work.ovpn
 risk: 1
+undo: hand · Forget the VPN in Settings
 converse: yes
 words: vpn import add wireguard openvpn file
 ABOUT

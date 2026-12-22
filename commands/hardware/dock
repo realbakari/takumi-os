@@ -4,6 +4,8 @@ summary: Allow a Thunderbolt or USB4 dock or device that waits for your permissi
 usage: [--watch | --waiting]
 example: takumi hardware dock
 risk: 1
+undo: --waiting|--watch: nothing
+undo: hand · Take the device off the allowed list with boltctl forget
 converse: yes
 title: Allow this dock
 words: thunderbolt usb4 dock docking station allow device authorize enroll egpu

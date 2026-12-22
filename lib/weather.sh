@@ -28,6 +28,12 @@ weather_setting() {
   printf '%s' "$line"
 }
 # weather_save <show true|false> <place> <units>: weather.toml, written whole.
+# weather_undo: notes how the weather was before this run changes it (lib/undo.sh).
+weather_undo() {
+  local was; was=$(weather_setting place)
+  if ! weather_shown; then undo_note weather off
+  else undo_note weather place "${was:-here}"; fi
+}
 weather_save() {
   local place
   place=$(printf '%s' "$2" | tr -d '"\\#' | tr '\t' ' ')

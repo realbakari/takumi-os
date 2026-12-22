@@ -5,6 +5,7 @@ usage: [name]
 example: takumi room snapshot
 example: takumi room snapshot "Before trying Docker"
 risk: 1
+undo: nothing
 sudo: yes
 converse: yes
 title: Save a restore point

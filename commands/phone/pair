@@ -4,6 +4,7 @@ summary: Pair your phone through KDE Connect, checking the code both screens sho
 usage: [device id]
 example: takumi phone pair
 risk: 1
+undo: hand · Forget the phone in Settings
 converse: yes
 title: Connect your phone
 words: phone iphone android mobile kde connect kdeconnect pair notifications link

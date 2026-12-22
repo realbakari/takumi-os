@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Set up containers: rootless Podman, with the docker command and Compose working through it
 risk: 1
+undo: hand · Remove podman, podman-docker and docker-compose with pacman
 converse: yes
 title: Set up containers
 words: docker podman containers compose devcontainer images developer

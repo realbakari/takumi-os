@@ -110,8 +110,8 @@ horizon_minutes() {
 
 # --- What was changed for you ---
 
-# horizon_title <takumi line>: what a command does, from its ABOUT block: its title ("Do not disturb"), or its summary
-# without what comes after a colon or in brackets, or its own words.
+# horizon_title <takumi line>: what a command does, from its ABOUT block: its title ("Do not disturb"), or its summary,
+# whole, so that it is found in every language (the shell says it up to its first pause, Look/Undo.js), or its own words.
 horizon_title() {
   local g n d f title="" places=${TAKUMI_COMMANDS:-}
   read -r _ g n _ <<< "$1 "
@@ -121,15 +121,16 @@ horizon_title() {
     for f in "$d/$g/$n" "$d/$g/main"; do
       [[ -f "$f" ]] || continue
       title=$(sed -n '/^ABOUT$/q; s/^title: //p' "$f" | head -n 1)
-      [[ -n "$title" ]] || title=$(sed -n '/^ABOUT$/q; s/^summary: //p' "$f" | head -n 1 | sed -E 's/( \(|: ).*//')
+      [[ -n "$title" ]] || title=$(sed -n '/^ABOUT$/q; s/^summary: //p' "$f" | head -n 1)
       break 2
     done
   done
   printf '%s\n' "${title:-${1#takumi }}"
 }
 # horizon_changes <start> <end>: what Ask, Hands and your agents changed with a way back or a word on it, oldest
-# first: [{t, who, ran, title, state, run}]. state is left (it can be put back), undone or never. run puts it back.
-# A change whose command says nothing about undoing is not listed: the line makes no promise about it.
+# first: [{t, who, ran, title, state, stays, run}]. state is left (it can be put back), undone, hand (you can, Undo
+# cannot) or never; stays says what does not come back, or what you do (lib/undo.sh). run puts it back.
+# A change from before every command said how it goes back is not listed: the line makes no promise about it.
 horizon_changes() {
   local a=$1 b=$2 out="" one ran title
   out=$({
@@ -137,25 +138,27 @@ horizon_changes() {
       jq -cR 'fromjson? // empty' "$earlier_asked" 2>/dev/null | jq -sc "$undo_jq_asked" 2>/dev/null |
         jq -c --argjson a "$a" --argjson b "$b" '.[] | select(.t >= $a and .t < $b)
           | .id as $id | (.changes | map(select(.state != "none"))) as $c | select($c | length > 0)
-          | (if (.left | length) > 0 then "left" elif any($c[]; .state == "undone") then "undone" else "never" end) as $state
+          | (if (.left | length) > 0 then "left" elif any($c[]; .state == "undone") then "undone" elif any($c[]; .state == "never") then "never" else "hand" end) as $state
           | (first($c[] | select(.state == $state)) // $c[0]) as $f
-          | {t: $f.at, who: "ask", ran: $f.ran, more: (($c | length) - 1), state: $state,
+          | {t: $f.at, who: "ask", ran: $f.ran, more: (($c | length) - 1), state: $state, stays: ($f.stays // ""),
              run: (if $state == "left" then ["takumi", "intent", "undo", "--json", $id] else null end)}' || true
     fi
     if ls "$earlier_hands"/*.jsonl >/dev/null 2>&1; then
-      cat "$earlier_hands"/*.jsonl 2>/dev/null | jq -cR --argjson a "$a" --argjson b "$b" 'fromjson? // empty
-        | select(type == "object" and ((.t // 0) | type) == "number" and .t >= $a and .t < $b and (.status // 0) == 0)
-        | select(((.undo_argv // []) | length) > 1 and .undo_argv[0] == "takumi" and (.ran // "" | type) == "string")
-        | {t: (.t | floor), who: "hands", ran: (.ran // .act // ""), said: (.act // ""), more: 0, state: "left", run: .undo_argv}' || true
+      cat "$earlier_hands"/*.jsonl 2>/dev/null | jq -cnR --argjson a "$a" --argjson b "$b" '[inputs | fromjson? // empty | select(type == "object")]
+        | (map(.undone // empty)) as $gone | .[] | select(((.t // 0) | type) == "number" and .t >= $a and .t < $b and (.status // 0) == 0)
+        | select((.ran | type) == "string" and (.undo // "") != "" and .undo != "nothing")
+        | (.t | tostring) as $t | (if .undo == "never" or .undo == "hand" then .undo elif any($gone[]; . == $t) then "undone" else "left" end) as $state
+        | {t: (.t | floor), who: "hands", ran, said: (.act // ""), more: 0, state: $state, stays: (.stays // ""),
+           run: (if $state == "left" then ["takumi", "hands", "undo", $t] else null end)}' || true
     fi
     if [[ -n "${agents_ledger:-}" && -s "$agents_ledger" ]]; then
       # Put back by the second it ran: a number would move as the agent goes on working.
       awk -F '\t' -v f="$a" -v b="$b" '
-        $1 >= f && $1 < b && $4 == "undone" { gone[$7] = 1 }
-        $1 >= f && $1 < b && $4 == "takumi" && $7 != "" { t[++n] = $1; a[n] = $2; w[n] = $5; u[n] = $7 }
-        END { for (i = n; i >= 1; i--) { s = (u[i] == "never") ? "never" : ((t[i] "|" w[i]) in gone) ? "undone" : "left"
-          printf "%s\t%s\t%s\t%s\n", t[i], a[i], w[i], s } }' "$agents_ledger" |
-        jq -Rc 'split("\t") | {t: (.[0] | tonumber), who: .[1], ran: .[2], more: 0, state: .[3],
+        $1 >= f && $4 == "undone" && $6 == "put back" { gone[$7] = 1 }
+        $1 >= f && $1 < b && $4 == "takumi" && $7 != "" && $7 != "nothing" { t[++n] = $1; a[n] = $2; w[n] = $5; u[n] = $7; y[n] = $8 }
+        END { for (i = n; i >= 1; i--) { s = (u[i] == "never" || u[i] == "hand") ? u[i] : ((t[i] "|" w[i]) in gone) ? "undone" : "left"
+          printf "%s\t%s\t%s\t%s\t%s\n", t[i], a[i], w[i], s, y[i] } }' "$agents_ledger" |
+        jq -Rc 'split("\t") | {t: (.[0] | tonumber), who: .[1], ran: .[2], more: 0, state: .[3], stays: (.[4] // ""),
           run: (if .[3] == "left" then ["takumi", "agent", "undo", .[0]] else null end)}' || true
     fi
   } | jq -sc 'sort_by(.t) | .[]')

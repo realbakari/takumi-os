@@ -2,7 +2,7 @@
 : <<'ABOUT'
 summary: Close every app, then turn the computer off
 risk: 1
-undo: never
+undo: never · Work you had not saved is gone
 title: Shut down
 words: shutdown turn off power off halt
 glyph: power

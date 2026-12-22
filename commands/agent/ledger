@@ -32,12 +32,13 @@ if [[ $when == today ]]; then
 fi
 rows=$( [[ -f "$agents_ledger" ]] && awk -F '\t' -v f="$from" -v w="$who" '$1 >= f && (w == "" || $2 == w)' "$agents_ledger" || true)
 if [[ -n "$json" ]]; then
-  jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {time: (.[0] | tonumber), agent: .[1], dir: .[2], kind: .[3], what: .[4], outcome: .[5], undo: (.[6] // "")})' <<< "$rows"
+  jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {time: (.[0] | tonumber), agent: .[1], dir: .[2], kind: .[3], what: .[4], outcome: .[5], undo: (.[6] // ""), stays: (.[7] // "")})' <<< "$rows"
   exit 0
 fi
 [[ -n "$rows" ]] || { if [[ $when == today ]]; then echo "No agent has done anything here today"; else echo "No agent has done anything here yet"; fi; exit 0; }
 clock_fmt=$(clock_format)
-while IFS=$'\t' read -r t a d k w o u; do
-  case "$u" in never) u="  · cannot be taken back" ;; "") ;; *) u="  · takumi agent undo puts it back" ;; esac
+while IFS=$'\x1f' read -r t a d k w o u s; do
+  case "$u" in never) u="  · cannot be taken back" ;; hand) u="  · undo cannot put it back" ;; "" | nothing) u="" s="" ;; *) u="  · takumi agent undo puts it back${s:+ in part}" ;; esac
+  [[ $k == takumi && -n "$s" ]] && u+=": $s"
   printf '%s  %-11s %s%s%s\n' "$(clock_col "$t")" "$(agents_label "$a")" "$w" "${o:+  · $o}" "$u"
-done <<< "$rows"
+done <<< "$(tr '\t' '\037' <<< "$rows")"

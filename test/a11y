@@ -192,5 +192,10 @@ unset TAKUMI_GREETER_DIR
 res=$(run commands/switch/motion on); res2=$(run commands/switch/motion slow)
 check "on twice is on; a wrong word: 2 ($res)" '[[ "$res" == "0|Animations on" && ! -e "$mfile" && "$res2" == 2\|* ]]'
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+goes_back --settle switch sticky on
+goes_back --settle switch motion off
+
 echo "   $(grep -c '^check ' "$0") accessibility checks against fake Orca, speech, gsettings, sudo and keyd"
 exit $status

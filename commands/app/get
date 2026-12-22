@@ -4,11 +4,12 @@ summary: Get an app from the Shelf: from Flathub, just for you, or a site as a w
 usage: <flathub id or web address> [name]
 example: takumi app get org.videolan.VLC VLC
 risk: 1
+undo: part said · What the app saves in your home stays
 glyph: down
 ABOUT
 set -euo pipefail
 id=${1:?flathub id}; name=${2:-$1}
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/words.sh" ]] && { . "$l/words.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/words.sh" ]] && { . "$l/words.sh"; . "$l/undo.sh"; break; }; done
 log="$HOME/.local/state/takumi/app-get.log"; mkdir -p "${log%/*}"
 # A web address becomes a web app (takumi app web). At a terminal it talks there; run by a row that cannot
 # answer, it works when a browser with an app mode is here, and a notice says why when one is not.
@@ -23,6 +24,7 @@ case "$id" in
 esac
 # Installs for you only (flatpak --user): no password, sandboxed, and rolling back the system never removes it.
 command -v flatpak >/dev/null || { takumi notice down "Apps are not set up" "flatpak is missing" -1 6; exit 1; }
+[[ -n "$(flatpak info "$id" 2>/dev/null || true)" ]] || undo_part "What the app saves in your home stays" app remove "$id"
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo >>"$log" 2>&1
 takumi notice down "$(words "Getting {name}" name="$name")" "keep working; it arrives in the background" -1 6
 if flatpak install --user --noninteractive -y flathub "$id" >>"$log" 2>&1; then

@@ -311,7 +311,7 @@ check "hotspot: a wrong word: 2" '[[ $rc -eq 2 ]]'
 
 # ---- DNS (commands/dns/main): one NetworkManager file, written with the password, read again after.
 d=$t/dns; mkdir -p "$d/bin" "$d/etc"   # conf.d is there wherever NetworkManager runs
-printf '#!/bin/sh\necho "sudo $*" >> "$DNSLOG"\n[ -f "$NOPASS" ] && { echo "sudo: a password is required" >&2; exit 1; }\nexec "$@"\n' > "$d/bin/sudo"
+printf '#!/bin/sh\necho "sudo $*" >> "$DNSLOG"\n[ -f "$NOPASS" ] && { echo "sudo: a password is required" >&2; exit 1; }\n[ "$1" = -A ] && shift\nexec "$@"\n' > "$d/bin/sudo"
 printf '#!/bin/sh\necho "nmcli $*" >> "$DNSLOG"\n' > "$d/bin/nmcli"
 chmod +x "$d/bin/"*
 dns() { DNSLOG=$d/log NOPASS=$d/nopass TAKUMI_DNS_CONF=$d/etc/90-takumi-dns.conf PATH="$d/bin:$PATH" commands/dns/main "$@" 2>&1; }
@@ -328,6 +328,13 @@ check "dns network: the file taken away ($res)" '[[ "$res" == "Each network look
 rc=0; dns opendns >/dev/null || rc=$?
 check "dns: a provider it does not know: 2" '[[ $rc -eq 2 ]]'
 check "dns: every sudo names its file" '[[ $(grep -c "core_sudo \"\$why\"" commands/dns/main) -eq $(grep -c "core_sudo.*# .*/etc/" commands/dns/main) ]]'
+
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+goes_back --settle switch wifi off
+rm -rf "${h:?}/state"; mkdir -p "$h/state"
+HOT=$h/state PATH="$h/bin:$PATH" goes_back --part "Its name and password are kept for the next time" --but "/state/" wifi hotspot on
+DNSLOG=$d/calls NOPASS=$d/nopass TAKUMI_DNS_CONF=$d/etc/90-takumi-dns.conf PATH="$d/bin:$PATH" goes_back dns main quad9
 
 echo "   $(grep -c '^check ' "$0") Wi-Fi checks against a fake nmcli"
 exit $status

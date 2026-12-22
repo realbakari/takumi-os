@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Set up Git with your name and email, and sign in to GitHub
 risk: 1
+undo: hand · Change it back in ~/.gitconfig
 converse: yes
 title: Set up Git and GitHub
 words: git github developer commits name email sign in login gh

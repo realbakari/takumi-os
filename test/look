@@ -58,6 +58,7 @@ picture "$t/pics/nord.png" "2000 #2e3440" "1000 #88c0d0"
 picture "$t/pics/IMG_2041.HEIC" "3000 #203040" "1000 #d08040"
 echo "not a picture" > "$t/pics/notes.txt"
 
+. test/goes-back.sh
 reset() {
   rm -rf "${FAKE:?}"/* "${HOME:?}"/.[a-z]* "${HOME:?}"/* "${TAKUMI_ETC:?}" "$BIN/starship" "$BIN/chromium" "$BIN/firefox"
   mkdir -p "$HOME/.config/takumi"; echo ion > "$HOME/.config/takumi/theme"
@@ -255,6 +256,7 @@ touch "$FAKE/refuse"; said=$(talk '' takumi theme browsers); rm -f "$FAKE/refuse
 check "no password: Chromium keeps its colours, 3" '[[ "$said" == *"Chromium keeps its own colours: no password. Firefox wears the theme from its next start"*"rc=3" ]]'
 said=$(talk '' takumi theme browsers off)
 check "off: Takumi's lines and files go, yours stay" '[[ "$said" == *"done The browsers have their own colours again, Firefox from its next start"* && ! -e "$p2/chrome/takumi.css" && ! -e "$TAKUMI_ETC/chromium/policies/managed/takumi-theme.json" && ! -e "$HOME/.config/takumi/browsers" ]] && ! grep -q Takumi "$p2/user.js" "$p2/chrome/userChrome.css" && grep -qx "#urlbar { font-size: 14px; }" "$p2/chrome/userChrome.css" && [[ ! -e "$p1/user.js" ]]'
+goes_back theme browsers on   # test/goes-back.sh
 rm -f "$BIN/chromium" "$BIN/firefox"; rm -rf "$HOME/.mozilla"
 none() { local c; for c in "$@"; do command -v "$c" >/dev/null && return 1; done; return 0; }
 if none firefox chromium google-chrome-stable brave brave-browser; then   # none on this computer either
@@ -275,6 +277,7 @@ said=$(talk '' takumi theme prompt)
 check "again, without a word: off, and yours back" '[[ "$said" == *"done The plain prompt is back in new terminals"* && "$(cat "$HOME/.config/starship.toml")" == "add_newline = true" && ! -e "$HOME/.config/takumi/prompt" ]] && ! grep -q starship "$HOME/.bashrc"'
 : > "$HOME/.zshrc"; talk '' takumi theme prompt on >/dev/null
 check "zsh, when it is used here" '[[ "$(grep -c "starship init zsh" "$HOME/.zshrc")" == 1 ]]'
+goes_back theme prompt off
 
 # Folder icons in Papirus's grey whatever the accent, from a fake Papirus.
 reset
@@ -412,6 +415,7 @@ check "name: nothing the network can use: 2 ($res)" '[[ "$res" == "2|!!! has no 
 touch "$FAKE/no-password"; res=$(run takumi about name "Kitchen PC"); rm -f "$FAKE/no-password"
 check "name: no password, nothing changed: 3 ($res)" '[[ "$res" == "3|Nothing changed: the password was not given" ]] && grep -qx "static=studio" "$FAKE/names"'
 check "name: a usage of more than one word: 2" '[[ "$(run takumi about name a b)" == 2\|* ]]'
+goes_back about name kestrel
 rm -f "$BIN/hostnamectl"
 
 # The capsule at the top: one line in shell.toml, the rest of the file kept; the shell reads it (docs/shell.md).
@@ -564,6 +568,10 @@ check "the emblem at rest is still, and the bar moves only while someone dictate
 check "music and a recording, which go on for hours, move in steps" 'grep -A8 "id: bars" shell/Core/Rest.qml | grep -q "Four steps\|readonly property var steps" && grep -A12 "id: bars" shell/Core/Rest.qml | grep -q "interval: 250" && grep -q "opacity: Style.continuousMotion && recTime.secs % 2" shell/Core/Rest.qml'
 check "the stars twinkle only where the sky is looked at and does not stay" 'grep -q "readonly property bool still: !alive ||" shell/Sky/SkyCanvas.qml && [[ "$(grep -rlE "SkyCanvas .*alive: (true|win.visible)" shell --include="*.qml" | LC_ALL=C sort | tr "\n" " ")" == "shell/Lock/Lock.qml shell/Sky/Screensaver.qml shell/greeter.qml " ]]'
 check "no comment promises a solar azimuth the code does not have" '! grep -rqi "azimuth" shell/'
+
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+reset; goes_back --settle switch capsule top
 
 echo "   $checks look checks against fake tools"
 exit $status

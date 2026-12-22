@@ -5,6 +5,7 @@ usage: <sleep|hibernate|nothing> [on-charger]
 example: takumi power lid hibernate
 example: takumi power lid nothing on-charger
 risk: 1
+undo: said
 sudo: yes
 converse: yes
 ABOUT
@@ -23,6 +24,9 @@ if [[ $want == hibernate ]] && ! power_hibernate_ready; then
 fi
 b=$(power_lid_choice battery); c=""
 if power_lid_own_charger; then c=$(power_lid_choice power); fi
+if [[ -z "$where" ]]; then [[ "$b" == "$want" ]] || undo_note power lid "$b"
+elif [[ -n "$c" ]]; then [[ "$c" == "$want" ]] || undo_note power lid "$c" on-charger
+else undo_part "Plugged in keeps a choice of its own" power lid "$b" on-charger; fi
 if [[ -z "$where" ]]; then b=$want; else c=$want; fi
 conf=$(power_logind_conf "$b" "$c" "$(power_hibernate_after)")
 if [[ "$conf" != "$(cat "$power_lid_conf" 2>/dev/null || true)" ]]; then

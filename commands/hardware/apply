@@ -4,6 +4,7 @@ summary: Set up what this computer's hardware needs in a system (drivers, firmwa
 usage: [--root <dir>] [--data <dir>]
 example: sudo takumi hardware apply
 risk: 2
+undo: hand · Remove the packages it added with pacman
 sudo: yes
 hidden: yes
 ABOUT

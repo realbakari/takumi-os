@@ -4,6 +4,7 @@ summary: Copy files and folders into a folder, never over what is there, saying 
 usage: [--json] <file…> <folder>
 example: takumi files copy ~/Pictures/trip ~/Backup
 risk: 0
+undo: said
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done

@@ -4,6 +4,7 @@ summary: Set up Windows 11 in a window, for the programs that only run on Window
 usage: [--memory GB] [--cores N] [--disk GB]
 example: takumi install windows --memory 8
 risk: 2
+undo: hand · Remove Windows in Apps, which deletes its disk
 converse: yes
 title: Set up Windows
 words: windows microsoft exe office program programs virtual machine vm

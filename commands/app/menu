@@ -5,6 +5,7 @@ usage: rows <app-id> [<pid>] | do desktop <app-id> <action> | do gtk <bus-name> 
 example: takumi app menu rows org.gnome.TextEditor 4242
 example: takumi app menu do desktop firefox new-private-window
 risk: 1
+undo: nothing
 hidden: yes
 ABOUT
 set -euo pipefail

@@ -198,5 +198,11 @@ check "formats set apart: they say so, and a row puts them back with the languag
 s=default/takumi-session
 check "takumi-session gives the shell and its apps the language and formats from /etc/locale.conf, before the shell starts" '[[ "$(grep -n "/etc/locale.conf | tr" "$s" | cut -d: -f1)" -lt "$(grep -n "start takumi-shell.service" "$s" | cut -d: -f1)" ]] && grep -q "set-environment \"\${locale_vars\[@\]}\"" "$s"'
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+reset; printf '%s\n' LANG=en_US.UTF-8 LC_NUMERIC=C.UTF-8 > "$TAKUMI_LOCALE_CONF"; reset
+goes_back language set de_DE.UTF-8
+goes_back language formats de_DE.UTF-8
+
 echo "   $(grep -c '^check ' "$0") language checks against a fake glibc, localed, sudo and pacman"
 exit $status

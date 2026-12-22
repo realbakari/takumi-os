@@ -7,6 +7,7 @@ import "../Look"
 import "../Parts"
 import "History.js" as History
 import "SystemReading.js" as SystemReading
+import "../Look/Undo.js" as Undo
 
 Column {
     id: view
@@ -54,6 +55,12 @@ Column {
     readonly property int changed: record && record.changes ? record.changes.length : 0
     readonly property int leftToUndo: record ? (record.left ?? 0) : 0
     readonly property int never: record && record.changes ? record.changes.filter(x => x.undo === "never").length : 0
+    readonly property int byHand: record && record.changes ? record.changes.filter(x => !x.undone && Undo.noted(x.undo, x.stays) === "hand").length : 0
+    // Before Undo is pressed: what will not come back, what is yours to do, what is gone, each with the change it is about
+    // when there are several.
+    readonly property string aside: record && record.changes ? record.changes.filter(x => !x.undone && x.stays)
+        .map(x => (record.changes.length > 1 && (x.title || x.summary) ? Undo.brief(Words.tr(x.title || x.summary)) + " · " : "")
+            + Undo.sentence(Undo.noted(x.undo, x.stays), x.stays, Words.tr)).filter((s, i, a) => a.indexOf(s) === i).join("\n") : ""
     // The conversation's own actions (Copy, Edit request, Keep, Undo) show under the pointer or with the keys, as
     // the time beside what was asked does: at rest the conversation is its words.
     HoverHandler { id: hover }
@@ -214,9 +221,10 @@ Column {
             width: Math.min(implicitWidth, view.width - Style.iconSmall - (undoButton.visible ? undoButton.width : 0) - Style.stepRegion)
             text: (view.changed === 1 ? Words.tr("Changed one thing") : Words.tr("Changed {n} things", { n: view.changed }))
                 // Once Undo here has said what it put back, that says it: once is enough.
-                + (view.leftToUndo === 0 && view.changed > view.never && changes.said === "" ? " · " + Words.tr("put back") : "")
+                + (view.leftToUndo === 0 && view.changed > view.never + view.byHand && changes.said === "" ? " · " + Words.tr("put back") : "")
                 + (view.never === 0 ? "" : view.never === view.changed ? " · " + Words.tr("cannot be taken back")
                    : " · " + Words.tr("{n} cannot be taken back", { n: view.never }))
+                + (view.byHand === 0 || view.aside !== "" ? "" : " · " + Words.tr("undo cannot put it back"))
             font.pixelSize: Style.body
             dim: Style.textDim
             elide: Text.ElideRight
@@ -253,6 +261,17 @@ Column {
                 if (view.store) view.store.readTranscript();
             }
         }
+    }
+
+    Label {
+        visible: changes.visible && view.aside !== ""
+        x: Style.iconSmall + Style.stepSnug
+        width: view.width - x
+        text: view.aside
+        font.pixelSize: Style.caption
+        dim: Style.textDim
+        wrapMode: Text.Wrap
+        elide: Text.ElideNone
     }
 
     // Keep clipboard operations local to Qt. Only the visible answer is copied,

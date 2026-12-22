@@ -3,6 +3,7 @@
 summary: Take an event out of Calendar; for one that repeats, every time it comes or one day of it
 usage: <id> [--this YYYY-MM-DD]
 risk: 1
+undo: hand · Add the event again in Calendar
 hidden: yes
 ABOUT
 set -euo pipefail

@@ -5,6 +5,9 @@ usage: <on|off|status>
 example: takumi screen remote on
 example: takumi screen remote off
 risk: 1
+undo: status: nothing
+undo: off: hand · Turn it on again: it makes a new password
+undo: said
 sudo: yes
 converse: yes
 glyph: person
@@ -74,6 +77,7 @@ if ! command -v wayvnc >/dev/null || ! command -v ssh-keygen >/dev/null; then
     core_fail 3 "Remote help needs wayvnc, which could not be installed"
 fi
 
+undo_note screen remote off
 core_note "Starting remote help…"
 rm -rf "$dir"; (umask 077; mkdir -p "$dir")
 # A password for this time alone: ten letters and digits, none that read alike. tr reads a few random bytes at a

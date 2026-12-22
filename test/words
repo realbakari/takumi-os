@@ -172,6 +172,9 @@ check "the messages and rows are found ($(python3 -I test/said.py whole | wc -l 
 shelf_lines() { awk -F '\t' '!/^#/ && NF >= 4 && $4 != "3D" { print $4 }' install/shelf.tsv; }
 { tables; health_names; shelf_lines; } | unq | LC_ALL=C sort -u > "$t/named"
 ph='def ph: [scan("\\{[A-Za-z_][A-Za-z0-9_]*\\}")] | unique;'
+# What does not come back, what you do and what is gone (undo:, docs/undo.md) are read before a yes: none may be missing.
+{ for c in commands/*/*; do sed -n '/^ABOUT$/q; s/^undo: .* · \([A-Z].*\)$/\1/p' "$c"; done
+  grep -hoE '\bundo_(part|hand|never) "[^"$]+"' commands/*/* lib/*.sh | sed 's/^[a-z_]* "//; s/"$//'; } | LC_ALL=C sort -u >> "$t/named"; LC_ALL=C sort -u -o "$t/named" "$t/named"
 # The keys the code no longer says, looked for once for every catalogue: each is somewhere in the source as written,
 # with \\" for a quote, or with bash's '"'"' for an apostrophe inside a jq program. The source is read whole;
 # concatenating it a line at a time in awk copies the buffer each time.

@@ -184,7 +184,7 @@ background. It and the shell talk through `$XDG_RUNTIME_DIR/takumi/hands/`:
 | `state.json` | engine | `{"on", "mode": "listening\|working\|paused\|waiting\|stopping", "step": "<words>", "engine", "since"}` |
 | `draw.json` | engine | what the overlay shows: `{"rev", "items": [...]}` (below) |
 | `inbox` | `takumi hands tell`, the Core | one instruction a line, appended: `<typed\|voice-held\|voice-free><tab><words>`; a bare line is typed |
-| `ask.json` / `answer` | engine / the Core | a question waiting on you (`{"id", "kind": "irreversible\|risk\|secret\|engine", "question", "detail", "countdown", "yes", "no"}`, with `undo: "never"` on what cannot be taken back and `risk`, `sudo` on Takumi commands) and your answer, `<id> yes` or `<id> no` |
+| `ask.json` / `answer` | engine / the Core | a question waiting on you (`{"id", "kind": "irreversible\|risk\|secret\|engine", "question", "detail", "countdown", "yes", "no"}`, with `undo`, how it goes back (`back`, `part`, `hand`, `never`, `nothing`), and `stays`, what does not ([undo.md](undo.md)), and `risk`, `sudo` on Takumi commands) and your answer, `<id> yes` or `<id> no` |
 | `listen.pid` | `takumi hands start` | the loop that listens freely, while `listen = "free"` |
 | `escape-sent` | `takumi hands escape` | when it last gave an Esc back, so its echo is not counted |
 | `own` | the engine's hands | a line for each act Hands injects, so its own input is not taken for yours |
@@ -280,7 +280,8 @@ monitor reset outside the moments Hands presses), writes `touched`, and the
 engine pauses before its next act.
 
 **Kept.** Each act is a line in Earlier, "Hands pressed Send in Mail",
-"Hands ran takumi theme set ember · Undo". Screenshots live in memory and in
+"Hands ran takumi theme set ember · Undo", and `takumi hands undo <time>` puts
+that one back. Screenshots live in memory and in
 `$XDG_RUNTIME_DIR` only for the moment they are sent; the transcript of what
 you said and the acts are kept in `~/.local/state/takumi/hands/` (the last
 thirty sessions), never the pictures or the sound.

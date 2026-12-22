@@ -4,6 +4,7 @@ summary: The Wi-Fi networks an old computer saved, with their passwords, added t
 usage: <old home folder> [--add]
 example: takumi movein wifi /run/media/mira/Windows/Users/mira --add
 risk: 1
+undo: hand · Forget the networks it added
 hidden: yes
 ABOUT
 set -euo pipefail

@@ -130,7 +130,7 @@ agents_where() { local d=$1; [[ "$d" == "$HOME"* ]] && d="~${d#"$HOME"}"; printf
 
 # --- What agents did, what you allowed, and turning back (docs/development.md, "Agents, watched") -------------
 # Kept in your home, never sent anywhere:
-#   ~/.local/state/takumi/agents/ledger.tsv   one line an event: time, agent, folder, kind, what, outcome
+#   ~/.local/state/takumi/agents/ledger.tsv   one line an event: time, agent, folder, kind, what, outcome, undo, stays
 #   ~/.local/state/takumi/agents/turns/       one private git store a folder, its snapshots on refs/heads/turns
 #   ~/.config/takumi/agent-grants             agent <TAB> Takumi command (group name) <TAB> until <TAB> from:
 #                                             what you let it run without asking, when that ends ("turn:<session>",
@@ -143,15 +143,17 @@ agents_grants=${TAKUMI_AGENT_GRANTS:-$HOME/.config/takumi/agent-grants}
 agents_turn_limit=${TAKUMI_AGENT_TURN_LIMIT:-20000}   # files: a folder with more is not snapshotted
 
 # agents_clean <text>: one line, no control characters, at most 200 characters.
-agents_clean() { printf '%s' "$1" | tr '\n\t\r' '   ' | tr -d '\000-\037\177' | cut -c1-200; }
+agents_clean() { printf '%s' "$1" | tr '\n\t\r' '   ' | tr -d '\000-\037\177' | cut -c1-"${2:-200}"; }
 
-# agents_note <agent> <folder> <kind> <what> <outcome> [undo]: one line in the ledger. kind is tool (the agent's
+# agents_note <agent> <folder> <kind> <what> <outcome> [undo] [stays]: one line in the ledger. kind is tool (the agent's
 # own tool: a shell command, a file written), takumi (one of Takumi's commands through takumi mcp serve), turn (a
 # snapshot), back (the folder turned back) or undone (a takumi line put back). undo is the takumi line that puts
-# a takumi command back, or "never" (lib/undo.sh). Never fails.
+# a takumi command back, kept whole (half a line would name another file), or "hand", "never" or "nothing", and stays
+# what does not come back (lib/undo.sh). Never fails.
 agents_note() {
   mkdir -p "$agents_state" 2>/dev/null || return 0
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(agents_now)" "$(agents_clean "$1")" "$(agents_clean "$2")" "$3" "$(agents_clean "$4")" "$(agents_clean "$5")" "$(agents_clean "${6:-}")" >> "$agents_ledger" 2>/dev/null || true
+  if [[ -n "${6:-}" ]] && (( ${#6} > 20000 )); then set -- "$1" "$2" "$3" "$4" "$5" hand "Too many files for one line of the record: move them back in Files"; fi
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(agents_now)" "$(agents_clean "$1")" "$(agents_clean "$2")" "$3" "$(agents_clean "$4")" "$(agents_clean "$5")" "$(agents_clean "${6:-}" 20001)" "$(agents_clean "${7:-}")" >> "$agents_ledger" 2>/dev/null || true
 }
 
 # agents_tonight: when "Until tonight" ends, in seconds: tonight's night on the Sky's clock (phase.toml's

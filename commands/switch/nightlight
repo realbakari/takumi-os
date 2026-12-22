@@ -2,7 +2,7 @@
 : <<'ABOUT'
 summary: Warm the screen for the evening, or turn it back
 risk: 0
-undo: switch nightlight
+undo: said
 title: Night light
 words: night light warm blue light
 glyph: moon
@@ -11,5 +11,11 @@ set -euo pipefail
 # The key and the old command: off when it is on, on when it is off. The Palette's display rows offer the
 # schedule too (takumi display nightlight).
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/display.sh" ]] && { . "$l/display.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/undo.sh" ]] && { . "$l/undo.sh"; break; }; done
+# The way back is how it was, on or by the clock, not another press of this switch (lib/undo.sh).
+if declare -F display_nightlight_running >/dev/null && display_nightlight_running; then
+  was=$(display_nightlight_mode); [[ "$was" == schedule ]] || was=on
+else was=off; fi
+undo_note display nightlight "$was"
 if declare -F display_nightlight_running >/dev/null && display_nightlight_running; then exec takumi display nightlight off; fi
 exec takumi display nightlight on

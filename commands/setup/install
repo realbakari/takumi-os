@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Install Takumi on a disk from the setup disc (the setup screen runs this as root)
 risk: 2
+undo: never · Everything that was on the disk is gone
 sudo: yes
 hidden: yes
 ABOUT

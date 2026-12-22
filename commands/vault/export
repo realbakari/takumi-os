@@ -4,6 +4,7 @@ summary: Write a sealed copy of your whole Vault to one file, to keep or to carr
 usage: [file]
 example: takumi vault export ~/Documents/vault.age
 risk: 1
+undo: nothing
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/core.sh"; . "$l/vault.sh"; break; }; done

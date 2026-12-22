@@ -40,8 +40,8 @@ event() {  # <json>: for `takumi intent ask`, or the transcript when nobody is w
   elif [[ "$(jq -r 'has("run")' <<< "$1")" != true ]]; then intent_log "$(jq -c 'if .asked then {asked: .asked.line} else . end + {via: "mcp"}' <<< "$1")"; fi
 }
 
-ledger() {  # <line> <outcome> [undo]: for an agent's calls only, not takumi intent ask's own
-  [[ -n "${TAKUMI_MCP_LOG:-}" ]] || agents_note "${TAKUMI_AGENT:-mcp}" "$PWD" takumi "$1" "$2" "${3:-}"
+ledger() {  # <line> <outcome> [undo] [stays]: for an agent's calls only, not takumi intent ask's own
+  [[ -n "${TAKUMI_MCP_LOG:-}" ]] || agents_note "${TAKUMI_AGENT:-mcp}" "$PWD" takumi "$1" "$2" "${3:-}" "${4:-}"
 }
 call_tool() {  # <request>
   local id=$1 req=$2 name call line rc=0 out
@@ -80,13 +80,14 @@ call_tool() {  # <request>
     else rc=1; out="Takumi stopped before it could run."; fi
   else
     # What puts it back (lib/undo.sh): from the command's ABOUT block, or said by the command as it ran.
-    local said undo=""
+    local said undo="" stays=""
     said=$(mktemp "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/takumi-undo.XXXXXX")
     out=$(TAKUMI_UNDO_FILE=$said intent_run_quiet "$call") || rc=$?
-    [[ "$rc" != 0 ]] || undo=$(undo_resolve "$call" "$said")
+    [[ "$rc" != 0 ]] || { undo_read "$call" "$said"; undo=$undo_is stays=$undo_stays; }
     rm -f "$said"
-    event "$(jq -cn --arg l "$line" --argjson s "$rc" --arg u "$undo" '{ran: $l, status: $s} + (if $u == "" then {} else {undo: $u} end)')"
-    ledger "$line" "ran, exit $rc" "$undo"
+    event "$(jq -cn --arg l "$line" --argjson s "$rc" --arg u "$undo" --arg st "$stays" '{ran: $l, status: $s}
+      + (if $u == "" then {} else {undo: $u} end) + (if $st == "" then {} else {stays: $st} end)')"
+    ledger "$line" "ran, exit $rc" "$undo" "$stays"
   fi
   answer "$id" "$(intent_result_text "$rc" "$out" | text "$([[ $rc == 0 ]] && echo false || echo true)")"
 }

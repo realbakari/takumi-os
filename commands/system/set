@@ -30,7 +30,7 @@ old=$(tr '\t\n' '  ' 2>/dev/null < "$path" | sed -e 's/  */ /g' -e 's/ *$//') \
   || core_fail 1 "$(words "{name} cannot be read, so it could not be put back; it stays as it is" name="$key")"
 want=$(sed -e 's/  */ /g' -e 's/ *$//' <<< "$value")
 [[ "$old" == "$want" ]] && { core_done "$(words "{name} is {value} already" name="$key" value="$want")"; exit 0; }
-undo_note system set "$key" "$old"
+if [[ "$old" =~ $ok && ${#old} -le 256 ]]; then undo_note system set "$key" "$old"; else undo_hand "Restart the computer: the setting is as it was before"; fi
 core_note "$(words "Setting {name} to {value}…" name="$key" value="$want")"
 # sudo: sysctl writes the kernel setting $key, /proc/sys/<$key with dots as slashes>; no file on disk changes
 out=$(core_sudo "Changing a kernel setting needs your password" sysctl -w -- "$key=$want" 2>&1) \

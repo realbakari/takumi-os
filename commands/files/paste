@@ -4,6 +4,7 @@ summary: Copy the files on the clipboard into a folder, or move them there if th
 usage: [--json] <folder>
 example: takumi files paste ~/Documents
 risk: 1
+undo: said
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done

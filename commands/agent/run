@@ -3,6 +3,7 @@
 summary: Run a coding agent here with its report-back hooks, as takumi agent open does in its terminal
 usage: [--pen] <claude|codex|opencode> [the agent's own arguments]
 risk: 1
+undo: nothing
 hidden: yes
 ABOUT
 set -euo pipefail

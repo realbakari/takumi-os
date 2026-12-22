@@ -120,7 +120,7 @@ cp "$t/keep" "$state/activity.tsv"
   printf '{"at":"%s","id":"20261222100000-2","undone":"takumi switch wifi","status":0}\n' "$(iso "$today" 10:05)"
   printf '{"at":"%s","id":"20261221100000-3","ran":"takumi switch dnd on","status":0,"undo":"takumi switch dnd off"}\n' "$(iso "$yesterday" 10:00)"
 } > "$state/intent/transcript.jsonl"
-printf '{"t":%s,"act":"Hands ran takumi switch nightlight","kind":"command","ran":"takumi switch nightlight","status":0,"undo_argv":["takumi","switch","nightlight"]}\n{"t":%s,"act":"Hands pressed Send","kind":"press"}\n' \
+printf '{"t":%s,"act":"Hands ran takumi switch nightlight","kind":"command","ran":"takumi switch nightlight","status":0,"undo":"takumi switch nightlight","undo_argv":["takumi","switch","nightlight"]}\n{"t":%s,"act":"Hands pressed Send","kind":"press"}\n' \
   "$(at "$today" 11:26)" "$(at "$today" 11:27)" > "$state/hands/1.jsonl"
 {
   printf '%s\tclaude\t/x\ttakumi\tswitch glass on\tdone\ttakumi switch glass off\n' "$(at "$today" 13:31)"
@@ -129,12 +129,20 @@ printf '{"t":%s,"act":"Hands ran takumi switch nightlight","kind":"command","ran
 } > "$state/agents/ledger.tsv"
 h=$(takumi earlier horizon)
 check "from Ask, Hands and an agent, oldest first, in the commands' own words" '[[ "$(q "[.changes[] | .who + \" \" + .title + \" \" + .state] | join(\"|\")")" == "ask Do not disturb left|ask Wi-Fi undone|hands Night light left|claude Glass windows left|codex Animations left" ]]'
-check "each with what puts it back" '[[ "$(q "[.changes[] | .run // [\"-\"] | join(\" \")] | join(\"|\")")" == "takumi intent undo --json 20261222094200-1|-|takumi switch nightlight|takumi agent undo $(at "$today" 13:31)|takumi agent undo $(at "$today" 13:40)" ]]'
+check "each with what puts it back" '[[ "$(q "[.changes[] | .run // [\"-\"] | join(\" \")] | join(\"|\")")" == "takumi intent undo --json 20261222094200-1|-|takumi hands undo $(at "$today" 11:26)|takumi agent undo $(at "$today" 13:31)|takumi agent undo $(at "$today" 13:40)" ]]'
 # An agent goes on working between the line being read and Undo being pressed: the same change still goes back.
 printf '%s\tclaude\t/x\ttakumi\tswitch touchpad off\tdone\ttakumi switch touchpad on\n' "$(at "$today" 13:50)" >> "$state/agents/ledger.tsv"
 mkdir -p "$t/commands/switch"; printf '#!/bin/sh\necho "$@" >> "$FAKE/glass"\n' > "$t/commands/switch/glass"; chmod +x "$t/commands/switch/glass"
 TAKUMI_COMMANDS="$t/commands:$repo/commands" takumi agent undo "$(at "$today" 13:31)" >/dev/null || true
 check "Undo puts back that change, whatever came after it" '[[ "$(cat "$FAKE/glass" 2>/dev/null)" == off ]] && [[ "$(takumi earlier horizon | jq -r ".changes[] | select(.title == \"Glass windows\") | .state")" == undone ]]'
+# Putting back can be put back too: what the agent or Hands ran, again (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+for c in touchpad nightlight; do
+  printf '#!/bin/bash\n. "%s/lib/undo.sh"\nundo_note switch %s "$(cat "$FAKE/%s")"; echo "${1:-off}" > "$FAKE/%s"\n' "$repo" "$c" "$c" "$c" > "$t/commands/switch/$c"; chmod +x "$t/commands/switch/$c"
+done
+echo off > "$FAKE/touchpad"; echo on > "$FAKE/nightlight"
+TAKUMI_COMMANDS="$t/commands:$repo/commands" goes_back --but "/ledger" agent undo "$(at "$today" 13:50)"
+TAKUMI_COMMANDS="$t/commands:$repo/commands" goes_back --but "/hands/" hands undo "$(at "$today" 11:26)"
 
 # --- What is still to come ---
 mkdir -p "$HOME/.local/state/takumi"
@@ -220,6 +228,12 @@ takumi earlier apps off >/dev/null
 check "app history off: no stretches, no desks, and the line says so" '[[ "$(takumi earlier horizon | jq -r "[.history, (.work | length), .minutes] | map(tostring) | join(\"|\")")" == "off|0|0" && "$(takumi earlier desks)" == "[]" ]]'
 takumi earlier apps on >/dev/null; takumi earlier apps forget >/dev/null
 check "forget takes how the windows stood too" '[[ ! -e "$desks" && ! -e "$state/activity.tsv" ]]'
+
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+goes_back --settle switch horizon off
+goes_back --settle switch work off
+goes_back --settle switch glass on
 
 echo "   $checks horizon checks"
 exit $status

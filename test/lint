@@ -26,6 +26,8 @@ for c in commands/*/*; do
   about=$(sed -n '3,/^ABOUT$/p' "$c")
   grep -q '^summary: .' <<< "$about" || { echo "no summary: $c"; status=1; }
   grep -qE '^risk: [012]$' <<< "$about" || { echo "no risk tier: $c"; status=1; }
+  # What changes something says how it goes back (docs/undo.md); test/undo reads what it says.
+  if grep -qE '^risk: [12]$' <<< "$about" && ! grep -q '^undo: .' <<< "$about"; then echo "it changes something and does not say how it goes back (undo:, docs/undo.md): $c"; status=1; fi
 done
 for g in commands/*/; do
   g=${g%/}; g=${g#commands/}

@@ -5,6 +5,8 @@ usage: [--show]
 example: takumi dev ssh
 example: takumi dev ssh --show
 risk: 1
+undo: --show: nothing
+undo: hand · Delete the key from ~/.ssh, and from the sites you gave it to
 converse: yes
 title: Set up an SSH key
 words: ssh key keys public key github server ed25519 keygen authorized_keys deploy

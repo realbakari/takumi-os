@@ -1228,10 +1228,10 @@ class Engine:
             return self.result(act, call["why"], error=True)
         line, risk = call.get("line", ""), int(call.get("risk", 0))
         if risk >= 1:
-            undo = call.get("undo", "")
+            goes = call.get("goes") or {}
             answer = self.ask("risk", self.say("Run {line}?", line=line), call.get("summary", ""),
                               yes=self.say("Run"), no=self.say("Skip"), countdown=0, risk=risk,
-                              undo="never" if undo == "never" else ("yes" if undo else ""), sudo=bool(call.get("sudo")))
+                              undo=goes.get("how", ""), stays=goes.get("stays", ""), sudo=bool(call.get("sudo")))
             if answer != "yes":
                 return self.result(act, "The person said no: %s was not run." % line)
             if call.get("interactive") or call.get("sudo"):
@@ -1246,7 +1246,7 @@ class Engine:
             res = {"status": rc or 1, "out": "", "undo": "", "undo_argv": []}
         status, said = int(res.get("status", 1)), str(res.get("out", "")).strip()
         self.rec.act("Hands ran %s" % line, "command", "", line, ran=line, status=status,
-                     undo=res.get("undo", ""), undo_argv=res.get("undo_argv") or [])
+                     undo=res.get("undo", ""), stays=res.get("stays", ""), undo_argv=res.get("undo_argv") or [])
         if status == 0:
             return self.result(act, said or "Done; it printed nothing.")
         if status == 124:

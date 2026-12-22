@@ -12,6 +12,7 @@ import "../Look"
 import "../Parts"
 import "../Look/Dates.js" as Dates
 import "../Look/Horizon.js" as Line
+import "../Look/Undo.js" as Undo
 
 Item {
     id: horizon
@@ -388,13 +389,22 @@ Item {
     readonly property int hangStep: flagHeight + Style.space(10)
     readonly property int hangBase: Style.space(62) + flagHeight        // the first clears the time under the line
     readonly property int hangRoom: Math.max(0, Math.min(4, Math.floor((height - bottomRoom - lineY - hangBase - Style.stepBlock) / hangStep) + 1))
-    function wayBack(c) { return c.state === "left" ? Words.tr("Undo") : c.state === "never" ? Words.tr("Cannot be taken back") : Words.tr("Put back"); }
+    function wayBack(c) { return c.state === "left" ? (c.stays ? Words.tr("Undo in part") : Words.tr("Undo")) : c.state === "undone" ? Words.tr("Put back") : Undo.title(c.state, Words.tr); }
+    // One that goes back in part says what stays at the first press, and goes back at the second (docs/undo.md).
+    property string telling: ""             // the change that says so now (Line.keyOf)
+    Timer { id: told; interval: 8000; onTriggered: horizon.telling = "" }
+    function press(c) {
+        const k = Line.keyOf(c);
+        if (c.stays && telling !== k) { telling = k; told.restart(); return; }
+        telling = ""; undo(c);
+    }
     readonly property var hanging: {
         void Words.catalog;
         const some = changes.slice(-hangRoom || changes.length).slice(0, hangRoom);
         const out = some.map(c => {
-            const title = Words.tr(c.title) + (c.more > 0 ? " " + Words.tr("and {n} more", { n: c.more }) : ""), small = whoIs(c) + ", " + clockOf(c.t);
-            return { x: xOf(c.t), change: c, title: title, small: small, w: Math.min(Style.space(440), Math.max(flagWide(title, small, wayBack(c)), flagWide(title, small, Words.tr("Putting it back")))) };
+            const title = Undo.brief(Words.tr(c.title)) + (c.more > 0 ? " " + Words.tr("and {n} more", { n: c.more }) : ""), small = whoIs(c) + ", " + clockOf(c.t), stays = c.stays ? Words.tr(c.stays) : "";
+            return { x: xOf(c.t), change: c, title: title, small: small, stays: stays,
+                     w: Math.min(Style.space(560), Math.max(flagWide(title, small, wayBack(c)), flagWide(title, small, Words.tr("Putting it back")), c.state === "left" && stays ? flagWide(title, stays, Words.tr("Undo")) : 0)) };
         });
         const spots = Line.below(out, hangBase, hangStep, flagHeight, 0, Style.stepItem, width - Style.stepItem) ?? [];
         out.forEach((o, i) => { o.down = spots[i].down; o.left = spots[i].left; });
@@ -407,6 +417,7 @@ Item {
             required property var modelData
             readonly property bool open: modelData.change.state === "left"
             readonly property bool busy: horizon.undoing === Line.keyOf(modelData.change)
+            readonly property bool telling: open && !busy && horizon.telling === Line.keyOf(modelData.change)
             readonly property bool underNow: modelData.x > nowWords.x - Style.stepItem && modelData.x < nowWords.x + nowWords.width + Style.stepItem
             x: horizon.whole(modelData.x); y: Math.round(horizon.lineY)
             Dot {}
@@ -420,12 +431,12 @@ Item {
                 y: note.modelData.down - height
                 most: note.modelData.w
                 staff: note.modelData.left ? "up left" : "up"
-                name: note.modelData.title; small: note.modelData.small
+                name: note.modelData.title; small: note.telling ? note.modelData.stays : note.modelData.small
                 quiet: !note.open
-                act: note.busy ? Words.tr("Putting it back") : horizon.wayBack(note.modelData.change)
+                act: note.busy ? Words.tr("Putting it back") : note.telling ? Words.tr("Undo") : horizon.wayBack(note.modelData.change)
                 pressable: note.open && !note.busy
-                actName: Words.tr("Undo") + " · " + note.modelData.title
-                onActed: horizon.undo(note.modelData.change)
+                actName: horizon.wayBack(note.modelData.change) + " · " + note.modelData.title + (note.modelData.stays ? " · " + note.modelData.stays : "")
+                onActed: horizon.press(note.modelData.change)
             }
         }
     }

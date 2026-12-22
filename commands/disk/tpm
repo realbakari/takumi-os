@@ -4,6 +4,7 @@ summary: Let this computer's security chip (TPM) open the encrypted disk when it
 usage: <on|off>
 example: takumi disk tpm on
 risk: 2
+undo: hand · Turn it back in Settings: it asks for your password
 sudo: yes
 converse: yes
 words: tpm security chip open unlock disk encryption start automatically without password

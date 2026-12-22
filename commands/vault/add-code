@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Keep a sign-in code in Vault from a site's key or its otpauth address, as JSON on standard input
 risk: 1
+undo: hand · Take the sign-in code out in Vault
 hidden: yes
 ABOUT
 set -euo pipefail

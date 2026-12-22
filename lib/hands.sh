@@ -250,8 +250,9 @@ hands_tell() {
 #   key <engine>          the key on stdout, for the engine's memory only (never an argument, never a file)
 #   manifest              Takumi's commands a model may call, Hands' own left out
 #   tools <kind>          those commands as tool definitions (anthropic, openai); the manifest file as $2
-#   check <tool> <file>   a call (its input JSON on stdin) checked against the manifest file: the command, or {why}
-#   run <file>            a checked call (on stdin) run where nothing can answer it: {status, out, undo, undo_argv}
+#   check <tool> <file>   a call (its input JSON on stdin) checked against the manifest file: the command with how it
+#                         goes back (goes: {how, stays}, lib/undo.sh), or {why}
+#   run <file>            a checked call (on stdin) run where nothing can answer it: {status, out, undo, stays, undo_argv}
 #   terminal              a checked call (on stdin) opened in a terminal window, for one that asks or needs a password
 #   words <sentence> [k=v…]   the sentence in the person's language
 #   engine                {engine, model, why, endpoint, effort}
@@ -261,7 +262,7 @@ hands_bridge() {
     key) intent_key "$1" ;;
     manifest) intent_manifest | jq -c 'map(select(.group != "hands"))' ;;
     tools) intent_tools "$1" "$(cat "$2")" hands ;;
-    check) intent_call "$(cat "$2")" "$1" "$(cat)" ;;
+    check) intent_call "$(cat "$2")" "$1" "$(cat)" | jq -c "$undo_jq"'if .why then . else . + {goes: (undo_says | {how, stays})} end' ;;
     run)
       local call rc=0 out argv="[]"
       call=$(cat)
@@ -272,7 +273,7 @@ hands_bridge() {
       if [[ "$intent_undo" == "takumi "* ]]; then
         argv=$(undo_words "$intent_undo" | jq -Rsc 'split("\u0000") | map(select(. != ""))' 2>/dev/null) || argv="[]"
       fi
-      printf '%s' "$out" | jq -Rsc --argjson s "$rc" --arg u "$intent_undo" --argjson a "$argv" '{status: $s, out: ., undo: $u, undo_argv: $a}' ;;
+      printf '%s' "$out" | jq -Rsc --argjson s "$rc" --arg u "$intent_undo" --arg st "$intent_stays" --argjson a "$argv" '{status: $s, out: ., undo: $u, stays: $st, undo_argv: $a}' ;;
     terminal)
       local a words_=() call
       call=$(cat)

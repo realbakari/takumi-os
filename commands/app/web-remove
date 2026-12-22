@@ -4,9 +4,10 @@ summary: Remove a web app made with takumi app web
 usage: <name>
 example: takumi app web-remove whatsapp
 risk: 1
+undo: said
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; . "$l/undo.sh"; break; }; done
 declare -F apps_web_remove >/dev/null || { echo "takumi: the apps library is missing" >&2; exit 1; }
 
 # The web app by its short name ("google-calendar"), its entry's ID ("takumi-web-google-calendar") or its
@@ -19,6 +20,7 @@ if [[ ! -f "$apps_web_dir/takumi-web-$slug.desktop" ]]; then
 fi
 [[ -n "$slug" && -f "$apps_web_dir/takumi-web-$slug.desktop" ]] || { words "No web app called {name}" name="$w"; exit 4; }
 name=$(apps_key "$apps_web_dir/takumi-web-$slug.desktop" Name)
+undo_note app web "$(apps_key "$apps_web_dir/takumi-web-$slug.desktop" X-Takumi-Web)" "${name:-$slug}"
 apps_web_remove "$slug"
 words -v said "Removed {name}" name="${name:-$slug}"
 takumi notice cross "$said" "what you signed in to stays in the browser" >/dev/null 2>&1 || true

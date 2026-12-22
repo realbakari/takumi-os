@@ -4,6 +4,7 @@ summary: How dates, numbers, money and paper are written, apart from the languag
 usage: [<code>]
 example: takumi language formats de_DE.UTF-8
 risk: 1
+undo: said
 sudo: yes
 converse: yes
 ABOUT
@@ -26,6 +27,7 @@ else
 fi
 place=$(language_place "$code")
 if [[ "$code" == "$(language_formats_now)" ]]; then core_done "$(words "Dates, numbers and paper are already written as in {place}." place="$place")"; exit 0; fi
+case "$(language_formats_now)" in C | C.* | POSIX) undo_hand "Choose the formats again in Settings" ;; *) undo_note language formats "$(language_formats_now)" ;; esac
 language_apply "$code" "$(language_assign formats "$code")" "" "Changing the formats needs your password"
 if [[ "$code" == "$(language_now)" ]]; then core_done "Dates, numbers and paper follow the language again from your next login."
 else core_done "$(words "Dates, numbers and paper as in {place} from your next login." place="$place")"; fi

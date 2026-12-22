@@ -217,7 +217,7 @@ done
 touch "$FAKE/wont-start"; ch restart cups
 check "a restart that does not stay running: says why, exit 1 ($out)" '[[ "$out" == *"cups.service: Job for cups.service failed."*"rc=1" ]]'
 rm -f "${FAKE:?}/wont-start"
-check "the five changes: risk 1, sudo, a conversation, each its way back said or never" 'for v in start stop restart enable disable; do grep -qx "risk: 1" commands/system/$v && grep -qx "converse: yes" commands/system/$v || exit 1; done; grep -qx "undo: never" commands/system/restart && grep -qx "undo: said" commands/system/start'
+check "the five changes: risk 1, sudo, a conversation, each its way back said, or nothing to put back" 'for v in start stop restart enable disable; do grep -qx "risk: 1" commands/system/$v && grep -qx "converse: yes" commands/system/$v || exit 1; done; grep -qx "undo: nothing" commands/system/restart && grep -qx "undo: said" commands/system/start'
 : > "$FAKE/calls"; ch set vm.swappiness 10
 check "set: the old value noted, then sysctl through sudo, for now only ($out)" '[[ "$out" == *"vm.swappiness is 10 now, until the computer restarts (it was 60)"*"rc=0" && "$back" == "takumi system set vm.swappiness 60" && "$(cat "$P/sys/vm/swappiness")" == 10 ]] && grep -qx "sudo sysctl -w -- vm.swappiness=10" "$FAKE/calls"'
 ch set vm.swappiness 10
@@ -233,6 +233,15 @@ check "a setting the kernel has not: exit 5" '[[ "$out" == *"no setting called v
 check "set is risk 2: Ask asks with no default" 'grep -qx "risk: 2" commands/system/set && grep -qx "undo: said" commands/system/set'
 check "Ask can reach every takumi system command: in the manifest" '[[ "$(takumi --manifest | jq -r "[.[] | select(.group == \"system\") | .name] | sort | join(\" \")")" == "disable enable logs main modules restart service services set settings start stop" ]]'
 unset TAKUMI_PROC TZ
+
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+unit system sshd.service active running enabled "OpenSSH Daemon"; unit user syncthing.service inactive dead disabled "Syncthing"
+goes_back system start syncthing
+goes_back system stop sshd
+goes_back system disable sshd
+goes_back system enable syncthing
+TAKUMI_PROC=$P goes_back system set vm.swappiness 25
 
 echo "   $n system checks against a fake iw, boltd, sysfs, systemd, journal and /proc"
 exit $status

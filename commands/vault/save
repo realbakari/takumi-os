@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Keep a login in Vault, or change one, from JSON on standard input
 risk: 1
+undo: hand · Change it back in Vault
 hidden: yes
 ABOUT
 set -euo pipefail

@@ -5,6 +5,7 @@ usage: [place | here]
 example: takumi weather place Porto
 example: takumi weather place here
 risk: 0
+undo: said
 converse: yes
 ABOUT
 set -euo pipefail
@@ -31,6 +32,7 @@ while :; do
   [[ "${TAKUMI_CORE:-}" == 1 ]] || core_fail 4 "$why"
   core_ask place "$(words "Which place? A city, or here for {city}" city="$here")" || core_fail 3 "Nothing changed"
 done
+{ weather_shown && [[ "$(weather_setting place)" == "$keep" ]]; } || weather_undo
 weather_save true "$keep" "$(weather_setting units)"
 if out=$(weather_fetch "" yes); then core_done "$(words "Today's weather is for {place}: {weather}" place="$shown" weather="$(jq -r '.line' <<< "$out")")"
 else core_done "$(words "Today's weather is for {place}, once Open-Meteo answers" place="$shown")"; fi

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Put back a Takumi command Hands ran, by when it ran
+usage: <time>
+risk: 1
+hidden: yes
+undo: said
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; break; }; done
+declare -F hands_get >/dev/null && declare -F undo_run >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "takumi: undo needs jq" >&2; exit 1; }
+# Pressed in Earlier, on the Horizon and in the Core's Cockpit (lib/earlier.sh, lib/horizon.sh), which give the act's
+# own time from its record, so it never means another. That it was put back is written in the same record.
+# Exit status: 0 · 1 nothing to put back from then · 2 usage · otherwise the inverse's own.
+[[ $# -eq 1 && "$1" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "usage: takumi hands undo <time>" >&2; exit 2; }
+file="" act=""
+for f in "$hands_state"/*.jsonl; do
+  [[ -f "$f" ]] || continue
+  act=$(jq -cnR --arg t "$1" '[inputs | fromjson? // empty | select(type == "object")]
+    | select(any(.[]; .undone == $t) | not)
+    | first(.[] | select((.act | type) == "string" and (.t | tostring) == $t and (.status // 0) == 0 and ((.undo // "") | startswith("takumi ")))) // empty' "$f")
+  [[ -z "$act" ]] || { file=$f; break; }
+done
+[[ -n "$act" ]] || { echo "Hands has nothing to put back from then" >&2; exit 1; }
+undo_run "$(jq -r .undo <<< "$act")"
+jq -cn --arg t "$1" --argjson now "$(date +%s)" '{t: $now, undone: $t}' >> "$file"

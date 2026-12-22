@@ -16,6 +16,7 @@ import Quickshell.Io
 import Quickshell.Services.Polkit
 import "../Look"
 import "../Hands"
+import "../Look/Undo.js" as Undo
 import "AgentAct.js" as AgentAct
 
 QtObject {
@@ -87,7 +88,8 @@ QtObject {
     }
     readonly property var agentEntry: { const k = AgentAct.key(agentLine, manifest); return k ? manifest[k] : null; }
     readonly property string agentAct: AgentAct.act(agentEntry, agentLine)
-    readonly property string agentUndo: AgentAct.undo(agentEntry)   // "undo", "never" or ""
+    // How it goes back, as Ask's cards say it: {how, stays}.
+    readonly property var agentUndo: Undo.says(agentEntry ? agentEntry.undo : "", AgentAct.args(agentLine, manifest))
 
     // Hands' question (ask.json): its words, and the seconds before it goes on by itself (0: it waits for you).
     readonly property var handsAsk: HandsState.asking ? HandsState.ask : null
@@ -115,10 +117,10 @@ QtObject {
         : kind === "polkit" ? titleFor(flow.actionId) : ""
     // An action with no words of its own: polkit's message says what it is.
     // An agent's ask: why (when the command said) and what it wants to run, for you to weigh.
-    // An agent's ask: whether it can be put back (D15), else what it is for.
-    readonly property string detail: kind === "hands" ? String(handsAsk.detail ?? "")
-        : kind === "agent" ? (agentUndo === "undo" ? Words.tr("Undo from Earlier") : agentUndo === "never" ? Words.tr("Cannot be undone")
-                                                        : agentAct ? "" : agentTitle) : kind === "polkit" ? (!hitFor(flow.actionId) ? plain(flow.message) : "")
+    // An agent's ask, and Hands': whether it can be put back and what would not come back (D15), else what it is for.
+    readonly property string detail: kind === "hands" ? [String(handsAsk.detail ?? ""), handsAsk.undo && handsAsk.undo !== "nothing" ? Undo.sentence(String(handsAsk.undo), String(handsAsk.stays ?? ""), Words.tr) : ""].filter(s => s !== "").join(" · ")
+        : kind === "agent" ? (agentUndo.how === "back" ? Words.tr("Undo from Earlier") : agentUndo.how === "nothing" ? ""
+                                                        : agentUndo.how ? Undo.sentence(agentUndo.how, agentUndo.stays, Words.tr) : agentAct ? "" : agentTitle) : kind === "polkit" ? (!hitFor(flow.actionId) ? plain(flow.message) : "")
         : kind === "confirm" ? Words.tr(confirmDetail)
         : kind === "share" ? Words.tr("It sees only what you choose, until it stops sharing")
         : kind === "choose" ? (chooseApps.length ? "" : Words.tr("No app here says it opens this"))

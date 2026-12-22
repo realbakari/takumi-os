@@ -111,19 +111,20 @@ check "takumi agent open gives the agent its name" 'grep -q "^export TAKUMI_AGEN
 # An agent's card says the act and whether it can be put back (shell/Sources/AgentAct.js, D15), under node.
 if command -v node >/dev/null; then
   aa() { node -e 'const fs = require("fs"), vm = require("vm"); const c = {}; vm.createContext(c);
-    vm.runInContext(fs.readFileSync("shell/Sources/AgentAct.js", "utf8").replace(/^\.pragma .*$/m, ""), c);
+    const read = f => fs.readFileSync(f, "utf8").replace(/^\.pragma .*$/m, "");
+    vm.runInContext(read("shell/Sources/AgentAct.js"), c); const u = {}; vm.createContext(u); vm.runInContext(read("shell/Look/Undo.js"), u);
     const m = { "switch bluetooth": { summary: "Turn Bluetooth on or off", title: "Bluetooth", undo: "switch bluetooth" },
-                "wifi forget": { summary: "Forget a saved Wi-Fi network and its password", title: "", undo: "never" },
+                "wifi forget": { summary: "Forget a saved Wi-Fi network and its password", title: "", undo: "hand · Join it again with its password" },
                 "firewall off": { summary: "Turn the firewall off, after asking: other devices could then connect", title: "", undo: "firewall on" },
                 "firewall main": { summary: "Say whether the firewall is on", title: "", undo: "" } };
     const line = process.argv[1], k = c.key(line, m), e = k ? m[k] : null;
-    process.stdout.write(k + "|" + c.act(e, line) + "|" + c.undo(e));' "$1"; }
-  check "agent card: the act from the summary, on or off as asked, undoable from Earlier" '[[ "$(aa "takumi switch bluetooth off")" == "switch bluetooth|turn Bluetooth off|undo" ]]'
+    process.stdout.write(k + "|" + c.act(e, line) + "|" + (e ? u.says(e.undo, c.args(line, m)).how : ""));' "$1"; }
+  check "agent card: the act from the summary, on or off as asked, undoable from Earlier" '[[ "$(aa "takumi switch bluetooth off")" == "switch bluetooth|turn Bluetooth off|back" ]]'
   forget=$(aa "takumi wifi forget 'Café Wi-Fi'")
-  check "agent card: what cannot be taken back says so; the name keeps its quotes off ($forget)" '[[ "$forget" == "wifi forget|forget a saved Wi-Fi network and its password|never" ]]'
-  check "agent card: the summary up to its first pause; a group's own command; an unknown one says nothing" '[[ "$(aa "takumi firewall off")" == "firewall off|turn the firewall off|undo" && "$(aa "takumi firewall")" == "firewall main|say whether the firewall is on|" && "$(aa "takumi nothing here")" == "||" ]]'
+  check "agent card: what Undo cannot put back says so; the name keeps its quotes off ($forget)" '[[ "$forget" == "wifi forget|forget a saved Wi-Fi network and its password|hand" ]]'
+  check "agent card: the summary up to its first pause; a group's own command; an unknown one says nothing" '[[ "$(aa "takumi firewall off")" == "firewall off|turn the firewall off|back" && "$(aa "takumi firewall")" == "firewall main|say whether the firewall is on|" && "$(aa "takumi nothing here")" == "||" ]]'
 fi
-check "agent card: titled with the act, Undo from Earlier or Cannot be undone, the old words while nothing is known" 'grep -q "{agent} wants to {act}" shell/Sources/Approvals.qml && grep -q "Undo from Earlier" shell/Sources/Approvals.qml && grep -q "Cannot be undone" shell/Sources/Approvals.qml && grep -q "{agent} wants to change something" shell/Sources/Approvals.qml'
+check "agent card: titled with the act, Undo from Earlier or what does not come back, the old words while nothing is known" 'grep -q "{agent} wants to {act}" shell/Sources/Approvals.qml && grep -q "Undo from Earlier" shell/Sources/Approvals.qml && grep -q "Undo.sentence(agentUndo.how, agentUndo.stays" shell/Sources/Approvals.qml && grep -q "{agent} wants to change something" shell/Sources/Approvals.qml'
 check "a portal card points at the Palette row that exists" 'grep -q "change it under App permissions in the Palette" shell/Sources/Approvals.qml && grep -q "^title: App permissions$" commands/privacy/main'
 
 echo "   $n approval checks against a fake shell"

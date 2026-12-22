@@ -5,6 +5,8 @@ usage: [off | exit <node> | exit off]
 example: takumi vpn tailscale
 example: takumi vpn tailscale exit nyc-1
 risk: 1
+undo: exit|off: said
+undo: hand · Turn Tailscale off; this computer stays among your devices until you take it out there
 sudo: yes
 converse: yes
 words: tailscale vpn tailnet exit node
@@ -141,17 +143,21 @@ case "${1:-}" in
     fi
     if [[ $fresh == yes ]]; then operator || core_fail 1 "$(words "Tailscale is installed, but it would not take this account as its operator: {log}" log="$log")"; fi
     [[ "$(vpn_ts_status | jq -r '.BackendState // ""' 2>/dev/null)" != Running ]] || { core_done "Tailscale is on"; exit 0; }
+    [[ $fresh == yes || "$(vpn_ts_status | jq -r '.BackendState // ""' 2>/dev/null)" != Stopped ]] || undo_note vpn tailscale off
     core_note "Connecting to Tailscale…"
     connect ;;
   off)
     [[ $# -eq 1 ]] || usage
     command -v tailscale >/dev/null || core_fail 1 "Tailscale is not installed"
+    [[ "$(vpn_ts_status | jq -r '.BackendState // ""' 2>/dev/null)" != Running ]] || undo_note vpn tailscale
     core_note "Disconnecting from Tailscale…"
     ts down || core_fail 1 "$(words "Tailscale did not disconnect: {why}" why="$(said "$ts_out")")"
     core_done "Tailscale is off" ;;
   exit)
     node=${2:-}; [[ -n "$node" && $# -eq 2 ]] || usage
     command -v tailscale >/dev/null || core_fail 1 "Tailscale is not installed"
+    was=$(vpn_ts_status | jq -r 'first(.Peer // {} | .[] | select(.ExitNode == true) | .TailscaleIPs[0]) // "off"' 2>/dev/null || true); was=${was:-off}
+    [[ "$was" == "$node" || ( "$was" != off && "$(label "$was")" == "$(label "$node")" ) ]] || undo_note vpn tailscale exit "$was"
     if [[ "$node" == off ]]; then
       ts set --exit-node= || core_fail 1 "$(words "Tailscale did not change: {why}" why="$(said "$ts_out")")"
       core_done "Your internet goes straight out again"

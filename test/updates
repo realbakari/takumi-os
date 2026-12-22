@@ -344,5 +344,9 @@ check "the window's work is Takumi's own commands" '[[ -z "$(grep -rhoE "(comman
 check "its app entry opens it, its icon is there, and the Palette has it once" 'grep -qx "Exec=takumi update open" default/applications/takumi-updates.desktop && [[ -f default/app-faces/takumi-updates.svg ]] && grep -qx "hidden: yes" commands/update/open'
 check "how many wait is said once in it" '[[ "$(grep -rhoE "Words.trn?\(\"\{n\} updates?( waiting| wait)?" $w | sort -u | wc -l | tr -d " ")" -le 1 ]]'
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+touch "$FAKE/build-unit"; goes_back --settle update prepare on
+
 echo "   $n update checks against fake checkupdates, NetworkManager and systemd"
 exit $status

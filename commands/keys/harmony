@@ -5,6 +5,8 @@ usage: <on|off|show|swap [on|off]>
 example: takumi keys harmony off
 example: takumi keys harmony swap on
 risk: 1
+undo: -|show: nothing
+undo: said
 sudo: yes
 converse: yes
 ABOUT
@@ -47,6 +49,7 @@ case "${1:-show}" in
     if keys_swapped "$conf"; then echo "Alt and Super are swapped"; fi ;;
   on)
     [[ $# -eq 1 ]] || usage
+    harmony_on || undo_note keys harmony off
     text=$(cat "$src")
     keys_swapped "$conf" && text=$(keys_swap_with <<< "$text")
     core_note "Turning Harmony on…"
@@ -54,6 +57,7 @@ case "${1:-show}" in
     core_done "Harmony on: Super is the Command key" ;;
   off)
     [[ $# -eq 1 ]] || usage
+    if harmony_on; then undo_note keys harmony on; fi
     core_note "Turning Harmony off…"
     if keys_swapped "$conf"; then put "$(printf '%s\n' "$only_swap" "[ids]" "*" "" "[main]" | keys_swap_with)" "Turning Harmony off needs your password"
     else put - "Turning Harmony off needs your password"; fi
@@ -67,6 +71,7 @@ case "${1:-show}" in
       *) usage ;;
     esac
     if [[ $want == on ]]; then
+      keys_swapped "$conf" || undo_note keys harmony swap off
       if [[ -f "$conf" ]]; then text=$(keys_swap_with < "$conf")
       else text=$(printf '%s\n' "$only_swap" "[ids]" "*" "" "[main]" | keys_swap_with); fi
       core_note "Swapping Alt and Super…"
@@ -75,6 +80,7 @@ case "${1:-show}" in
       else core_done "Alt and Super swapped"; fi
     else
       keys_swapped "$conf" || { core_done "Alt and Super are where they were"; exit 0; }
+      undo_note keys harmony swap on
       core_note "Putting Alt and Super back…"
       if [[ "$(head -n 1 "$conf")" == "$only_swap" ]]; then put - "Putting Alt and Super back needs your password"
       else put "$(keys_swap_without < "$conf")" "Putting Alt and Super back needs your password"; fi

@@ -2,10 +2,10 @@
 : <<'ABOUT'
 summary: Forget everything in the clipboard history
 risk: 1
+undo: never · What you had copied is gone
 title: Clear the clipboard history
 words: clipboard history clear forget wipe paste copied
 glyph: cross
-undo: never
 ABOUT
 set -euo pipefail
 command -v cliphist >/dev/null && cliphist wipe

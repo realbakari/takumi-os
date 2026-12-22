@@ -340,5 +340,9 @@ if ! PATH=/usr/bin:/bin command -v restic >/dev/null; then
   mv "$t/restic" "$t/bin/restic"
 fi
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+goes_back --settle --part "The backups already made stay where they are" --but "/backup/seen " backup setup disk:1234-ABCD
+
 echo "   $n backup checks against fake restic, rclone, udisks2 and a fake keyring"
 exit $status

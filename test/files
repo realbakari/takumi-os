@@ -169,6 +169,7 @@ check "copied since, in another app: that wins, the paste copies it, and the cut
 check "one of what was cut renamed since: the rest still move, it is said to be gone, and the end is said" 'echo d > "$X/from/d.txt"; clipped takumi files clip --cut "$X/from/b.txt" "$X/from/d.txt" && mv "$X/from/d.txt" "$X/from/e.txt" && { rc=0; clipped takumi files paste --json "$X/to" > "$t/p3" || rc=$?; (( rc == 3 )); } && [[ -f "$X/to/b.txt" && -f "$X/from/e.txt" ]] && jq -s -e ".[0].verb == \"move\" and (map(select(.event == \"failed\"))[0].reason == \"gone\") and .[-1].event == \"done\" and .[-1].items == 1 and .[-1].failed == 1" "$t/p3" >/dev/null'
 check "a cut let go (Escape) pastes as a copy" 'echo f > "$X/from/f.txt"; clipped takumi files clip --cut "$X/from/f.txt" && clipped takumi files clip --forget && clipped takumi files paste "$X/to" >/dev/null && [[ -f "$X/from/f.txt" && -f "$X/to/f.txt" ]]'
 check "a paste into a folder that is not there keeps the cut" 'echo g > "$X/from/g.txt"; clipped takumi files clip --cut "$X/from/g.txt" && { rc=0; clipped takumi files paste "$t/none" 2>/dev/null || rc=$?; (( rc == 4 )); } && [[ "$(clipped takumi files clip --held)" == "[\"$X/from/g.txt\"]" ]]'
+. test/goes-back.sh; clipped takumi files clip --cut "$X/from/g.txt"; PATH="$C:$PATH" goes_back --but "/clipboard |/takumi-files/cut " files paste "$X/to"   # the cut is used up
 
 if command -v node >/dev/null; then
   duplicate_undo() {
@@ -347,5 +348,16 @@ check "Peek makes up no size for a file that went or cannot be read" 'grep -q "!
 check "a folder that cannot be read has the way back, or home" 'grep -A8 "id: goBack" shell/apps/Files/FilesPage.qml | grep -q "page.store.goBack()" && grep -A8 "id: goBack" shell/apps/Files/FilesPage.qml | grep -q "visible: page.store.problem !== \"\""'
 check "a folder's front stands at 3:1 or more against the page, worked out from the theme" 'grep -q "kind.inkFor(Sizes.folderContrast)" shell/apps/Files/Kind.qml && awk "/folderContrast:/ { exit !(\$4 >= 3) }" shell/apps/Files/Sizes.qml'
 if command -v node >/dev/null; then check "the least ink that stands at that contrast does, in a light and a dark theme" 'node test/files-folder.js'; fi
+
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+mkdir -p "$HOME/go/a" "$HOME/go/b"; echo 1 > "$HOME/go/a/it's one.txt"; echo 2 > "$HOME/go/b/two.txt"
+goes_back --but "/Trash/" files copy "$HOME/go/a/it's one.txt" "$HOME/go/b"
+goes_back files move "$HOME/go/a/it's one.txt" "$HOME/go/b/two.txt" "$HOME/go"
+goes_back files rename "$HOME/go/b/two.txt" "2 two.txt"
+goes_back files trash "$HOME/go/b/two.txt"
+takumi files trash "$HOME/go/b/two.txt" >/dev/null; goes_back --but "/info/" files restore two.txt
+export TAKUMI_CLIP=1
+
 echo "   $n files checks"
 exit $status

@@ -414,5 +414,14 @@ check "a short window keeps the timer and the stopwatch whole: the dial shrinks 
 check "Clock saves an independent ordered city list and keeps unreadable data intact" 'python3 test/clock-cities.py'
 if command -v node >/dev/null; then check "stopwatch laps use press time and exclude pauses" 'node test/clock-stopwatch.js'; fi
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+goes_back clock zone Asia/Tokyo
+goes_back --settle clock auto on
+goes_back --settle weather on
+printf '%s' '{"results":[{"name":"Porto","latitude":41.15,"longitude":-8.61,"country":"Portugal","timezone":"Europe/Lisbon"}]}' > "$FAKE/search-Porto"
+goes_back --settle weather place porto
+takumi weather on >/dev/null 2>&1 || true; goes_back weather off
+
 echo "   $n time checks against fake timedated, systemd, curl and NetworkManager"
 exit $status

@@ -7,6 +7,7 @@ title: Stop following a calendar
 words: calendar unsubscribe unfollow remove ics feed
 glyph: calendar
 risk: 1
+undo: hand · Follow it again with its address or its file
 converse: yes
 ABOUT
 set -euo pipefail

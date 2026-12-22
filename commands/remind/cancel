@@ -4,7 +4,7 @@ summary: Cancel a reminder or a timer by its number, from takumi remind list
 usage: <number>
 example: takumi remind cancel 3
 risk: 1
-undo: never
+undo: hand · Set it again
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done

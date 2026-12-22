@@ -493,5 +493,9 @@ check "find keeps reminders and birthdays (no \"on\" of their own), by their day
 check "find reads each thing with its day, title, place and note" '[[ "$(on 2025-12-09 2027-12-09 "[.items[] | select(.title == \"Lunch with Ana\") | (.on | test(\"^[0-9]{4}-[0-9]{2}-[0-9]{2}$\")), has(\"place\"), has(\"note\")] | unique")" == "[true]" ]]'
 check "find: Ctrl+F from any page, the field at the top of Agenda, the same rows as the days ahead" 'grep -q "event.key === Qt.Key_F && !pane.writing) { page.find()" shell/apps/Calendar/CalendarPage.qml && grep -q "\"--from\", day(from), \"--to\", day(to)" shell/apps/Calendar/CalendarModel.qml && [[ "$(grep -c "delegate: Thing {" shell/apps/Calendar/AgendaPage.qml)" == 2 ]]'
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+goes_back --settle calendar subscribe Fresh "$t/holidays.ics"
+
 echo "   $n calendar checks"
 exit $status

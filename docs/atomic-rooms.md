@@ -196,6 +196,11 @@ Your files are in `@home` and never go back with a room.
 saved in the running room when there is one (the newest), and otherwise the
 newest good room older than it (`rooms_previous` in `lib/rooms.sh`).
 
+Choosing a room by hand (`takumi room use`, `takumi rollback`) means that room:
+an update made ready and still waiting for its first start no longer starts by
+itself. It stays, with `status=left`, until it is pruned, and putting the
+choice back says so ([undo.md](undo.md)).
+
 ## Restore points
 
 "Save a restore point" in the Palette (`takumi room snapshot [name]`) copies

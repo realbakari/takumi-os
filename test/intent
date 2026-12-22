@@ -520,5 +520,9 @@ for k in "$ANT" "$OAI"; do
   check "the key reached curl on stdin (${k:0:10}…)" 'grep -qF -- "$k" "$t/all.stdin"'
 done
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+goes_back --settle intent preview on
+
 echo "   $(grep -c '^ *check ' "$0") assistant checks against fake claude, curl and secret-tool"
 exit $status

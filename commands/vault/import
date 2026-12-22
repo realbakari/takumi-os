@@ -4,6 +4,7 @@ summary: Bring a sealed copy of a Vault into this one
 usage: [--key-on-stdin] <file>
 example: takumi vault import ~/Documents/vault.age
 risk: 1
+undo: hand · Take out what it brought in; an entry both had is the copy's now
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/core.sh"; . "$l/vault.sh"; break; }; done

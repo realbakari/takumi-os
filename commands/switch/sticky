@@ -4,6 +4,7 @@ summary: Sticky keys: tap Shift, Ctrl, Alt or Super, then the key, instead of ho
 usage: [on|off]
 example: takumi switch sticky
 risk: 1
+undo: said
 sudo: yes
 title: Sticky keys
 words: accessibility a11y sticky keys one hand modifier shift ctrl control alt super latch hold
@@ -83,6 +84,8 @@ case "$want" in
   *) echo "usage: takumi switch sticky [on|off]" >&2; exit 2 ;;
 esac
 
+if is_on; then was=on; else was=off; fi
+[[ $want == "$was" ]] || undo_note switch sticky "$was"
 if [[ $want == on ]]; then core_note "Turning sticky keys on…"; else core_note "Turning sticky keys off…"; fi
 # A sudoers rule for this command's --system part spares the password; without one, sudo asks in the Core.
 if ! sudo -n "$self" --system "$want" >/dev/null 2>&1; then                                     # /etc/keyd/default.conf

@@ -6,6 +6,9 @@ example: takumi drive cloud add onedrive
 example: takumi drive cloud remove dropbox
 example: takumi drive cloud list
 risk: 1
+undo: -|list: nothing
+undo: add: part drive cloud remove {2} · You stay signed in
+undo: remove: hand · Add it again; if you signed out, you sign in once more
 converse: yes
 ABOUT
 set -euo pipefail
@@ -36,7 +39,7 @@ cloud_of() {  # sets id ctype name settings remote folder cache unit from a word
 }
 signed_in() { command -v rclone >/dev/null && [[ "$(backup_rclone_type "$remote")" == "$ctype" ]]; }
 running() { systemctl --user is-active --quiet "$unit" 2>/dev/null; }
-size_of() { du -sk "$1" 2>/dev/null | awk '{ printf "%.0f", $1 * 1024 }'; }
+size_of() { { du -sk "$1" 2>/dev/null || true; } | awk '{ printf "%.0f", $1 * 1024 }'; }   # nothing for a folder that is not there
 
 case "$verb" in
   # --- What the service runs ---
@@ -69,6 +72,7 @@ case "$verb" in
     [[ -n "$which" ]] || core_fail 2 "$usage"
     cloud_of "$which"
     if running && drive_mounted "$folder"; then
+      undo_nothing
       drive_bookmark_add "$folder" "$name"
       core_done "$(words "{name} is already a folder in your home" name="$name")"; exit 0
     fi
@@ -119,7 +123,8 @@ case "$verb" in
     kept=$(size_of "$cache"); kept=${kept:-0}
     if signed_in || (( kept > 0 )); then
       words -v q "{name} is disconnected. Also sign out? Changes not sent to {name} yet are lost" name="$name"; (( kept == 0 )) || words -v q "{name} is disconnected. Also sign out and free the {size} kept on this computer? Changes not sent to {name} yet are lost" name="$name" size="$(drive_human "$kept")"
-      if core_confirm "$q"; then
+      # Putting an Add back never signs out: what is not sent yet would be lost (lib/undo.sh).
+      if [[ "${TAKUMI_UNDOING:-}" != 1 ]] && core_confirm "$q"; then
         command -v rclone >/dev/null && rclone config delete "$remote" >/dev/null 2>&1 || true
         rm -rf "${cache:?}"
         core_done "$(words "{name} is disconnected and signed out" name="$name")"; exit 0

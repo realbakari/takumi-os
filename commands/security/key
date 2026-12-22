@@ -4,6 +4,9 @@ summary: Approve with a touch of a security key (a YubiKey or any FIDO2 key): ad
 usage: [add|remove]
 example: takumi security key add
 risk: 1
+undo: -: nothing
+undo: add: hand · Take your keys away in Settings, then add the ones you keep
+undo: hand · Add your key again: you touch it once
 converse: yes
 title: Security key
 words: security key yubikey fido fido2 u2f webauthn solokey nitrokey hardware token touch sudo approve

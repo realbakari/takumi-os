@@ -4,7 +4,7 @@ summary: Empty the Trash for good: what is in it is deleted and cannot be put ba
 usage: --yes
 example: takumi files empty --yes
 risk: 2
-undo: never
+undo: never · What was in the Trash is gone
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done

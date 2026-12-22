@@ -3,6 +3,8 @@
 summary: The key that opens a copy of your Vault: make it, show it, or bring it from another computer
 usage: [show|use]
 risk: 1
+undo: use: never · The key it had before is replaced
+undo: nothing
 secret: yes
 ABOUT
 set -euo pipefail

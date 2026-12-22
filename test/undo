@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Every command that changes something says how it goes back, and what it promises is proved (docs/undo.md): the labels
+# read the same by bash (lib/undo.sh) and by the cards (shell/Look/Undo.js), every way back names a command that is
+# there, and every promise has its proof in some suite (goes_back, test/goes-back.sh). bash 3.2, jq, node when there.
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 2
+t=$(mktemp -d); trap 'rm -rf "${t:?}"' EXIT
+status=0; count=0
+check() { count=$((count + 1)); if eval "$2"; then :; else printf '   %s\n' "$1"; status=1; fi; }
+. lib/undo.sh
+
+# --- One reading of a label, in bash and on the cards ---
+# label (\n between lines) | arguments | how | line | stays
+cat > "$t/table" <<'T'
+|a|||
+never||never||
+never · A letter once sent stays sent||never||A letter once sent stays sent
+hand · Join it again|x|hand||Join it again
+nothing||nothing||
+said|on|back|said|
+part said · Its data stays||part|said|Its data stays
+part drive cloud remove {2} · You stay signed in|add google|part|drive cloud remove {2}|You stay signed in
+firewall deny {1}|LocalSend|back|firewall deny {1}|
+off or remove: said|x|back|off or remove: said|
+off|remove: never · Gone\nsaid|remove|never||Gone
+off|remove: never · Gone\nsaid|on|back|said|
+said\noff|remove: never · Gone|x off|never||Gone
+-: nothing\nsaid||nothing||
+-: nothing\nsaid|on|back|said|
+on: hand · One · Two||||
+on: hand · One · Two|on|hand||One · Two
+--keep-data: never\nhand · Again|--keep-data x|never||
+T
+# The label itself may hold "|", so the four last fields are read from the end.
+rows=$(jq -Rc 'split("|") | {label: (.[0:-4] | join("|") | gsub("\\\\n"; "\n")), args: (.[-4] | split(" ") | map(select(. != ""))), want: {how: .[-3], line: .[-2], stays: .[-1]}}' "$t/table")
+bash_says=$(jq -c "$undo_jq"'. as $r | ({undo: .label, args} | undo_says) as $s | select($s != $r.want) | {label, args, $s}' <<< "$rows")
+check "bash reads a label as docs/undo.md says: $bash_says" '[[ -z "$bash_says" ]]'
+if command -v node >/dev/null; then
+  { sed '1d' shell/Look/Undo.js; cat <<'JS'
+    const rows = require("fs").readFileSync(0, "utf8").trim().split("\n").map(l => JSON.parse(l));
+    for (const r of rows) { const s = says(r.label, r.args); if (JSON.stringify(s) !== JSON.stringify(r.want)) console.log(JSON.stringify([r.label, r.args, s])); }
+    const en = s => s;
+    const said = [["back", "x"], ["part", ""], ["hand", "Do it again"], ["never", "It is gone"], ["nothing", ""], ["", ""]].map(p => p[0] === "back" ? title("back", en) : sentence(p[0], p[1], en)).join("|");
+    if (said !== "Can be put back|Goes back in part|Undo cannot put it back · Do it again|Cannot be taken back · It is gone|Nothing to put back|Undo cannot put it back") console.log(said);
+    const kept = [["takumi switch wifi on", ""], ["takumi x y", "Its data stays"], ["never", ""], ["nothing", ""], ["hand", ""], ["", ""]].map(p => noted(p[0], p[1])).join("|");
+    if (kept !== "back|part|never|nothing|hand|hand") console.log(kept);
+JS
+  } > "$t/says.js"
+  js_says=$(node "$t/says.js" <<< "$rows" 2>&1)
+  check "the cards read it the same way: $js_says" '[[ -z "$js_says" ]]'
+  { sed '1d' shell/Look/Undo.js; echo 'console.log(["Do not disturb", "Remove a printer from this computer, with the documents waiting", "Run a database: PostgreSQL (or MySQL)", "删除打印机，以及等待的文档", "プリンターを削除（待機中の文書も）", ""].map(brief).join("|"));'; } > "$t/brief.js"
+  briefs=$(node "$t/brief.js" 2>&1)
+  check "a change's name beside other words stops at its first pause, in any script ($briefs)" '[[ "$briefs" == "Do not disturb|Remove a printer from this computer|Run a database|删除打印机|プリンターを削除|" ]]'
+else echo "   node is not here: the cards' reading was not checked"; fi
+
+# --- Every command that changes something ---
+# file <TAB> on <TAB> how <TAB> line <TAB> stays, a row for each label line; a command with none gets one row, how "none".
+for c in commands/*/*; do
+  [[ -f "$c" ]] || continue
+  awk -v c="$c" '
+    /^ABOUT$/ { exit }
+    /^risk: / { risk = $2 }
+    /^undo: / { l[++k] = substr($0, 7) }
+    END {
+      if (risk + 0 > 0 && !k) printf "%s\t\tnone\t\t\n", c
+      for (i = 1; i <= k; i++) {
+        on = ""; s = l[i]; if (match(s, /^[A-Za-z0-9-]+([|][A-Za-z0-9-]+)*: /)) { on = substr(s, 1, RLENGTH - 2); s = substr(s, RLENGTH + 1) }
+        p = index(s, " · "); stays = p ? substr(s, p + length(" · ")) : ""; if (p) s = substr(s, 1, p - 1)
+        how = "back"; if (s == "never" || s == "hand" || s == "nothing") { how = s; s = "" } else if (sub(/^part /, "", s)) how = "part"
+        printf "%s\t%s\t%s\t%s\t%s\n", c, on, how, s, stays
+      } }' "$c"
+done > "$t/labels"
+none=$(awk -F '\t' '$3 == "none" { print $1 }' "$t/labels")
+check "every command of risk 1 or 2 says how it goes back (undo:, docs/undo.md). Without: $none" '[[ -z "$none" ]]'
+bare=$(awk -F '\t' '($3 == "hand" || $3 == "part") && $5 == "" { print $1 }' "$t/labels")
+check "by hand says what the person does, in part says what stays. Without: $bare" '[[ -z "$bare" ]]'
+odd=$(awk -F '\t' '$5 != "" && ($5 !~ /^[A-Z]/ || $5 ~ /[.]$/ || $5 ~ /[{}<>]/) { print $1 ": " $5 }' "$t/labels")
+check "what stays is a sentence: a capital, no full stop, no names in it: $odd" '[[ -z "$odd" ]]'
+lost=$(awk -F '\t' '($3 == "back" || $3 == "part") && $4 != "said" { split($4, w, " "); print $1 "\t" w[1] "/" w[2] }' "$t/labels" | while IFS=$'\t' read -r c way; do [[ -f "commands/$way" ]] || echo "$c: $way"; done)
+check "a way back is a command that is there: $lost" '[[ -z "$lost" ]]'
+twice=$(awk -F '\t' '$2 == "" { k[$1]++ } END { for (c in k) if (k[c] > 1) print c }' "$t/labels")
+check "one plain line at most: $twice" '[[ -z "$twice" ]]'
+
+# --- Every promise is proved ---
+grep -hoE '(^|[ ;`&])goes_back .*' test/* 2>/dev/null | sed -E 's/^.*goes_back //; s/--(part|but|with) ("[^"]*"|'"'[^']*'"') //g; s/--settle //g' | awk '{ print "commands/" $1 "/" $2 }' | sort -u > "$t/proved"
+promised=$(awk -F '\t' '$3 == "back" || $3 == "part" { print $1 }' "$t/labels" | sort -u)
+unproved=$(comm -23 <(echo "$promised") "$t/proved")
+check "every command that promises to go back is run, undone and compared by a suite (goes_back <group> <name> …). Not proved: $unproved" '[[ -z "$unproved" ]]'
+
+echo "   $count undo checks: $(wc -l <<< "$promised" | tr -d ' ') commands promise a way back, all with a proof of it; $(awk -F '\t' '$3 == "never" || $3 == "hand" { print $1 }' "$t/labels" | sort -u | wc -l | tr -d ' ') say what Undo cannot do"
+exit $status

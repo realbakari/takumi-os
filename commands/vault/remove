@@ -3,6 +3,7 @@
 summary: Take a login or a sign-in code out of Vault, with its password and its key
 usage: <id>
 risk: 2
+undo: never · Its password and its key are gone
 hidden: yes
 ABOUT
 set -euo pipefail

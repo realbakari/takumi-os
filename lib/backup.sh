@@ -41,6 +41,12 @@ backup_rclone_type() {
 backup_signin_pid=""
 backup_signin() {
   local remote=$1 ctype=$2 name=$3 csettings=$4 log=$5 shim url start told rc settings=()
+  # A new sign-in takes the place of the one kept: offline, that would lose it and gain nothing.
+  if [[ -n "$(backup_rclone_type "$remote")" ]]; then
+    case "$(LC_ALL=C nmcli -t networking connectivity 2>/dev/null || true)" in
+      none | limited | portal) core_fail 6 "$(words "You are offline, so {name} did not answer. It stays signed in: choose it again when you are connected." name="$name")" ;;
+    esac
+  fi
   shim="$backup_run/signin-$remote"; rm -rf "$shim"; mkdir -p "$shim"
   printf '#!/bin/sh\nprintf "%%s\\n" "$1" >> "%s/opened"\ngio open "$1" >/dev/null 2>&1 || exec /usr/bin/xdg-open "$1"\n' "$shim" > "$shim/xdg-open"
   chmod +x "$shim/xdg-open"

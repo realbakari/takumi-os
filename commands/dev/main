@@ -5,6 +5,7 @@ usage: [node|python|ruby|go|rust|java|php]
 example: takumi dev node
 example: takumi dev python
 risk: 1
+undo: hand · Remove the language with mise
 converse: yes
 title: Set up a language for coding
 words: developer development programming code node nodejs javascript npm python ruby rails go golang rust cargo java jdk php mise

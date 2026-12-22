@@ -5,6 +5,8 @@ usage: <family>
 example: takumi font get "IBM Plex"
 example: takumi font get "JetBrains Mono Nerd Font"
 risk: 1
+undo: -: nothing
+undo: hand · Remove its package with pacman
 sudo: yes
 converse: yes
 ABOUT

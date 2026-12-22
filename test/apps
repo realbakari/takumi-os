@@ -465,5 +465,12 @@ check "takumi app browse hands the address to gio and returns" 'takumi app brows
 check "takumi app browse needs one address" '{ takumi app browse >/dev/null 2>&1; [[ $? == 2 ]]; } && { takumi app browse a b >/dev/null 2>&1; [[ $? == 2 ]]; }'
 check "the session names it as BROWSER, and a migration brings existing homes the new defaults" 'grep -q "BROWSER \"/usr/lib/takumi/commands/app/browse\"" config/niri/takumi/defaults.kdl && grep -q "defaults.kdl" migrations/20261214121000-niri-browser.sh'
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+reset; goes_back --settle app web https://web.whatsapp.com/ WhatsApp
+takumi app web https://chat.example.com/ Chat >/dev/null 2>&1; goes_back app web-remove Chat
+goes_back app remove Chat
+goes_back --part "What the app saves in your home stays" app get org.example.New New
+
 echo "   $(grep -c '^check ' "$0") app checks against fake xdg-mime, flatpak, pacman, podman and FreeRDP"
 exit $status

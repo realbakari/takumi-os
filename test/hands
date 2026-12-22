@@ -319,7 +319,7 @@ end
 day=$(date +%Y-%m-%d)
 moments=$(bash -c '. lib/undo.sh; . lib/earlier.sh; earlier_day_json "$1"' _ "$day" | jq -c '[.moments[] | select(.kind == "hands")]')
 check "Earlier has Hands' acts" '[[ "$(jq "length" <<< "$moments")" -ge 5 ]] && jq -e "map(.title) | index(\"Hands pressed Bold in Geary\")" <<< "$moments" >/dev/null'
-check "a command's moment has Undo, the line it said" '[[ "$(jq -c "map(select(.title == \"Hands ran takumi theme set ember\"))[0] | [.glyph, .detail, .actions[0].label, .actions[0].run]" <<< "$moments")" == "[\"pointer\",\"Hands\",\"Undo\",[\"takumi\",\"theme\",\"set\",\"dawn\"]]" ]]'
+check "a command's moment has Undo, the line it said" '[[ "$(jq -c "map(select(.title == \"Hands ran takumi theme set ember\"))[0] | [.glyph, .detail, .actions[0].label, .actions[0].run[0:3]]" <<< "$moments")" == "[\"pointer\",\"Hands\",\"Undo\",[\"takumi\",\"hands\",\"undo\"]]" ]]'
 check "a press has no Undo, and says where" '[[ "$(jq -c "map(select(.title == \"Hands pressed Bold in Geary\"))[0] | [.detail, (.actions | length)]" <<< "$moments")" == "[\"Hands · Geary\",0]" ]]'
 check "a session file only its owner reads" '[[ "$(stat -c %a "$(session)" 2>/dev/null || stat -f %Lp "$(session)")" == 600 ]]'
 
@@ -753,5 +753,12 @@ check "an act of Hands' five seconds ago is not this one: yours go through" '! h
 echo "$(nowms) press" > "$gd/own"; kill "$gpid" 2>/dev/null; wait "$gpid" 2>/dev/null
 check "with Hands off, nothing is refused" '! hands_drove_this'
 rm -f "$gd/own" "$gd/pid"
+
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+goes_back --settle hands confirm countdown
+goes_back --settle hands listen free
+goes_back --settle hands pace fastest
+goes_back --settle hands speed slow
 
 exit $status

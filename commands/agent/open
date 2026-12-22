@@ -6,6 +6,7 @@ example: takumi agent open claude
 example: takumi agent open codex --pen --in ~/Work/site
 example: takumi agent open --list
 risk: 1
+undo: nothing
 converse: yes
 ABOUT
 set -euo pipefail

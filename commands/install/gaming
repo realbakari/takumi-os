@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Get Steam, with the graphics drivers this computer needs for games, game mode and the performance overlay
 risk: 1
+undo: hand · Remove Steam and what came with it with pacman
 converse: yes
 title: Get Steam
 words: steam games gaming play proton valve gamemode mangohud

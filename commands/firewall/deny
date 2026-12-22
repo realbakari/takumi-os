@@ -4,9 +4,9 @@ summary: Block an app at the firewall again, so other devices cannot reach it
 usage: <app>
 example: takumi firewall deny LocalSend
 risk: 1
+undo: said
 sudo: yes
 converse: yes
-undo: firewall allow {1}
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/firewall.sh" ]] && { . "$l/firewall.sh"; . "$l/core.sh"; break; }; done
@@ -18,6 +18,7 @@ declare -F firewall_find >/dev/null && declare -F core_done >/dev/null || { echo
 word=${1:-}; [[ -n "$word" ]] || { echo "usage: takumi firewall deny <app>" >&2; exit 2; }
 firewall_installed || core_fail 1 "The firewall is not set up: takumi firewall on sets it up"
 app=$(firewall_find "$word") || core_fail 5 "$(words "The firewall knows no app called {name}" name="$word")"
+if firewall_allowed "$app"; then undo_note firewall allow "$app"; fi
 core_note "$(words "Blocking {app}…" app="$app")"
 out=$(core_sudo "Changing the firewall needs your password" takumi firewall apply deny "$app" 2>&1) ||   # /etc/ufw/user.rules, /etc/ufw/user6.rules, /etc/takumi/firewall
   core_fail 1 "$(words "{app} is not blocked: {why}" app="$app" why="$(sed -e 's/^ERROR: //' -e 's/^sudo: //' <<< "$out" | sed '/^[[:space:]]*$/d' | tail -n 1)")"

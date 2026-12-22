@@ -86,5 +86,10 @@ check "a file without [General] gets one" '[[ "$(priv "$(printf "[Policy]\nAutoE
 check "the installer never restarts bluetoothd, which would drop a Bluetooth keyboard mid-install" '! grep -nE "(restart|try-restart|reload-or-restart|stop) +bluetooth" install/steps/*.sh install/*.sh 2>/dev/null'
 check "the switch takes on or off: on stays on, off, alone it switches, with the way back" '[[ "$(takumi switch bluetooth on; TAKUMI_UNDO_FILE=$t/undo takumi switch bluetooth off; takumi switch bluetooth off; takumi switch bluetooth)" == $'"'"'Bluetooth on\nBluetooth off\nBluetooth off\nBluetooth on'"'"' ]] && [[ "$(cat "$t/undo")" == "takumi switch bluetooth on" ]]'
 check "another word is refused" 'rc=0; takumi switch bluetooth maybe 2>/dev/null || rc=$?; [[ $rc == 2 && "$(cat "$FAKE/power")" == yes ]]'
+
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+goes_back switch bluetooth off
+
 echo "   $n Bluetooth checks against a fake bluetoothctl"
 exit $status

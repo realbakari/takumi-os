@@ -5,6 +5,7 @@ usage: <close|float|tile|fill|minimise|restore|move|send|shift> <window-id> [wor
 example: takumi window act move 42 Work
 example: takumi window act send 42 1 5
 risk: 1
+undo: hand · Put the window back where it was
 hidden: yes
 ABOUT
 set -euo pipefail

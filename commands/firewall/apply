@@ -3,6 +3,7 @@
 summary: Change the firewall as root, then note what it lets in for the Core; run by takumi firewall through sudo
 usage: allow <app> | deny <app> | on | off | note
 risk: 1
+undo: hand · Turn it back in Settings
 sudo: yes
 hidden: yes
 ABOUT

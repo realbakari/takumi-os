@@ -3,6 +3,7 @@
 summary: Delete a room that was never used
 usage: <name>
 risk: 2
+undo: never · The system it removed is gone; it was never used
 sudo: yes
 hidden: yes
 ABOUT

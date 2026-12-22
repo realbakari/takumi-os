@@ -7,6 +7,10 @@ example: takumi keys layout add fr azerty
 example: takumi keys layout remove de
 example: takumi keys layout next
 risk: 1
+undo: next: hand · Switch keyboards again
+undo: add: said
+undo: remove: part said · It comes back as the last of your keyboards
+undo: nothing
 sudo: yes
 converse: yes
 ABOUT
@@ -129,6 +133,7 @@ if [[ $action == add ]]; then
   keys_known "$want_l" "$want_v" || core_fail 5 "$(words "This computer knows no keyboard called {name}" name="$want_l${want_v:+ ($want_v)}")"
   if grep -qxF "$want_l$tab$want_v" <<< "$old"; then core_done "$(words "{name} is already one of your keyboards" name="$name")"; exit 0; fi
   (( count < 4 )) || core_fail 4 "Four keyboards is the most one computer switches between: remove one first"
+  undo_note keys layout remove "$want_l" ${want_v:+"$want_v"}
   change "$old" "$(printf '%s\n%s\t%s' "$old" "$want_l" "$want_v")" "$(words "Added {name}. The keyboard mark in the Core switches between your keyboards." name="$name")"
 fi
 
@@ -137,4 +142,6 @@ grep -qxF "$want_l$tab$want_v" <<< "$old" || core_fail 5 "$(words "{name} is not
 new=$(grep -vxF "$want_l$tab$want_v" <<< "$old")
 if (( count == 2 )); then words -v said "Removed {name}. You type with {keyboard}." name="$name" keyboard="$(keys_names <<< "$new")"
 else words -v said "Removed {name}. Your keyboards: {names}." name="$name" names="$(keys_names <<< "$new")"; fi
+if [[ "$(tail -n 1 <<< "$old")" == "$want_l$tab$want_v" ]]; then undo_note keys layout add "$want_l" ${want_v:+"$want_v"}
+else undo_part "It comes back as the last of your keyboards" keys layout add "$want_l" ${want_v:+"$want_v"}; fi
 change "$old" "$new" "$said"

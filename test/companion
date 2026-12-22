@@ -279,5 +279,9 @@ check "run again, it changes nothing" '[[ $(ls "$HOME"/.config/niri/takumi/defau
 check "docs/intent.md and the guide say exactly what is sent when you talk" \
   'grep -qi "only the words" docs/intent.md && grep -qi "only the words" guide/the-assistant.md && grep -q "never leaves" guide/the-assistant.md'
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+reset; speaks; goes_back --settle --but "/takumi-say-" voice replies on   # what is being said just then
+
 echo "   $n checks of talking to Takumi against a fake recorder, model, voice and shell"
 exit $status

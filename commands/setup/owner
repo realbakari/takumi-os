@@ -3,6 +3,7 @@
 summary: Give a computer set up for someone else, or erased, to its owner at its first start (as root)
 usage: prepare | apply
 risk: 2
+undo: never · The computer is its owner's from then on
 sudo: yes
 hidden: yes
 ABOUT

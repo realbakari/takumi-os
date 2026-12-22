@@ -3,6 +3,7 @@
 summary: Upgrade the packages inside a room, never the running one
 usage: <name>
 risk: 2
+undo: hand · Discard the system it was preparing: takumi room discard and its name
 sudo: yes
 hidden: yes
 ABOUT

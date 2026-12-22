@@ -11,6 +11,7 @@
 #   apps      the window in front, once a minute ($earlier_activity, takumi earlier record), on this computer only
 #   rooms     the systems updates and restore points made (/var/lib/takumi/state, names only)
 #   hands     what Hands did on the computer, an act a line ($earlier_hands, lib/hands/record.py)
+#   agents    the Takumi commands an agent ran that changed something ($earlier_agents, lib/agents.sh)
 
 earlier_state="$HOME/.local/state/takumi/earlier"
 earlier_activity="$HOME/.local/state/takumi/activity.tsv"
@@ -18,6 +19,7 @@ earlier_clip_times="$HOME/.local/state/takumi/clipboard-times.tsv"
 earlier_notices="$HOME/.local/state/takumi/notices.jsonl"
 earlier_asked="$HOME/.local/state/takumi/intent/transcript.jsonl"   # what Ask ran and changed (lib/intent.sh)
 earlier_hands="$HOME/.local/state/takumi/hands"   # what Hands did, a file a session (lib/hands/record.py)
+earlier_agents="$HOME/.local/state/takumi/agents/ledger.tsv"   # what agents ran (lib/agents.sh)
 earlier_apps_off="$HOME/.config/takumi/app-history-off"
 earlier_keep_days=14          # app history older than this is let go
 earlier_per_backup=300        # files listed per backup; more are counted in one row
@@ -400,6 +402,9 @@ earlier_day_json() {
                      (.changes | map(.ran | ltrimstr("takumi ")) | join(", ")),
                      (if .never == 0 then empty elif .never == $n then (if $n == 1 then "cannot be taken back" else "none can be taken back" end)
                       else (.never | tostring) + " cannot be taken back" end),
+                     (if .hand == 0 then empty else "undo cannot put " + (if .hand == $n then "it" else (.hand | tostring) end) + " back"
+                        + ([.changes[] | select(.state == "hand") | .stays | select(. != "")] | unique | join("; ") | if . == "" then "" else ": " + . end) end),
+                     ([.left[].stays | select(. != "")] | unique | join("; ") | if . == "" then empty else "goes back in part: " + . end),
                      (.request | gsub("\\s+"; " ") | if . == "" then empty elif length > 60 then "\u201c" + .[0:59] + "…\u201d" else "\u201c" + . + "\u201d" end)]
                     | join(" · ")),
            actions: (if $left > 0 then [{label: "Undo", run: ["takumi", "intent", "undo", "--json", .id]}] else [] end)}' \
@@ -407,17 +412,36 @@ earlier_day_json() {
   fi
 
   # What Hands did: a moment for each act on the computer, "Hands pressed Send in Mail", "Hands ran takumi theme set
-  # ember", with Undo for a Takumi command that declares the line that puts it back (lib/undo.sh, docs/hands.md).
+  # ember", with Undo for a Takumi command that can be put back (lib/undo.sh, takumi hands undo, docs/hands.md).
   if [[ -d "$earlier_hands" ]] && ls "$earlier_hands"/*.jsonl >/dev/null 2>&1; then
-    cat "$earlier_hands"/*.jsonl 2>/dev/null | jq -cR --argjson a "$start" --argjson b "$end" '
-      fromjson? // empty
-      | select(type == "object" and (.act | type) == "string" and ((.t // 0) | type) == "number" and .t >= $a and .t < $b)
+    cat "$earlier_hands"/*.jsonl 2>/dev/null | jq -cnR --argjson a "$start" --argjson b "$end" '
+      [inputs | fromjson? // empty | select(type == "object")] | (map(.undone // empty)) as $gone | .[]
+      | select((.act | type) == "string" and ((.t // 0) | type) == "number" and .t >= $a and .t < $b)
       | {t: (.t | floor), kind: "hands", glyph: "pointer", title: .act,
          detail: (["Hands", (if (.app // "") != "" then .app else empty end),
-                   (if .undo == "never" then "cannot be taken back" else empty end),
+                   (if .undo == "never" then "cannot be taken back" elif .undo == "hand" then "undo cannot put it back"
+                    elif (.t | tostring) as $t | any($gone[]; . == $t) then "put back"
+                    elif (.stays // "") != "" then "goes back in part: " + .stays else empty end),
                    (if (.status // 0) != 0 then "did not work" else empty end)] | join(" · ")),
          actions: (if ((.undo_argv // []) | length) > 1 and .undo_argv[0] == "takumi" and (.status // 0) == 0
-                   then [{label: "Undo", run: .undo_argv}] else [] end)}' >> "$tmp/m" 2>/dev/null || true
+                     and ((.t | tostring) as $t | any($gone[]; . == $t) | not)
+                   then [{label: "Undo", run: ["takumi", "hands", "undo", (.t | tostring)]}] else [] end)}' >> "$tmp/m" 2>/dev/null || true
+  fi
+
+  # What an agent changed through takumi mcp serve: "Claude Code ran takumi printer remove Office", with Undo by the
+  # second it ran while it can be put back (takumi agent undo, docs/undo.md). What it only read is in takumi agent ledger.
+  if [[ -s "$earlier_agents" ]]; then
+    awk -F '\t' -v a="$start" -v b="$end" '
+      $4 == "undone" && $6 == "put back" { gone[$7] = 1 }
+      $1 >= a && $1 < b && $4 == "takumi" && $7 != "" && $7 != "nothing" { line[++n] = $1 "\t" $2 "\t" $5 "\t" $7 "\t" $8; key[n] = $1 "|" $5 }
+      END { for (i = 1; i <= n; i++) print line[i] "\t" ((key[i] in gone) ? "gone" : "") }' "$earlier_agents" |
+      jq -Rc 'split("\t") | {t: (.[0] | tonumber), who: ({claude: "Claude Code", codex: "Codex", opencode: "OpenCode"}[.[1]] // .[1]), ran: .[2], undo: .[3], stays: (.[4] // ""), gone: (.[5] == "gone")}
+        | {t, kind: "agent", glyph: "command", title: (.who + " ran takumi " + (.ran | ltrimstr("takumi "))),
+           detail: (if .gone then "Put back" elif .undo == "never" then "Cannot be taken back" + (if .stays != "" then ": " + .stays else "" end)
+                    elif .undo == "hand" then "Undo cannot put it back" + (if .stays != "" then ": " + .stays else "" end)
+                    elif .stays != "" then "Goes back in part: " + .stays else "Can be put back" end),
+           actions: (if (.gone | not) and (.undo | startswith("takumi ")) then [{label: "Undo", run: ["takumi", "agent", "undo", (.t | tostring)]}] else [] end)}' \
+      >> "$tmp/m" 2>/dev/null || true
   fi
 
   touch "$tmp/m"

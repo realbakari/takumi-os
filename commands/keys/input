@@ -5,6 +5,9 @@ usage: [add <japanese|korean|pinyin|zhuyin|cangjie> | remove <name> | toggle | s
 example: takumi keys input add japanese
 example: takumi keys input remove japanese
 risk: 1
+undo: add: part keys input remove {2} · Its software stays installed
+undo: remove: keys input add {2}
+undo: nothing
 sudo: yes
 converse: yes
 ABOUT
@@ -94,6 +97,7 @@ if [[ -n "$missing" ]]; then
 fi
 command -v fcitx5 >/dev/null || core_fail 1 "fcitx5 is not installed"
 if has; then
+  undo_nothing
   keys_input_start
   core_done "$(words "{name} typing is already set up. {keys} switches between it and your keyboard." name="$title" keys="$switch")"
   exit 0

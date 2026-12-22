@@ -5,6 +5,7 @@ usage: <hours|never>
 example: takumi power hibernate-after 2
 example: takumi power hibernate-after never
 risk: 1
+undo: said
 sudo: yes
 converse: yes
 ABOUT
@@ -23,6 +24,8 @@ esac
 if [[ -n "$h" ]] && ! power_hibernate_ready; then core_fail 5 "Hibernation is off. Turn it on first"; fi
 b=$(power_lid_choice battery); c=""
 if power_lid_own_charger; then c=$(power_lid_choice power); fi
+was=$(power_hibernate_after)
+[[ "$was" == "$h" ]] || undo_note power hibernate-after "${was:-never}"
 admin() { core_sudo "Changing what sleep does needs your password" "$@"; }
 admin mkdir -p "${power_sleep_conf%/*}" "${power_lid_conf%/*}" >/dev/null 2>&1 || core_fail 3 "Nothing changed: the password was not given"   # /etc/systemd/sleep.conf.d, /etc/systemd/logind.conf.d
 if [[ -n "$h" ]]; then

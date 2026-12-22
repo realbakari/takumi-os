@@ -5,6 +5,7 @@ usage: <anthropic|openai>
 example: takumi hands setup anthropic
 example: takumi hands setup openai
 risk: 1
+undo: hand · Choose the engine you had before: type hands in the Palette
 converse: yes
 title: Set up Hands
 words: hands key anthropic openai claude gpt computer use engine setup

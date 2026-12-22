@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Open Codex, OpenAI's coding agent, in a terminal in ~/Work
 risk: 1
+undo: nothing
 converse: yes
 title: Open Codex
 words: codex openai chatgpt gpt coding agent ai assistant terminal programming

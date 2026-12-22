@@ -6,6 +6,7 @@ example: takumi intent setup claude
 example: takumi intent setup openai
 example: takumi intent setup local
 risk: 1
+undo: hand · Choose the engine you had before: type assistant in the Palette
 converse: yes
 title: Set up the assistant
 words: assistant ai intent claude anthropic openai gpt chatgpt key sign in local offline private ollama

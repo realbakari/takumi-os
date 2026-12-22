@@ -5,6 +5,7 @@ usage: [image] [drive]
 example: takumi drive write ~/Downloads/archlinux-x86_64.iso
 example: takumi drive write raspios.img.xz SanDisk
 risk: 2
+undo: never · Everything that was on the drive is gone
 sudo: yes
 converse: yes
 ABOUT

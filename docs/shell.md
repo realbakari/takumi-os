@@ -44,7 +44,7 @@ Sources/Poll.qml      battery, volume, network (link, signal, sign-in pages), th
 Sources/CoreState.qml where the Core is open, its starting query, and its notices: Takumi's own and the queue of apps' messages
 Sources/Notices.qml   the notification server: apps' messages, written to notices.jsonl; do not disturb
 Sources/Companion.qml talking to Takumi: the held key, the Core's ear, the words handed to Intent, the answer said aloud (docs/voice.md)
-Sources/Approvals.qml the questions the Core asks (docs/approvals.md); AgentAct.js beside it says an agent's act and whether it can be undone, checked by test/approvals
+Sources/Approvals.qml the questions the Core asks (docs/approvals.md); AgentAct.js beside it says an agent's act, and Look/Undo.js whether it can be put back, checked by test/approvals and test/undo
 Parts/                Label, Icon, SignalIcon, Emblem, AppIcon (every app's icon, on Takumi's plate), Pressable, Switch (the one on/off), Arrival, Trace (the light along the Core's top edge as it opens),
                       Face (the emblem as the companion's face: its wave, its moods), Shimmer (the light along the edge while Intent thinks),
                       Centred (a sentence in the middle of a page, its lines about as long as each other), Picture (a picture cut to a rounded shape), Shade and EdgeShade (the ground's own soft shade, behind words on a picture and at a list's end);

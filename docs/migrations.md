@@ -26,7 +26,10 @@ each ("Reset Terminal settings", from `commands/palette/settings`), a
 conversation in the Core. Yours go aside as `~/.config/<app>.bak-<time>`, and
 what you chose stays: niri's overrides and screens, the phase clock, text size
 and night light. A folder that already matches Takumi's is left alone, and the
-last line says how many files were put back and where yours went.
+last line says how many files were put back and where yours went. Backups stay
+as they are set up (`backup.toml`). Undo, where Ask or an agent ran it, brings
+yours back from the folders kept aside (`takumi settings reset --back <time>`,
+[undo.md](undo.md)).
 `takumi settings reset --diff [app]` changes nothing: it prints a unified diff
 from your files to Takumi's for that app, or for the four a full reset covers,
 leaving out what a reset keeps and files Takumi does not ship.

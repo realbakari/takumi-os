@@ -2,7 +2,7 @@
 : <<'ABOUT'
 summary: Free up space: old downloaded packages, older systems, packages nothing uses, old logs, and the Trash if you say so
 risk: 2
-undo: never
+undo: never · What it cleared away is gone
 sudo: yes
 converse: yes
 title: Free up space

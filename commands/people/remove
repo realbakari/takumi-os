@@ -3,6 +3,7 @@
 summary: Take a person out of People, by their id
 usage: <id>
 risk: 1
+undo: hand · Add the person again in People
 hidden: yes
 ABOUT
 set -euo pipefail

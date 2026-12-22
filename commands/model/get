@@ -5,6 +5,7 @@ usage: [model]
 example: takumi model get
 example: takumi model get gpt-oss:20b
 risk: 1
+undo: hand · Remove the model: type models in the Palette
 sudo: yes
 converse: yes
 title: Get a model for this computer

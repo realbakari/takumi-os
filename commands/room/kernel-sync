@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Copy the running room kernel to the boot partition
 risk: 1
+undo: nothing
 sudo: yes
 hidden: yes
 ABOUT

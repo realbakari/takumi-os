@@ -2,11 +2,11 @@
 : <<'ABOUT'
 summary: Make a new backup key, shown once; the old key stops opening your backups
 risk: 1
+undo: never · The backup key before it no longer opens your backups
 converse: yes
 title: New backup key
 words: backup backups key password lost card new code encryption
 glyph: key
-undo: never
 secret: yes
 ABOUT
 set -euo pipefail

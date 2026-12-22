@@ -147,6 +147,15 @@ rooms_when() {
 # misread, at most 48 characters.
 rooms_point_name() { printf '%s' "$*" | tr -d '|&\\/\000-\037' | sed -e 's/^ *//' -e 's/ *$//' | awk '{ print substr($0, 1, 48); exit }'; }
 
+# rooms_undo <the room that starts now> <the one chosen>: notes how the choice goes back (lib/undo.sh).
+rooms_undo() {
+  local r
+  for r in $(rooms_names); do
+    [[ "$r" != "$2" && "$(state_get "$r" status)" == staged ]] || continue
+    undo_part "The update that was ready no longer starts by itself: get it again" room use "$1"; return 0
+  done
+  undo_note room use "$1"
+}
 # The room "Go back to the previous system" starts: a restore point saved in the running room, or else the
 # newest good room older than it (one you went back from counts as good). Nothing when there is none.
 rooms_previous() {

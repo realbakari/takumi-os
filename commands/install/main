@@ -5,6 +5,9 @@ usage: <name>
 example: takumi install docker
 example: takumi install agents
 risk: 1
+undo: docker|podman|containers: hand · Remove podman, podman-docker and docker-compose with pacman
+undo: agents: hand · Remove each agent the way it came
+undo: hand · Remove the package with pacman
 sudo: yes
 converse: yes
 ABOUT

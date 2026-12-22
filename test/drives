@@ -400,5 +400,9 @@ check "speed: write and read in megabytes a second, the file gone after ($out)" 
 rc=0; PATH="$repo/bin:/usr/bin:/bin" takumi disk speed "$t/no-such" >/dev/null 2>&1 || rc=$?
 check "speed: a folder that is not there changes nothing" '[[ $rc == 1 ]]'
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+goes_back --settle --part "You stay signed in" drive cloud add google
+
 echo "   $(grep -c '^check ' "$0") drive checks against a fake udisks"
 exit $status

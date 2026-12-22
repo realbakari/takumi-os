@@ -6,6 +6,8 @@ example: takumi keys compose
 example: takumi keys compose right-alt
 example: takumi keys compose off
 risk: 1
+undo: -: nothing
+undo: said
 converse: yes
 title: Type accented letters
 words: compose accent accented letters dead keys umlaut tilde cedilla eszett euro em dash special characters symbols option key
@@ -41,6 +43,8 @@ case "$1" in
 esac
 [[ "$want" != "$now" ]] || { if [[ -n "$want" ]]; then core_done "$(words "{key} already starts accented letters" key="$(name "$want")")"; else core_done "No key starts accented letters"; fi; exit 0; }
 
+case "$now" in compose:ralt) was=right-alt ;; compose:menu) was=menu ;; compose:caps) was=caps ;; compose:rctrl) was=right-ctrl ;; "") was=off ;; *) was="" ;; esac
+if [[ -n "$was" ]]; then undo_note keys compose "$was"; else undo_hand "Set the key you had before: it was not one of these"; fi
 # Every other option kept, in its order; the compose one replaced or taken out.
 options=$( { tr ',' '\n' <<< "$KEYS_OPTIONS" | grep -v '^compose:' | grep . || true; [[ -z "$want" ]] || echo "$want"; } | paste -sd ',' -)
 layouts=${KEYS_LAYOUTS:-us}

@@ -7,6 +7,7 @@ title: Bring events in from a calendar file
 words: calendar import ics icalendar events
 glyph: calendar
 risk: 1
+undo: hand · Take out the events it brought in, in Calendar
 converse: yes
 ABOUT
 set -euo pipefail

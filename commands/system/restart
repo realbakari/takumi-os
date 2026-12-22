@@ -4,10 +4,10 @@ summary: Restart a service, the system's or yours, when it stopped working
 usage: <service> [--user|--system]
 example: takumi system restart NetworkManager
 risk: 1
+undo: nothing
 sudo: yes
 converse: yes
 title: Restart a service
-undo: never
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/system.sh" ]] && { . "$l/system.sh"; . "$l/core.sh"; . "$l/undo.sh"; break; }; done

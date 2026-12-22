@@ -456,5 +456,19 @@ check "the password not given: 3, nothing changed ($res)" '[[ "$res" == "3|Nothi
 res=$(compose super)
 check "a key it does not know: usage, 2" '[[ "$res" == 2* ]]'
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+reset; localed "us,de" pc105 "" "terminate:ctrl_alt_bksp" us
+goes_back keys compose right-alt
+goes_back --settle keys layout add fr
+goes_back keys layout remove de
+goes_back --part "It comes back as the last of your keyboards" --but "/localed |keyboard" keys layout remove us
+export TAKUMI_SYS=$t/sys TAKUMI_MODPROBE_D=$t/modprobe.d; mkdir -p "$TAKUMI_SYS/module/hid_apple/parameters"; echo 1 > "$TAKUMI_SYS/module/hid_apple/parameters/fnmode"
+goes_back --settle keys fn fkeys
+export TAKUMI_KEYD_CONF=$t/keyd/default.conf TAKUMI_KEYD_SOURCE=$repo/default/keyd/default.conf; mkdir -p "$t/keyd"
+goes_back --settle keys harmony off
+goes_back keys harmony swap on
+reset; goes_back --part "Its software stays installed" --but "/installed |/fcitx5/|/autostart/org.fcitx" keys input add pinyin
+
 echo "   $(grep -c '^check ' "$0") keyboard checks against a fake localed, sudo, niri and fcitx5"
 exit $status

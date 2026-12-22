@@ -10,25 +10,23 @@ function index(manifest) {
     for (var i = 0; i < manifest.length; i++) {
         var c = manifest[i];
         var line = "takumi " + c.group + (c.name === "main" ? "" : " " + c.name);
-        // undo: the ABOUT block's way back (an inverse, "said" or "never"; lib/undo.sh); sudo: it asks for a password.
+        // undo: the ABOUT block's undo: lines, a line each (lib/undo.sh, Look/Undo.js reads them); sudo: it asks for a password.
         out[line] = { summary: String(c.summary || "").replace(/\.$/, ""), title: c.title || "", risk: c.risk || 0,
                       undo: String(c.undo || ""), sudo: c.sudo === true };
     }
     return out;
 }
 
-function find(map, line) {
+function size(map, line) {   // how many of a line's words are its command: 3, 2, or 0 when it is not one
     var w = String(line).split(" ");
-    if (w.length >= 3 && map[w.slice(0, 3).join(" ")]) return map[w.slice(0, 3).join(" ")];
-    if (w.length >= 2 && map[w.slice(0, 2).join(" ")]) return map[w.slice(0, 2).join(" ")];
-    return null;
+    return w.length >= 3 && map[w.slice(0, 3).join(" ")] ? 3 : w.length >= 2 && map[w.slice(0, 2).join(" ")] ? 2 : 0;
 }
+function find(map, line) { var k = size(map, line); return k ? map[String(line).split(" ").slice(0, k).join(" ")] : null; }
 // A line in plain words: the command's summary. Its arguments stay in the line shown under it.
 function words(map, line) { var c = find(map, line); return c ? c.summary : ""; }
 function risk(map, line) { var c = find(map, line); return c ? c.risk : 0; }
-// Whether what a line changes can be put back, from its command's ABOUT block: "back" (an inverse, or one it says
-// as it runs), "never" (it cannot be taken back), or "" (it declares nothing, so Undo has no way back).
-function undo(map, line) { var c = find(map, line); var u = c ? c.undo : ""; return u === "never" ? "never" : u ? "back" : ""; }
+// What its command says about going back (the undo: lines), and how many words come before the line's arguments.
+function undo(map, line) { var c = find(map, line); return { label: c ? c.undo : "", from: size(map, line) }; }
 function sudo(map, line) { var c = find(map, line); return c ? c.sudo === true : false; }
 
 // Older runs joined the model's proposal and the command's answer in one line.
@@ -63,9 +61,10 @@ function runs(text, keep, map) {
             var at = -1;
             for (var j = r.steps.length - 1; j >= 0; j--) if (r.steps[j].line === e.ran && r.steps[j].state === "approved") { at = j; break; }
             // Its number (what the answer cites as [n]) and when it ran, read back for the answer's sources.
-            // undo: the takumi line that puts it back, "never", or nothing (lib/undo.sh); approved: it changed something.
+            // undo: the takumi line that puts it back, "hand", "never" or "nothing" (lib/undo.sh), stays: what does not come
+            // back, what the person does or what is gone; approved: it was asked about first.
             var step = { n: e.step || 0, line: e.ran, state: ok ? "done" : "failed", status: e.status, at: e.at ? Date.parse(e.at) / 1000 : 0,
-                         undo: typeof e.undo === "string" ? e.undo : "", approved: e.approved === true, undone: false };
+                         undo: typeof e.undo === "string" ? e.undo : "", stays: typeof e.stays === "string" ? e.stays : "", approved: e.approved === true, undone: false };
             if (at >= 0) r.steps[at] = step; else r.steps.push(step);
             if (ok) r.kept.push(e.ran);
             else if (e.approved) r.batchFailed = true;
@@ -97,9 +96,10 @@ function runs(text, keep, map) {
             if (run.batchFailed && st.state === "approved") st.state = "skipped";
         }
         if (!run.request && run.steps.length === 0) continue;
-        // What it changed (takumi intent undo's rule): a step that worked and was approved, or declares an inverse.
-        run.changes = run.steps.filter(function (x) { return x.state === "done" && (x.approved || x.undo); });
-        run.left = run.changes.filter(function (x) { return x.undo && x.undo !== "never" && !x.undone; }).length;
+        // What it changed (takumi intent undo's rule): a step that worked and was approved, or says how it goes back,
+        // unless it says there is nothing to put back.
+        run.changes = run.steps.filter(function (x) { return x.state === "done" && (x.approved || x.undo) && x.undo !== "nothing"; });
+        run.left = run.changes.filter(function (x) { return x.undo.indexOf("takumi ") === 0 && !x.undone; }).length;
         run.title = title(run.request);
         out.push(run);
     }

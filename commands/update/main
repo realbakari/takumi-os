@@ -5,6 +5,7 @@ usage: [-y | --bootstrap]
 example: takumi update
 example: takumi update -y
 risk: 2
+undo: hand · Go back to the system you had with takumi rollback, once the new one has started
 sudo: yes
 converse: yes
 title: Update Takumi
@@ -222,6 +223,7 @@ if ! takumi room enabled; then
     if core_in_core || (( view )); then quiet admin bash -c 'set -uo pipefail; . "$0"; update_pacman / "$@"' "$TAKUMI_UPDATE_LIB/update.sh" "$@"
     else sudo bash -c 'set -uo pipefail; . "$0"; update_pacman / "$@"' "$TAKUMI_UPDATE_LIB/update.sh" "$@"; fi
   }
+  undo_never "The software it replaced is gone: this computer updates in place"
   tries=0; sync=-Syu
   update_step upgrade
   while true; do

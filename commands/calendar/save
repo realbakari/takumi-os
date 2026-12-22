@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Keep an event in Calendar, or change one, from JSON on standard input
 risk: 1
+undo: hand · Change it back in Calendar
 hidden: yes
 ABOUT
 set -euo pipefail

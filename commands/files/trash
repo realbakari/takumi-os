@@ -4,6 +4,7 @@ summary: Put files and folders in the Trash, from where they can be put back; no
 usage: <file…>
 example: takumi files trash ~/Downloads/old.zip
 risk: 1
+undo: said
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
@@ -16,4 +17,5 @@ declare -F files_list >/dev/null || { echo "takumi: the files library is missing
 command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
 rc=0
 for f in "$@"; do files_trash "$f" || rc=$?; done
+files_way_back
 exit $rc

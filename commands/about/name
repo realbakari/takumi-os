@@ -5,6 +5,8 @@ usage: [new name]
 example: takumi about name
 example: takumi about name "Ada's laptop"
 risk: 1
+undo: -: nothing
+undo: said
 converse: yes
 title: Rename this computer
 words: rename computer name hostname device name network name call this computer laptop name
@@ -36,13 +38,19 @@ fi
 want=$(printf '%s' "$1" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')
 [[ -n "$want" && "$want" != -* ]] || usage
 # The network's name: accents dropped where iconv can, then anything else becomes a dash, once, never at an end.
-host=$( { iconv -f UTF-8 -t ASCII//TRANSLIT 2>/dev/null <<< "$want" || printf '%s\n' "$want"; } | tr '[:upper:]' '[:lower:]' \
-  | tr -d "'\"\`" | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-63 | sed -E 's/-+$//')
+name_host() { { iconv -f UTF-8 -t ASCII//TRANSLIT 2>/dev/null <<< "$1" || printf '%s\n' "$1"; } | tr '[:upper:]' '[:lower:]' \
+  | tr -d "'\"\`" | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-63 | sed -E 's/-+$//'; }
+host=$(name_host "$want")
 [[ -n "$host" ]] || core_fail 2 "$(words "{name} has no letter or digit for the network to use. Try a name with one" name="$want")"
 if [[ "$want" == "$pretty" && "$host" == "$static" ]] || [[ -z "$pretty" && "$want" == "$host" && "$host" == "$static" ]]; then
   core_done "$(words "This computer is already called {name}" name="$want")"; exit 0
 fi
 
+# The name it had, whole when the network's was made from it as here.
+old=${pretty:-$static}
+if [[ -n "$static" && "$(name_host "$old")" == "$static" ]]; then undo_note about name "$old"
+elif [[ -n "$old" && -n "$(name_host "$old")" ]]; then undo_part "Its name on the network is made again from the name you see" about name "$old"
+else undo_hand "Give it the name you want again in Settings"; fi
 core_note "Renaming this computer…"
 name_set() {  # <--static|--pretty> <name>
   local out

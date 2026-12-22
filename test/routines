@@ -341,11 +341,12 @@ JS
     const t = ["How much space is free, and which network am I on?", "Hey, could you please remove KDE Connect", "Install Docker and start it at login"].map(h.title);
     const lines = [{id:"c",at:"2026-12-14T09:00:00Z",request:"Install docker and text Sam"},{id:"c",asked:["takumi install docker"],approved:true},
       {id:"c",ran:"takumi install docker",status:0,approved:true,undo:"takumi uninstall docker"},{id:"c",ran:"takumi phone send Sam hi",status:0,approved:true,undo:"never"},
+      {id:"c",ran:"takumi wifi forget Cafe",status:0,approved:true,undo:"hand",stays:"Join it again with its password"},{id:"c",ran:"takumi phone ring",status:0,approved:true,undo:"nothing"},
       {id:"c",ran:"takumi wifi list",status:0},{id:"c",undone:"takumi install docker",with:"takumi uninstall docker",status:0}].map(x => JSON.stringify(x)).join("\n");
     const r = h.runs(lines, 5, {})[0];
-    console.log(JSON.stringify([t, r.changes.length, r.left, r.steps.map(s => !!s.undone)]));
+    console.log(JSON.stringify([t, r.changes.length, r.left, r.changes[2].stays, r.steps.map(s => !!s.undone)]));
   ' "$t/history.js")
-  check "History.js: short titles; changes, what is left to put back, what was ($got)" '[[ "$got" == "[[\"How much space is free\",\"Remove KDE Connect\",\"Install Docker and start it at login\"],2,0,[true,false,false]]" ]]'
+  check "History.js: short titles; changes, what is left to put back, what was ($got)" '[[ "$got" == "[[\"How much space is free\",\"Remove KDE Connect\",\"Install Docker and start it at login\"],3,0,\"Join it again with its password\",[true,false,false,false,false]]" ]]'
   # The approval card's words (StepCard.qml): whether a change can be put back, and a password only for sudo.
   got=$("$node_bin" -e '
     const h = require(process.argv[1]);
@@ -353,9 +354,9 @@ JS
       {group: "phone", name: "send", summary: "Send a text", risk: 1, sudo: false, undo: "never"},
       {group: "display", name: "brightness", summary: "Brightness", risk: 0, undo: "said"}, {group: "power", name: "restart", summary: "Restart", risk: 1}]);
     const lines = ["takumi install docker", "takumi phone send Sam hi", "takumi display brightness 30", "takumi power restart"];
-    console.log(JSON.stringify([lines.map(l => h.undo(map, l)), lines.map(l => h.sudo(map, l))]));
+    console.log(JSON.stringify([lines.map(l => h.undo(map, l)).map(u => u.label + " " + u.from), lines.map(l => h.sudo(map, l))]));
   ' "$t/history.js")
-  check "History.js: can it be put back, and does it ask for a password ($got)" '[[ "$got" == "[[\"back\",\"never\",\"back\",\"\"],[true,false,false,false]]" ]]'
+  check "History.js: what its command says of going back, and does it ask for a password ($got)" '[[ "$got" == "[[\"uninstall {1} 2\",\"never 3\",\"said 3\",\" 3\"],[true,false,false,false]]" ]]'
 
   # The instant command (shell/apps/Ask/Instant.js): what the words already name, against the real commands.
   sed '/^\.pragma/d' shell/apps/Ask/Instant.js > "$t/instant.js"

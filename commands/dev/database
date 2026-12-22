@@ -4,6 +4,9 @@ summary: Run a database for your projects in a container: PostgreSQL, MySQL, Mar
 usage: [postgres|mysql|mariadb|redis|mongo] [stop|start|remove]
 example: takumi dev database postgres
 risk: 1
+undo: -: nothing
+undo: stop|restart|remove: said
+undo: part said · Its data stays, for the next time you start it
 title: A database for development
 words: database postgres postgresql mysql mariadb redis valkey mongo mongodb sql container developer local server
 glyph: chip
@@ -56,15 +59,18 @@ s=$(state "$db")
 case "$act" in
   stop)
     [[ "$s" == running ]] || { core_done "$(words "{name} is not running" name="$db")"; exit 0; }
+    undo_note dev database "$db" start
     podman stop "$name" >/dev/null || core_fail 1 "$(words "{name} did not stop" name="$db")"
     core_done "$(words "{name} stopped; its data stays" name="$db")" ;;
   remove)
     [[ -n "$s" ]] || { core_done "$(words "There is no {name} container" name="$db")"; exit 0; }
+    if [[ "$s" == running ]]; then undo_note dev database "$db" start; else undo_part "It was stopped before, and runs now" dev database "$db" start; fi
     podman rm -f "$name" >/dev/null || core_fail 1 "$(words "{name} could not be removed" name="$db")"
     core_done "$(words "{name} is gone; its data stays in the volume {volume} (podman volume rm {volume} deletes it)" name="$db" volume="$name")" ;;
   start)
     if [[ "$s" == running ]]; then core_done "$(words "{name} is running: {address}" name="$db" address="$url")"; exit 0; fi
     if [[ -n "$s" ]]; then
+      undo_note dev database "$db" stop
       podman start "$name" >/dev/null || core_fail 1 "$(words "{name} did not start" name="$db")"
     else
       # Another program at the port means a second database would not answer there.
@@ -74,6 +80,7 @@ case "$act" in
       core_note "$(words "Fetching {name} and starting it…" name="$db")"
       args=(run -d --name "$name" --restart always -p "127.0.0.1:$port:$port" -v "$name:$inside" --label takumi.database="$db")
       [[ -n "$env" ]] && args+=(-e "$env")
+      undo_part "Its data stays, for the next time you start it" dev database "$db" remove
       podman "${args[@]}" "$image" >/dev/null || core_fail 1 "$(words "{name} did not start. Check the network: its image comes from Docker Hub" name="$db")"
       systemctl --user enable podman-restart.service >/dev/null 2>&1 || true
     fi

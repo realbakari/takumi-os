@@ -74,6 +74,7 @@ row() { takumi palette index commands | jq -r --arg t "$1" 'select(.title == $t)
 
 # ---- Why an update failed, from pacman's own words
 why() { printf '%s\n' "$@" > "$t/log"; update_why "$t/log" || echo none; }
+. test/goes-back.sh
 check "no space: the partition too full" '[[ "$(why "error: Partition / too full: 63128 blocks needed, 21009 blocks free" "error: failed to commit transaction (not enough free disk space)")" == "space	There is not enough space on the disk for the update.	Free up space, then update again" ]]'
 check "no space: a write that failed, and takumi update check-space" '[[ "$(why "error: could not extract /usr/lib/libLLVM.so.18 (No space left on device)" | cut -f1)" == space && "$(why "takumi update: only 3 GiB free on /, need 8 GiB" | cut -f1)" == space ]]'
 check "the keyring: unknown trust and a package signature" '[[ "$(why "error: linux: signature from \"Jan Alexander Steffens (heftig) <heftig@archlinux.org>\" is unknown trust" ":: File /var/cache/pacman/pkg/linux-6.11.6.arch1-1-x86_64.pkg.tar.zst is corrupted (invalid or corrupted package (PGP signature))." "error: failed to commit transaction (invalid or corrupted package (PGP signature))" "Errors occurred, no packages were upgraded.")" == "keyring	The keys that check the downloads are out of date.	Try again: the keys are renewed first" ]]'
@@ -306,12 +307,18 @@ check "an image that cannot be built: the entry and the image it names are as th
 # writes that room's own image.
 rooms state_set 20261109-000000 status failed
 mkdir -p "$t/rootcmds/room"; ln -sfn "$repo/lib" "$t/lib"
-for c in use prune; do sed '/EUID -eq 0/d' "commands/room/$c" > "$t/rootcmds/room/$c"; chmod +x "$t/rootcmds/room/$c"; done
+for c in use prune pin; do sed '/EUID -eq 0/d' "commands/room/$c" > "$t/rootcmds/room/$c"; chmod +x "$t/rootcmds/room/$c"; done
 : > "$FAKE/calls"
 out=$(printf 'yes\nno\n' | TAKUMI_CORE=1 TAKUMI_COMMANDS="$t/rootcmds:$TAKUMI_COMMANDS" takumi rollback 2>&1) || true
 prev=$e/loader/entries/takumi-20261108-000000.conf
 check "rollback picks the previous room, and its own signed image starts next ($(tail -n 1 <<< "$out"))" \
   'grep -qx "bootctl set-default takumi-20261108-000000.conf" "$FAKE/calls" && grep -qx "uki        /takumi/20261108-000000/b/takumi-20261108-000000.efi" "$prev" && grep -q -- "--cmdline=.*rootflags=subvol=/@rooms/20261108-000000$" "$(uki_of "$prev")" && [[ "$(rooms state_get 20261110-000000 status)" == left ]]'
+goes_state() { grep "^bootctl set-default" "$FAKE/calls" | tail -n 1; }   # which system starts next
+export TAKUMI_ROOM_ROOT=$TAKUMI_TOP/@rooms/20261110-000000 TAKUMI_EFIVARS=$t/no-efivars   # not this computer's own
+TAKUMI_CORE=1 TAKUMI_COMMANDS="$t/rootcmds:$TAKUMI_COMMANDS" goes_back --settle --but "/entries/|/takumi/2026" --with 'yes\nno\n' rollback main
+TAKUMI_COMMANDS="$t/rootcmds:$TAKUMI_COMMANDS" goes_back --settle --but "/entries/|/takumi/2026" room use 20261105-000000
+unset TAKUMI_ROOM_ROOT TAKUMI_EFIVARS; unset -f goes_state
+TAKUMI_COMMANDS="$t/rootcmds:$TAKUMI_COMMANDS" goes_back --settle room pin 20261105-000000
 # Pruning removes a room's image with its entry.
 rooms rooms_write_entry 20261101-000000 "" >/dev/null 2>&1; old_img=$(uki_of "$e/loader/entries/takumi-20261101-000000.conf")
 rooms state_set 20261110-000000 status good
@@ -517,6 +524,11 @@ for bad in ../escaped "theme-change/../../escaped" Theme-change theme.change "" 
   check "hooks: an event called \"$bad\" is refused" '[[ $rc -eq 2 ]] && ! grep -q escaped "$FAKE/hooks"'
 done
 check "hooks: no hooks for an event is fine" '(. lib/hooks.sh; hooks_run update-ready 20261129-000000)'
+
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+reset; mkdir -p "$HOME/.config/foot"; echo "font=Mine" > "$HOME/.config/foot/foot.ini"
+TAKUMI_CORE=1 goes_back --but "[.]bak-" settings reset foot
 
 echo "   $n recovery checks against fake pacman, sudo, df and rooms"
 exit $status

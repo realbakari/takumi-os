@@ -19,9 +19,16 @@ ShellRoot {
     id: root
     property string page: ["routines", "models"].includes(Quickshell.env("TAKUMI_ASK_PAGE")) ? Quickshell.env("TAKUMI_ASK_PAGE") : "ask"
     property string why: ""              // why Intent could not be asked: it is not set up
-    property string waitingRequest: ""   // asked over IPC while a conversation was still going
+    property string waitingRequest: ""   // asked while a conversation was still going, or before the assistant's setting is read
 
-    AskState { id: askStore }
+    AskState {
+        id: askStore
+        onEngineReadChanged: {
+            const next = root.waitingRequest;
+            root.waitingRequest = "";
+            if (next) Qt.callLater(() => root.ask(next));
+        }
+    }
     Talk {
         id: askTalk
         onRunIdChanged: askStore.remember(askTalk.runId)
@@ -38,6 +45,7 @@ ShellRoot {
         text = String(text || "").trim();
         if (!text) return;
         page = "ask";
+        if (!askStore.engineRead) { waitingRequest = text; return; }   // asked as the window opens: a moment early, not lost
         if (!askStore.ready) { why = ""; return; }      // the page offers to set the assistant up
         if (askTalk.live) { waitingRequest = text; return; }
         askTalk.start(["takumi", "intent", "ask", text], { kind: "ask", request: text, at: new Date().toISOString() });

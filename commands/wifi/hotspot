@@ -5,6 +5,8 @@ usage: [on|off] [--card]
 example: takumi wifi hotspot on
 example: takumi wifi hotspot off
 risk: 1
+undo: on|off: said
+undo: nothing
 converse: yes
 title: Wi-Fi hotspot
 words: hotspot tether tethering share internet access point wifi wi-fi network for phone personal hotspot
@@ -61,6 +63,7 @@ case "$verb" in
     exit 0 ;;
   off)
     active || { core_done "The hotspot is off"; exit 0; }
+    undo_note wifi hotspot on
     LC_ALL=C nmcli connection down id "$profile" >/dev/null 2>&1 || core_fail 1 "The hotspot did not stop"
     core_done "The hotspot is off; Wi-Fi joins your own network again"
     exit 0 ;;
@@ -75,6 +78,7 @@ if [[ -n "$(wifi_current)" ]]; then
 fi
 name=$(hostnamectl --pretty 2>/dev/null || true); [[ -n "$name" ]] || name=$(hostnamectl --static 2>/dev/null || hostname 2>/dev/null || echo Takumi)
 name=${name:0:32}
+if known; then undo_note wifi hotspot off; else undo_part "Its name and password are kept for the next time" wifi hotspot off; fi
 if ! known; then
   out=$(LC_ALL=C nmcli connection add type wifi ifname '*' con-name "$profile" autoconnect no ssid "$name" \
     802-11-wireless.mode ap 802-11-wireless.band bg ipv4.method shared ipv6.method shared \

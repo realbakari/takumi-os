@@ -4,6 +4,8 @@ summary: Remove an app: one from Flathub, a web app, one you added from a downlo
 usage: <app id, package or name>
 example: takumi app remove com.spotify.Client
 risk: 1
+undo: windows|Windows|takumi-windows: never · Windows and everything saved inside it are gone
+undo: part said · An app from Flathub, a web app and a package come back; one you added yourself, you add again
 converse: yes
 glyph: cross
 ABOUT
@@ -24,6 +26,7 @@ wl=$(printf '%s' "$want" | tr '[:upper:]' '[:lower:]')
 if [[ "$want" == "$apps_windows_name" || "$wl" == windows ]] && apps_windows_exists; then
   core_confirm "Remove Windows? Its disk, with everything installed and saved inside it, is deleted. ~/Windows stays." || core_fail 3 "Nothing changed"
   core_note "Removing Windows…"
+  undo_never "Windows and everything saved inside it are gone"
   podman rm -f "$apps_windows_name" >> "$log" 2>&1 || core_fail 1 "$(words "Windows could not be removed. What happened is in {log}" log="$log")"
   # The disk was written from inside the container, so it goes from inside Podman's view of your files.
   podman unshare rm -rf "$apps_windows_disk" >> "$log" 2>&1 || rm -rf "$apps_windows_disk"
@@ -41,6 +44,7 @@ slug=${want%.desktop}; slug=${slug#takumi-web-}
 if [[ -n "$slug" && -f "$apps_web_dir/takumi-web-$slug.desktop" ]]; then
   name=$(apps_key "$apps_web_dir/takumi-web-$slug.desktop" Name); name=${name:-$slug}
   core_confirm "$(words "Remove the {name} web app? What you signed in to stays in the browser." name="$name")" || core_fail 3 "Nothing changed"
+  undo_note app web "$(apps_key "$apps_web_dir/takumi-web-$slug.desktop" X-Takumi-Web)" "$name"
   apps_web_remove "$slug"
   core_done "$(words "Removed {name}" name="$name")"
   exit 0
@@ -52,6 +56,7 @@ tslug=${want%.desktop}; tslug=${tslug#takumi-term-}
 if [[ -n "$tslug" && -f "$apps_web_dir/takumi-term-$tslug.desktop" ]]; then
   name=$(apps_key "$apps_web_dir/takumi-term-$tslug.desktop" Name); name=${name:-$tslug}
   core_confirm "$(words "Remove the {name} terminal app? The command itself stays installed." name="$name")" || core_fail 3 "Nothing changed"
+  undo_hand "Add the terminal app again: its command is still installed"
   apps_term_remove "$tslug"
   core_done "$(words "Removed {name}" name="$name")"
   exit 0
@@ -65,6 +70,7 @@ oslug=${want%.desktop}; oslug=${oslug#takumi-own-}
 if [[ -n "$oslug" && -f "$apps_web_dir/takumi-own-$oslug.desktop" ]]; then
   name=$(apps_key "$apps_web_dir/takumi-own-$oslug.desktop" Name); name=${name:-$oslug}
   core_confirm "$(words "Remove {name}? Its folder in ~/.local/share/takumi/apps goes; what it saved in your home stays." name="$name")" || core_fail 3 "Nothing changed"
+  undo_hand "Add it again from its download"
   apps_own_remove "$oslug" || core_fail 1 "$(words "{name} was not removed" name="$name")"
   core_done "$(words "Removed {name}" name="$name")"
   exit 0
@@ -77,6 +83,9 @@ if [[ -n "$line" ]]; then
   IFS=$'\t' read -r id name where <<< "$line"
   core_confirm "$(words "Remove {name}? Its settings stay in ~/.var/app/{id}, for if you get it again." name="$name" id="$id")" || core_fail 3 "Nothing changed"
   core_note "$(words "Removing {name}…" name="$name")"
+  # It comes back as you had it only when it came from Flathub, for you alone: that is what takumi app get does.
+  if [[ $where != system && "$(flatpak info --user --show-origin "$id" 2>/dev/null || true)" == flathub ]]; then undo_note app get "$id" "$name"
+  else undo_hand "Get the app again from where it came; its settings are kept"; fi
   if [[ $where == system ]]; then
     # Installed for everyone: Flatpak asks polkit, and the Core asks for your password.
     flatpak uninstall --system --noninteractive -y "$id" >> "$log" 2>&1 || core_fail 1 "$(words "{name} was not removed. What happened is in {log}" name="$name" log="$log")"
@@ -96,6 +105,7 @@ if command -v pacman >/dev/null; then
     IFS=$'\t' read -r pkg id name <<< "$line"
     core_confirm "$(words "Remove {name}? It needs your password." name="$name")" || core_fail 3 "Nothing changed"
     core_note "$(words "Removing {name}…" name="$name")"
+    if pacman -Si "$pkg" >/dev/null 2>&1; then undo_note install main "$pkg"; else undo_hand "Get the app again from where it came; its settings are kept"; fi
     # pacman: removes the package's files under /usr, the packages only it needed, and its entry in /var/lib/pacman
     if out=$(core_sudo "$(words "Removing {name} needs your password" name="$name")" pacman -Rs --noconfirm "$pkg" 2>&1); then
       printf '%s\n' "$out" >> "$log"; core_done "$(words "Removed {name}" name="$name")"; exit 0

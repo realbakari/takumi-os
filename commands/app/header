@@ -4,6 +4,7 @@ summary: Open the focused browser's own menu from its button in the Core
 usage: <window-id>
 example: takumi app header 42
 risk: 1
+undo: nothing
 hidden: yes
 ABOUT
 set -euo pipefail

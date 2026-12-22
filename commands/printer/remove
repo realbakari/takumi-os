@@ -4,6 +4,7 @@ summary: Remove a printer from this computer, with the documents waiting for it;
 usage: <name>
 example: takumi printer remove "HP LaserJet M110w"
 risk: 1
+undo: hand · Set the printer up again
 converse: yes
 ABOUT
 set -euo pipefail

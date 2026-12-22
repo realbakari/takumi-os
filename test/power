@@ -770,5 +770,17 @@ lockrun || true
 check "a Lock that ends before locking falls back to the shell's lock ($(tr "\n" "|" < "$FAKE/lock.calls"))" 'grep -q "qs -c takumi ipc --any-display call lock lock" "$FAKE/lock.calls"'
 check "the Lock darkens the screens after a minute untouched and says when it is shown" 'grep -q "timeout: 60" shell/Lock/Lock.qml && grep -q "power-off-monitors" shell/Lock/Lock.qml && grep -q "TAKUMI_LOCK_READY" shell/Lock/Lock.qml'
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+reset; goes_back --settle power hibernate on
+talk '' commands/power/hibernate on >/dev/null
+goes_back --settle power hibernate-after 3
+goes_back --settle power lid hibernate
+goes_back --part "Plugged in keeps a choice of its own" --but "lid" power lid nothing on-charger
+echo 100 > "$TAKUMI_POWER_SUPPLY/BAT0/charge_control_end_threshold"; echo 96 > "$TAKUMI_POWER_SUPPLY/BAT0/charge_control_start_threshold"
+goes_back --settle power charge-limit 80
+mkdir -p "$HOME/.config/niri/takumi"; echo 'include "takumi/touchpad.kdl"' > "$HOME/.config/niri/config.kdl"
+goes_back --settle switch touchpad off
+
 echo "   $(grep -c '^check ' "$0") power checks against a fake laptop"
 exit $status

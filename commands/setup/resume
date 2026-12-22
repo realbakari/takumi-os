@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Install Takumi: from looking around on the setup disc, back to setup where you left off
 risk: 1
+undo: nothing
 converse: yes
 hidden: yes
 ABOUT

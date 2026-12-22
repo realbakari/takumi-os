@@ -4,6 +4,7 @@ summary: Make a web app: a site in its own window, with its own icon, found in t
 usage: <address> [name]
 example: takumi app web https://web.whatsapp.com WhatsApp
 risk: 0
+undo: said
 converse: yes
 words: web app website site pwa window
 ABOUT
@@ -61,6 +62,10 @@ if [[ -z "$name" ]]; then
 fi
 slug=$(apps_slug "$name"); [[ -n "$slug" ]] || slug=$(apps_slug "$host")
 
+# The one it takes the place of, or none.
+had="$apps_web_dir/takumi-web-$slug.desktop"
+if [[ ! -f "$had" ]]; then undo_note app web-remove "$slug"
+elif [[ "$(apps_key "$had" X-Takumi-Web)" != "$url" ]]; then undo_note app web "$(apps_key "$had" X-Takumi-Web)" "$(apps_key "$had" Name)"; fi
 core_note "$(words "Making {name}…" name="$name")"
 icon=$(apps_web_icon "$url" "$slug" "$name")
 apps_web_write "$slug" "$name" "$url" "$bid" "$prefix" "$icon" "$name on the web, in its own window" ||

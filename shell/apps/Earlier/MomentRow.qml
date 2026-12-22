@@ -23,7 +23,7 @@ Item {
     readonly property int headingHeight: Style.space(30)
     readonly property int saidHeight: Style.space(30)
 
-    height: (modelData.heading ? headingHeight : 0) + Style.rowHeight + (said && said.words !== "" ? saidHeight : 0)
+    height: (modelData.heading ? headingHeight : 0) + plate.height + (said && said.words !== "" ? saidHeight : 0)
     width: ListView.view ? ListView.view.width : 0
 
     signal chose()
@@ -42,7 +42,7 @@ Item {
     Rectangle {
         id: plate
         y: row.modelData.heading ? row.headingHeight : 0
-        width: parent.width; height: Style.rowHeight
+        width: parent.width; height: Math.max(Style.rowHeight, words.implicitHeight + Style.space(12))
         radius: Style.rowRadius
         color: area.pressed ? Theme.tint(Style.fillPressed) : row.chosen ? Theme.tint(Style.fillCurrent) : hover.hovered ? Theme.tint(Style.fillHover) : "transparent"
         Behavior on color { ColorAnimation { duration: Style.recolor } }
@@ -82,10 +82,14 @@ Item {
             Icon { anchors.centerIn: parent; visible: row.iconPath === ""; name: row.modelData.glyph || "history"; size: Style.icon }
         }
         Column {
+            id: words
             anchors { left: slot.right; leftMargin: Style.space(12); right: buttons.left; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
             spacing: Style.space(1)
             Label { width: parent.width; text: row.modelData.title; font.pixelSize: Style.subtitle }
-            Label { width: parent.width; visible: text !== ""; text: row.modelData.detail; font.pixelSize: Style.caption; dim: Style.textDim }
+            Label { width: parent.width; visible: text !== ""; text: row.modelData.detail; font.pixelSize: Style.caption; dim: Style.textDim
+                    // What was changed for you says what stays: whole, since it is read before Undo is pressed.
+                    readonly property bool whole: ["change", "hands", "agent"].includes(row.modelData.kind)
+                    wrapMode: whole ? Text.WordWrap : Text.NoWrap; maximumLineCount: whole ? 6 : 1 }
         }
         // What can be done: the chosen moment's, or the one under the pointer.
         Row {

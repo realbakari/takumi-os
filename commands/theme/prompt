@@ -4,6 +4,7 @@ summary: Starship's prompt in the theme's colours, or the plain prompt again
 usage: [on|off]
 example: takumi theme prompt on
 risk: 1
+undo: said
 sudo: yes
 title: Terminal prompt in the theme's colours
 words: prompt terminal shell starship bash zsh fish colours colors theme
@@ -42,12 +43,13 @@ unhook() {  # Takumi's line goes; the rest of the file stays, written in place (
   for f in "$HOME/.bashrc" "$HOME/.zshrc"; do
     [[ -f "$f" ]] && grep -qF "$mark" "$f" || continue
     rest=$(grep -vF "$mark" "$f" || true)
-    printf '%s\n' "$rest" > "$f"
+    if [[ -n "$rest" ]]; then printf '%s\n' "$rest" > "$f"; else : > "$f"; fi
   done
   rm -f "$HOME/.config/fish/conf.d/takumi-prompt.fish"
 }
 
 if [[ $what == off ]]; then
+  if [[ -f "$flag" ]]; then undo_note theme prompt on; fi
   unhook
   if [[ -L "$conf" && "$(readlink "$conf")" == "$look" ]]; then rm -f "$conf"; fi
   [[ -e "$conf" || ! -f "$mine" ]] || mv "$mine" "$conf"
@@ -56,7 +58,9 @@ if [[ $what == off ]]; then
   exit 0
 fi
 
+got=no
 if ! command -v starship >/dev/null; then
+  got=yes
   core_note "Getting starship…"
   log="$HOME/.local/state/takumi/install.log"; mkdir -p "${log%/*}"
   # sudo: pacman installs starship (/usr/bin/starship) from Arch's extra repository.
@@ -66,6 +70,9 @@ fi
 if [[ ! -f "$look" ]]; then
   theme=$(cat "$HOME/.config/takumi/theme" 2>/dev/null || true)
   takumi theme render "${theme:-ion}" "$(takumi phase current)" >/dev/null
+fi
+if [[ ! -f "$flag" ]]; then
+  if [[ $got == yes ]]; then undo_part "Its software stays installed" theme prompt off; else undo_note theme prompt off; fi
 fi
 mkdir -p "${conf%/*}"
 if [[ -e "$conf" && ! ( -L "$conf" && "$(readlink "$conf")" == "$look" ) ]]; then

@@ -4,6 +4,8 @@ summary: Prepare updates on the charger: the next system is built in the backgro
 usage: <on|off|status>
 example: takumi update prepare on
 risk: 1
+undo: on|off: said
+undo: nothing
 converse: yes
 ABOUT
 set -euo pipefail
@@ -124,10 +126,12 @@ case "${1:-}" in
   on)
     takumi room enabled >/dev/null 2>&1 || core_fail 1 "This computer updates in place, so nothing can be prepared beside it"
     can_build || core_fail 1 "$(words "This computer cannot prepare updates by itself yet: {build_unit} is not installed" build_unit="$build_unit")"
+    enabled || undo_note update prepare off
     systemctl --user enable --now "$timer" >/dev/null 2>&1 || core_fail 1 "The half-hourly look did not start"
     note "turned on"
     core_done "Updates are prepared on the charger from now on · yours is not touched until you restart" ;;
   off)
+    if enabled; then undo_note update prepare on; fi
     systemctl --user disable --now "$timer" >/dev/null 2>&1 || true
     systemctl --user stop takumi-update-prepare.service >/dev/null 2>&1 || true
     note "turned off"

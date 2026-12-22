@@ -2,7 +2,7 @@
 : <<'ABOUT'
 summary: Erase this computer: every account and its files, saved Wi-Fi, pairings and fingerprints; then it starts like new
 risk: 2
-undo: never
+undo: never · Everything of yours on this computer is gone
 sudo: yes
 converse: yes
 title: Erase this computer

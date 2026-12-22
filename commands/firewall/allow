@@ -4,9 +4,9 @@ summary: Let other devices reach an app through the firewall, such as LocalSend;
 usage: <app>
 example: takumi firewall allow LocalSend
 risk: 1
+undo: said
 sudo: yes
 converse: yes
-undo: firewall deny {1}
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/firewall.sh" ]] && { . "$l/firewall.sh"; . "$l/core.sh"; break; }; done
@@ -20,6 +20,7 @@ firewall_installed || core_fail 1 "The firewall is not set up: takumi firewall o
 app=$(firewall_find "$word") || core_fail 5 "$(words "The firewall knows no app called {name}" name="$word")"
 grep -qxF -- "$app" <<< "$(firewall_profiles)" || core_fail 1 "$(words "The firewall does not know {app} on this computer yet" app="$app")"
 core_confirm "$(words "{app} {what}. Allow it?" app="$app" what="$(firewall_what "$app")")" || core_fail 1 "Nothing changed"
+firewall_allowed "$app" || undo_note firewall deny "$app"
 core_note "$(words "Letting {app} in…" app="$app")"
 out=$(core_sudo "Changing the firewall needs your password" takumi firewall apply allow "$app" 2>&1) ||   # /etc/ufw/user.rules, /etc/ufw/user6.rules, /etc/takumi/firewall
   core_fail 1 "$(words "{app} is still blocked: {why}" app="$app" why="$(sed -e 's/^ERROR: //' -e 's/^sudo: //' <<< "$out" | sed '/^[[:space:]]*$/d' | tail -n 1)")"

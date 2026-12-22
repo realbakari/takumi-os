@@ -5,6 +5,7 @@ usage: [city | country | Area/Zone]
 example: takumi clock zone Lisbon
 example: takumi clock zone "New York"
 risk: 1
+undo: said
 converse: yes
 ABOUT
 set -euo pipefail
@@ -31,6 +32,7 @@ done
 IFS=$'\t' read -r zone city _ <<< "$found"
 now=$(clock_now)
 if [[ "$zone" == "$(clock_zone)" ]]; then core_done "$(words "The time zone is already {city}'s: {time}" city="$city" time="$(clock_hm "$now" "$zone")")"; exit 0; fi
+undo_note clock zone "$(clock_zone)"
 if ! clock_set_zone "$zone"; then
   core_sudo "Changing the time zone needs your password" timedatectl set-timezone "$zone" >/dev/null 2>&1 \
     || core_fail 1 "The time zone did not change"   # /etc/localtime

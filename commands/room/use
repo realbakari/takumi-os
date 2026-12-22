@@ -4,12 +4,18 @@ summary: Start a chosen room from now on
 usage: <name>
 example: takumi room use 20261201-083000
 risk: 2
+undo: said
 sudo: yes
 interactive: yes
 ABOUT
 set -euo pipefail
 for l in /usr/share/takumi/lib/rooms.sh "$(dirname "$(readlink -f "$0")")/../../lib/rooms.sh"; do [[ -f "$l" ]] && { . "$l"; break; }; done
 declare -F rooms_current >/dev/null || { echo "takumi: the rooms library is missing" >&2; exit 1; }
+# The system that starts now is said before sudo, which keeps the note's file from it (lib/undo.sh).
+if [[ $EUID -ne 0 && -n "${TAKUMI_UNDO_FILE:-}" ]]; then
+  . "${l%/*}/undo.sh"; was=$(rooms_default); was=${was:-$(rooms_current)}
+  [[ -z "$was" || "$was" == "${1:-}" ]] || rooms_undo "$was" "${1:-}"
+fi
 [[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
 name=${1:?room name}
 rooms_mount_top
@@ -22,5 +28,11 @@ if ! why=$(rooms_bootable "$name"); then
 fi
 [[ "$(state_get "$name" status)" == failed ]] && state_set "$name" status good
 bootctl set-default "takumi-$name.conf"
+# A new system made ready before would still start once, in place of the one chosen: it stays, but no longer starts by
+# itself (bootctl: an empty name takes the one-shot start away).
+for r in $(rooms_names); do
+  [[ "$r" != "$name" && "$(state_get "$r" status)" == staged ]] || continue
+  state_set "$r" status left; bootctl set-oneshot ""
+done
 [[ -n "$cur" && "$cur" != "$name" ]] && state_set "$cur" status left
 echo "From the next start: the system from $(rooms_label "$name")."

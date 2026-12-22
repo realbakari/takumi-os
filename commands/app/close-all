@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Close every window, as each one's close button would; asks first
 risk: 1
+undo: hand · Open them again
 title: Close all windows
 words: close all windows every apps quit clean slate tidy clear desktop
 glyph: cross

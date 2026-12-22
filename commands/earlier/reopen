@@ -5,6 +5,7 @@ usage: <when>
 example: takumi earlier reopen "10:34"
 example: takumi earlier reopen "yesterday 3pm"
 risk: 1
+undo: nothing
 title: Open my windows as they were
 words: reopen restore windows layout arrangement desk session back earlier horizon
 glyph: history

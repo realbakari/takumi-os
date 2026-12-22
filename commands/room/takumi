@@ -3,6 +3,7 @@
 summary: Put a newer version of Takumi's own code into a room, never the running one
 usage: <name> copy <source> <commit> | <name> install
 risk: 2
+undo: hand · Discard the system it was preparing: takumi room discard and its name
 sudo: yes
 hidden: yes
 ABOUT

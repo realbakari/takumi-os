@@ -5,6 +5,9 @@ usage: [<name> [claude|codex|opencode] [--pen] | <name> --done | --list] [--repo
 example: takumi agent tree login-fix claude
 example: takumi agent tree login-fix --done
 risk: 1
+undo: -|--list: nothing
+undo: --done: hand · Make the copy again with the same name: its work is still on its branch
+undo: part said · Its branch stays
 converse: yes
 title: An agent on its own branch
 words: agent worktree tree branch parallel several agents at once git copy claude codex opencode
@@ -65,6 +68,7 @@ fi
 
 if [[ ! -d "$w" ]]; then
   mkdir -p "$trees"
+  undo_part "Its branch stays" agent tree "$name" --done --repo "$main"
   if git -C "$main" show-ref --verify --quiet "refs/heads/$b"; then git -C "$main" worktree add -q "$w" "$b" >/dev/null 2>&1
   else git -C "$top" worktree add -q -b "$b" "$w" >/dev/null 2>&1; fi || core_fail 1 "git could not make the copy"
   core_note "$(words "A copy on the branch {branch}, in {where}" branch="$b" where="$(agents_where "$w")")"

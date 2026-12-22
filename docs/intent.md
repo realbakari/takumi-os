@@ -104,14 +104,17 @@ with Restart, Stop and Start, each run through `takumi intent run --pressed`
 **Changes.** Under a conversation that changed something: "Changed 2 things",
 with **Undo** while any of it can be put back (`takumi intent undo --json
 <id>`, below), "put back" once it is, and what cannot be taken back said so.
+Under it, before you press Undo: what will not come back, what is yours to do
+and what is gone, each once ([undo.md](undo.md)).
 Undo says what it put back by the step's name, as the card does ("Put back:
 Bluetooth"), and a change that could not be put back says which and why, in
 words.
 
 **Approving a change.** The card that waits says, before you answer, whether
-the change can be put back, from its command's `undo:` line: "Can be put back"
-for an inverse or `said`, "Cannot be taken back" for `never`, "Undo cannot put
-it back" when the command declares none. Only a command that declares
+the change can be put back, from its command's `undo:` line for the words it
+would run: "Can be put back", "Goes back in part · Its data stays", "Undo
+cannot put it back · Set the printer up again", "Cannot be taken back · The
+message is sent" ([undo.md](undo.md)). Only a command that declares
 `sudo: yes` adds "Asks for your password". A wait is amber once: the card's
 rail and "Waits for you"; the card's rim and the field stay neutral, and the
 field says the keys. After you approve, the answer is what the approved command
@@ -309,15 +312,17 @@ change could not be put back.
 
 Each change Ask makes is written down beside the line that puts it back
 (`lib/undo.sh`): the inverse its command declares in its ABOUT block
-(`undo: switch nightlight`, a toggle that undoes itself), or the one it says as
-it runs (`undo: said`: `takumi switch glass` notes the state it had), or
-`never` for one that cannot be taken back (a text sent, the computer turned
-off). A change is a run that worked and that you approved, or one whose
-command declares an inverse; a risk 0 command that only looks is not one.
+(`undo: firewall deny {1}`), or the one it says as it runs (`undo: said`:
+`takumi switch glass` notes the state it had), `hand` for one only you can put
+back, or `never` for one that cannot be taken back (a text sent), and with it
+`stays`: what does not come back, what you do, or what is gone
+([undo.md](undo.md)). A change is a run that worked and that you approved, or
+one that said how it goes back; a command that only looks, or says there is
+nothing to put back, is not one.
 
 `takumi intent undo` lists today's conversations that changed something,
 newest first, numbered, each change with what puts it back, `put back`, or
-`cannot be taken back`. `takumi intent undo 1` puts the first one's changes
+`cannot be taken back`, with what stays. `takumi intent undo 1` puts the first one's changes
 back, newest first, stopping at the first that fails, says each by its
 command's title or summary ("Put back: Bluetooth"; one that fails, "Bluetooth
 could not be put back: " and the last line its inverse printed), and writes
@@ -466,7 +471,7 @@ that place is left as it is.
 
 `~/.local/state/takumi/intent/transcript.jsonl` gets one JSON line per event,
 each with the time and the run's id: the request with the engine and model,
-each command that ran with its exit status (and `undo`, what puts it back),
+each command that ran with its exit status (and `undo`, what puts it back, and `stays`, what does not come back),
 what you were asked and your answer, each change put back (`undone`), the last words, or why it stopped. Ask records steps skipped after a
 failure as `skipped`. The `outcome` flag distinguishes final results from
 older entries that could include a proposal. The final answer can include a

@@ -7,12 +7,14 @@ import Quickshell
 import Quickshell.Io
 import "../Look"
 import "History.js" as History
+import "../Look/Undo.js" as Undo
 
 Item {
     id: book
     property string engine: ""
     property string model: ""
     readonly property bool ready: engine !== ""
+    property bool engineRead: false     // the setting is read a moment after the window starts
     property var manifest: ({})         // "takumi group name" (or "takumi group") → {summary, title, risk, undo, sudo}
     property var commands: []           // the same, as takumi --manifest gave it: for the instant command
     // The steps carry their words and risk, so a conversation read before the commands were is read again after.
@@ -31,7 +33,8 @@ Item {
 
     function words(line) { return History.words(manifest, line); }
     function risk(line) { return History.risk(manifest, line); }
-    function undo(line) { return History.undo(manifest, line); }
+    // How a line would go back: {how, line, stays} (Look/Undo.js).
+    function undo(line) { const u = History.undo(manifest, line); return Undo.says(u.label, Undo.words(line).slice(u.from)); }
     function sudo(line) { return History.sudo(manifest, line); }
     function run(id) { return runs.find(r => r.id === id) ?? null; }
     function remember(id) { if (!id) return; const m = Object.assign({}, mine); m[id] = true; mine = m; }
@@ -48,8 +51,9 @@ Item {
             const m = t.match(/^model\s*=\s*"([^"]*)"/m);
             book.engine = e ? e[1] : "";
             book.model = m ? m[1] : "";
+            book.engineRead = true;
         }
-        onLoadFailed: { book.engine = ""; book.model = ""; }
+        onLoadFailed: { book.engine = ""; book.model = ""; book.engineRead = true; }
     }
     readonly property string engineWords: engine === "claude" ? "Claude Code" + (model ? " · " + model : "")  // words: an engine's name
         : engine === "anthropic" ? "Anthropic · " + (model || "claude-opus-5-5")  // words: an engine's name

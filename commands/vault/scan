@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Keep a sign-in code in Vault from the QR code a site shows: draw around it on the screen
 risk: 1
+undo: hand · Take the sign-in code out in Vault
 title: Add a sign-in code from a QR code on the screen
 words: qr code 2fa two-factor authenticator totp scan vault sign-in
 glyph: qr

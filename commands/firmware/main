@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Update the firmware of this computer and its devices (BIOS, dock, touchpad) through fwupd, on power only
 risk: 1
+undo: never · The firmware before it is not kept
 sudo: yes
 converse: yes
 title: Update firmware

@@ -311,5 +311,10 @@ check "a copy kept is timed for Earlier" '[[ "$(cat "$HOME/.local/state/takumi/c
 printf 'secret' | CLIPBOARD_STATE=sensitive takumi clipboard keep
 check "a password manager's copy is neither kept nor timed" '[[ $(wc -l < "$HOME/.local/state/takumi/clipboard-times.tsv") -eq 1 ]]'
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+goes_back --settle earlier apps off
+goes_back --settle switch dnd on
+
 echo "   $n earlier-app checks against fake backups, clipboard, notices and windows"
 exit $status

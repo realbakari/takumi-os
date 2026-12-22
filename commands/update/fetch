@@ -5,6 +5,7 @@ usage: [--check]
 example: takumi update fetch
 example: takumi update fetch --check
 risk: 1
+undo: nothing
 hidden: yes
 ABOUT
 set -euo pipefail

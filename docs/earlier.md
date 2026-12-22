@@ -118,8 +118,9 @@ window never flashes empty.
 | A message | `notices.jsonl`, what apps said | **Copy again**, **Open Mail** (the app, when this computer has it) |
 | An app | app history: the app and window in front, once a minute, one moment while the same window stays in front, with how long | **Open Firefox** |
 | An update or a restore point | the rooms' state, `/var/lib/takumi/state` (names only) | **Show the systems** (the Palette's rooms) |
-| What Ask changed | the assistant's transcript: one moment a conversation that changed something, "Ask changed 2 things", with what ran, what cannot be taken back and what you asked | **Undo** (`takumi intent undo --json <id>`, [intent.md](intent.md)), while any of it can be put back; then the row says "Put back" |
-| What Hands did | Hands' record of each session, `~/.local/state/takumi/hands/` ([hands.md](hands.md)): one moment an act on the computer, "Hands pressed Send in Mail", "Hands ran takumi theme set ember", with where it acted and what cannot be taken back | **Undo** for a Takumi command that declares what puts it back: runs that line |
+| What Ask changed | the assistant's transcript: one moment a conversation that changed something, "Ask changed 2 things", with what ran, what cannot be taken back or only by you, what stays, and what you asked | **Undo** (`takumi intent undo --json <id>`, [intent.md](intent.md)), while any of it can be put back; then the row says "Put back" |
+| What Hands did | Hands' record of each session, `~/.local/state/takumi/hands/` ([hands.md](hands.md)): one moment an act on the computer, "Hands pressed Send in Mail", "Hands ran takumi theme set ember", with where it acted, what cannot be taken back and what stays | **Undo** for a Takumi command that declares what puts it back: runs that line |
+| What an agent changed | the agents' ledger, `~/.local/state/takumi/agents/ledger.tsv` ([development.md](development.md)): one moment a Takumi command that changed something, "Claude Code ran takumi switch glass on", with what stays, what is yours to do or what cannot be taken back | **Undo** (`takumi agent undo <time>`) while it can be put back; then the row says "Put back" |
 
 **Versions.** `takumi earlier index` lists the backups (`restic snapshots
 --json`) and, for each backup not read yet, what changed since the one before
@@ -172,7 +173,8 @@ picture (`shell/Sky/Horizon.qml`, placed by `shell/Look/Horizon.js`):
   point at them.
 - **Below** hangs what an agent or Ask changed for you, each with **Undo**
   (the same way back as `takumi agent undo`, asked for by the time it ran), or
-  the words that it cannot be taken back.
+  the words that it cannot be taken back or that Undo cannot do it. **Undo in
+  part** is for one that leaves something behind ([undo.md](undo.md)).
 - **A sentence** at the top left says it: "5 hours in, 3 things ahead."
 
 Press or drag along the elapsed line to go back. The words then say the moment

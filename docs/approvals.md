@@ -190,9 +190,10 @@ act, from the command's summary in its ABOUT block up to its first pause, "on
 or off" made the one the line asks for: "Claude Code wants to turn Bluetooth
 off" (`shell/Sources/AgentAct.js`, from `takumi --manifest`, read once and
 again when an agent asks for a command it does not know yet). Under it, the
-command's `undo:` line ([commands.md](commands.md)) in words: **Undo from
-Earlier**, or **Cannot be undone** for `undo: never`; a command without the
-line says what it is for instead. Then the exact line in mono, then **No**, **For this task** and **Until tonight** (only when
+command's `undo:` line for those words ([undo.md](undo.md)): **Undo from
+Earlier**, or as Ask's card says it, "Goes back in part · Its data stays",
+"Undo cannot put it back · Set it again", "Cannot be taken back · The message
+is sent". Hands' own questions say it the same way after what they ask. Then the exact line in mono, then **No**, **For this task** and **Until tonight** (only when
 the last word is yes: risk 1, a named agent, and not a line that runs a command it was given; at night it reads **Until
 morning**) and **Allow once**. Enter allows once, Esc says no. Nothing is
 allowed for ever. The answer, `once`, `task`, `tonight` or `no`, goes back through the FIFO by

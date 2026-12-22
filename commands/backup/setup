@@ -5,6 +5,7 @@ usage: [disk:UUID | google-drive | dropbox | onedrive | pcloud | box | remote:NA
 example: takumi backup setup
 example: takumi backup setup google-drive
 risk: 1
+undo: part said · The backups already made stay where they are
 converse: yes
 title: Set up backups
 words: backup backups back up time machine file history usb disk cloud google drive dropbox onedrive
@@ -194,6 +195,8 @@ fi
 
 # --- Every hour from now on ---
 
+if [[ -z "$place_kind" ]]; then undo_part "The backups already made stay where they are" backup off
+else undo_hand "Set backups up again for the place they went to before"; fi
 backup_set_place "$kind" "$name" "$uuid" "$remote" "$backup_dir_name/$folder"
 rm -f "$backup_state/problem" "$backup_state/reminded"
 backup_stamp seen

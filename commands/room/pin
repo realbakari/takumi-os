@@ -4,12 +4,19 @@ summary: Keep a room from ever being deleted
 usage: <name> [--unpin]
 example: takumi room pin 20261201-083000
 risk: 1
+undo: said
 sudo: yes
 interactive: yes
 ABOUT
 set -euo pipefail
 for l in /usr/share/takumi/lib/rooms.sh "$(dirname "$(readlink -f "$0")")/../../lib/rooms.sh"; do [[ -f "$l" ]] && { . "$l"; break; }; done
 declare -F rooms_current >/dev/null || { echo "takumi: the rooms library is missing" >&2; exit 1; }
+# Said before sudo, which keeps the note's file from it (lib/undo.sh).
+if [[ $EUID -ne 0 && -n "${TAKUMI_UNDO_FILE:-}" ]]; then
+  . "${l%/*}/undo.sh"; was=$(state_get "${1:-}" pinned)
+  if [[ "${2:-}" == --unpin ]]; then [[ "$was" != yes ]] || undo_note room pin "$1"
+  elif [[ "$was" != yes ]]; then undo_note room pin "${1:-}" --unpin; fi
+fi
 [[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
 name=${1:?room name}
 [[ -f "$TAKUMI_STATE/$name" ]] || { echo "no room $name" >&2; exit 1; }

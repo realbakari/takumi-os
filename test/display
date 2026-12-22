@@ -363,5 +363,9 @@ rc=0; takumi display fit >/dev/null 2>&1 || rc=$?
 check "and only once ($rc)" '(( rc == 4 ))'
 check "the shell fits the screens when they change and when it starts" 'grep -q "function onScreensChanged() { fitSoon.restart(); }" shell/shell.qml && grep -q "fitSoon.restart(); }" shell/shell.qml && grep -q "command: \[\"takumi\", \"display\", \"fit\"\]" shell/shell.qml'
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+goes_back --settle switch nightlight
+
 echo "   $(grep -c '^check ' "$0") display checks against a fake niri"
 exit $status

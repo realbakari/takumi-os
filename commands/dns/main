@@ -6,6 +6,8 @@ example: takumi dns
 example: takumi dns quad9
 example: takumi dns network
 risk: 1
+undo: -: nothing
+undo: said
 converse: yes
 title: Choose DNS
 words: dns name server nameserver resolver cloudflare 1.1.1.1 quad9 9.9.9.9 adguard google 8.8.8.8 block ads malware privacy
@@ -53,6 +55,7 @@ want=$1
 case "$want" in network|automatic|auto) want=network ;; cloudflare|quad9|adguard|google) ;; *) echo "usage: takumi dns [network|cloudflare|quad9|adguard|google]" >&2; exit 2 ;; esac
 [[ "$want" != "$(now)" ]] || { core_done "$(words "Names are already looked up by {who}" who="$(what "$want")")"; exit 0; }
 
+undo_note dns main "$(now)"
 why=$(words "Changing who looks up names needs your password")
 if [[ "$want" == network ]]; then
   out=$(core_sudo "$why" rm -f "$conf" 2>&1) || rc=$?   # /etc/NetworkManager/conf.d/90-takumi-dns.conf

@@ -5,6 +5,7 @@ usage: <old home folder> <documents|desktop|pictures|music|videos|downloads|ever
 example: takumi movein bring /run/media/mira/Windows/Users/mira documents pictures
 example: takumi movein bring "/run/user/1000/gvfs/smb-share:server=old-pc,share=mira" desktop --wallpaper
 risk: 1
+undo: hand · Delete what it copied: nothing of yours was changed
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/movein.sh" ]] && { . "$l/movein.sh"; break; }; done

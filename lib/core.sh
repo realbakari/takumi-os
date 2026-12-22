@@ -25,6 +25,7 @@
 
 __core_lib=${BASH_SOURCE[0]%/*}; [[ "$__core_lib" == "${BASH_SOURCE[0]}" ]] && __core_lib=.
 [[ -f "$__core_lib/words.sh" ]] && . "$__core_lib/words.sh"
+[[ -f "$__core_lib/undo.sh" ]] && . "$__core_lib/undo.sh"   # how what a command changes goes back
 declare -F words_as_is >/dev/null || words_as_is() { printf -v "$1" '%s' "$2"; }
 declare -F words >/dev/null || words() {
   local __var=""; if [[ "${1:-}" == -v ]]; then __var=$2; shift 2; fi
@@ -36,8 +37,10 @@ declare -F words >/dev/null || words() {
 core_in_core() { [[ "${TAKUMI_CORE:-}" == 1 ]]; }
 core_at_tty() { [[ -t 0 ]]; }
 
-# core_ask <variable> <prompt>: a line of text. Returns 1 when no answer comes.
+# core_ask <variable> <prompt>: a line of text. Returns 1 when no answer comes, as when a change is being put back
+# (undo_run, lib/undo.sh): there only a yes or no is answered, once.
 core_ask() {
+  [[ "${TAKUMI_UNDOING:-}" != 1 ]] || return 1
   local __var=$1 __prompt __answer; words_as_is __prompt "$2"
   if core_in_core; then printf 'ask %s\n' "$__prompt"; IFS= read -r __answer || return 1
   elif core_at_tty; then IFS= read -r -p "$__prompt: " __answer || return 1
@@ -47,6 +50,7 @@ core_ask() {
 
 # core_secret <variable> <prompt>: a password. Never echoed at a terminal.
 core_secret() {
+  [[ "${TAKUMI_UNDOING:-}" != 1 ]] || return 1
   local __var=$1 __prompt __answer; words_as_is __prompt "$2"
   if core_in_core; then printf 'secret %s\n' "$__prompt"; IFS= read -r __answer || return 1
   elif core_at_tty; then IFS= read -rs -p "$__prompt: " __answer || { echo; return 1; }; echo
@@ -67,7 +71,9 @@ core_confirm() {
 # Core, Enter alone does nothing (Shift+Enter goes ahead, Esc keeps things as they are); at a terminal an
 # empty answer is no. Big commands ask only the question that
 # destroys or replaces something this way ("Erase …?", "Go back to …?"); their other questions use core_confirm.
+# Putting a change back never answers one (undo_run, lib/undo.sh).
 core_decide() {
+  [[ "${TAKUMI_UNDOING:-}" != 1 ]] || return 1
   local __answer __q; words_as_is __q "$1"
   if core_in_core; then printf 'decide %s\n' "$__q"; IFS= read -r __answer || return 1
   elif core_at_tty; then IFS= read -r -p "$__q [y/N] " __answer || return 1
@@ -113,9 +119,9 @@ core_confirm_within() {
 
 # core_sudo <why> <command...>: sudo that asks for the password where the person is looking. In the Core it
 # runs `sudo -A`, and takumi approve askpass shows <why> ("Updating Takumi needs your password") with one field;
-# at a terminal it is plain sudo.
+# at a terminal it is plain sudo. An undo pressed in a window (undo_run, lib/undo.sh) asks in the Core too.
 core_sudo() {
   local __why; words_as_is __why "$1"; shift
-  if core_in_core; then TAKUMI_SUDO_WHY=$__why SUDO_ASKPASS=${SUDO_ASKPASS:-/usr/lib/takumi/commands/approve/askpass} sudo -A "$@"
+  if core_in_core || [[ "${TAKUMI_UNDOING:-}" == 1 ]]; then TAKUMI_SUDO_WHY=$__why SUDO_ASKPASS=${SUDO_ASKPASS:-/usr/lib/takumi/commands/approve/askpass} sudo -A "$@"
   else sudo "$@"; fi
 }

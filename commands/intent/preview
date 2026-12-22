@@ -4,6 +4,7 @@ summary: Turn the assistant's preview on or off: while you type three words or m
 usage: [on|off]
 example: takumi intent preview off
 risk: 1
+undo: said
 title: Assistant preview while you type
 words: assistant intent preview plan typing privacy send model ai will run
 glyph: quote
@@ -21,6 +22,8 @@ case "${1:-}" in
   "") if [[ $now == on ]]; then want=off; else want=on; fi ;;
   *) echo "usage: takumi intent preview [on|off]" >&2; exit 2 ;;
 esac
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/undo.sh" ]] && { . "$l/undo.sh"; break; }; done
+[[ $want == "$now" ]] || undo_note intent preview "$now"
 mkdir -p "${shell_toml%/*}"
 # Only the intent_preview line changes; the rest of the file is yours.
 tmp=$(mktemp "$shell_toml.XXXXXX")

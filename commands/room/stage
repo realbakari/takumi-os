@@ -3,6 +3,7 @@
 summary: Make a room the one to try at the next start, once
 usage: <name>
 risk: 2
+undo: hand · Keep the system you use: takumi room discard and its name
 sudo: yes
 hidden: yes
 ABOUT

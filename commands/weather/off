@@ -2,10 +2,12 @@
 : <<'ABOUT'
 summary: Stop showing the weather in Today; Open-Meteo is not asked again
 risk: 0
+undo: said
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/weather.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/weather.sh"; . "$l/undo.sh"; break; }; done
 declare -F weather_save >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+if weather_shown; then undo_note weather on; fi
 weather_save false "$(weather_setting place)" "$(weather_setting units)"
 rm -f "$weather_cache"
 takumi notice sun "The weather is off" "Open-Meteo is not asked again" >/dev/null 2>&1 || true

@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 import "../Look"
 import "../Look/Horizon.js" as Horizon
+import "../Look/Undo.js" as Undo
 import "../Parts"
 
 FocusScope {
@@ -127,36 +128,45 @@ FocusScope {
                             id: change
                             required property var modelData
                             readonly property bool busy: cockpit.undoing === Horizon.keyOf(modelData)
-                            width: parent.width; height: Style.rowHeight
+                            readonly property string stays: modelData.state === "undone" ? "" : modelData.state !== "left" ? Undo.sentence(modelData.state, modelData.stays, Words.tr)
+                                : modelData.stays ? Words.tr(modelData.stays) : ""
+                            width: parent.width; height: Math.max(Style.rowHeight, about.implicitHeight + 2 * Style.stepTight)
                             Column {
+                                id: about
                                 anchors { left: parent.left; leftMargin: Style.stepGroup; right: end.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
                                 Label {
                                     width: parent.width; font.weight: Font.Medium
                                     dim: change.modelData.state === "undone" ? Style.textDim : 1
-                                    text: Words.tr(change.modelData.title) + (change.modelData.more > 0 ? " " + Words.tr("and {n} more", { n: change.modelData.more }) : "")
+                                    text: Undo.brief(Words.tr(change.modelData.title)) + (change.modelData.more > 0 ? " " + Words.tr("and {n} more", { n: change.modelData.more }) : "")
                                 }
                                 Label {
                                     width: parent.width; font.pixelSize: Style.caption; dim: Style.textDim
                                     text: (change.modelData.who === "ask" ? Words.tr("Ask") : Horizon.who(change.modelData.who)) + ", " + Style.formatTime(new Date(change.modelData.t * 1000))
                                 }
+                                Label {     // what stays, or why there is no way back: whole, since it is read before the press
+                                    visible: change.stays !== ""
+                                    width: parent.width; font.pixelSize: Style.caption; dim: Style.textDim
+                                    wrapMode: Text.WordWrap; elide: Text.ElideNone
+                                    text: change.stays
+                                }
                             }
                             Item {
                                 id: end
                                 anchors { right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-                                width: put.visible ? put.width : word.implicitWidth; height: Style.deckButton
+                                width: put.visible ? put.width : word.visible ? word.implicitWidth : 0; height: Style.deckButton
                                 DeckButton {
                                     id: put
                                     visible: change.modelData.state === "left"
-                                    text: change.busy ? Words.tr("Putting it back…") : Words.tr("Undo")
-                                    accessibleName: Words.tr("Undo") + " · " + Words.tr(change.modelData.title)
+                                    text: change.busy ? Words.tr("Putting it back…") : change.modelData.stays ? Words.tr("Undo in part") : Words.tr("Undo")
+                                    accessibleName: put.text + " · " + Words.tr(change.modelData.title) + (change.stays ? " · " + change.stays : "")
                                     enabled: !change.busy
                                     onClicked: cockpit.undo(change.modelData)
                                 }
                                 Label {
                                     id: word
-                                    visible: !put.visible
+                                    visible: change.modelData.state === "undone"
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: change.modelData.state === "never" ? Words.tr("Cannot be taken back") : Words.tr("Put back")
+                                    text: Words.tr("Put back")
                                     font.pixelSize: Style.caption; dim: Style.textMicro; elide: Text.ElideNone
                                 }
                             }
@@ -209,10 +219,10 @@ FocusScope {
             }
 
             // Two ways in: ask something here, or let an assistant you already use act on this computer (docs/intent.md, MCP).
-            Row {
+            Row {   // halves, until a longer language needs more of one
                 width: parent.width; spacing: Style.tileGap
-                DeckButton { width: (parent.width - parent.spacing) / 2; height: Style.levelHeight; text: Words.tr("Ask something"); onClicked: cockpit.core.show() }
-                DeckButton { width: (parent.width - parent.spacing) / 2; height: Style.levelHeight; text: Words.tr("Connect another assistant"); onClicked: cockpit.core.search("mcp") }
+                DeckButton { id: askButton; width: parent.width - parent.spacing - connectButton.width; height: Style.levelHeight; text: Words.tr("Ask something"); onClicked: cockpit.core.show() }
+                DeckButton { id: connectButton; width: Math.min(parent.width - parent.spacing - askButton.implicitWidth, Math.max((parent.width - parent.spacing) / 2, implicitWidth)); height: Style.levelHeight; text: Words.tr("Connect another assistant"); onClicked: cockpit.core.search("mcp") }
             }
         }
     }
