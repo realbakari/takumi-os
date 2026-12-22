@@ -2024,7 +2024,6 @@
   "TB": "TB",
   "GB": "GB",
   "MB": "MB",
-  "kB": "kB",
   "bytes": {
     "one": "byte",
     "other": "bytes"

@@ -312,6 +312,7 @@ def check_ask(folder):
     window, = fresh.rootObjects()
     window.requestActivate()
     window.load(transcript, "{}", 13)
+    window.resize(1366, 768)   # as above: it opened no wider than the pretend screen
     QTest.qWait(150)
     assert window.property("measure") == 940 and window.property("reduced")
     click("Ask preferences")

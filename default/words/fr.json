@@ -2031,7 +2031,6 @@
   "TB": "To",
   "GB": "Go",
   "MB": "Mo",
-  "kB": "ko",
   "bytes": {
     "one": "octet",
     "other": "octets"

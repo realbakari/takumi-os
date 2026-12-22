@@ -406,6 +406,6 @@ Item {
     function bytesWord(b) {
         if (b >= 1e9) return Words.tr("{n} GB", { n: Words.figure(b / 1e9, 1) });
         if (b >= 1e6) return Words.tr("{n} MB", { n: Words.figure(b / 1e6, b < 1e7 ? 1 : 0) });
-        return Math.max(1, Math.round(b / 1e3)) + " " + Words.tr("kB");
+        return Math.max(1, Math.round(b / 1e3)) + " " + Words.tr("KB");
     }
 }

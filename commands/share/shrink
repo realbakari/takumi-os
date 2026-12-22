@@ -68,7 +68,7 @@ fi
 
 bytes() { wc -c < "$1" 2>/dev/null | tr -d ' '; }
 human() { words_size "$(LC_ALL=C awk -v b="${1:-0}" 'function d(x) { return (x < 10) ? sprintf("%.1f", x) : sprintf("%d", x + 0.5) }
-  BEGIN { if (b >= 1e9) print d(b / 1e9) " GB"; else if (b >= 1e6) print d(b / 1e6) " MB"; else print d(b / 1e3) " kB" }')"; }
+  BEGIN { if (b >= 1e9) print d(b / 1e9) " GB"; else if (b >= 1e6) print d(b / 1e6) " MB"; else print d(b / 1e3) " KB" }')"; }
 say() { if [[ $quiet == yes ]]; then :; else core_note "$1"; fi; }
 [[ $quiet == no ]] || takumi notice picture "$(words "Making {what} smaller…" what="$what")" "the copies go next to the originals" -1 4 >/dev/null 2>&1 || true
 

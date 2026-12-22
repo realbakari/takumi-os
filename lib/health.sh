@@ -40,13 +40,13 @@ health_ago() {
   else words "on {date}" date="$(words_day "$1" year)"; fi
 }
 
-# health_size <bytes>: "41 GB", "1.5 TB", "820 MB", "12 kB", as the disk's maker counts (1000s).
+# health_size <bytes>: "41 GB", "1.5 TB", "820 MB", "12 KB", as the disk's maker counts (1000s).
 health_size() {
   words_size "$(LC_ALL=C awk -v b="${1:-0}" 'BEGIN {
     if (b >= 1e12) printf (b < 1e13 ? "%.1f TB" : "%.0f TB"), b / 1e12
     else if (b >= 1e9) printf (b < 1e10 ? "%.1f GB" : "%.0f GB"), b / 1e9
     else if (b >= 1e6) printf "%.0f MB", b / 1e6
-    else printf "%.0f kB", (b < 1000 ? 1 : b / 1000) }')"
+    else printf "%.0f KB", (b < 1000 ? 1 : b / 1000) }')"
 }
 # health_figsize <label> <bytes>: a figure of a size, its value and unit apart ("41", "GB"), so the unit is drawn dimmer.
 health_figsize() { local s; s=$(health_size "$2"); health_fig "$1" "${s%%"$words_join"*}" "${s#*"$words_join"}"; }

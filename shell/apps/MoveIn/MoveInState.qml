@@ -19,7 +19,7 @@ Item {
     }
     // "41.2" and "GB": decimal, as Files says it. Under 10 a decimal, else whole.
     function human(b) {
-        const units = [[1e12, Words.tr("TB")], [1e9, Words.tr("GB")], [1e6, Words.tr("MB")], [1e3, Words.tr("kB")]];
+        const units = [[1e12, Words.tr("TB")], [1e9, Words.tr("GB")], [1e6, Words.tr("MB")], [1e3, Words.tr("KB")]];
         for (const u of units) if (b >= u[0]) { const x = b / u[0]; return [Words.figure(x < 10 ? Math.round(x * 10) / 10 : Math.round(x)), u[1]]; }
         return [String(Math.max(0, Math.round(b))), Words.n(Math.round(b), "byte", "bytes")];
     }

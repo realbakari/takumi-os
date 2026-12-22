@@ -135,7 +135,7 @@ drive_find() {
 # drive_human <bytes>: "41 GB", "7.3 GB", "800 MB", decimal, as a Mac says it.
 drive_human() {
   words_size "$(awk -v b="${1:-0}" 'function dec(x) { return (x < 10) ? sprintf("%.1f", x) : sprintf("%d", x + 0.5) }
-    BEGIN { if (b >= 1e12) print dec(b / 1e12) " TB"; else if (b >= 1e9) print dec(b / 1e9) " GB"; else if (b >= 1e6) print dec(b / 1e6) " MB"; else print dec(b / 1e3) " kB" }')"
+    BEGIN { if (b >= 1e12) print dec(b / 1e12) " TB"; else if (b >= 1e9) print dec(b / 1e9) " GB"; else if (b >= 1e6) print dec(b / 1e6) " MB"; else print dec(b / 1e3) " KB" }')"
 }
 
 # drive_free <mount point>: bytes free there, or nothing.
