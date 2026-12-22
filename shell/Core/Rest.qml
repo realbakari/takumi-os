@@ -84,7 +84,8 @@ Item {
     // takumi-*.desktop entry whose Name is the window's title, so the capsule names it and draws its own face.
     function appOf(appId, title) {
         if (appId !== "org.quickshell" || !title) return appId ?? "";
-        for (const e of DesktopEntries.applications.values) if (e.id.startsWith("takumi-") && e.name === title) return e.id;
+        const name = title === "Drop-down" ? "Terminal" : title;   // the terminal's other window (takumi window drop)
+        for (const e of DesktopEntries.applications.values) if (e.id.startsWith("takumi-") && e.name === name) return e.id;
         return appId;
     }
     function entryOf(appId) { return appId ? (DesktopEntries.byId(appId) ?? DesktopEntries.heuristicLookup(appId)) : null; }

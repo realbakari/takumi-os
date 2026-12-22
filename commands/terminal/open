@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Open Takumi's terminal, in a folder or running a command, in a new window
-usage: [--dir <folder>] [-- command...]
+usage: [--drop] [--dir <folder>] [-- command...]
 example: takumi terminal open
 example: takumi terminal open --dir ~/Work/site
 example: takumi terminal open -- htop
@@ -11,23 +11,28 @@ words: terminal shell console prompt command line bash zsh window
 glyph: term
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/call.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/call.sh"; . "$l/terminal.sh"; break; }; done
 # The window is shell/apps/terminal.qml, one Quickshell process for every terminal window, drawn by the native
 # engine (native/terminal, the QML module Takumi.Terminal). Running already, it is asked for one more window
 # (qs ipc, "terminal open <folder> <command as JSON>"). With no folder named it starts where it was started, or,
-# started from home (Super+Return), in the folder of the terminal window in front, else home. Without the engine (not built, or the shell is missing) the window
-# cannot be drawn, and foot opens instead, saying why on stderr. xdg-terminal-exec opens it as
-# "takumi terminal open --dir=<folder> -- <command>" (default/applications/takumi-terminal.desktop).
+# started from home (Super+Return), in the folder of the terminal window in front, else home. --drop is the
+# drop-down's window (takumi window drop): one, which keeps what runs in it while it is away. Without the engine (not
+# built, or the shell is missing) the window cannot be drawn, and foot opens instead, saying why on stderr; an engine
+# that is only not built is built then, in the background (takumi terminal build --own), and a notice says so.
+# xdg-terminal-exec opens it as "takumi terminal open --dir=<folder> -- <command>"
+# (default/applications/takumi-terminal.desktop).
 # Exit status: 0 open · 1 Quickshell, the window and foot are all missing · 2 usage. See docs/terminal.md.
 unset TAKUMI_READER   # a window Ask opened is yours: what you run in it is not the model's to read (lib/intent.sh)
 here=$(dirname "$(readlink -f "$0")")
-dir="" run=()
+dir="" run=() drop=0
+usage="usage: takumi terminal open [--drop] [--dir <folder>] [-- command...]"
 while (( $# )); do
   case "$1" in
-    --dir) [[ $# -ge 2 ]] || { echo "usage: takumi terminal open [--dir <folder>] [-- command...]" >&2; exit 2; }; dir=$2; shift 2 ;;
+    --dir) [[ $# -ge 2 ]] || { echo "$usage" >&2; exit 2; }; dir=$2; shift 2 ;;
     --dir=*) dir=${1#--dir=}; shift ;;
     -e | --) shift; run=("$@"); break ;;
-    -h | --help) echo "usage: takumi terminal open [--dir <folder>] [-- command...]"; exit 0 ;;
+    --drop) drop=1; shift ;;
+    -h | --help) echo "$usage"; exit 0 ;;
     -*) echo "takumi terminal open: $1 is not something it takes" >&2; exit 2 ;;
     *) run=("$@"); break ;;
   esac
@@ -44,29 +49,34 @@ fi
 
 qml=""
 for c in "$here/../../shell/apps/terminal.qml" /usr/share/takumi/shell/apps/terminal.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/terminal.qml; break; }; done
-# The engine: built in a checkout (takumi terminal build), or installed with the shell.
-engine=""
-for m in "$here/../../native/terminal" /usr/lib/qt6/qml; do [[ -f "$m/Takumi/Terminal/qmldir" ]] && { engine=$(cd "$m" && pwd); break; }; done
+# The engine: built in a checkout (takumi terminal build), installed with the shell, or built by you (lib/terminal.sh).
+engine=$(terminal_engine "$here/../..") || engine=""
 
 fallback() {
   echo "takumi terminal open: $1; opening foot" >&2
   command -v foot >/dev/null || { echo "No terminal could open: foot is not installed either" >&2; exit 1; }
   local a=()
+  (( ! drop )) || a+=(--app-id takumi-drop --title Drop-down)
   [[ -n "$dir" ]] && a+=(--working-directory="$dir")
   exec foot ${a[@]+"${a[@]}"} ${run[@]+"${run[@]}"}
 }
 [[ -n "$qml" ]] || fallback "the window is not installed (shell/apps/terminal.qml)"
 command -v qs >/dev/null || fallback "Quickshell (qs) is not installed"
-[[ -n "$engine" ]] || fallback "its engine is not built (takumi terminal build)"
+if [[ -z "$engine" ]]; then
+  # Built now, out of the way, for the next opening; takumi terminal build --own tries once for each Takumi.
+  setsid "$here/build" --own </dev/null >/dev/null 2>&1 &
+  fallback "its engine is not built (takumi terminal build)"
+fi
 command -v jq >/dev/null || fallback "jq is not installed"
 
 json=$(jq -cn '$ARGS.positional' --args -- ${run[@]+"${run[@]}"})
 # Open already: one more window from the same process.
 if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
-  if shell_call -p "$qml" terminal open "$dir" "$json" >/dev/null 2>&1; then exit 0; fi
+  if (( drop )); then shell_call -p "$qml" terminal drop "$dir" >/dev/null 2>&1 && exit 0
+  elif shell_call -p "$qml" terminal open "$dir" "$json" >/dev/null 2>&1; then exit 0; fi
 fi
 # The window runs takumi for its notices: from a checkout, this checkout's.
 [[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
-export TAKUMI_TERMINAL_DIR=$dir TAKUMI_TERMINAL_RUN=$json
+export TAKUMI_TERMINAL_DIR=$dir TAKUMI_TERMINAL_RUN=$json TAKUMI_TERMINAL_DROP=$drop
 export QML_IMPORT_PATH="$engine${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
 app_start "$qml" Terminal || fallback "its window did not load"

@@ -265,12 +265,13 @@ With glass on, what shows through is blurred.
 
 ## The drop-down terminal
 
-`takumi window drop` (Super+Shift+Return) opens foot as `takumi-drop`, which a
-rule in `defaults.kdl` floats at the top centre of the screen, 70% wide and
-half as tall. The key goes to it when it is open behind other windows, and
-closes it when you are in it: niri has no way to hide a window, so the
-drop-down goes. With tmux installed it runs one tmux session, `takumi-drop`,
-which outlives the window, so what you left running is there the next time.
+`takumi window drop` (Super+Shift+Return) opens Takumi's terminal
+([terminal.md](terminal.md)) in a window titled "Drop-down", which a rule in
+`defaults.kdl` floats at the top centre of the screen, 70% wide and half as
+tall. The key goes to it when it is open behind other windows, and puts it
+away when you are in it. Put away is not closed: its tabs and what runs in
+them are there the next time. Where Takumi's terminal cannot open, foot opens
+as `takumi-drop`, and that one is closed.
 
 ## Hot corners
 

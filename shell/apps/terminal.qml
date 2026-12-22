@@ -20,13 +20,20 @@ ShellRoot {
     // Each window's folder and command, as it was asked for; a window takes itself out when its last tab goes.
     ListModel { id: windows }
     property int opened: 0
+    readonly property string dropTitle: "Drop-down"  // words: niri's rule floats the window of this name (defaults.kdl)
     property var lastActive: null
 
-    function open(dir, run) {
+    function open(dir, run, drop) {
         // No folder named: the folder of the terminal in front, if it is one of these.
         if (!dir && lastActive && lastActive.active && lastActive.page.pane) dir = lastActive.page.pane.session.cwd;
-        windows.append({ key: ++opened, dir: dir || "", run: JSON.stringify(run || []) });
+        windows.append({ key: ++opened, dir: dir || "", run: JSON.stringify(run || []), drop: drop === true });
     }
+    // The drop-down (takumi window drop): one window, put away and not closed, so what runs in it goes on.
+    function dropWindow() {
+        for (let i = 0; i < windows.count; i++) if (windows.get(i).drop) return each.objectAt(i);
+        return null;
+    }
+    function drop(dir) { const w = dropWindow(); if (w) w.visible = true; else open(dir, [], true); }
     // A window's last tab went. Said here, not in the window: taking its line out destroys the window, and what it
     // had left to do with it, so the process stayed with no window at all.
     function gone(key) {
@@ -37,14 +44,18 @@ ShellRoot {
         if (!text) return [];
         try { const v = JSON.parse(text); return Array.isArray(v) ? v.map(String) : []; } catch (e) { return []; }
     }
-    Component.onCompleted: open(Quickshell.env("TAKUMI_TERMINAL_DIR"), parseRun(Quickshell.env("TAKUMI_TERMINAL_RUN")))
+    Component.onCompleted: open(Quickshell.env("TAKUMI_TERMINAL_DIR"), parseRun(Quickshell.env("TAKUMI_TERMINAL_RUN")),
+        Quickshell.env("TAKUMI_TERMINAL_DROP") === "1")
 
     IpcHandler {
         target: "terminal"
         function open(dir: string, run: string): void { root.open(dir, root.parseRun(run)); }
+        function drop(dir: string): void { root.drop(dir); }
+        function away(): void { const w = root.dropWindow(); if (w) w.visible = false; }
     }
 
     Instantiator {
+        id: each
         model: windows
         delegate: AppWindow {
             id: win
@@ -52,8 +63,9 @@ ShellRoot {
             required property int key
             required property string dir
             required property string run
+            required property bool drop
             readonly property alias page: page
-            title: "Terminal"  // words: the window's title is its desktop entry's Name, so the Core names it
+            title: drop ? root.dropTitle : "Terminal"  // words: the window's title is its desktop entry's Name, so the Core names it
             preferredWidth: Sizes.windowWidth
             preferredHeight: Sizes.windowHeight
             minimumSize: Qt.size(Style.space(360), Style.space(220))

@@ -375,6 +375,8 @@ default/applications/takumi-terminal.desktop  /usr/share/applications/          
 default/app-faces/takumi-terminal.svg         /usr/share/takumi/app-faces/         its icon
 default/shell/title.bash, title.zsh           /usr/share/takumi/default/shell/     the marks it reads: where a command starts and ends, the folder
 ~/.cache/takumi/terminal/scratch-<pid>-<n>/   a scratch or sandbox tab's folder, removed when the tab closes
+~/.cache/takumi/terminal-engine/              the engine you built yourself, when the system came without one (takumi terminal build --own)
+/usr/share/takumi/terminal-build.log          why the installer could not build the engine; gone once it can
 ```
 
 See [terminal.md](terminal.md).

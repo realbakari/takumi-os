@@ -51,7 +51,7 @@ PanelWindow {
     }
     readonly property string appName: {
         const id = w?.app_id ?? "";
-        if (id === "foot" || id === "footclient") return Words.tr("Terminal");
+        if (id === "foot" || id === "footclient" || (id === "org.quickshell" && w?.title === "Drop-down")) return Words.tr("Terminal");
         if (id === "org.quickshell") return Words.tr(w?.title ?? "");
         return entry?.name ?? id;
     }

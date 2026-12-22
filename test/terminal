@@ -40,10 +40,18 @@ rc=0; open --dir "$t/nowhere" || rc=$?
 check "a folder that is not there: 2, and nothing opens" '[[ $rc -eq 2 && ! -s "$FAKE/calls" ]]'
 rc=0; open --frobnicate || rc=$?
 check "an option it does not take: 2" '[[ $rc -eq 2 ]]'
+open --drop
+check "the drop-down: the window is told so" 'grep -q "^setsid qs -p .*terminal.qml||\[\]$" "$FAKE/calls" && grep -q "TAKUMI_TERMINAL_DROP=\$drop" commands/terminal/open'
+touch "$FAKE/running"; open --drop
+check "the drop-down again: the same window drops, not one more" 'grep -q "ipc --any-display call terminal drop" "$FAKE/calls" && ! grep -q "terminal open" "$FAKE/calls"'
+rm -f "$FAKE/running"
 (( made )) && rm -f "$built" && rmdir -p "$(dirname "$built")" 2>/dev/null || true
 if [[ ! -f "$built" && ! -f /usr/lib/qt6/qml/Takumi/Terminal/qmldir ]]; then
-  open -- top
+  open -- top; sleep 0.3
   check "no engine: foot opens with the command, and stderr says why" 'grep -q "^foot top" "$FAKE/calls" && grep -q "its engine is not built" "$FAKE/err"'
+  check "no engine: it is built in the background, for the next opening" 'grep -q "^setsid .*/commands/terminal/build --own" "$FAKE/calls"'
+  open --drop; sleep 0.3
+  check "no engine: the drop-down is foot, as takumi-drop" 'grep -q "^foot --app-id takumi-drop --title Drop-down" "$FAKE/calls"'
 fi
 
 # The shell marks: bash's prompt prints D with how the command ended, the folder as a file address, then A.
@@ -68,6 +76,38 @@ check "one process, many windows: the window file asks over ipc and opens from e
 check "closing asks first while something runs" 'grep -q "decidesClose: true" shell/apps/terminal.qml && grep -q "Stop and close" shell/apps/Terminal/TermPane.qml'
 check "pastes go through the check" 'grep -q "checksPastes: true" shell/apps/Terminal/TermPane.qml && grep -q "pasteCheck.ask" shell/apps/Terminal/TermPane.qml'
 check "Takumi's terminal is the default, with its own face" 'grep -q "terminal) echo takumi-terminal.desktop" lib/apps.sh && [[ -f default/app-faces/takumi-terminal.svg ]] && grep -q "X-TerminalArg-Exec=--" default/applications/takumi-terminal.desktop'
+
+# Building the engine (lib/terminal.sh), with a compiler that is killed when more than one file goes at once.
+mkdir -p "$t/fake" "$t/src/Takumi/Terminal" "$t/commands/notice"
+printf '#!/bin/sh\nexit 0\n' > "$t/fake/qmake6"; cp "$t/fake/qmake6" "$t/fake/c++"
+cat > "$t/fake/make" <<'FAKE'
+#!/bin/sh
+echo "make $*" >> "$FAKE/make"
+[ ! -f "$FAKE/broken" ] || { echo "error: no such header"; exit 1; }
+[ "$1" = -j1 ] || { echo "c++: fatal error: Killed signal terminated program cc1plus"; exit 1; }
+mkdir -p Takumi/Terminal; echo built > Takumi/Terminal/qmldir
+FAKE
+printf '#!/bin/sh\necho 4\n' > "$t/fake/nproc"; printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices"\n' > "$t/commands/notice/main"
+chmod +x "$t/fake/"* "$t/commands/notice/main"
+jobs_at() { printf 'MemAvailable: %s kB\n' "$1" > "$t/meminfo"; (PATH="$t/fake:$PATH" TAKUMI_MEMINFO=$t/meminfo; export PATH TAKUMI_MEMINFO; . lib/terminal.sh; terminal_jobs); }
+check "as many files at once as memory holds, then processors: one at 500 MB, two at 2 GB, four at 16" '[[ "$(jobs_at 500000) $(jobs_at 2000000) $(jobs_at 16000000)" == "1 2 4" ]]'
+own() { (PATH="$t/fake:$repo/bin:$PATH" TAKUMI_COMMANDS="$t/commands:$repo/commands" TAKUMI_MEMINFO=$t/meminfo TAKUMI_COMMIT_FILE=$t/commit TAKUMI_QML_DIR=$t/none; export PATH TAKUMI_COMMANDS TAKUMI_MEMINFO TAKUMI_COMMIT_FILE TAKUMI_QML_DIR; "$repo/commands/terminal/build" --own) >"$FAKE/own" 2>&1; }
+found() { (TAKUMI_COMMIT_FILE=$t/commit TAKUMI_QML_DIR=$t/none; export TAKUMI_COMMIT_FILE TAKUMI_QML_DIR; . lib/terminal.sh; terminal_engine "$t/nowhere"); }
+echo one > "$t/commit"; mine=$HOME/.cache/takumi/terminal-engine; : > "$FAKE/notices"
+rc=0; own || rc=$?
+check "a build that runs out of memory goes on one file at a time, and is then found ($rc)" '[[ $rc -eq 0 && "$(tr "\n" " " < "$FAKE/make")" == "make -j4 make -j1 " && "$(found)" == "$mine" ]]'
+check "it says that it builds and that it is ready, and leaves no scratch folder" 'grep -q "^term|Building Takumi" "$FAKE/notices" && grep -q "terminal is ready|Super+Return opens it" "$FAKE/notices" && ! ls -d "$mine"/build.*/ >/dev/null 2>&1'
+echo two > "$t/commit"
+check "one built for another Takumi is not used" '! found'
+touch "$FAKE/broken"; rc=0; own || rc=$?
+check "a build that cannot work: 1, why is kept, and it says so" '[[ $rc -eq 1 ]] && grep -q "no such header" "$mine/build.log" && grep -q "^warn|.*could not be built" "$FAKE/notices"'
+: > "$FAKE/make"; rc=0; own || rc=$?
+check "it is not tried again at every opening" '[[ $rc -eq 1 && ! -s "$FAKE/make" ]]'
+check "the installer builds it the same way and keeps why it failed" 'grep -q "terminal_make \"\$term_build\"" install/steps/20-system.sh && grep -q "tee /usr/share/takumi/terminal-build.log" install/steps/20-system.sh'
+
+# The migration: a home that chose "Terminal" while that was foot; another terminal stays chosen.
+moved() { mkdir -p "$HOME/.config"; printf "$1" > "$HOME/.config/xdg-terminals.list"; bash migrations/20261222150000-one-terminal-everywhere.sh; tr '\n' ' ' < "$HOME/.config/xdg-terminals.list"; }
+check "a home that had chosen foot gets Takumi's terminal, another choice stays" '[[ "$(moved "foot.desktop\n")" == "takumi-terminal.desktop foot.desktop " && "$(moved "org.kde.konsole.desktop\nfoot.desktop\n")" == "org.kde.konsole.desktop foot.desktop " ]]'
 
 # The engine, where it can be built: its own checks, then the module.
 qmake=""; for q in qmake6 /usr/lib/qt6/bin/qmake6; do command -v "$q" >/dev/null 2>&1 && { qmake=$q; break; }; done

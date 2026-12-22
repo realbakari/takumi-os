@@ -1,29 +1,50 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Build the terminal's engine from this checkout (native/terminal), and check it
-usage: [--check]
+usage: [--check | --own]
 risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
-# The engine is C++ against Qt 6 (QtQuick), built with Qt's own qmake: no other build tool. It is built in place,
-# into native/terminal/Takumi/Terminal, which takumi terminal open finds in a checkout; installed systems get it
-# from the installer (install/steps/20-system.sh) or the takumi-shell package. --check also builds and runs the
-# engine's own checks (native/terminal/test). Exit status: 0 built · 1 the build failed · 3 not a checkout, or
-# qmake6, make or a C++ compiler is missing. See docs/terminal.md.
+# The engine is C++ against Qt 6 (QtQuick), built with Qt's own qmake: no other build tool (lib/terminal.sh). It is
+# built in place, into native/terminal/Takumi/Terminal, which takumi terminal open finds in a checkout; installed
+# systems get it from the installer (install/steps/20-system.sh) or the takumi-shell package. --check also builds and
+# runs the engine's own checks (native/terminal/test). --own builds it for you alone, into ~/.cache/takumi, from the
+# source the system was made from: what takumi terminal open starts when the system came without one, once for each
+# Takumi (a build that failed is tried again a day later). Exit status: 0 built · 1 the build failed · 3 not a
+# checkout, or qmake6, make or a C++ compiler is missing. See docs/terminal.md.
 here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/terminal.sh" ]] && { . "$l/terminal.sh"; . "$l/source.sh"; . "$l/words.sh"; break; }; done
+declare -F terminal_make >/dev/null || { echo "takumi: lib/terminal.sh is missing" >&2; exit 1; }
+
+if [[ "${1:-}" == --own ]]; then
+  src=""
+  for d in "$here/../../native/terminal" /usr/share/takumi/source/native/terminal "$(source_dir)/native/terminal"; do [[ -f "$d/terminal.pro" ]] && { src=$d; break; }; done
+  [[ -n "$src" ]] || { echo "The terminal's sources are not here" >&2; exit 3; }
+  own=$(terminal_own); commit=$(terminal_commit); mkdir -p "$own"
+  exec 8> "$own/lock"; if command -v flock >/dev/null; then flock -n 8 || exit 0; fi   # one is being built
+  [[ "$(cat "$own/failed" 2>/dev/null)" != "$commit" || -n "$(find "$own/failed" -mmin +1440 2>/dev/null)" ]] || { echo "It did not build earlier today: $own/build.log says why" >&2; exit 1; }
+  takumi notice term "$(words "Building Takumi's terminal")" "$(words "The plain one opened meanwhile")" >/dev/null 2>&1 || true
+  work=$(mktemp -d "$own/build.XXXXXX"); trap 'rm -rf "${work:?}"' EXIT
+  cp -R "$src/." "$work/"
+  if ! nice -n 10 bash -c '. "$1"; terminal_make "$2" "$3"' _ "$l/terminal.sh" "$work" "$own/build.log"; then
+    printf '%s\n' "$commit" > "$own/failed"
+    takumi notice warn "$(words "Takumi's terminal could not be built")" "$(words "The plain one opens instead · takumi debug says why")" >/dev/null 2>&1 || true
+    echo "The terminal's engine did not build: $own/build.log says why" >&2; exit 1
+  fi
+  rm -rf "${own:?}/Takumi" "${own:?}/failed"; mv "$work/Takumi" "$own/Takumi"; printf '%s\n' "$commit" > "$own/commit"
+  takumi notice term "$(words "Takumi's terminal is ready")" "$(words "Super+Return opens it")" >/dev/null 2>&1 || true
+  exit 0
+fi
+
 src="$here/../../native/terminal"
 [[ -f "$src/terminal.pro" ]] || { echo "The terminal's sources are not here: this is not a checkout of Takumi" >&2; exit 3; }
-qmake=""
-for q in qmake6 /usr/lib/qt6/bin/qmake6 qmake; do command -v "$q" >/dev/null && { qmake=$q; break; }; done
-[[ -n "$qmake" ]] || { echo "Building the terminal needs qmake6 (qt6-base)" >&2; exit 3; }
-command -v make >/dev/null && command -v c++ >/dev/null || { echo "Building the terminal needs make and a C++ compiler (base-devel)" >&2; exit 3; }
-jobs=$(nproc 2>/dev/null || echo 2)
-cd "$src"
-"$qmake" terminal.pro >/dev/null && make -j"$jobs" >/dev/null || { echo "The terminal's engine did not build" >&2; exit 1; }
+log=$(mktemp); trap 'rm -f "$log"' EXIT
+rc=0; terminal_make "$src" "$log" || rc=$?
+case $rc in 0) ;; 3) echo "Building the terminal: $(cat "$log")" >&2; exit 3 ;; *) tail -n 20 "$log" >&2; echo "The terminal's engine did not build" >&2; exit 1 ;; esac
 echo "Built the terminal's engine: native/terminal/Takumi/Terminal"
 if [[ "${1:-}" == --check ]]; then
-  cd test
-  "$qmake" engine_test.pro >/dev/null && make -j"$jobs" >/dev/null || { echo "The engine's checks did not build" >&2; exit 1; }
+  cd "$src/test"
+  "$(terminal_qmake)" engine_test.pro >/dev/null && make -j"$(terminal_jobs)" >/dev/null || { echo "The engine's checks did not build" >&2; exit 1; }
   ./engine_test || exit 1
 fi

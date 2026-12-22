@@ -296,8 +296,9 @@ window-rule {
     open-focused false
 }
 // The drop-down terminal (takumi window drop, Super+Shift+Return): floating at the top centre, wide and half as
-// tall, the gap below the screen's edge.
+// tall, the gap below the screen's edge. Takumi's own is told by its title; takumi-drop is foot's, the spare.
 window-rule {
+    match app-id=r#"^org\.quickshell$"# title="^Drop-down$"
     match app-id=r#"^takumi-drop$"#
     open-floating true
     open-focused true

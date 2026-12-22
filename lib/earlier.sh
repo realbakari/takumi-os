@@ -222,6 +222,7 @@ earlier_sample() {
   app=$(jq -r 'if type == "object" then (.app_id // "") else "" end' <<< "$w" 2>/dev/null || true)
   [[ -n "$app" ]] || return 0
   title=$(jq -j '.title // ""' <<< "$w" 2>/dev/null | tr '\t\r\n' '   ' | cut -c1-200)
+  [[ "$app|$title" != "org.quickshell|Drop-down" ]] || title=Terminal   # the terminal's other window (takumi window drop)
   case "$title" in *"Private Browsing"*|*"Private browsing"*|*Incognito*|*InPrivate*) title="" ;; esac
   printf '%s\t%s\t%s\n' "$(earlier_now)" "$(printf '%s' "$app" | tr '\t\r\n' '   ')" "$title"
 }

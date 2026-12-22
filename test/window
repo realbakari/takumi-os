@@ -286,15 +286,23 @@ check "see-through: what is not an app id changes nothing ($res)" '[[ "$res" == 
 
 # The drop-down terminal (docs/the-strip.md): open it, go to it, close it from inside.
 printf '#!/bin/sh\nprintf "setsid %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/setsid"; printf '#!/bin/sh\n' > "$t/bin/foot"; chmod +x "$t/bin/setsid" "$t/bin/foot"
-: > "$FAKE/calls"; echo '[]' > "$FAKE/windows.json"
+mkdir -p "$t/commands/terminal"; printf '#!/bin/sh\nprintf "terminal open %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/commands/terminal/open"; chmod +x "$t/commands/terminal/open"
+[[ -f "$t/bin/qs" ]] && cp "$t/bin/qs" "$t/qs.was"
+printf '#!/bin/sh\nprintf "qs %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/qs"; chmod +x "$t/bin/qs"
+: > "$FAKE/calls"; echo '[{"id":7,"app_id":"org.quickshell","title":"Terminal","is_focused":true}]' > "$FAKE/windows.json"
 res=$(run window drop)
-check "drop: none open, it opens foot as takumi-drop ($res)" '[[ "$res" == "0|" ]] && grep -q "^setsid -f foot --app-id takumi-drop" "$FAKE/calls"'
-echo '[{"id":9,"app_id":"takumi-drop","is_focused":false},{"id":7,"app_id":"foot","is_focused":true}]' > "$FAKE/windows.json"; : > "$FAKE/calls"
+check "drop: none open, Takumi's own terminal opens one, whatever other terminals are open ($res)" '[[ "$res" == "0|"* ]] && grep -qx "terminal open --drop" "$FAKE/calls"'
+echo '[{"id":9,"app_id":"org.quickshell","title":"Drop-down","is_focused":false},{"id":7,"app_id":"firefox","is_focused":true}]' > "$FAKE/windows.json"; : > "$FAKE/calls"
 run window drop >/dev/null
-check "drop: open elsewhere, the key goes to it" 'grep -qx "niri msg action focus-window --id 9" "$FAKE/calls" && ! grep -q setsid "$FAKE/calls"'
+check "drop: open elsewhere, the key goes to it" 'grep -qx "niri msg action focus-window --id 9" "$FAKE/calls" && ! grep -q "terminal open" "$FAKE/calls"'
+echo '[{"id":9,"app_id":"org.quickshell","title":"Drop-down","is_focused":true}]' > "$FAKE/windows.json"; : > "$FAKE/calls"
+run window drop >/dev/null
+check "drop: in it, the key puts it away and what runs in it goes on: it is not closed" 'grep -q "^qs -p .*shell/apps/terminal.qml ipc --any-display call terminal away" "$FAKE/calls" && ! grep -q close-window "$FAKE/calls"'
 echo '[{"id":9,"app_id":"takumi-drop","is_focused":true}]' > "$FAKE/windows.json"; : > "$FAKE/calls"
 run window drop >/dev/null
-check "drop: in it, the key closes it; the rule floats it at the top and Super+Shift+Return opens it" 'grep -qx "niri msg action close-window --id 9" "$FAKE/calls" && grep -A4 "takumi-drop" config/niri/takumi/defaults.kdl | grep -q "relative-to=\"top\"" && grep -q "Mod+Shift+Return.*\"window\" \"drop\"" config/niri/takumi/defaults.kdl'
+check "drop: the spare terminal's is closed" 'grep -qx "niri msg action close-window --id 9" "$FAKE/calls"'
+check "drop: the rule floats it at the top, by the title the window gives itself, and Super+Shift+Return opens it" 'grep -A8 "quickshell.*Drop-down" config/niri/takumi/defaults.kdl | grep -q "relative-to=\"top\"" && grep -q "dropTitle: \"Drop-down\"" shell/apps/terminal.qml && grep -q "Mod+Shift+Return.*\"window\" \"drop\"" config/niri/takumi/defaults.kdl'
+rm -f "${t:?}/bin/qs"; [[ ! -f "$t/qs.was" ]] || mv "$t/qs.was" "$t/bin/qs"
 
 # The whole screen for the windows (takumi window full): the Core tucked through shell.toml, no gaps; off gives both back.
 printf 'font_size = 14\n' > "$HOME/.config/takumi/shell.toml" 2>/dev/null || { mkdir -p "$HOME/.config/takumi"; printf 'font_size = 14\n' > "$HOME/.config/takumi/shell.toml"; }

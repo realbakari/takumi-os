@@ -5,7 +5,7 @@ against Qt 6 (`native/terminal/`), and a window in Quickshell QML
 (`shell/apps/terminal.qml`, `shell/apps/Terminal/`). `Super+Return` opens it,
 and so does `takumi terminal open`. It is the default Terminal until you
 choose another one (`takumi app default terminal`). The drop-down terminal
-(`Super+Shift+Return`) is still foot.
+(`Super+Shift+Return`, `takumi window drop`) is one more window of it.
 
 What makes it different from a plain grid of characters is that it knows
 where each command starts and ends. The shell says so with marks, and
@@ -175,11 +175,26 @@ The engine's own checks are in `native/terminal/test/engine_test.cpp`.
 and make, and `takumi terminal build --check` also builds and runs the
 engine's checks. The installer (`install/steps/20-system.sh`) and the
 `takumi-shell` package (`packaging/PKGBUILD`) build it and install it to
-`/usr/lib/qt6/qml/Takumi/Terminal/`. 
+`/usr/lib/qt6/qml/Takumi/Terminal/`.
+
+Every build goes through `lib/terminal.sh`. It compiles one file at once for
+each 800 MB of free memory, up to one per processor, and when a build stops it
+goes on one file at a time before giving up: a compiler that runs out of
+memory is killed, not told.
+
 foot stays installed (under 1 MB) as the spare: when the engine is missing or
 the window cannot load, `takumi terminal open` says so and opens foot, so
 there is always a terminal to put things right from. It is not among the apps
 in the Palette.
+
+The spare does not stay for long. When the engine is what is missing,
+`takumi terminal open` also starts `takumi terminal build --own` in the
+background: it builds the engine from `/usr/share/takumi/source` into
+`~/.cache/takumi/terminal-engine`, for this version of Takumi only, and a
+notice says when Takumi's terminal is ready. A build that fails is tried again
+a day later. What the compiler said is in `build.log` there, and in
+`/usr/share/takumi/terminal-build.log` when it was the installer's;
+`takumi debug` lists which terminal opens, and why.
 
 `takumi terminal open` takes `--dir <folder>` (or `--dir=<folder>`) and a
 command after `-e` or `--`, the words `xdg-terminal-exec` uses. With no

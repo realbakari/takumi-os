@@ -93,13 +93,16 @@ sudo rsync -a --delete "$TAKUMI_PATH/install/packages/" /usr/share/takumi/packag
 sudo rsync -a --delete "$TAKUMI_PATH/config/"         /usr/share/takumi/config/
 sudo rsync -ac --delete "$TAKUMI_PATH/shell/"          /usr/share/takumi/shell/
 # The terminal's engine (native/terminal, docs/terminal.md): built with Qt's own qmake in a scratch copy, then put
-# where QML finds it. If it cannot be built, takumi terminal open says so and opens foot instead.
+# where QML finds it (lib/terminal.sh: as many files at once as the memory holds). If it cannot be built, what the
+# compiler said is kept in /usr/share/takumi/terminal-build.log, takumi terminal open opens foot, and builds it then.
 term_build=$(mktemp -d)
-if cp -a "$TAKUMI_PATH/native/terminal/." "$term_build/" && (cd "$term_build" && qmake6 terminal.pro >/dev/null && make -j"$(nproc)" >/dev/null); then
+if . "$TAKUMI_PATH/lib/terminal.sh" && cp -a "$TAKUMI_PATH/native/terminal/." "$term_build/" && terminal_make "$term_build" "$term_build/build.log"; then
   sudo install -Dm755 "$term_build/Takumi/Terminal/libtakumiterminal.so" /usr/lib/qt6/qml/Takumi/Terminal/libtakumiterminal.so   # /usr/lib/qt6/qml/Takumi/Terminal/libtakumiterminal.so
   sudo install -Dm644 "$term_build/Takumi/Terminal/qmldir" /usr/lib/qt6/qml/Takumi/Terminal/qmldir   # /usr/lib/qt6/qml/Takumi/Terminal/qmldir
+  sudo rm -f /usr/share/takumi/terminal-build.log   # /usr/share/takumi/terminal-build.log, why an earlier build failed
 else
   echo "The terminal's engine did not build; Super+Return opens foot until it does (takumi terminal build)" >&2
+  tail -n 40 "$term_build/build.log" 2>/dev/null | sudo tee /usr/share/takumi/terminal-build.log >/dev/null || true   # /usr/share/takumi/terminal-build.log
 fi
 rm -rf "${term_build:?}"
 sudo install -m644 "$TAKUMI_PATH/version" /usr/share/takumi/version

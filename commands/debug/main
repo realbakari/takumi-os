@@ -88,6 +88,19 @@ traces() {
   if [[ -s "$state/update.log" ]]; then echo; echo "The end of update.log:"; tail -n 20 "$state/update.log"; fi
   echo; echo "## theme/phase"; cat "$HOME/.config/takumi/theme" 2>/dev/null || true; takumi phase current 2>&1 || true
   echo; echo "## versions"; for b in niri qs keyd foot; do printf '%s: ' "$b"; if command -v "$b" >/dev/null; then { "$b" --version 2>&1 || true; } | head -n 1; else echo missing; fi; done
+  # Which terminal Super+Return opens, and, when it is the spare, why (docs/terminal.md).
+  echo; echo "## terminal"
+  chosen=$(grep -v '^[[:space:]]*\(#\|$\)' "${XDG_CONFIG_HOME:-$HOME/.config}/xdg-terminals.list" 2>/dev/null | head -n 1 || true)
+  echo "Chosen: ${chosen:-none, so the one Takumi brings}"
+  for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/terminal.sh" ]] && { . "$l/terminal.sh"; break; }; done
+  if ! declare -F terminal_engine >/dev/null; then echo "Its engine: unknown, lib/terminal.sh is missing"
+  elif engine=$(terminal_engine "$l/.."); then echo "Its engine: $engine/Takumi/Terminal"
+  else
+    echo "Its engine is not built, so foot opens instead"
+    for f in /usr/share/takumi/terminal-build.log "$(terminal_own)/build.log"; do
+      [[ -s "$f" ]] || continue; echo "The end of $f:"; tail -n 15 "$f"
+    done
+  fi
   echo; echo "## this computer's parts"; takumi hardware 2>&1 || true
   # Which fixes, by name, and what each did in this room; and drivers built outside the kernel (DKMS), which a
   # fix or a hand may have added.
