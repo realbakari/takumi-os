@@ -167,6 +167,7 @@ check "older than 14 days is let go" '! grep -q "\"old\"" "$desks"'
 spent=$state/work-today.json; minutes() { jq -r "[.m | to_entries | sort_by(.key)[] | .key + \" \" + (.value | tostring)] | join(\"|\")" "$spent"; }
 rm -f "$spent"; cp "$FAKE/workspaces" "$t/spaces"
 printf '[{"id":11,"idx":1,"name":"Lisbon","is_focused":true},{"id":12,"idx":2,"name":null,"is_focused":false}]\n' > "$FAKE/workspaces"
+unset NIRI_SOCKET   # a named workspace needs no socket; bash 5 stopped here without one
 for m in 40 41 42; do TAKUMI_EARLIER_NOW=$(at "$today" "10:$m") takumi earlier record --once; done
 printf '[{"id":11,"idx":1,"name":"Lisbon","is_focused":false},{"id":12,"idx":2,"name":null,"is_focused":true}]\n' > "$FAKE/workspaces"
 NIRI_SOCKET=/run/user/1/niri.sock TAKUMI_EARLIER_NOW=$(at "$today" 10:43) takumi earlier record --once

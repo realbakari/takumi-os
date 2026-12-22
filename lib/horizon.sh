@@ -50,8 +50,8 @@ horizon_note() {
 # with the same rules as app history (nothing while locked or off), and shell/Core/Work.qml reads it.
 horizon_today="$HOME/.local/state/takumi/work-today.json"
 horizon_tally() {
-  local key old='{}' day
-  key=$(jq -r --arg s "${NIRI_SOCKET##*/}" 'first(.[] | select(.is_focused == true)) | if (.name // "") != "" then "n:" + .name else "i:" + (.id | tostring) + "@" + $s end' <<< "$1" 2>/dev/null) || return 0
+  local key old='{}' day sock=${NIRI_SOCKET:-}
+  key=$(jq -r --arg s "${sock##*/}" 'first(.[] | select(.is_focused == true)) | if (.name // "") != "" then "n:" + .name else "i:" + (.id | tostring) + "@" + $s end' <<< "$1" 2>/dev/null) || return 0
   [[ -n "$key" ]] || return 0
   day=$(earlier_fmt "$(earlier_now)" %Y-%m-%d)
   [[ ! -s "$horizon_today" ]] || old=$(cat "$horizon_today")
