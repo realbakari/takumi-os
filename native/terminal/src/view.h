@@ -29,6 +29,7 @@ class View : public QQuickPaintedItem {
     Q_PROPERTY(qreal padding READ padding WRITE setPadding NOTIFY geometryReadout)
     Q_PROPERTY(qreal cellWidth READ cellWidth NOTIFY geometryReadout)
     Q_PROPERTY(qreal cellHeight READ cellHeight NOTIFY geometryReadout)
+    Q_PROPERTY(qreal pixelRatio READ pixelRatio NOTIFY geometryReadout)    // the screen's pixels to one of ours
     Q_PROPERTY(int scrolledBack READ scrolledBack NOTIFY viewMoved)         // lines above the live screen
     Q_PROPERTY(int topLine READ topLine NOTIFY viewMoved)                   // the first line shown, into the history
     Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY selectionChanged)
@@ -57,6 +58,7 @@ public:
     void setPadding(qreal p) { if (p != m_pad) { m_pad = p; relayout(); } }
     qreal cellWidth() const { return m_cw; }
     qreal cellHeight() const { return m_ch; }
+    qreal pixelRatio() const { return m_dpr; }
     int scrolledBack() const { return m_back; }
     int topLine() const;
     bool hasSelection() const { return m_selActive && m_selA != m_selB; }
@@ -96,6 +98,7 @@ signals:
 
 protected:
     void geometryChange(const QRectF &n, const QRectF &o) override;
+    void itemChange(ItemChange change, const ItemChangeData &data) override;
     void keyPressEvent(QKeyEvent *e) override;
     void inputMethodEvent(QInputMethodEvent *e) override;
     QVariant inputMethodQuery(Qt::InputMethodQuery q) const override;
@@ -111,6 +114,8 @@ protected:
 private:
     struct Pos { int line = 0; int col = 0;   // line: absolute (Screen::absoluteOfRow), so it holds as lines scroll
         bool operator==(const Pos &o) const { return line == o.line && col == o.col; } bool operator!=(const Pos &o) const { return !(*this == o); } bool operator<(const Pos &o) const { return line < o.line || (line == o.line && col < o.col); } };
+    qreal whole(qreal v) const { return qRound(v * m_dpr) / m_dpr; }     // on a whole pixel of the screen
+    qreal pad() const { return whole(m_pad); }                           // from the edge to the first cell
     void updateFont();
     void relayout();
     void setBack(int back);
@@ -126,7 +131,7 @@ private:
 
     QPointer<Session> m_session;
     QString m_family = QStringLiteral("monospace");
-    qreal m_size = 14, m_lineHeight = 1.2, m_pad = 12, m_cw = 8, m_ch = 16, m_ascent = 12;
+    qreal m_size = 14, m_lineHeight = 1.2, m_pad = 12, m_cw = 8, m_ch = 16, m_ascent = 12, m_dpr = 1;
     QFont m_font, m_bold, m_italic, m_boldItalic;
     QColor m_fg = Qt::white, m_bg = Qt::black, m_cursor = Qt::white, m_selection = QColor(255, 255, 255, 60), m_found = QColor(255, 200, 0, 90);
     QVector<QColor> m_palette;

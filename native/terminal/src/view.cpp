@@ -1,4 +1,5 @@
 #include "view.h"
+#include "boxes.h"
 
 #include <QClipboard>
 #include <QCursor>
@@ -14,6 +15,7 @@
 #include <QInputMethodEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QQuickWindow>
 #include <QtMath>
 
 namespace takumi {
@@ -66,23 +68,37 @@ void View::updateFont() {
     // Ligatures off: a terminal's columns are its grammar.
     m_font.setFeature(QFont::Tag("liga"), 0);
     m_font.setFeature(QFont::Tag("calt"), 0);
+    m_font.setLetterSpacing(QFont::AbsoluteSpacing, 0);
     m_bold = m_font; m_bold.setWeight(QFont::Bold);
     m_italic = m_font; m_italic.setItalic(true);
     m_boldItalic = m_bold; m_boldItalic.setItalic(true);
     QFontMetricsF fm(m_font);
-    m_cw = fm.horizontalAdvance(QLatin1Char('M'));
-    m_ch = qCeil(fm.height() * m_lineHeight);
+    // A cell is a whole number of the screen's pixels: a letter has the same shape wherever it stands, and what is
+    // drawn cell by cell (grounds, lines, the cursor) has no soft edge and no seam.
+    m_cw = qMax(qreal(1), whole(fm.horizontalAdvance(QLatin1Char('M'))));
+    m_ch = qCeil(fm.height() * m_lineHeight * m_dpr) / m_dpr;
     // The text sits in the middle of its taller line.
-    m_ascent = fm.ascent() + (m_ch - fm.height()) / 2;
+    m_ascent = whole(fm.ascent() + (m_ch - fm.height()) / 2);
+    for (QFont *f : {&m_font, &m_bold, &m_italic, &m_boldItalic})
+        f->setLetterSpacing(QFont::AbsoluteSpacing, m_cw - QFontMetricsF(*f).horizontalAdvance(QLatin1Char('M')));
     emit fontChanged();
     relayout();
+}
+
+void View::itemChange(ItemChange change, const ItemChangeData &data) {
+    QQuickPaintedItem::itemChange(change, data);
+    if (change != ItemSceneChange && change != ItemDevicePixelRatioHasChanged) return;
+    const qreal dpr = window() ? window()->effectiveDevicePixelRatio() : 1;
+    if (dpr <= 0 || dpr == m_dpr) return;
+    m_dpr = dpr;
+    updateFont();
 }
 
 void View::relayout() {
     emit geometryReadout();
     if (!m_session || m_cw <= 0 || m_ch <= 0) { update(); return; }
-    int cols = qMax(2, int((width() - 2 * m_pad) / m_cw));
-    int rows = qMax(1, int((height() - 2 * m_pad) / m_ch));
+    int cols = qMax(2, int((width() - 2 * pad()) / m_cw));
+    int rows = qMax(1, int((height() - 2 * pad()) / m_ch));
     if (width() > 0 && height() > 0) m_session->resize(cols, rows);
     update();
 }
@@ -124,6 +140,12 @@ QColor View::colourOf(const Color &c, bool fg, quint16 attr) const {
     return out;
 }
 
+// An ink with some of its ground showing through, as the one colour that is.
+static QColor over(const QColor &ink, const QColor &ground) {
+    const qreal a = ink.alphaF(), b = 1 - a;
+    return QColor::fromRgbF(ink.redF() * a + ground.redF() * b, ink.greenF() * a + ground.greenF() * b, ink.blueF() * a + ground.blueF() * b);
+}
+
 int View::topLine() const {
     if (!m_session) return 0;
     return m_session->screen().scrollbackCount() - m_back;
@@ -157,9 +179,9 @@ View::Pos View::cellAt(qreal x, qreal y) const {
     Pos p;
     if (!m_session) return p;
     const Screen &s = m_session->screen();
-    int r = qBound(0, int(qFloor((y - m_pad) / m_ch)), s.rows() - 1);
+    int r = qBound(0, int(qFloor((y - pad()) / m_ch)), s.rows() - 1);
     // A point nearer a cell's right half selects up to the next column, as text editors do.
-    int c = qBound(0, int((x - m_pad) / m_cw + 0.5), s.cols());
+    int c = qBound(0, int((x - pad()) / m_cw + 0.5), s.cols());
     p.line = int(s.firstKept() + topLine() + r);
     p.col = c;
     return p;
@@ -190,18 +212,28 @@ void View::paint(QPainter *p) {
     const qint64 first = s.firstKept();
     p->setRenderHint(QPainter::TextAntialiasing, true);
     QFontMetricsF fm(m_font);
+    const qreal inset = pad();
+    const int light = qMax(1, qRound(m_size * m_dpr / 14));
+    // A character that is drawn, not written, into its own cell (boxes.h)
+    const auto drawn = [&](char32_t ch, qreal x, qreal y, const QColor &ink) {
+        p->save();
+        p->translate(x, y);
+        p->scale(1 / m_dpr, 1 / m_dpr);
+        drawItself(p, ch, qRound(m_cw * m_dpr), qRound(m_ch * m_dpr), light, ink);
+        p->restore();
+    };
 
     for (int r = 0; r < rows; r++) {
         const int idx = top + r;
         if (idx < 0 || idx >= s.totalLines()) continue;
         const Line &line = s.lineAt(idx);
-        const qreal y = m_pad + r * m_ch;
+        const qreal y = inset + r * m_ch;
         const int abs = int(first + idx);
 
         // Grounds: runs of the same colour that is not the window's own.
         int runStart = -1; QColor runColour;
         auto flushBg = [&](int end) {
-            if (runStart >= 0 && runColour.isValid()) p->fillRect(QRectF(m_pad + runStart * m_cw, y, (end - runStart) * m_cw, m_ch), runColour);
+            if (runStart >= 0 && runColour.isValid()) p->fillRect(QRectF(inset + runStart * m_cw, y, (end - runStart) * m_cw, m_ch), runColour);
             runStart = -1;
         };
         for (int x = 0; x < cols && x < line.cells.size(); x++) {
@@ -219,14 +251,14 @@ void View::paint(QPainter *p) {
             if (h.line != abs) continue;
             QColor c = m_found;
             if (&h == &m_hits[qMax(0, m_hit)] && m_hit >= 0) c.setAlphaF(qMin(1.0, c.alphaF() * 2.2));
-            p->fillRect(QRectF(m_pad + h.col * m_cw, y, h.len * m_cw, m_ch), c);
+            p->fillRect(QRectF(inset + h.col * m_cw, y, h.len * m_cw, m_ch), c);
         }
         if (hasSelection()) {
             Pos a = m_selA, b = m_selB;
             if (b < a) std::swap(a, b);
             if (abs >= a.line && abs <= b.line) {
                 int from = abs == a.line ? a.col : 0, to = abs == b.line ? b.col : cols;
-                if (to > from) p->fillRect(QRectF(m_pad + from * m_cw, y, (to - from) * m_cw, m_ch), m_selection);
+                if (to > from) p->fillRect(QRectF(inset + from * m_cw, y, (to - from) * m_cw, m_ch), m_selection);
             }
         }
 
@@ -236,16 +268,16 @@ void View::paint(QPainter *p) {
             if (run.isEmpty()) return;
             p->setFont(*runFont);
             p->setPen(runInk);
-            p->drawText(QPointF(m_pad + runX * m_cw, y + m_ascent), run);
+            p->drawText(QPointF(inset + runX * m_cw, y + m_ascent), run);
             run.clear();
         };
         auto decorate = [&](int x, int w, const QColor &ink, quint16 attr) {
-            qreal x0 = m_pad + x * m_cw, x1 = x0 + w * m_cw;
+            qreal x0 = inset + x * m_cw, x1 = x0 + w * m_cw;
             qreal base = y + m_ascent;
-            qreal t = qMax(1.0, m_size / 14.0);
+            const qreal t = light / m_dpr, under = whole(base + fm.underlinePos());
             if (attr & (Underline | DoubleUnderline)) {
-                p->fillRect(QRectF(x0, base + fm.underlinePos(), x1 - x0, t), ink);
-                if (attr & DoubleUnderline) p->fillRect(QRectF(x0, base + fm.underlinePos() + 2 * t, x1 - x0, t), ink);
+                p->fillRect(QRectF(x0, under, x1 - x0, t), ink);
+                if (attr & DoubleUnderline) p->fillRect(QRectF(x0, under + 2 * t, x1 - x0, t), ink);
             }
             if (attr & CurlyUnderline) {
                 QPainterPath path; qreal yy = base + fm.underlinePos() + t;
@@ -253,8 +285,8 @@ void View::paint(QPainter *p) {
                 for (qreal xx = x0; xx < x1; xx += m_cw / 2) path.quadTo(xx + m_cw / 4, yy + ((int((xx - x0) / (m_cw / 2)) % 2) ? 2 * t : -2 * t), xx + m_cw / 2, yy);
                 p->setPen(QPen(ink, t)); p->setBrush(Qt::NoBrush); p->drawPath(path);
             }
-            if (attr & Strike) p->fillRect(QRectF(x0, base - fm.strikeOutPos(), x1 - x0, t), ink);
-            if (attr & Overline) p->fillRect(QRectF(x0, y + 1, x1 - x0, t), ink);
+            if (attr & Strike) p->fillRect(QRectF(x0, whole(base - fm.strikeOutPos()), x1 - x0, t), ink);
+            if (attr & Overline) p->fillRect(QRectF(x0, y + t, x1 - x0, t), ink);
         };
         for (int x = 0; x < cols && x < line.cells.size(); x++) {
             const Cell &c = line.cells[x];
@@ -273,14 +305,20 @@ void View::paint(QPainter *p) {
             }
             flushText();
             if (plain) { run = QChar(char16_t(c.ch)); runX = x; runInk = ink; runFont = font; runAttr = c.attr; continue; }
+            if (drawsItself(c.ch)) {
+                // Its strokes cross, so a dimmed ink is worked out over the cell's ground first
+                QColor ground = inv ? colourOf(c.fg, true, 0) : c.bg.kind() == Color::Default ? m_bg : colourOf(c.bg, false, 0);
+                drawn(c.ch, inset + x * m_cw, y, over(ink, ground));
+                continue;
+            }
             char32_t cp[2] = {c.ch, c.mark};
             QString g = QString::fromUcs4(cp, c.mark ? 2 : 1);
             p->setFont(*font);
             p->setPen(ink);
             // A glyph from a fallback font is centred in its cells rather than left to drift.
-            qreal adv = QFontMetricsF(*font).horizontalAdvance(g);
+            qreal adv = QFontMetricsF(*font).horizontalAdvance(g) - font->letterSpacing();
             qreal cell = c.width * m_cw;
-            p->drawText(QPointF(m_pad + x * m_cw + qMax(0.0, (cell - adv) / 2), y + m_ascent), g);
+            p->drawText(QPointF(whole(inset + x * m_cw + qMax(0.0, (cell - adv) / 2)), y + m_ascent), g);
         }
         flushText();
     }
@@ -289,28 +327,39 @@ void View::paint(QPainter *p) {
     if (m_back == 0 && s.cursorVisible && m_session->alive()) {
         const int cx = s.cursorCol(), cy = s.cursorRow();
         const Cell &c = s.row(cy).cells[cx];
-        const qreal x = m_pad + cx * m_cw, y = m_pad + cy * m_ch;
+        const qreal x = inset + cx * m_cw, y = inset + cy * m_ch;
         const qreal w = (c.width == 2 ? 2 : 1) * m_cw;
         const int shape = s.cursorShape;
-        const qreal t = qMax(1.5, m_size / 9.0);
+        const qreal t = qMax(whole(m_size / 9), 2 / m_dpr), edge = light / m_dpr;
+        // As tall as the letters, not as the line: the room between two lines stays empty.
+        const qreal tall = qMin(m_ch, whole(fm.height())), top = whole(y + (m_ch - tall) / 2);
         if (!m_preedit.isEmpty()) {
             p->setFont(m_font); p->setPen(m_fg);
             p->drawText(QPointF(x, y + m_ascent), m_preedit);
-            p->fillRect(QRectF(x, y + m_ch - t, QFontMetricsF(m_font).horizontalAdvance(m_preedit), t), m_cursor);
+            p->fillRect(QRectF(x, top + tall - t, QFontMetricsF(m_font).horizontalAdvance(m_preedit), t), m_cursor);
         } else if (!m_focused) {
-            p->setPen(QPen(m_cursor, 1)); p->setBrush(Qt::NoBrush);
-            p->drawRect(QRectF(x + 0.5, y + 0.5, w - 1, m_ch - 1));
+            p->fillRect(QRectF(x, top, w, edge), m_cursor);
+            p->fillRect(QRectF(x, top + tall - edge, w, edge), m_cursor);
+            p->fillRect(QRectF(x, top, edge, tall), m_cursor);
+            p->fillRect(QRectF(x + w - edge, top, edge, tall), m_cursor);
         } else if (shape == 5 || shape == 6) {
-            p->fillRect(QRectF(x, y, t, m_ch), m_cursor);
+            p->fillRect(QRectF(x, top, t, tall), m_cursor);
         } else if (shape == 3 || shape == 4) {
-            p->fillRect(QRectF(x, y + m_ch - t, w, t), m_cursor);
+            p->fillRect(QRectF(x, top + tall - t, w, t), m_cursor);
         } else {
-            p->fillRect(QRectF(x, y, w, m_ch), m_cursor);
+            const QRectF block(x, top, w, tall);
+            p->fillRect(block, m_cursor);
             if (c.ch != U' ' && c.ch != 0) {
                 char32_t cp[2] = {c.ch, c.mark};
-                p->setFont((c.attr & Bold) ? m_bold : m_font);
-                p->setPen(m_bg);
-                p->drawText(QPointF(x, y + m_ascent), QString::fromUcs4(cp, c.mark ? 2 : 1));
+                p->save();
+                p->setClipRect(block, Qt::IntersectClip);   // a line drawn past the letters keeps its own colour there
+                if (drawsItself(c.ch)) drawn(c.ch, x, y, m_bg);
+                else {
+                    p->setFont((c.attr & Bold) ? m_bold : m_font);
+                    p->setPen(m_bg);
+                    p->drawText(QPointF(x, y + m_ascent), QString::fromUcs4(cp, c.mark ? 2 : 1));
+                }
+                p->restore();
             }
         }
     }
@@ -358,7 +407,7 @@ QVariant View::inputMethodQuery(Qt::InputMethodQuery q) const {
     const Screen &s = m_session->screen();
     switch (q) {
     case Qt::ImEnabled: return true;
-    case Qt::ImCursorRectangle: return QRectF(m_pad + s.cursorCol() * m_cw, m_pad + s.cursorRow() * m_ch, m_cw, m_ch);
+    case Qt::ImCursorRectangle: return QRectF(pad() + s.cursorCol() * m_cw, pad() + s.cursorRow() * m_ch, m_cw, m_ch);
     case Qt::ImHints: return int(Qt::ImhNoPredictiveText | Qt::ImhNoAutoUppercase | Qt::ImhPreferLatin);
     case Qt::ImFont: return m_font;
     default: return QQuickPaintedItem::inputMethodQuery(q);
@@ -388,8 +437,8 @@ bool View::sendMouse(QMouseEvent *e, int button, bool press, bool motion) {
     if (motion && s.mouse == Screen::MouseClick) return true;
     if (motion && s.mouse == Screen::MouseDrag && m_mouseButton < 0) return true;
     QPointF pt = e ? e->position() : QPointF();
-    int col = qBound(1, int((pt.x() - m_pad) / m_cw) + 1, s.cols());
-    int row = qBound(1, int((pt.y() - m_pad) / m_ch) + 1, s.rows());
+    int col = qBound(1, int((pt.x() - pad()) / m_cw) + 1, s.cols());
+    int row = qBound(1, int((pt.y() - pad()) / m_ch) + 1, s.rows());
     int b = button;
     if (motion) b = (m_mouseButton < 0 ? 3 : m_mouseButton) + 32;
     if (e) {
@@ -445,8 +494,8 @@ void View::mouseMoveEvent(QMouseEvent *e) {
     if (!m_selecting) return;
     Pos at = cellAt(e->position().x(), e->position().y());
     // Past the top or bottom edge, the view follows the pointer into the history.
-    if (e->position().y() < m_pad) scrollBy(-1);
-    else if (e->position().y() > height() - m_pad) scrollBy(1);
+    if (e->position().y() < pad()) scrollBy(-1);
+    else if (e->position().y() > height() - pad()) scrollBy(1);
     if (m_selLines) {
         if (at < m_selOrigin) { m_selA = {at.line, 0}; m_selB = {m_selOrigin.line + 1, 0}; }
         else { m_selA = {m_selOrigin.line, 0}; m_selB = {at.line + 1, 0}; }
@@ -632,13 +681,13 @@ QVariantList View::marks() const {
         qint64 start = b.prompt;
         qint64 end = b.end >= 0 ? b.end : (i + 1 < bs.size() ? bs[i + 1].prompt - 1 : s.absoluteOfRow(s.cursorRow()));
         if (end < top || start > bottom || start < 0) continue;
-        qreal y0 = m_pad + (qMax(start, top) - top) * m_ch;
-        qreal y1 = m_pad + (qMin(end, bottom) - top + 1) * m_ch;
+        qreal y0 = pad() + (qMax(start, top) - top) * m_ch;
+        qreal y1 = pad() + (qMin(end, bottom) - top + 1) * m_ch;
         QVariantMap m;
         m[QStringLiteral("index")] = i;
         m[QStringLiteral("y")] = y0;
         m[QStringLiteral("height")] = y1 - y0;
-        m[QStringLiteral("promptY")] = start >= top ? m_pad + (start - top) * m_ch : -1.0;
+        m[QStringLiteral("promptY")] = start >= top ? pad() + (start - top) * m_ch : -1.0;
         m[QStringLiteral("command")] = b.command;
         m[QStringLiteral("exit")] = b.exit;
         m[QStringLiteral("running")] = b.running();

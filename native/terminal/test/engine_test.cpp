@@ -1,9 +1,12 @@
 // The terminal's engine without a window: sequences a program writes, fed to the parser, and the screen read back.
 // Built and run by test/terminal where Qt's qmake is installed (the test VM, a Takumi computer).
+#include "../src/boxes.h"
 #include "../src/parser.h"
 #include "../src/screen.h"
 
 #include <QCoreApplication>
+#include <QImage>
+#include <QPainter>
 #include <QTextStream>
 #include <clocale>
 
@@ -23,6 +26,76 @@ struct T {
     T &w(const char *x) { p.feed(QByteArray(x)); return *this; }
     QString row(int r) const { return s.lineText(s.scrollbackCount() + r); }
 };
+
+// A character that is drawn, alone in the middle of a picture three cells by three: how much ink is on each pixel.
+struct Drawn {
+    int w, h;
+    QImage at;
+    Drawn(char32_t ch, int w, int h, int light) : w(w), h(h), at(w * 3, h * 3, QImage::Format_ARGB32_Premultiplied) {
+        at.fill(Qt::transparent);
+        QPainter p(&at);
+        p.setRenderHint(QPainter::Antialiasing, true);         // as the window paints
+        p.translate(w, h);
+        drawItself(&p, ch, w, h, light, Qt::white);
+    }
+    int ink(int x, int y) const { return qAlpha(at.pixel(w + x, h + y)); }
+    bool kept() const {                                        // nothing outside its cell
+        for (int y = 0; y < 3 * h; y++) for (int x = 0; x < 3 * w; x++)
+            if ((x < w || x >= 2 * w || y < h || y >= 2 * h) && qAlpha(at.pixel(x, y))) return false;
+        return true;
+    }
+    bool crisp() const {                                       // every pixel all or nothing
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) if (ink(x, y) != 0 && ink(x, y) != 255) return false;
+        return true;
+    }
+    // The ink along one edge: 0 left, 1 top, 2 right, 3 foot
+    QByteArray edge(int side) const {
+        QByteArray out;
+        for (int i = 0; i < (side % 2 ? w : h); i++) out += char(side % 2 ? ink(i, side == 1 ? 0 : h - 1) : ink(side == 0 ? 0 : w - 1, i));
+        return out;
+    }
+};
+
+static void boxes(int w, int h, int light) {
+    const QByteArray size = QByteArray::number(w) + "x" + QByteArray::number(h) + ": ";
+    const auto say = [&](bool ok, const char *what) { check(ok, (size + what).constData()); };
+    bool kept = true, crisp = true, joins = true;
+    for (char32_t c = 0x2500; c <= 0x28FF; c = c == 0x259F ? 0x2800 : c + 1) {
+        const Drawn d(c, w, h, light);
+        kept = kept && d.kept();
+        if (c != 0x2591 && c != 0x2592 && c != 0x2593 && !(c >= 0x256D && c <= 0x2573)) crisp = crisp && d.crisp();
+    }
+    for (char32_t c = 0xE0B0; c <= 0xE0B7; c++) kept = kept && Drawn(c, w, h, light).kept();
+    say(kept, "nothing is drawn outside its own cell");
+    say(crisp, "lines, blocks and dots have no soft edge");
+    // Each line leaves its cell where every other of its weight comes in
+    const struct { char32_t across, down; const char32_t *with; } kinds[] = {
+        {0x2500, 0x2502, U"\u250C\u2510\u2514\u2518\u251C\u2524\u252C\u2534\u253C\u256D\u256E\u256F\u2570"},
+        {0x2501, 0x2503, U"\u250F\u2513\u2517\u251B\u2523\u252B\u2533\u253B\u254B"},
+        {0x2550, 0x2551, U"\u2554\u2557\u255A\u255D\u2560\u2563\u2566\u2569\u256C"}};
+    for (const auto &k : kinds) {
+        const Drawn across(k.across, w, h, light), down(k.down, w, h, light);
+        joins = joins && across.edge(0) == across.edge(2) && down.edge(1) == down.edge(3) && across.edge(0).contains(char(255)) && down.edge(1).contains(char(255));
+        for (const char32_t *c = k.with; *c; c++) {
+            const Drawn d(*c, w, h, light);
+            for (int side = 0; side < 4; side++) {
+                const QByteArray e = d.edge(side);
+                if (e.count(char(0)) < e.size()) joins = joins && e == (side % 2 ? down : across).edge(side);
+            }
+        }
+    }
+    say(joins, "every line meets the next one, light, heavy, double and rounded");
+    // Halves and quarters are the whole, with nothing twice
+    const auto whole = [&](std::initializer_list<char32_t> parts) {
+        QVector<int> sum(w * h, 0);
+        for (char32_t c : parts) { const Drawn d(c, w, h, light); for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) sum[y * w + x] += d.ink(x, y); }
+        for (int v : sum) if (v != 255) return false;
+        return true;
+    };
+    say(whole({0x2588}) && whole({0x2580, 0x2584}) && whole({0x258C, 0x2590}) && whole({0x2596, 0x2597, 0x2598, 0x259D})
+        && whole({0x2599, 0x259D}) && whole({0x259A, 0x259E}) && whole({0x259B, 0x2597}) && whole({0x259C, 0x2596}) && whole({0x259F, 0x2598}),
+        "halves and quarters make the whole cell, with no seam and nothing twice");
+}
 
 int main(int argc, char **argv) {
     std::setlocale(LC_ALL, "C.UTF-8");
@@ -123,6 +196,13 @@ int main(int argc, char **argv) {
       check(t.replies == QByteArray("\033]4;1;rgb:ffff/0000/0000\033\\"), "OSC 4: an index 0-255 is answered by its number; anything else is not echoed"); }
     { T t; t.w("\033[?2026h\033c");
       check(!t.s.syncOutput, "a reset ends a synchronized frame"); }
+
+    // What is drawn rather than written, at a laptop's size, at twice it, and small
+    boxes(8, 23, 1);
+    boxes(17, 45, 2);
+    boxes(5, 11, 1);
+    check(drawsItself(0x2500) && drawsItself(0x259F) && drawsItself(0x28FF) && drawsItself(0xE0B7)
+          && !drawsItself('-') && !drawsItself('|') && !drawsItself(0x25A0) && !drawsItself(0xE0A0), "letters and symbols stay the font's");
 
     QTextStream(stdout) << "   " << checks << " engine checks\n";
     return failures ? 1 : 0;
