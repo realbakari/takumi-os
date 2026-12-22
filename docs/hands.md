@@ -169,7 +169,7 @@ A running Hands keeps its model and pace until it starts again.
 | `takumi hands confirm countdown\|always` | how it waits before what cannot be taken back |
 | `takumi hands listen free\|held` | listen all the while Hands is on, or only while `Super+Space` is held |
 | `takumi hands setup anthropic\|openai` | the engine and key for Hands alone |
-| `takumi hands escape` | (hidden) what `Esc` runs while Hands is on: one press is given back to the app (`wtype -k Escape`), a second within 600 ms stops Hands; a call within 150 ms of its own give-back is an echo, neither given back nor counted |
+| `takumi hands escape` | (hidden) what `Esc` runs while Hands is on: one press is given back to the app (`wtype -k Escape`), a second within 600 ms stops Hands, counted from when the keys were pressed, however busy the computer is; a call within 150 ms of its own give-back is an echo, neither given back nor counted |
 
 ## How it works
 

@@ -197,11 +197,12 @@ def tool: .group + "_" + .name;
 # does. Where a file really goes, links followed, is intent_hidden below.
 def ask_when: {"terminal open": "a command to run", "app open": "a command for the terminal", "app terminal": "a command to make an app of",
   "files copy": "a hidden file or folder", "files unpack": "a hidden file or folder", "calendar export": "a hidden file or folder",
-  "health report": "a hidden file or folder"}[.group + " " + .name];
+  "health report": "a hidden file or folder", "pulse quit": "--force"}[.group + " " + .name];
 def runs($a): (.group + " " + .name) as $c
   | if $c == "terminal open" then ($a | length > 0 and (length == 2 and .[0] == "--dir" or length == 1 and (.[0] | startswith("--dir=")) | not))
     elif $c == "app open" then ($a | if .[0] == "--focus" then .[1:] else . end | .[0] == "terminal" and length > 1)
     elif $c == "app terminal" then ($a | length > 0 and .[0] != "--remove")
+    elif $c == "pulse quit" then ($a | index("--force") != null)   # what it had not saved is lost
     else false end;
 def about($kind):
   (.summary | rtrimstr(".")) + "."
@@ -298,7 +299,7 @@ intent_relay() {
   local line
   while IFS= read -r line; do
     case "$line" in
-      "ask "*|"secret "*|"confirm "*|"note "*|"wrong "*|"card "*) printf '%s\n' "$line" ;;
+      "ask "*|"secret "*|"confirm "*|"decide "*|"progress "*|"note "*|"wrong "*|"card "*) printf '%s\n' "$line" ;;
       "done "*) printf 'note %s\n' "${line#done }"; printf '%s\n' "${line#done }" >> "$1" ;;
       *) printf '%s\n' "$line" >> "$1" ;;
     esac

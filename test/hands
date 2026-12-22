@@ -229,6 +229,16 @@ TAKUMI_CORE=0 takumi hands >/dev/null; sleep 0.7; rm -f "$FAKE/wtype"; touch "$F
 check "an Esc that comes back through the bind is not given back again, nor counted" 'takumi hands escape >/dev/null && [[ "$(cat "$FAKE/wtype")" == "-k Escape" && -f "$run/pid" ]]'
 rm -f "$FAKE/wtype-echo"; sleep 0.7
 check "and a press after it still counts" '[[ "$(takumi hands escape; sleep 0.25; takumi hands escape)" == "Hands stopped." ]]'
+if [[ -r /proc/uptime ]]; then   # where a press's time can be read: slow starts do not pull two quick presses apart
+  late() { sleep "$1"; exec takumi hands escape; }   # a press now whose command gets to run only after $1 seconds
+  TAKUMI_CORE=0 takumi hands >/dev/null; sleep 0.7
+  check "a busy computer: two presses 250 ms apart stop it though they ran 1.2 s apart" 'said=$( (late 0) & sleep 0.25; (late 1.2) & wait); [[ "$said" == "Hands stopped." && ! -f "$run/pid" ]]'
+  TAKUMI_CORE=0 takumi hands >/dev/null; sleep 0.7
+  check "and when the second gets there first" 'said=$( (late 1) & sleep 0.25; (late 0) & wait); [[ "$said" == "Hands stopped." && ! -f "$run/pid" ]]'
+  TAKUMI_CORE=0 takumi hands >/dev/null; sleep 0.7
+  check "two presses 900 ms apart do not" 'said=$( (late 0) & sleep 0.9; (late 0) & wait); [[ -z "$said" && -f "$run/pid" ]]'
+  takumi hands stop >/dev/null
+fi
 check "takumi hands toggles it back on" '[[ "$(TAKUMI_CORE=0 takumi hands)" == "Hands is on. Say or type what you want." ]]'
 check "and off" '[[ "$(TAKUMI_CORE=0 takumi hands)" == "Hands stopped." ]]'
 takumi hands confirm countdown >/dev/null

@@ -275,6 +275,18 @@ said=$(printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "make everythi
 want=$(printf '%s\n' "note Thinking…" "note takumi display scale bigger…" "confirm 10 Keep this?" "note Everything at 125%" "note Thinking…" "done Everything is bigger now." "rc=0")
 check "Keep this? reaches the person in the Core" '[[ "$said" == "$want" ]]'
 check "the model reads how it ended" '[[ "$(jq -c ".messages[2].content[0] | [.content, (.is_error // false)]" <<< "$(body 2)")" == "[\"Everything at 125%\",false]" ]]'
+# A big change asks with core_decide, and says how far it is: both reach the Core, or it would wait with no question shown.
+fake_command drive/format $'summary: Erase a drive\nusage: <drive>\nrisk: 2\nconverse: yes' \
+  '. "$TAKUMI_REPO/lib/core.sh"; if core_decide "Erase $1?"; then core_progress 1 2 Erasing; echo "format $1" >> "$FAKE/ran"; core_done "Erased $1"; else core_done "Kept $1"; fi'
+export TAKUMI_REPO=$repo
+for a in yes no; do
+  printf '%s\n' '200 {"content":[{"type":"tool_use","id":"toolu_f","name":"drive_format","input":{"args":["stick"]}}],"stop_reason":"tool_use"}' '200 {"content":[{"type":"text","text":"Ready to erase it."}],"stop_reason":"end_turn"}' > "$FAKE/replies"
+  : > "$FAKE/ran"; said=$(printf 'yes\n%s\n' "$a" | TAKUMI_CORE=1 "$repo/commands/intent/ask" "erase the stick"; echo "rc=$?")
+  if [[ $a == yes ]]; then
+    check "a big change's own question and its progress reach the Core" 'grep -qx "decide Erase stick?" <<< "$said" && grep -qx "progress 1 2 Erasing" <<< "$said" && [[ "$(cat "$FAKE/ran")" == "format stick" ]]'
+  else check "and no to it changes nothing" 'grep -qx "decide Erase stick?" <<< "$said" && [[ ! -s "$FAKE/ran" ]]'; fi
+done
+rm -r "$t/commands/drive"
 printf '%s\n' "200 $scale1" "200 $scale2" > "$FAKE/replies"; : > "$FAKE/curl.bodies"
 "$repo/commands/intent/ask" "make everything bigger" > /dev/null
 check "outside the Core nobody answers, and the model is told" '[[ "$(jq -c ".messages[2].content[0] | [.content, .is_error]" <<< "$(body 2)")" == "[\"It did not work (exit status 3). It said: Went back\",true]" ]]'
@@ -447,6 +459,7 @@ check "the commands that print a secret are never offered" '[[ "$(TAKUMI_COMMAND
 check "a terminal alone, or in a folder, opens at once" '[[ "$(risk_of terminal_open)|$(risk_of terminal_open --dir "$HOME")|$(risk_of terminal_open "--dir=$HOME")|$(risk_of app_open terminal)|$(risk_of app_open --focus terminal)" == "0|0|0|0|0" ]]'
 check "given a command it is asked, however it is written" 'for a in "-- htop" "-e htop" "htop" "--dir / htop" "--dir / -- sh -c id" "--dir=/ sh" "--dir / --dir / sh"; do read -ra w <<< "$a"; [[ "$(risk_of terminal_open "${w[@]}")" == "1 once" ]] || { echo "   not asked: terminal open $a"; false; break; }; done'
 check "so is one given to the chosen terminal, or made into an app" '[[ "$(risk_of app_open terminal btop)|$(risk_of app_open --focus terminal sh -c id)|$(risk_of app_open terminal --focus)|$(risk_of app_terminal btop)" == "1 once|1 once|1 once|1 once" ]]'
+check "asking a program to quit runs at once; ending it, with what it had not saved, is asked each time" '[[ "$(risk_of pulse_quit 4127)|$(risk_of pulse_quit 4127 --start-ticks=9)|$(risk_of pulse_quit 4127 --force)|$(risk_of pulse_quit --force 4127)" == "0|0|1 once|1 once" ]]'
 check "a downloaded program becomes an app after a yes" '[[ "$(risk_of app_add "$HOME/x.AppImage")" == 1 ]]'
 check "the rest of them still run at once" '[[ "$(risk_of app_open browser https://example.org)|$(risk_of app_terminal --remove btop)|$(risk_of files_copy "$HOME/a.txt" "$HOME/Documents")|$(risk_of files_copy "$HOME/a" "$HOME/../${HOME##*/}/Documents")" == "0|0|0|0" ]]'
 mkdir -p "$HOME/.config/autostart" "$HOME/Downloads"; ln -s "$HOME/.config/autostart" "$HOME/Downloads/link"

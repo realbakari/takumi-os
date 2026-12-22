@@ -363,6 +363,7 @@ A few risk 0 commands count as risk 1 when a model gives them something to
 run, checked in `intent_call` for the assistant, Hands, agents and routines
 alike: `terminal open` and `app open terminal` with a command, `app terminal`
 making an app of one, and `app add`, since an added app can then be opened.
+`pulse quit --force` does too: what the program had not saved is lost.
 So do `files copy`, `files unpack`, `calendar export` and `health report`
 given a hidden file or folder, links followed: startup files live there. An
 agent is asked for each such line: a yes never becomes a grant
