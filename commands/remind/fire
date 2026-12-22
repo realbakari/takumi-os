@@ -28,21 +28,22 @@ ring() {  # <sound name>
   if [[ -f "$f" ]] && command -v pw-play >/dev/null; then (pw-play "$f" >/dev/null 2>&1 &); fi
 }
 if [[ $kind == timer ]]; then
-  title=${text:-"Time is up"}; detail="$(clock_length $(( at - made ))) timer"
-  [[ $late == yes ]] && detail="$detail, done at $(clock_hm "$at")"
+  title=${text:-$(words "Time is up")}; length=$(clock_length $(( at - made )))
+  if [[ $late == yes ]]; then words -v detail "{length} timer, done at {time}" length="$length" time="$(clock_hm "$at")"
+  else words -v detail "{length} timer" length="$length"; fi
   ring alarm-clock-elapsed
   notify-send -a Timer -u critical -i alarm-clock "$title" "$detail" >/dev/null 2>&1 \
     || takumi notice clock "$title" "$detail" -1 10 >/dev/null 2>&1 || true
   exit 0
 fi
-detail="Reminder · press for again in 10 min"
-[[ $late == yes ]] && detail="Reminder for $(clock_hm "$at") · press for again in 10 min"
+if [[ $late == yes ]]; then words -v detail "Reminder for {time} · press for again in 10 min" time="$(clock_hm "$at")"
+else words -v detail "Reminder · press for again in 10 min"; fi
 ring message-new-instant
 if command -v notify-send >/dev/null; then
-  rc=0; act=$(timeout 60 notify-send -a Reminder -u critical -i appointment-soon -A "default=Again in 10 min" "$text" "$detail" 2>/dev/null) || rc=$?
+  rc=0; act=$(timeout 60 notify-send -a Reminder -u critical -i appointment-soon -A "default=$(words "Again in 10 min")" "$text" "$detail" 2>/dev/null) || rc=$?
   if [[ "$act" == default ]]; then
     again=$(( $(clock_now) + 600 ))
-    if remind_add remind "$again" "$text" >/dev/null; then takumi notice bell "Again at $(clock_hm "$again")" "$text" >/dev/null 2>&1 || true; fi
+    if remind_add remind "$again" "$text" >/dev/null; then takumi notice bell "$(words "Again at {time}" time="$(clock_hm "$again")")" "$text" >/dev/null 2>&1 || true; fi
     exit 0
   fi
   (( rc == 0 || rc == 124 )) && exit 0

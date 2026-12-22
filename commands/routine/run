@@ -88,7 +88,7 @@ for c in "${calls[@]}"; do
   n=$(jq -r .n <<< "$c")
   (( n >= from )) || continue
   why=$(jq -r '.why // ""' <<< "$c")
-  [[ -z "$why" ]] || finish failed 1 "$title did not run: step $n is not a command Takumi can run any more. ${why}" "$n"
+  [[ -z "$why" ]] || finish failed 1 "$(words "{name} did not run: step {n} is not a command Takumi can run any more." name="$title" n="$n") $why" "$n"
 done
 for c in "${calls[@]}"; do [[ "$(jq -r '.n' <<< "$c")" -lt "$from" ]] || intent_step "$c" queued; done
 
@@ -96,15 +96,15 @@ ran=0 skipped=0
 for c in "${calls[@]}"; do
   n=$(jq -r .n <<< "$c")
   (( n >= from )) || continue
-  line=$(jq -r .line <<< "$c"); words=$(routine_words "$c")
+  line=$(jq -r .line <<< "$c"); words_as_is what "$(routine_words "$c")"
   if [[ "$(jq -r .ask <<< "$c")" == true ]]; then
     if [[ $present == no ]]; then
       intent_log "$(jq -cn --arg l "$line" '{asked: [$l], waiting: true}')"
-      finish waiting 0 "$title waits for you at step $n: $words. Open Routines to go on." "$n"
+      finish waiting 0 "$(words "{name} waits for you at step {n}: {what}. Open Routines to go on." name="$title" n="$n" what="$what")" "$n"
     fi
     intent_step "$c" waiting
     ask=core_confirm; [[ "$(jq -r '.risk // 0' <<< "$c")" -lt 2 ]] || ask=core_decide
-    if ! $ask "Run $line?"; then
+    if ! $ask "$(words "Run {line}?" line="$line")"; then
       intent_log "$(jq -cn --arg l "$line" '{asked: [$l], approved: false}')"
       intent_step "$c" skipped; skipped=$((skipped + 1)); continue
     fi
@@ -125,15 +125,16 @@ for c in "${calls[@]}"; do
   intent_log "$(jq -cn --arg l "$line" --argjson s "$rc" --argjson a "$(jq .ask <<< "$c")" '{ran: $l, status: $s} + (if $a then {approved: true} else {} end)')"
   if (( rc != 0 )); then
     last=$(intent_say "$(sed '/^[[:space:]]*$/d' "$intent_tmp/out" | tail -n 1)")
-    if (( rc == 124 )); then last="it did not finish within two minutes"; fi
+    if (( rc == 124 )); then words -v last "it did not finish within two minutes"
+    elif [[ -z "$last" ]]; then words -v last "it did not work (exit status {n})" n="$rc"; fi
     for rest in "${calls[@]}"; do [[ "$(jq -r .n <<< "$rest")" -le "$n" ]] || intent_step "$rest" skipped; done
-    finish failed 1 "$title stopped at step $n, $words: ${last:-it did not work (exit status $rc)}" "$n"
+    finish failed 1 "$(words "{name} stopped at step {n}, {what}: {why}" name="$title" n="$n" what="$what" why="$last")" "$n"
   fi
   ran=$((ran + 1))
 done
 
-if (( ran == 0 )); then said="$title ran nothing: you skipped every step."
-elif (( skipped )); then said="$title ran $ran of $((ran + skipped)) steps; you skipped $skipped."
-elif (( ran == 1 )); then said="$title ran its step."
-else said="$title ran all $ran steps."; fi
+if (( ran == 0 )); then words -v said "{name} ran nothing: you skipped every step." name="$title"
+elif (( skipped )); then words -v said "{name} ran {n} of {total} steps; you skipped {skipped}." name="$title" n="$ran" total="$((ran + skipped))" skipped="$skipped"
+elif (( ran == 1 )); then words -v said "{name} ran its step." name="$title"
+else words -v said "{name} ran all {n} steps." name="$title" n="$ran"; fi
 finish "done" 0 "$said"

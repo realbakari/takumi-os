@@ -29,5 +29,5 @@ if [[ -f "$theme_browsers_flag" ]]; then
 fi
 # Said now: the shell wears the theme as soon as it is rendered, and telling every app takes a few seconds on a
 # small computer.
-takumi notice sun "Theme ${title:-$name}" "$detail"
+takumi notice sun "$(words "Theme {name}" name="${title:-$name}")" "$detail"
 takumi theme apply

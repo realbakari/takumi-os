@@ -41,6 +41,9 @@ bad=$(perl -ne 'print "$ARGV:$.: $_" if /\$[A-Za-z_][A-Za-z0-9_]*(?=[^\x00-\x7F]
 # shellcheck disable=SC2086
 bad=$(perl -ne 'if (/^\s*(#|example:|usage:)/ || $ARGV =~ m{^test/}) {} elsif (/^(.*?)(?:^|[\s=(])["\x27]~\//) { my $before = $1; print "$ARGV:$.: $_" if $before =~ /;/ || $above !~ /disable=\S*SC2088/ } $above = $_; close ARGV if eof' $scripts)
 [[ -z "$bad" ]] || { printf '%s\n' "$bad"; echo "put # shellcheck disable=SC2088 on the line right above, and give the words with the path a line of their own"; status=1; }
+# A word of bash's own as an argument is quoted (shellcheck's SC1010): --arg "then" "$x".
+# shellcheck disable=SC2086
+if grep -nE -- '--arg(json)? (then|do|done) ' $scripts; then echo "quote a word of bash's own when it is an argument: --arg \"then\""; status=1; fi
 # Under `set -o pipefail`, `cmd | grep -q` fails when grep exits early and cmd gets SIGPIPE. Capture, then test.
 if grep -rnE '\|\s*grep -q' bin commands install default etc lib 2>/dev/null; then echo "use [[ \"\$(cmd)\" == *x* ]] or grep -q <<< \"\$(cmd)\" instead of cmd | grep -q"; status=1; fi
 

@@ -6,7 +6,7 @@ example: takumi display mirror on
 risk: 0
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/display.sh" ]] && { . "$l/display.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/display.sh" ]] && { . "$l/display.sh"; . "$l/words.sh"; break; }; done
 declare -F display_screens >/dev/null || { echo "takumi: the display library is missing" >&2; exit 1; }
 
 # niri gives every screen its own space and does not mirror one onto another, so wl-mirror draws a live copy
@@ -18,7 +18,7 @@ declare -F display_screens >/dev/null || { echo "takumi: the display library is 
 marker="$display_run/mirror"
 mirroring() { local pid; [[ -r "$marker" ]] && read -r pid _ < "$marker" && [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; }
 stop() { local pid; if [[ -r "$marker" ]] && read -r pid _ < "$marker" && [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; fi; rm -f "$marker"; }
-say() { takumi notice display "$1" "$2" -1 >/dev/null 2>&1 || true; echo "$1"; }
+say() { local t; words_as_is t "$1"; takumi notice display "$t" "$2" -1 >/dev/null 2>&1 || true; echo "$t"; }
 
 # The job, started by "on" as: mirror --job <source> <target...>
 if [[ "${1:-}" == --job ]]; then
@@ -61,14 +61,20 @@ screens=$(display_screens 2>/dev/null) || { echo "The screens could not be read"
 [[ $(grep -c . <<< "$screens") -ge 2 ]] || { echo "There is only one screen" >&2; exit 1; }
 # display_screens lists the built-in screen first: it is the one shown everywhere.
 IFS=$'\t' read -r src label _ <<< "$(head -n 1 <<< "$screens")"
-targets=(); names=""
+targets=(); names=() list=""
 while IFS=$'\t' read -r n l _; do
   [[ -n "$n" ]] || continue
-  targets+=("$n"); names+="${names:+ and }$l"
+  targets+=("$n"); names+=("$l")
 done <<< "$(sed 1d <<< "$screens")"
 stop
 mkdir -p "$display_run"
 if command -v setsid >/dev/null; then setsid "$0" --job "$src" "${targets[@]}" </dev/null >/dev/null 2>&1 &
 else "$0" --job "$src" "${targets[@]}" </dev/null >/dev/null 2>&1 & fi
 echo "$! $src ${targets[*]}" > "$marker"
-say "Mirroring $label" "it shows on $names too"
+if [[ "$label" == "the built-in screen" ]]; then words -v label "Mirroring the built-in screen"; else words -v label "Mirroring {name}" name="$label"; fi
+last=$(( ${#names[@]} - 1 ))
+for (( i = 0; i < last; i++ )); do
+  if [[ -n "$list" ]]; then words -v list "{list}, {next}" list="$list" next="${names[$i]}"; else list=${names[$i]}; fi
+done
+if [[ -n "$list" ]]; then words -v list "{list} and {last}" list="$list" last="${names[$last]}"; else list=${names[$last]}; fi
+say "$label" "$(words "it shows on {names} too" names="$list")"

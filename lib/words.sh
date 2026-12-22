@@ -7,6 +7,8 @@
 #   words_n 3 "{n} update waits" "{n} updates wait"   one or the other by the number; {n} is the number
 #   words_n -v line 3 "{n} update waits" "{n} updates wait" name=…
 #   words_day 1766380800 year                         "22 Dec 2025", "2025年12月22日"
+#   words_day 1766380800 long                         "Monday 22 December", "Montag, 22. Dezember"
+#   words_weekday 1766380800                          "Monday", "Montag"; with short, "Mon", "Mo"
 #   words_figure -v n 1.5                             a number with its decimals: "1.5", "1,5"
 #   words_size -v s "1.5 GB"                          a size: "1.5 GB", "1,5 Go"
 #
@@ -17,11 +19,12 @@
 #
 # The language: TAKUMI_LANGUAGE when set (the setup screen, the tests), else LANGUAGE, LC_ALL, LC_MESSAGES
 # and LANG, the order gettext reads them in. The first catalogue that fits wins: pt_BR.json for pt_BR, then
-# pt.json; none, English. A catalogue is read once per process, from a copy compiled for bash and kept in
-# ~/.cache/takumi/words/ until the catalogue changes, so a lookup costs no process at all.
+# pt.json; none, English. A catalogue is read from a copy compiled for bash and kept in ~/.cache/takumi/words/<code>/
+# until the catalogue changes: in 64 parts, so a command reads only the few its sentences are in, and a lookup costs
+# no process at all.
 
 # The catalogue's code, "" for English; worked out at the first lookup, and kept when this file is read again.
-[[ -n "${__words_lang+set}" ]] || { __words_lang="unset"; __words_file=""; }
+[[ -n "${__words_lang+set}" ]] || { __words_lang="unset"; __words_file=""; __words_kept=""; }
 
 # The person's language, as a catalogue's code ("de", "pt_BR"), or nothing for English.
 words_language() {
@@ -55,30 +58,59 @@ __words_load() {
     [[ -f "$dir/$code.json" ]] && { __words_lang=$code; __words_file=$dir/$code.json; break; }
   done
   [[ -n "$__words_lang" ]] || return 0
-  # The compiled copy: a function whose case finds a sentence and sets __w_s, or __w_one and __w_other.
-  local cache=${XDG_CACHE_HOME:-${HOME:-/nonexistent}/.cache}/takumi/words/$__words_lang.sh
-  if [[ -f "$cache" && ! "$__words_file" -nt "$cache" ]] && . "$cache" 2>/dev/null && declare -F __words_find >/dev/null; then return 0; fi
-  local compiled
-  compiled=$(__words_compile "$__words_file") || { __words_lang=""; return 0; }
-  eval "$compiled" || { __words_lang=""; return 0; }
-  if mkdir -p "${cache%/*}" 2>/dev/null; then
-    printf '%s\n' "$compiled" > "$cache.$$" 2>/dev/null && mv -f "$cache.$$" "$cache" 2>/dev/null || rm -f "$cache.$$" 2>/dev/null || true
-  fi
+  # The compiled copy, read part by part as sentences are asked for (__words_find). A copy from before the parts was
+  # one file beside them.
+  __words_kept=${XDG_CACHE_HOME:-${HOME:-/nonexistent}/.cache}/takumi/words/$__words_lang
+  if [[ -f "$__words_kept/made" && ! "$__words_file" -nt "$__words_kept/made" ]]; then return 0; fi
+  __words_compile || __words_lang=""
   return 0
 }
 
+# Which part a sentence is in: by how many of a few plain letters it has, which is the same count in every locale.
+# The same sum is in jq below.
+__words_part() {
+  local e=${1//[!e]/} o=${1//[!o]/} t=${1//[!t]/} s=${1//[!s]/}
+  __w_part=$(( (${#e} + ${#o} * 3 + ${#t} * 11 + ${#s} * 23) % 64 ))
+}
+
+# Makes the parts and keeps them; where they cannot be kept, they are read into this process. Each part is a function
+# whose case finds a sentence and sets __w_s, or __w_one and __w_other. The mark goes last, so a copy half made is
+# made again.
 __words_compile() {
   command -v jq >/dev/null || return 1
+  local part text all="" keep=yes
   # shellcheck disable=SC2016 # jq's own program
-  jq -r 'to_entries[] | select(.key | startswith("_") | not)
-    | "  " + (.key | @sh) + ") "
+  all=$(jq -r 'def times($c): explode | map(select(. == $c)) | length;
+    def part: (times(101) + times(111) * 3 + times(116) * 11 + times(115) * 23) % 64;
+    to_entries | map(select(.key | startswith("_") | not)) | group_by(.key | part)[]
+    | (.[0].key | part) as $p
+    | "\($p)\n__words_in_\($p)() {\n  case $1 in\n" + (map("  " + (.key | @sh) + ") "
       + (if (.value | type) == "object"
          then "__w_s=; __w_one=" + ((.value.one // .value.other // "") | @sh) + "; __w_other=" + ((.value.other // "") | @sh) + " ;;"
-         else "__w_s=" + (.value | @sh) + " ;;" end)' "$1" | {
-    printf '__words_find() {\n  case $1 in\n'
-    cat
-    printf '  *) return 1 ;;\n  esac\n}\n'
-  }
+         else "__w_s=" + (.value | @sh) + " ;;" end)) | join("\n")) + "\n  *) return 1 ;;\n  esac\n}\n\u001e"' "$__words_file") || return 1
+  [[ -n "$all" ]] || return 1
+  mkdir -p "$__words_kept" 2>/dev/null && rm -f "$__words_kept.sh" "$__words_kept/made" 2>/dev/null || keep=""
+  while [[ -n "$keep" ]] && IFS= read -r part && IFS= read -r -d $'\x1e' text; do
+    { printf '%s\n' "$text" > "$__words_kept/$part.$$" && mv -f "$__words_kept/$part.$$" "$__words_kept/$part.sh"; } 2>/dev/null || keep=""
+    IFS= read -r _ || true   # the line's end after the mark
+  done <<< "$all"
+  if [[ -n "$keep" ]] && : 2>/dev/null > "$__words_kept/made"; then return 0; fi
+  while IFS= read -r part && IFS= read -r -d $'\x1e' text; do
+    eval "$text" || return 1
+    IFS= read -r _ || true
+  done <<< "$all"
+  __words_kept=""
+}
+
+# __words_find <sentence>: sets __w_s, or __w_one and __w_other; fails for a sentence the catalogue lacks.
+__words_find() {
+  local __w_part
+  __words_part "$1"
+  if ! declare -F "__words_in_$__w_part" >/dev/null; then
+    # shellcheck source=/dev/null
+    [[ -n "$__words_kept" && -f "$__words_kept/$__w_part.sh" ]] && . "$__words_kept/$__w_part.sh" 2>/dev/null || return 1
+  fi
+  "__words_in_$__w_part" "$1"
 }
 
 # Whether a number takes the language's "one" form (Japanese and Chinese have only "other"; French and
@@ -131,17 +163,47 @@ words_n() {
   if [[ -n "$__var" ]]; then printf -v "$__var" '%s' "$__w_out"; else printf '%s\n' "$__w_out"; fi
 }
 
-# words_day <epoch> [year]: a day as the language writes it, its month by the short name the locale has: "3 Nov",
-# "3. Nov", "11月3日"; with the year when asked, "3 Nov 2025".
+# __words_names: sets __words_place, the locale whose names of days and months go with the words. date(1) takes them
+# from LC_TIME, which is the formats' and can be another language's ("am Saturday": docs/languages.md, Formats). English
+# has C's; LC_ALL, where it is set, is the last word, as everywhere; else the variable that gave the language, or its
+# own country's.
+__words_names() {
+  [[ "$__words_lang" == unset ]] && __words_load
+  __words_place=C
+  [[ -n "$__words_lang" ]] || return 0
+  local v
+  if [[ -n "${LC_ALL:-}" ]]; then __words_place=$LC_ALL; return 0; fi
+  for v in "${LC_MESSAGES:-}" "${LANG:-}"; do
+    [[ "${v%%[_.@]*}" == "${__words_lang%%_*}" ]] && { __words_place=$v; return 0; }
+  done
+  case "$__words_lang" in
+    ja) __words_place=ja_JP ;; sw) __words_place=sw_KE ;; *_*) __words_place=$__words_lang ;;
+    *) __words_place=${__words_lang}_$(printf '%s' "$__words_lang" | tr '[:lower:]' '[:upper:]') ;;
+  esac
+  __words_place+=.UTF-8
+}
+__words_date() { LC_ALL=$__words_place date -d "@$1" "$2" 2>/dev/null || LC_ALL=$__words_place date -r "$1" "$2"; }
+
+# words_day <epoch> [year] [long]: a day as the language writes it, its month by the short name: "3 Nov", "3. Nov",
+# "11月3日"; with the year when asked, "3 Nov 2025"; long has the names whole and the weekday, "Monday 3 November",
+# "lunes, 3 de noviembre", "11月3日 月曜日".
 words_day() {
-  local __d __m __y __o
-  read -r __d __o __y __m <<< "$(date -d "@$1" '+%d %m %Y %b' 2>/dev/null || date -r "$1" '+%d %m %Y %b')"
+  local __d __m __y __o __b __w __at=$1 __year="" __long=""
+  shift
+  while (( $# )); do case "$1" in year) __year=yes ;; long) __long=yes ;; esac; shift; done
+  __words_names
+  read -r __d __o __y __b __m __w <<< "$(__words_date "$__at" '+%d %m %Y %b %B %A')"
   __d=${__d#0}
-  # Japanese and Chinese number their months, whatever language the dates are set to.
-  case "$(words_language)" in ja* | zh*) __m="${__o#0}月" ;; esac
-  if [[ -n "${2:-}" ]]; then words "{day} {month} {year}" day="$__d" month="$__m" year="$__y"
+  [[ -n "$__long" ]] || __m=$__b
+  # Japanese and Chinese number their months, whatever names the computer has.
+  case "$__words_lang" in ja* | zh*) __m="${__o#0}月" ;; esac
+  if [[ -n "$__long" && -n "$__year" ]]; then words "{weekday} {day} {month} {year}" weekday="$__w" day="$__d" month="$__m" year="$__y"
+  elif [[ -n "$__long" ]]; then words "{weekday} {day} {month}" weekday="$__w" day="$__d" month="$__m"
+  elif [[ -n "$__year" ]]; then words "{day} {month} {year}" day="$__d" month="$__m" year="$__y"
   else words "{day} {month}" day="$__d" month="$__m"; fi
 }
+# words_weekday <epoch> [short]: the name of its day in the language: "Monday", "Montag"; "Mon", "Mo".
+words_weekday() { __words_names; if [[ "${2:-}" == short ]]; then __words_date "$1" +%a; else __words_date "$1" +%A; fi; }
 
 # How a number is written: words_point before its decimals, words_comma between its thousands. As the formats in use do
 # (LC_ALL, LC_NUMERIC, LANG: docs/languages.md, Formats), by what glibc says of them; where it says nothing, and under

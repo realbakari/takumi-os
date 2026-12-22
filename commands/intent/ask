@@ -52,7 +52,7 @@ if [[ $engine == claude ]]; then
     --mcp-config "$intent_tmp/mcp.json" --strict-mcp-config --allowedTools 'mcp__takumi__*' --max-turns 8 \
     --no-session-persistence || stop $? "$intent_why"
   said=$intent_text
-  [[ "$intent_subtype" != error_max_turns ]] || said="I stopped after eight steps. ${said}"
+  [[ "$intent_subtype" != error_max_turns ]] || said="$(words "I stopped after eight steps.") ${said}"
   if [[ -f "$intent_tmp/events" ]]; then
     while IFS= read -r ev; do
       case "$(jq -r 'if has("asked") then "asked" elif has("ran") then "ran" else "" end' <<< "$ev" 2>/dev/null || true)" in
@@ -69,8 +69,8 @@ else
     core_note "Thinking…"
     intent_api_turn "$engine" medium || stop $? "$intent_why"
     case "$(jq -r .stop "$intent_tmp/turn.json")" in
-      refusal) if [[ $ran == yes ]]; then stop 6 "$(intent_who "$engine") declined to go on with that request."
-               else stop 6 "$(intent_who "$engine") declined that request. Nothing changed."; fi ;;
+      refusal) if [[ $ran == yes ]]; then stop 6 "$(words "{who} declined to go on with that request." who="$(intent_who "$engine")")"
+               else stop 6 "$(words "{who} declined that request. Nothing changed." who="$(intent_who "$engine")")"; fi ;;
       length) stop 1 "The answer ran too long. Ask for less at once." ;;
     esac
     text=$(jq -r .text "$intent_tmp/turn.json"); [[ -z "$text" ]] || said=$text
@@ -98,7 +98,7 @@ else
     done < <(jq -c '.calls[]' "$intent_tmp/turn.json")
     intent_api_results "$engine"
   done
-  [[ $finished == yes ]] || said="I stopped after eight steps. ${said}"
+  [[ $finished == yes ]] || said="$(words "I stopped after eight steps.") ${said}"
 fi
 # Ask has room for paragraphs. A single JSON card keeps embedded line breaks
 # and protocol-like words inside the plain-text answer. Decisions below still
@@ -185,8 +185,8 @@ elif (( ${#queued[@]} )); then
 fi
 [[ -z "$failed" ]] || stop 1 "$failed"
 if (( skipped )); then
-  if (( skipped == ${#queued[@]} )); then said="No proposed changes were approved."
-  else said="Skipped $skipped of ${#queued[@]} proposed steps.${said:+ $said}"; fi
+  if (( skipped == ${#queued[@]} )); then said=$(words "No proposed changes were approved.")
+  else said="$(words "Skipped {n} of {total} proposed steps." n="$skipped" total="${#queued[@]}")${said:+ $said}"; fi
 fi
 said=$(intent_say "${said:-${last_said:-Done.}}")
 intent_log "$(jq -cn --arg s "$said" --argjson n "${#queued[@]}" '{said: $s} + (if $n > 0 then {outcome: true} else {} end)')"

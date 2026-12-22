@@ -16,7 +16,7 @@ declare -F core_note >/dev/null && declare -F apps_agent_bin >/dev/null || { ech
 # own (takumi install windows, takumi install gaming); this is the rest.
 name=${1:-}; [[ -n "$name" ]] || core_fail 2 "usage: takumi install <name>"
 log="$HOME/.local/state/takumi/install.log"; mkdir -p "${log%/*}"
-admin() { core_sudo "Installing $name needs your password" "$@"; }
+admin() { core_sudo "$(words "Installing {name} needs your password" name="$name")" "$@"; }
 run() { if core_in_core; then "$@" >> "$log" 2>&1; else "$@"; fi; }
 case "$name" in
   docker | podman | containers)

@@ -17,8 +17,9 @@ slug=${w%.desktop}; slug=${slug#takumi-web-}
 if [[ ! -f "$apps_web_dir/takumi-web-$slug.desktop" ]]; then
   slug=$(apps_web_list | W="$(printf '%s' "$w" | tr '[:upper:]' '[:lower:]')" awk -F '\t' '!f && tolower($2) == ENVIRON["W"] { print $1; f = 1 }')
 fi
-[[ -n "$slug" && -f "$apps_web_dir/takumi-web-$slug.desktop" ]] || { echo "No web app called $w"; exit 4; }
+[[ -n "$slug" && -f "$apps_web_dir/takumi-web-$slug.desktop" ]] || { words "No web app called {name}" name="$w"; exit 4; }
 name=$(apps_key "$apps_web_dir/takumi-web-$slug.desktop" Name)
 apps_web_remove "$slug"
-takumi notice cross "Removed ${name:-$slug}" "what you signed in to stays in the browser" >/dev/null 2>&1 || true
-echo "Removed ${name:-$slug}"
+words -v said "Removed {name}" name="${name:-$slug}"
+takumi notice cross "$said" "what you signed in to stays in the browser" >/dev/null 2>&1 || true
+echo "$said"

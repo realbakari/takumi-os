@@ -6,6 +6,7 @@
 # See docs/time.md and docs/updates.md.
 
 declare -F greeter_reading >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/greeter.sh"
+declare -F words >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
 clock_config="$HOME/.config/takumi/clock.toml"
 clock_state="$HOME/.local/state/takumi"
 clock_cache="${XDG_RUNTIME_DIR:-$HOME/.cache/takumi}"
@@ -127,30 +128,34 @@ clock_say() {
 # clock_col <epoch>: the same time as a column has it, ending where the others end: "14:05", " 2:05 PM".
 clock_col() { if [[ "${clock_fmt:=$(clock_format)}" == 12h ]]; then printf '%8s' "$(clock_hm "$1")"; else clock_hm "$1"; fi; }
 
-# clock_say_when <epoch>: "at 15:00", "tomorrow at 9:00", "on Friday at 18:00", "on 24 Dec at 9:00".
+# clock_say_when <epoch>: "at 15:00", "tomorrow at 9:00", "on Friday at 18:00", "on 24 Dec at 9:00", in your language.
 clock_say_when() {
   local d t
   d=$(clock_days_until "$1"); t=$(clock_hm "$1")
   case "$d" in
-    0) echo "at $t" ;;
-    1) echo "tomorrow at $t" ;;
-    2|3|4|5|6) echo "on $(clock_date "$1" +%A) at $t" ;;
-    *) echo "on $(clock_date "$1" '+%-d %b') at $t" ;;
+    0) words "at {time}" time="$t" ;;
+    1) words "tomorrow at {time}" time="$t" ;;
+    2|3|4|5|6) words "on {day} at {time}" day="$(words_weekday "$1")" time="$t" ;;
+    *) words "on {date} at {time}" date="$(words_day "$1")" time="$t" ;;
   esac
 }
 
-# clock_length <seconds>: "45 s", "10 min", "2 min 30 s", "1 h 20 min".
+# clock_length <seconds>: "45 s", "10 min", "2 min 30 s", "1 h 20 min", in your language.
 clock_length() {
   local s=$1 m r h
-  if (( s < 60 )); then echo "$s s"; return 0; fi
+  if (( s < 60 )); then words "{n} s" n="$s"; return 0; fi
   if (( s < 3600 )); then
     m=$(( s / 60 )); r=$(( s % 60 ))
-    if (( r == 0 )); then echo "$m min"; elif (( m < 10 )); then echo "$m min $r s"; else echo "$(( (s + 30) / 60 )) min"; fi
+    if (( r > 0 && m < 10 )); then words "{m} min {s} s" m="$m" s="$r"; else words "{n} min" n="$(( (s + 30) / 60 ))"; fi
     return 0
   fi
   h=$(( s / 3600 )); m=$(( (s % 3600 + 30) / 60 ))
   if (( m == 60 )); then h=$((h + 1)); m=0; fi
-  if (( m == 0 )); then echo "$h h"; else echo "$h h $m min"; fi
+  clock_hours "$h" "$m"
+}
+# clock_hours <hours> <minutes>: the two said together, the nought left out: "2 h", "45 min", "1 h 20 min".
+clock_hours() {
+  if (( $2 == 0 )); then words "{h} h" h="$1"; elif (( $1 == 0 )); then words "{n} min" n="$2"; else words "{h} h {m} min" h="$1" m="$2"; fi
 }
 
 # ---- Words to moments
@@ -509,11 +514,10 @@ clock_offset() {
 }
 # clock_diff <seconds>: how far ahead a place is, in words: "+9 h", "−4 h 30 min", "same time".
 clock_diff() {
-  local s=$1 sign="+" h m
-  if (( s == 0 )); then echo "same time"; return 0; fi
+  local s=$1 sign="+"
+  if (( s == 0 )); then words "same time"; return 0; fi
   if (( s < 0 )); then sign="−"; s=$(( -s )); fi
-  h=$(( s / 3600 )); m=$(( s % 3600 / 60 ))
-  if (( m == 0 )); then echo "$sign$h h"; elif (( h == 0 )); then echo "$sign$m min"; else echo "$sign$h h $m min"; fi
+  printf '%s%s\n' "$sign" "$(clock_hours $(( s / 3600 )) $(( s % 3600 / 60 )))"
 }
 
 # The clocks for other places Today shows, as "City|Area/Zone". clock_city_name keeps a typed name safe to

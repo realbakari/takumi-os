@@ -121,9 +121,8 @@ fi
 refresh
 
 where=$(addresses | paste -sd ' ' - | sed 's/ / or /g')
-[[ -n "$where" ]] || where="this computer's address"
-card=$(W=$where U=$user P=$pass jq -cn '{kicker: "Remote help is on", title: ("Connect to " + env.W),
-  detail: ("In a VNC viewer such as TigerVNC or RealVNC Viewer, as " + env.U + " · press the mark in the Core to stop"),
+[[ -n "$where" ]] || where=$(words "this computer's address")
+card=$(T=$(words "Connect to {name}" name="$where") P=$pass D=$(words "In a VNC viewer such as TigerVNC or RealVNC Viewer, as {user} · press the mark in the Core to stop" user="$user") jq -cn '{kicker: "Remote help is on", title: env.T, detail: env.D,
   secretLabel: "Password", secret: env.P}')
 (umask 077; printf '%s\n' "$card" > "$dir/card")
 core_in_core || takumi notice person "Remote help is on" "press its mark in the Core to stop" >/dev/null 2>&1 || true

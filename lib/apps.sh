@@ -3,6 +3,7 @@
 # commands/install/* and the Palette's defaults rows. Sourced, not run. Runs on bash 3.2: the tests use fake
 # xdg-mime, flatpak, pacman, podman and curl on macOS. See docs/apps.md.
 
+declare -F words >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
 apps_data="${XDG_DATA_HOME:-$HOME/.local/share}"
 apps_config="${XDG_CONFIG_HOME:-$HOME/.config}"
 apps_state="$HOME/.local/state/takumi"
@@ -101,14 +102,14 @@ apps_exec_arg() {
 apps_kinds="browser mail terminal editor pdf images video music files"
 apps_kind_ok() { [[ -n "$1" && " $apps_kinds " == *" $1 "* ]]; }
 apps_kind_label() {
-  case "$1" in browser) echo Browser ;; mail) echo Mail ;; terminal) echo Terminal ;; editor) echo Editor ;; pdf) echo PDFs ;;
-    images) echo Images ;; video) echo Video ;; music) echo Music ;; files) echo Files ;; esac
+  case "$1" in browser) words "Browser" ;; mail) words "Mail" ;; terminal) words "Terminal" ;; editor) words "Editor" ;; pdf) words "PDFs" ;;
+    images) words "Images" ;; video) words "Video" ;; music) words "Music" ;; files) words "Files" ;; esac
 }
 # What a kind's app opens, in words.
 apps_kind_what() {
-  case "$1" in browser) echo "web links and pages" ;; mail) echo "email links" ;; terminal) echo "Super+Return and terminal apps" ;;
-    editor) echo "text and code files" ;; pdf) echo "PDF documents" ;; images) echo "pictures and photos" ;;
-    video) echo "films and clips" ;; music) echo "songs and recordings" ;; files) echo "folders and Super+E" ;; esac
+  case "$1" in browser) words "web links and pages" ;; mail) words "email links" ;; terminal) words "Super+Return and terminal apps" ;;
+    editor) words "text and code files" ;; pdf) words "PDF documents" ;; images) words "pictures and photos" ;;
+    video) words "films and clips" ;; music) words "songs and recordings" ;; files) words "folders and Super+E" ;; esac
 }
 apps_kind_glyph() {
   case "$1" in browser) echo globe ;; mail) echo quote ;; terminal) echo term ;; editor|pdf) echo edit ;; images) echo shot ;;
@@ -608,9 +609,9 @@ apps_agent_install() {
   case "$1" in
     claude) curl -q -fsSL https://claude.ai/install.sh | bash ;;
     # pacman: Codex's files under /usr and its entry in /var/lib/pacman
-    codex) core_sudo "Installing Codex needs your password" pacman -S --needed --noconfirm openai-codex ;;
+    codex) core_sudo "$(words "Installing {name} needs your password" name="Codex")" pacman -S --needed --noconfirm openai-codex ;;
     # pacman: OpenCode's files under /usr and its entry in /var/lib/pacman
-    opencode) core_sudo "Installing OpenCode needs your password" pacman -S --needed --noconfirm opencode ;;
+    opencode) core_sudo "$(words "Installing {name} needs your password" name="OpenCode")" pacman -S --needed --noconfirm opencode ;;
     *) return 2 ;;
   esac
 }

@@ -65,12 +65,12 @@ case "$verb" in
     done <<< "$( { studio_find_faces "$file" || true; studio_find_text "$file" || true; } )"
     if (( ! ${#boxes[@]} )); then
       say picture "Nothing to blur found" "mark it up to hide it by hand" -1
-      echo "Nothing to blur found in $(basename "$file")"; exit 3
+      words "Nothing to blur found in {name}" name="$(basename "$file")"; exit 3
     fi ;;
 esac
 
 out=$(studio_blurred_name "$file")
 studio_blur_save "$file" "$out" "${boxes[@]}" || { echo "The blurred copy could not be saved" >&2; exit 1; }
 n=${#boxes[@]}
-say --open "$out" picture "Blurred $n $( ((n == 1)) && echo part || echo parts)" "saved beside the screenshot · press to open" -1 5
+say --open "$out" picture "$(words_n "$n" "Blurred {n} part" "Blurred {n} parts")" "saved beside the screenshot · press to open" -1 5
 printf '%s\n' "$out"

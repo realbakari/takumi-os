@@ -23,26 +23,26 @@ password() { IFS= read -r pw || pw=""; [[ -n "$pw" ]] || fail 3 "$1"; }
 
 # --- A drive, through udisks: no password for one plugged in; a locked one takes its password on stdin. ---
 if [[ "$target" == /dev/* ]]; then
-  command -v udisksctl >/dev/null || fail 1 "Drives need udisks (the udisks2 package)"
+  command -v udisksctl >/dev/null || fail 1 "$(words "Drives need udisks (the udisks2 package)")"
   line=$(drive_volumes | awk -F "$drive_sep" -v d="$target" '$1 == d' | head -n 1)
-  [[ -n "$line" ]] || fail 5 "That drive is not plugged in any more"
+  [[ -n "$line" ]] || fail 5 "$(words "That drive is not plugged in any more")"
   drive_read "$line"
-  case "$d_type" in apfs|hfsplus) fail 6 "$d_name cannot be read: $(drive_why "" "$d_type"). Copy the files to an exFAT drive on the Mac, or share them over the network" ;; esac
+  case "$d_type" in apfs|hfsplus) fail 6 "$(words "{name} cannot be read: {why}. Copy the files to an exFAT drive on the Mac, or share them over the network" name="$d_name" why="$(drive_why "" "$d_type")")" ;; esac
   if [[ $d_state == locked ]]; then
-    password "$d_name is locked: its password is needed"
+    password "$(words "{name} is locked: its password is needed" name="$d_name")"
     rc=0; out=$(LC_ALL=C udisksctl unlock -b "$d_dev" --key-file <(printf '%s' "$pw") 2>&1) || rc=$?
     pw=""
     if (( rc != 0 )); then
-      case "$out" in *assphrase*|*"No key available"*|*ncorrect*|*"rong password"*) fail 4 "That password does not open $d_name" ;; esac
-      fail 1 "$d_name could not be unlocked: $(drive_why "$out" "$d_type")"
+      case "$out" in *assphrase*|*"No key available"*|*ncorrect*|*"rong password"*) fail 4 "$(words "That password does not open {name}" name="$d_name")" ;; esac
+      fail 1 "$(words "{name} could not be unlocked: {why}" name="$d_name" why="$(drive_why "$out" "$d_type")")"
     fi
     clear=$(drive_volumes | awk -F "$drive_sep" -v d="$d_dev" '$14 == d && $2 == "filesystem" { print $1; exit }')
-    [[ -n "$clear" ]] || fail 1 "$d_name was unlocked, but holds nothing Takumi can open"
+    [[ -n "$clear" ]] || fail 1 "$(words "{name} was unlocked, but holds nothing Takumi can open" name="$d_name")"
     line=$(drive_volumes | awk -F "$drive_sep" -v d="$clear" '$1 == d' | head -n 1); drive_read "$line"
   fi
   if [[ -n "$d_mount" ]]; then printf '%s\n' "$d_mount"; exit 0; fi
-  out=$(drive_mount "$d_dev") || fail 1 "$d_name could not be opened: $(drive_why "$out" "$d_type")"
-  [[ -n "$out" ]] || fail 1 "$d_name could not be opened"
+  out=$(drive_mount "$d_dev") || fail 1 "$(words "{name} could not be opened: {why}" name="$d_name" why="$(drive_why "$out" "$d_type")")"
+  [[ -n "$out" ]] || fail 1 "$(words "{name} could not be opened" name="$d_name")"
   printf '%s\n' "$(tail -n 1 <<< "$out")"
   exit 0
 fi
@@ -51,13 +51,13 @@ fi
 # share after the folder (C:\Users\mira is "mira"), and a Mac shares each account's home under the account's
 # short name. So the share tried first is the user name, then Users (the whole folder of accounts), then
 # whatever the computer lists. ---
-command -v gio >/dev/null || fail 1 "Network folders need gvfs (the gvfs-smb package)"
+command -v gio >/dev/null || fail 1 "$(words "Network folders need gvfs (the gvfs-smb package)")"
 host=$target; share=""
 host=$(printf '%s' "$host" | sed 's|^smb://||; s|\\|/|g; s|^//*||')
 if [[ "$host" == */* ]]; then share=${host#*/}; share=${share%%/*}; host=${host%%/*}; fi
 host=${host%%:*}
-[[ -n "$host" && -n "$user" ]] || fail 2 "Type the old computer's name and your user name on it"
-password "Type the password you use on $host"
+[[ -n "$host" && -n "$user" ]] || fail 2 "$(words "Type the old computer's name and your user name on it")"
+password "$(words "Type the password you use on {host}" host="$host")"
 gvfs="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/gvfs"
 
 # The folder gvfs opened for a share, whatever case it wrote the names in.
@@ -98,8 +98,8 @@ while IFS= read -r s; do
     pw=""; printf '%s\n' "$d"; exit 0
   fi
   case "$(why "$out")" in
-    password) pw=""; fail 4 "That user name and password are not right for $host" ;;
-    away) pw=""; fail 5 "$host did not answer. Check that it is on, awake and on this network" ;;
+    password) pw=""; fail 4 "$(words "That user name and password are not right for {host}" host="$host")" ;;
+    away) pw=""; fail 5 "$(words "{host} did not answer. Check that it is on, awake and on this network" host="$host")" ;;
   esac
   last=$out
 done <<< "$candidates"
@@ -117,4 +117,4 @@ if [[ -z "$share" ]]; then
 fi
 pw=""
 [[ -n "$last" ]] && printf '%s\n' "$last" | sed '/^[[:space:]]*$/d' | tail -n 1 >&2
-fail 5 "$host shares no folder for $user. Share your user folder on it first, as Move in shows"
+fail 5 "$(words "{host} shares no folder for {user}. Share your user folder on it first, as Move in shows" host="$host" user="$user")"

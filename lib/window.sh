@@ -15,6 +15,7 @@
 # niri's own rules (its wiki, Configuration: Named Workspaces, Window Rules, Gestures, Input):
 # https://github.com/niri-wm/niri/wiki
 
+declare -F words >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
 window_dir="$HOME/.config/niri/takumi"
 window_names_kdl="$window_dir/workspaces.kdl"
 window_places_kdl="$window_dir/places.kdl"
@@ -150,7 +151,12 @@ window_corners_now() {
 }
 
 # window_corner_words <corner>: "the top-left corner".
-window_corner_words() { printf 'the %s corner' "$1"; }
+window_corner_words() {
+  case "$1" in
+    top-left) words "the top-left corner" ;; top-right) words "the top-right corner" ;;
+    bottom-left) words "the bottom-left corner" ;; bottom-right) words "the bottom-right corner" ;;
+  esac
+}
 
 # --- A drawing tablet --------------------------------------------------------------------------------------
 

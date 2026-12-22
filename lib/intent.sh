@@ -6,6 +6,8 @@
 # secret-tool on macOS); jq does every piece of JSON, and what a person typed or a command printed reaches jq
 # through a file or stdin, never its arguments.
 
+declare -F words >/dev/null || . "${BASH_SOURCE[0]%/*}/words.sh"
+
 intent_conf="$HOME/.config/takumi/intent.toml"
 intent_state="$HOME/.local/state/takumi/intent"
 intent_tmp=""       # this run's private folder (intent_begin): requests, answers, the conversation
@@ -46,11 +48,11 @@ intent_model() {  # the model in use: intent.toml's, else the engine's own (Clau
   printf '%s' "$m"
 }
 
-intent_provider() { case "$1" in openai) echo OpenAI ;; anthropic) echo Anthropic ;; local) echo "the model on this computer" ;; *) echo Claude ;; esac; }
-intent_who() { case "$1" in openai) echo "OpenAI's model" ;; local) echo "The model on this computer" ;; *) echo Claude ;; esac; }   # the model, by name
-intent_row() {  # the Palette row that sets an engine up
-  case "$1" in anthropic) echo "Use an Anthropic API key for the assistant" ;; openai) echo "Use OpenAI for the assistant" ;;
-               local) echo "Use a model on this computer for the assistant" ;; *) echo "Use Claude for the assistant" ;; esac
+intent_provider() { case "$1" in openai) echo OpenAI ;; anthropic) echo Anthropic ;; local) words "the model on this computer" ;; *) echo Claude ;; esac; }
+intent_who() { case "$1" in openai) words "OpenAI's model" ;; local) words "The model on this computer" ;; *) echo Claude ;; esac; }   # the model, by name
+intent_row() {  # the Palette row that sets an engine up, as the Palette says it
+  case "$1" in anthropic) words "Use an Anthropic API key for the assistant" ;; openai) words "Use OpenAI for the assistant" ;;
+               local) words "Use a model on this computer for the assistant" ;; *) words "Use Claude for the assistant" ;; esac
 }
 
 # --- Keys: in the keyring through secret-tool (libsecret); with no keyring, in a file only this user reads ---
@@ -402,11 +404,11 @@ intent_claude_bin() {  # Claude Code, from PATH or where Anthropic's installer p
 intent_ready() {  # <engine>: true when it can be asked; else intent_why says what to do, status 3
   case "$1" in
     claude) intent_claude_bin >/dev/null && return 0
-            intent_why="Claude Code is not installed. Choose Use Claude for the assistant in the Palette." ;;
+            words -v intent_why "Claude Code is not installed. Choose “{row}” in the Palette." row="$(intent_row claude)" ;;
     anthropic|openai) intent_key "$1" >/dev/null && return 0
-            intent_why="The assistant has no $(intent_provider "$1") key yet. Choose $(intent_row "$1") in the Palette." ;;
+            words -v intent_why "The assistant has no {provider} key yet. Choose “{row}” in the Palette." provider="$(intent_provider "$1")" row="$(intent_row "$1")" ;;
     local) intent_local_ready && return 0 ;;
-    *) intent_why="The assistant is not set up. Type assistant in the Palette to choose Claude, OpenAI or a model on this computer." ;;
+    *) words -v intent_why "The assistant is not set up. Type assistant in the Palette to choose Claude, OpenAI or a model on this computer." ;;
   esac
   return 3
 }
@@ -416,10 +418,10 @@ intent_ready() {  # <engine>: true when it can be asked; else intent_why says wh
 intent_local_ready() {
   declare -F models_start >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/models.sh"
   local m; m=$(intent_get model)
-  if [[ -z "$m" ]]; then intent_why="The assistant has no model on this computer yet. Choose Use a model on this computer for the assistant in the Palette."; return 1; fi
-  if ! models_has_runtime; then intent_why="Ollama, which runs models, is not on this computer. Choose Use a model on this computer for the assistant in the Palette."; return 1; fi
-  if ! models_start; then intent_why="The model runtime did not start. journalctl --user -u takumi-models says why."; return 1; fi
-  if ! grep -qxF -- "$m" <<< "$(models_installed)"; then intent_why="$m is not on this computer any more. takumi model get $m downloads it again."; return 1; fi
+  if [[ -z "$m" ]]; then words -v intent_why "The assistant has no model on this computer yet. Choose “{row}” in the Palette." row="$(intent_row local)"; return 1; fi
+  if ! models_has_runtime; then words -v intent_why "Ollama, which runs models, is not on this computer. Choose “{row}” in the Palette." row="$(intent_row local)"; return 1; fi
+  if ! models_start; then words -v intent_why "The model runtime did not start. journalctl --user -u takumi-models says why."; return 1; fi
+  if ! grep -qxF -- "$m" <<< "$(models_installed)"; then words -v intent_why "{model} is not on this computer any more. takumi model get {model} downloads it again." model="$m"; return 1; fi
 }
 
 # --- HTTP: the key goes to curl on stdin (curl -K -), never on a command line ---
@@ -448,6 +450,10 @@ intent_request() {
   done
 }
 
+intent_erred() {  # <who> [what it said]: intent_why for an answer that was an error
+  if [[ -n "$2" ]]; then words -v intent_why "{who} answered with an error: {why}" who="$1" why="$2"
+  else words -v intent_why "{who} answered with an error" who="$1"; fi
+}
 intent_trouble() {  # <engine>: intent_why for a request that failed; returns the exit status to use
   local who msg
   who=$(intent_provider "$1")
@@ -455,22 +461,22 @@ intent_trouble() {  # <engine>: intent_why for a request that failed; returns th
   msg=$(intent_say "${msg:0:200}")
   if [[ "$1" == local ]]; then
     case "$intent_status" in
-      000) intent_why="The model on this computer did not answer in time, or its runtime stopped. Try again; a large model takes a while to load the first time."; return 5 ;;
-      404) intent_why="The model $(intent_model) is not on this computer. takumi model get $(intent_model) downloads it."; return 1 ;;
-      *) intent_why="The model on this computer answered with an error${msg:+: $msg}"; return 1 ;;
+      000) words -v intent_why "The model on this computer did not answer in time, or its runtime stopped. Try again; a large model takes a while to load the first time."; return 5 ;;
+      404) words -v intent_why "The model {model} is not on this computer. takumi model get {model} downloads it." model="$(intent_model)"; return 1 ;;
+      *) intent_erred "$(words "The model on this computer")" "$msg"; return 1 ;;
     esac
   fi
   case "$intent_status" in
-    000) intent_why="Could not reach $who. Check the internet connection."; return 5 ;;
-    401) intent_why="$who did not accept the assistant's key. Set it again with $(intent_row "$1") in the Palette."; return 4 ;;
-    403) intent_why="That key may not use $(intent_model). Choose another with takumi intent model."; return 4 ;;
-    404) intent_why="The model $(intent_model) is not available to this key. Choose another with takumi intent model."; return 1 ;;
-    429) intent_why="$who says too many requests for now, or the account is out of credit. Try again in a minute."; return 1 ;;
-    5*) intent_why="$who is busy. Try again in a minute."; return 1 ;;
+    000) words -v intent_why "Could not reach {who}. Check the internet connection." who="$who"; return 5 ;;
+    401) words -v intent_why "{who} did not accept the assistant's key. Set it again with “{row}” in the Palette." who="$who" row="$(intent_row "$1")"; return 4 ;;
+    403) words -v intent_why "That key may not use {model}. Choose another with takumi intent model." model="$(intent_model)"; return 4 ;;
+    404) words -v intent_why "The model {model} is not available to this key. Choose another with takumi intent model." model="$(intent_model)"; return 1 ;;
+    429) words -v intent_why "{who} says too many requests for now, or the account is out of credit. Try again in a minute." who="$who"; return 1 ;;
+    5*) words -v intent_why "{who} is busy. Try again in a minute." who="$who"; return 1 ;;
   esac
   case "$msg" in
-    *"credit balance"*) intent_why="The $who account is out of credit." ;;
-    *) intent_why="$who answered with an error${msg:+: $msg}" ;;
+    *"credit balance"*) words -v intent_why "The {who} account is out of credit." who="$who" ;;
+    *) intent_erred "$who" "$msg" ;;
   esac
   return 1
 }
@@ -544,7 +550,7 @@ intent_api_turn() {
              calls: [.content[]? | select(.type == "tool_use") | {id, name, input}]}' "$intent_tmp/answer" > "$intent_tmp/turn.json" 2>/dev/null &&
     # The whole answer goes back next time, thinking and all, exactly as it came.
     jq -c --slurpfile a "$intent_tmp/answer" '. + [{role: "assistant", content: $a[0].content}]' "$intent_tmp/messages.json" > "$intent_tmp/messages.new" 2>/dev/null ||
-      { intent_why="Anthropic sent something that is not an answer."; return 1; }
+      { words -v intent_why "{who} sent something that is not an answer." who=Anthropic; return 1; }
   else
     base=$(intent_get endpoint); base=${base:-https://api.openai.com/v1}
     if [[ "$engine" == local ]]; then
@@ -567,7 +573,7 @@ intent_api_turn() {
     jq -c --slurpfile a "$intent_tmp/answer" '$a[0].choices[0].message as $m
       | . + [{role: "assistant", content: ($m.content // "")} + (if ($m.tool_calls // []) | length > 0 then {tool_calls: $m.tool_calls} else {} end)]' \
       "$intent_tmp/messages.json" > "$intent_tmp/messages.new" 2>/dev/null ||
-      { intent_why="$(intent_who "$engine") sent something that is not an answer."; return 1; }
+      { words -v intent_why "{who} sent something that is not an answer." who="$(intent_who "$engine")"; return 1; }
   fi
   mv "$intent_tmp/messages.new" "$intent_tmp/messages.json"
   # A turn that searched for tools can pause: it goes on where it stopped when it is sent back as it is.
@@ -626,6 +632,9 @@ intent_follow() {
 # commands it starts as notes. The answer is in $intent_tmp/answer; returns 0, or the exit status to use with
 # intent_why set. Sets intent_text to its last words and intent_subtype to how it ended.
 intent_subtype=""
+intent_stopped() {  # [what it said]: intent_why for a Claude Code that stopped
+  if [[ -n "$1" ]]; then words -v intent_why "Claude Code stopped: {why}" why="$1"; else words -v intent_why "Claude Code stopped"; fi
+}
 intent_claude() {
   local in=$1 bin model rc=0 res err
   shift
@@ -645,9 +654,9 @@ intent_claude() {
   if [[ -z "$res" ]]; then
     err=$(intent_say "$(head -n 1 "$intent_tmp/claude.err" 2>/dev/null)")
     if ! "$bin" auth status >/dev/null 2>&1; then
-      intent_why="Claude Code is not signed in. Choose Use Claude for the assistant in the Palette to sign in."; return 4
+      words -v intent_why "Claude Code is not signed in. Choose “{row}” in the Palette to sign in." row="$(intent_row claude)"; return 4
     fi
-    intent_why="Claude Code stopped${err:+: $err}"; return 1
+    intent_stopped "$err"; return 1
   fi
   intent_subtype=$(jq -r '.subtype // ""' <<< "$res")
   intent_text=$(jq -r '.result // ""' <<< "$res")
@@ -655,9 +664,9 @@ intent_claude() {
   if [[ "$(jq -r '.is_error // false' <<< "$res")" == true || $rc -ne 0 ]] && [[ "$intent_subtype" != error_max_turns ]]; then
     case "$intent_text" in
       *login*|*"log in"*|*"sign in"*|*uthenticat*|*"API key"*|*"api key"*)
-        intent_why="Claude Code is not signed in. Choose Use Claude for the assistant in the Palette to sign in."; return 4 ;;
+        words -v intent_why "Claude Code is not signed in. Choose “{row}” in the Palette to sign in." row="$(intent_row claude)"; return 4 ;;
     esac
-    intent_why="Claude Code stopped: $(intent_say "${intent_text:-$intent_subtype}")"; return 1
+    intent_stopped "$(intent_say "${intent_text:-$intent_subtype}")"; return 1
   fi
   return 0
 }

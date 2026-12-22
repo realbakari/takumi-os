@@ -38,11 +38,20 @@ FocusScope {
         tick(at);
         return true;
     }
+    // When a note was last changed, as the list says it: "Today 14:05", "Yesterday", "3 December", with its year when
+    // it is another.
+    function whenSaid(note) {
+        const d = new Date((note.modified ?? 0) * 1000), start = new Date();
+        start.setHours(0, 0, 0, 0);
+        const ago = Math.round((start.getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000);
+        return ago === 0 ? Words.tr("Today {time}", { time: Style.formatTime(d) }) : ago === 1 ? Words.tr("Yesterday")
+            : Words.date(d, d.getFullYear() === start.getFullYear() ? "d MMMM" : "d MMMM yyyy");
+    }
     // The list under headings: what is pinned, then by when each note was last changed. While words are being
     // looked for there are no headings: the notes come in the order they were found.
     readonly property var listed: {
         const notes = store ? store.notes : [], out = [];
-        if (!store || store.listedQuery !== "") return notes.map(n => ({ note: n, heading: "", when: n.when ?? "" }));
+        if (!store || store.listedQuery !== "") return notes.map(n => ({ note: n, heading: "", when: whenSaid(n) }));
         const start = new Date(); start.setHours(0, 0, 0, 0);
         const today = start.getTime() / 1000, day = 86400;
         let last = "";
@@ -52,7 +61,7 @@ FocusScope {
             if (under !== last) { out.push({ note: null, heading: under }); last = under; }
             // Under Today and Yesterday the heading has said the day.
             const dayTold = !n.pinned && n.modified >= today - day;
-            out.push({ note: n, heading: "", when: dayTold ? Style.formatTime(new Date(n.modified * 1000)) : n.when ?? "" });
+            out.push({ note: n, heading: "", when: dayTold ? Style.formatTime(new Date(n.modified * 1000)) : whenSaid(n) });
         }
         return out;
     }
@@ -363,7 +372,7 @@ FocusScope {
                 elide: Text.ElideNone
                 font.pixelSize: Style.caption
                 dim: Style.textDim
-                text: page.store ? Words.tr("What you write is kept as a plain file in {folder}.", { folder: page.store.folder }) : ""
+                text: page.store ? Words.tr("What you write is kept as a plain file in {folder}.", { folder: page.store.folder.replace(/^\/home\/[^\/]+\//, "~/") }) : ""
             }
         }
     }

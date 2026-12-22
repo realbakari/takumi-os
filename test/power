@@ -153,9 +153,9 @@ check "under three letters, nothing" '[[ -z "$(commands/palette/power ba)" ]]'
 
 reset
 out=$(commands/power/profile power-saver || true)
-check "choosing a mode on battery keeps it for battery ($out)" '[[ "$out" == "Power saver, used on battery" ]] && grep -qx "powerprofilesctl set power-saver" "$FAKE/calls" && grep -q "^battery = \"power-saver\"" "$HOME/.config/takumi/power.toml"'
+check "choosing a mode on battery keeps it for battery ($out)" '[[ "$out" == "Power saver · used on battery from now on" ]] && grep -qx "powerprofilesctl set power-saver" "$FAKE/calls" && grep -q "^battery = \"power-saver\"" "$HOME/.config/takumi/power.toml"'
 rc=0; out=$(commands/power/profile performance) || rc=$?
-check "a mode this computer does not have: 3 ($out)" '[[ $rc -eq 3 && "$out" == "This computer has no performance mode" ]]'
+check "a mode this computer does not have: 3 ($out)" '[[ $rc -eq 3 && "$out" == "This computer does not offer Performance" ]]'
 
 reset
 out=$(commands/power/when lock 15 2>&1 || true)
@@ -297,10 +297,11 @@ rm -f "$FAKE/sudo-refuses"; rm "$root/proc/bus/input/devices"
 check "no lid: no lid rows" '[[ -z "$(commands/palette/power lid)" ]]'
 
 # --- Hibernation ---------------------------------------------------------------------------------------------------
+nb=$'\xc2\xa0'   # a size and its unit stay on one line (words_size)
 reset
 check "a Takumi laptop can hibernate: nothing against it, 16 GB for 16 GB of memory" '[[ -z "$(lib power_hibernate_unable)" && "$(lib power_memory_gib)" == 16 ]]'
 r=$(commands/palette/power hibernate)
-check "off: one row turns it on, says what it takes, asks first" '[[ "$(jq -r "select(.id | startswith(\"power:hibernate\")) | [.title, .subtitle, (.risk | tostring), (.converse | tostring)] | join(\"|\")" <<< "$r")" == "Turn on hibernation|Sleep that lasts for days, kept on the disk · uses 16 GB|2|true" ]]'
+check "off: one row turns it on, says what it takes, asks first" '[[ "$(jq -r "select(.id | startswith(\"power:hibernate\")) | [.title, .subtitle, (.risk | tostring), (.converse | tostring)] | join(\"|\")" <<< "$r")" == "Turn on hibernation|Sleep that lasts for days, kept on the disk · uses 16${nb}GB|2|true" ]]'
 echo ext4 > "$FAKE/fstype"; want="Hibernation needs the disk layout a Takumi install has, and this computer does not have it"
 check "not Btrfs: says why" '[[ "$(lib power_hibernate_unable)" == "$want" ]]'
 check "not available: a row says why, only when asked about hibernation" '[[ "$(commands/palette/power hibernate | jq -r "select(.id == \"power:hibernate:none\") | .title + \" · \" + .subtitle")" == "Hibernation is not available · $want" && "$(commands/palette/power power)" != *power:hibernate* ]]'
@@ -319,7 +320,7 @@ check "the older initramfs: says so" '[[ "$(lib power_hibernate_unable)" == "Thi
 reset; echo 20971520 > "$FAKE/free-kib"
 said=$(talk '' commands/power/hibernate on)
 check "20 GB free: not enough with 8 GB kept for updates, said with the numbers: 4" '[[ "$said" == *"Hibernation needs 16 GB of the disk for what is in memory, with 8 GB left over for updates; 20 GB is free"*"rc=4" ]] && ! grep -q sudo "$FAKE/calls"'
-check "and the row says it before Enter" '[[ "$(commands/palette/power hibernate | jq -r "select(.id == \"power:hibernate:on\") | .subtitle")" == "Needs 16 GB of the disk with 8 GB left over for updates; 20 GB is free" ]]'
+check "and the row says it before Enter" '[[ "$(commands/palette/power hibernate | jq -r "select(.id == \"power:hibernate:on\") | .subtitle")" == "Needs 16${nb}GB of the disk with 8${nb}GB left over for updates; 20${nb}GB is free" ]]'
 
 reset
 said=$(talk '' commands/power/hibernate on)
@@ -335,7 +336,7 @@ check "sleep pinned to plain sleep: turning hibernation on changes nothing else"
 said=$(talk '' commands/power/hibernate on)
 check "on again: already on, nothing asked" '[[ "$said" == *"done Hibernation is already on"*"rc=0" && "$(grep -c "^sudo " "$FAKE/calls")" == 1 ]]'
 r=$(commands/palette/power power)
-check "on: hibernate now, sleep then hibernate after 2 hours, turn it off" '[[ "$(jq -r "select(.id | startswith(\"power:hibernate\")) | .title + \" · \" + .subtitle" <<< "$r" | tr "\n" "|")" == "Hibernate now · Everything is kept on the disk and the computer turns off; it all comes back|Sleep, then hibernate after 2 hours · Asleep that long, it keeps everything on the disk and turns off|Turn off hibernation · Gives back 16 GB of the disk; sleep stays sleep|" ]]'
+check "on: hibernate now, sleep then hibernate after 2 hours, turn it off" '[[ "$(jq -r "select(.id | startswith(\"power:hibernate\")) | .title + \" · \" + .subtitle" <<< "$r" | tr "\n" "|")" == "Hibernate now · Everything is kept on the disk and the computer turns off; it all comes back|Sleep, then hibernate after 2 hours · Asleep that long, it keeps everything on the disk and turns off|Turn off hibernation · Gives back 16${nb}GB of the disk; sleep stays sleep|" ]]'
 check "and the lid can hibernate" '[[ "$(commands/palette/power lid | jq -r ".id" | tr "\n" " ")" == "power:lid:sleep power:lid:hibernate power:lid:nothing " ]]'
 said=$(talk '' commands/power/lid hibernate)
 check "lid: hibernate" '[[ "$said" == *"done When the lid closes the computer hibernates"*"rc=0" ]] && grep -qx "HandleLidSwitch=hibernate" "$lidconf"'

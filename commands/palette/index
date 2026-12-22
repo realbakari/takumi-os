@@ -13,15 +13,6 @@ here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/words.sh" ]] && { . "$l/words.sh"; break; }; done
 declare -F words_as_is >/dev/null || words_as_is() { printf -v "$1" '%s' "$2"; }
 declare -F words >/dev/null || words() { local v=""; [[ "$1" == -v ]] && { v=$2; shift 2; }; [[ -n "$v" ]] && printf -v "$v" '%s' "$1" || printf '%s\n' "$1"; }
-# A row that types words into the Palette's field (Open.qml's `search`); `run` does the same through the
-# shell's IPC, for a shell that does not know `search` yet.
-typing() {  # id title glyph kind words score keywords [subtitle]
-  local tt ts; words_as_is tt "$2"; words_as_is ts "${8:-}"
-  jq -cn --arg id "$1" --arg t "$tt" --arg g "$3" --arg k "$4" --arg s "$5" --argjson n "$6" --arg w "${7:-}" --arg sub "$ts" \
-    '{id: $id, title: $t, glyph: $g, kind: $k, search: $s, keywords: $w, steady: true, score: $n}
-     + (if $sub != "" then {subtitle: $sub} else {} end) + {
-      run: (["qs", "-c", "takumi"] + ["ipc", "--any-display", "call", "core", "search", $s])}'
-}
 # The guide, rendered at install (install/steps/50-user.sh), opened in the browser: from the empty Palette,
 # for "help", and among the settings.
 guide=/usr/share/takumi/guide/index.html
@@ -33,14 +24,10 @@ help_row() {  # score keywords [kind]
     '{id: "find:help", title: $t, subtitle: $s, glyph: "info", kind: $k,
       keywords: $w, steady: true, run: ["xdg-open", $f], score: $n}'
 }
-# Kept separately so the shell can load these without building the command manifest.
-settings_topics() {
-  local kw="settings setting preferences options control panel system" n title word glyph sub
-  n=0
-  while IFS='|' read -r title word glyph sub; do
-    n=$((n + 1))
-    typing "topic:$word" "$title" "$glyph" Topic "$word" "$(awk -v n="$n" 'BEGIN { print 0.9 - n * 0.01 }')" "$kw $word" "$sub"
-  done <<'TOPICS'
+# The settings, each a row that types its word into the Palette's field (Open.qml's `search`); `run` does the same
+# through the shell's IPC, for a shell that does not know `search` yet. Kept separately so the shell can load these
+# without building the command manifest.
+settings_table() { cat <<'TOPICS'
 Wi-Fi|wifi|wifi|Networks, sharing one, hotel sign-in pages
 Bluetooth|bluetooth|bt|Headphones, speakers, pairing
 Sound|sound|vol|Speakers, microphone, volume, quality
@@ -53,6 +40,15 @@ Privacy & security|security|shield|Firewall, app permissions, fingerprint, the d
 Accessibility|accessibility|contrast|Screen reader, zoom, contrast, pointer size, sticky keys
 Backups|backup|history|Hourly backups, restoring files
 TOPICS
+}
+settings_topics() {
+  local kw="settings setting preferences options control panel system" title word glyph sub
+  while IFS='|' read -r title word glyph sub; do
+    words_as_is title "$title"; words_as_is sub "$sub"
+    printf '%s\037%s\037%s\037%s\n' "$title" "$word" "$glyph" "$sub"
+  done < <(settings_table) | KW=$kw jq -Rnc 'foreach (inputs | split("\u001f")) as [$t, $w, $g, $s] (0; . + 1;
+    {id: ("topic:" + $w), title: $t, glyph: $g, kind: "Topic", search: $w, keywords: (env.KW + " " + $w), steady: true, score: ((90 - .) / 100), subtitle: $s,
+     run: (["qs", "-c", "takumi"] + ["ipc", "--any-display", "call", "core", "search", $w])})'
   help_row 0.78 "$kw help" Topic
 }
 case "$provider" in
@@ -68,51 +64,57 @@ case "$provider" in
       case "$tongue" in C|POSIX|en|en_*) tongue="" ;; esac
     fi
     [[ -z "${TAKUMI_LANGUAGE:-}" || "$TAKUMI_LANGUAGE" != en* ]] || tongue=""
-    seen=" "
-    {
+    # One awk reads every entry and one jq writes every row: this runs at each sign-in, and a few programs for each app
+    # took the longest of all on a small computer.
+    seen=" " files=()
+    ours=no; [[ ! -f /usr/share/applications/takumi-terminal.desktop && ! -f "$HOME/.local/share/applications/takumi-terminal.desktop" ]] || ours=yes
     for f in "$HOME/.local/share/applications"/*.desktop "$HOME/.local/share/flatpak/exports/share/applications"/*.desktop \
              /var/lib/flatpak/exports/share/applications/*.desktop /usr/local/share/applications/*.desktop /usr/share/applications/*.desktop; do
       [[ -f "$f" ]] || continue
-      id=$(basename "$f" .desktop)
+      id=${f##*/}; id=${id%.desktop}
       [[ "$seen" == *" $id "* ]] && continue
       seen="$seen$id "
-      grep -q '^NoDisplay=true' "$f" && continue
-      grep -q '^Hidden=true' "$f" && continue
       # Helper and niche sub-launcher entries that clutter All apps (Writer, Calc and Impress stay; startcenter/base/math/draw stay hidden unless launched directly).
       case "$id" in foot-server|footclient|avahi-discover|bssh|bvnc|qv4l2|qvidcap|lstopo|cups|org.gnome.Sushi|nvim|mpv|libreoffice-startcenter|libreoffice-base|libreoffice-math|libreoffice-draw|qt6ct|qt5ct) continue ;; esac
       # foot is Takumi's spare terminal, for when its own cannot open (takumi terminal open): not an app to pick.
-      [[ "$id" != foot || ! ( -f /usr/share/applications/takumi-terminal.desktop || -f "$HOME/.local/share/applications/takumi-terminal.desktop" ) ]] || continue
-      # One line each: the name, its icon, its comment and the words that find it.
-      { IFS= read -r name; IFS= read -r icon; IFS= read -r comment; IFS= read -r words; } < <(TONGUE=$tongue awk '
-        BEGIN { full = ENVIRON["TONGUE"]; half = full; sub(/_.*/, "", half) }
-        /^\[/ { if (++part > 1) exit; next }
-        { at = index($0, "="); if (!at) next; key = substr($0, 1, at - 1); if (!(key in v)) v[key] = substr($0, at + 1) }
-        function own(k) { return full == "" ? "" : ((k "[" full "]") in v) ? v[k "[" full "]"] : ((k "[" half "]") in v) ? v[k "[" half "]"] : "" }
-        function said(k, w) { w = own(k); return w != "" ? w : v[k] }
-        END {
-          find = v["GenericName"] " " v["Keywords"] " " own("GenericName") " " own("Keywords") (own("Name") != "" ? " " v["Name"] : "")
-          gsub(/[; ]+/, " ", find); sub(/^ /, "", find); sub(/ $/, "", find)
-          print said("Name"); print v["Icon"]; print said("Comment"); print find
-        }' "$f")
+      [[ "$id" != foot || $ours == no ]] || continue
+      files+=("$f")
+    done
+    (( ${#files[@]} )) || exit 0
+    faces="$HOME/.local/share/icons/Takumi/scalable/apps"
+    # A line each: the file, the name, its icon, its comment and the words that find it; none for a hidden entry.
+    TONGUE=$tongue awk '
+      BEGIN { full = ENVIRON["TONGUE"]; half = full; sub(/_.*/, "", half); S = "\037" }
+      function own(k) { return full == "" ? "" : ((k "[" full "]") in v) ? v[k "[" full "]"] : ((k "[" half "]") in v) ? v[k "[" half "]"] : "" }
+      function said(k, w) { w = own(k); return w != "" ? w : v[k] }
+      function entry(  find) {
+        if (file == "" || hidden) return
+        find = v["GenericName"] " " v["Keywords"] " " own("GenericName") " " own("Keywords") (own("Name") != "" ? " " v["Name"] : "")
+        gsub(/[; ]+/, " ", find); sub(/^ /, "", find); sub(/ $/, "", find)
+        print file S said("Name") S v["Icon"] S said("Comment") S find
+      }
+      FNR == 1 { entry(); file = FILENAME; part = 0; hidden = 0; split("", v) }
+      /^(NoDisplay|Hidden)=true/ { hidden = 1 }
+      /^\[/ { part++; next }
+      part > 1 { next }
+      { at = index($0, "="); if (!at) next; key = substr($0, 1, at - 1); if (!(key in v)) v[key] = substr($0, at + 1) }
+      END { entry() }' "${files[@]}" | while IFS=$'\037' read -r f name icon comment words; do
+      id=${f##*/}; id=${id%.desktop}
       case "$id" in takumi-*) english=$name; words_as_is name "$name"; words_as_is comment "$comment"; [[ "$name" == "$english" ]] || words+=" $english" ;; esac
       # Takumi's own app icon, for an app Takumi makes (default/app-faces), as its file: the grid knows one by
       # where it lives (shell/Look/Icons.js), and a file bypasses Qt's icon-theme cache from the shell's start.
       # Any other app's icon goes by its name, its maker's, for the shell to set on Takumi's plate.
       if [[ -n "$icon" && "$icon" != /* ]]; then
-        if [[ -f "$HOME/.local/share/icons/Takumi/scalable/apps/$icon.svg" ]]; then
-          icon="$HOME/.local/share/icons/Takumi/scalable/apps/$icon.svg"
-        elif [[ -f "$HOME/.local/share/icons/Takumi/scalable/apps/$id.svg" ]]; then
-          icon="$HOME/.local/share/icons/Takumi/scalable/apps/$id.svg"
-        fi
+        if [[ -f "$faces/$icon.svg" ]]; then icon="$faces/$icon.svg"; elif [[ -f "$faces/$id.svg" ]]; then icon="$faces/$id.svg"; fi
       fi
-      jq -cn --arg id "app:$(basename "$f" .desktop)" --arg t "$name" --arg s "$comment" --arg i "$icon" --arg f "$f" --arg w "$words" \
-        '{id:$id,title:$t,subtitle:$s,icon:$i,keywords:$w,run:["gio","launch",$f],score:1}'
-    done
+      printf '%s\037%s\037%s\037%s\037%s\037%s\n' "$id" "$name" "$comment" "$icon" "$words" "$f"
     # An app that shares its name with one of Takumi's goes by its own: "Files" beside Takumi's Files is Nautilus, and
     # "Files" still finds it.
-    } | jq -cs '
+    done | jq -Rnc '
       def up: (.[0:1] | ascii_upcase) + .[1:];
-      (map(select(.id | startswith("app:takumi-")) | .title | ascii_downcase)) as $ours
+      [inputs | split("\u001f") as [$id, $t, $s, $i, $w, $f]
+       | {id: ("app:" + $id), title: $t, subtitle: $s, icon: $i, keywords: $w, run: ["gio", "launch", $f], score: 1}]
+      | (map(select(.id | startswith("app:takumi-")) | .title | ascii_downcase)) as $ours
       | .[] | (.title | ascii_downcase) as $name
       | if (.id | startswith("app:takumi-")) or ($ours | index($name)) == null then . else
           (.id | ltrimstr("app:") | split(".")) as $id
@@ -168,13 +170,7 @@ ROWS
     ;;
   keys)
     # The keys worth knowing, as rows: typing "keys", "screenshot" or "copy" shows the key.
-    n=0
-    while IFS='|' read -r keys what words; do
-      [[ -z "$keys" || "$keys" == \#* ]] && continue
-      n=$((n + 1))
-      jq -cn --arg k "$keys" --arg t "$what" --arg w "$words key keys shortcut hotkey keyboard" --argjson n "$n" \
-        '{id:("key:"+$k),title:$t,subtitle:$k,keywords:$w,glyph:"cmd",kind:"Key",run:["true"],score:(0.6 - $n * 0.001)} + (if $k == "Super+I" then {view:"quick"} else {} end)'
-    done <<'KEYS'
+    keys_table() { cat <<'KEYS'
 Super+Space|Open the Core: find anything|search spotlight launcher start menu
 Super+C · V · X|Copy, paste, cut, in every app|copy paste cut clipboard command
 Super+Z · Shift+Z|Undo, redo|undo redo
@@ -219,6 +215,13 @@ Super+K|Shortcut sheet: every key at a glance|keys shortcuts cheatsheet help hot
 Super+P|Clipboard history: paste something copied earlier|clipboard history paste copied
 Super+. or Super+;|Emoji and symbols|emoji emoticon symbol smiley
 KEYS
+    }
+    while IFS='|' read -r keys what words; do
+      [[ -n "$keys" && "$keys" != \#* ]] || continue
+      words_as_is title "$what"
+      printf '%s\037%s\037%s\n' "$keys" "$title" "$words key keys shortcut hotkey keyboard $what"
+    done < <(keys_table) | jq -Rnc 'foreach (inputs | split("\u001f")) as [$k, $t, $w] (0; . + 1;
+      {id: ("key:" + $k), title: $t, subtitle: $k, keywords: $w, glyph: "cmd", kind: "Key", run: ["true"], score: ((600 - .) / 1000)} + (if $k == "Super+I" then {view: "quick"} else {} end))'
     ;;
   shelf)
     # Apps you can get by name, web apps and what you can remove: takumi app shelf filters its own rows.
@@ -256,20 +259,42 @@ KEYS
     # "light" or "dark" among its search words, so "light theme" finds the light ones.
     # A home with no look yet (a first start, a removed palette.toml) still lists every theme, none in use.
     cur=$(sed -n 's/^name = "\(.*\)"/\1/p' "$HOME/.local/state/takumi/look/palette.toml" 2>/dev/null | head -1 || true)
-    meta() { sed -n "/^\[meta\]/,/^\[/s/^$1 *= *\"\(.*\)\"/\1/p" "$f" | head -1; }
-    for t in $(takumi theme list); do
-      tdir=""; for d in "$HOME/.config/takumi/themes" /usr/share/takumi/themes "$here/../../themes"; do [[ -f "$d/$t/theme.toml" ]] && { tdir="$d/$t"; break; }; done
-      [[ -n "$tdir" ]] || continue
-      f="$tdir/theme.toml"
-      prev=""; [[ -f "$tdir/sample.png" ]] && prev="$tdir/sample.png"
-      sw=$(for k in background surface accent foreground; do sed -n "/^\[palette\]/,/^\[/s/^$k *= *\"\(#[0-9a-fA-F]\{6\}\)\"/\1/p" "$f" | head -1; done | jq -Rsc 'split("\n") | map(select(length > 0))' || true)
-      jq -cn --arg t "$t" --arg ti "$(meta title)" --arg ab "$(meta about)" --arg mo "$(meta mode)" --arg cur "${cur:-}" --arg pr "$prev" --argjson sw "${sw:-[]}" \
-        '{id:("theme:"+$t), title:("Theme " + (if $ti != "" then $ti else $t end)),
-          subtitle:((if $t == $cur then "In use · " else "" end) + (if $ab != "" then $ab else "Switch theme, keep the phase" end)),
-          keywords:("theme look colours colors " + $t + " " + $mo), swatch:$sw, run:["takumi","theme","set",$t],
-          score:(if $t == $cur then 0.72 else 0.7 end)} + (if $pr != "" then {preview:$pr} else {} end)'
-    done
-    for p in dawn day dusk night auto; do jq -cn --arg p "$p" '{id:("phase:"+$p),title:("Phase "+$p),subtitle:(if $p=="auto" then "Follow the clock" else "Pin the "+$p+" sky" end),run:["takumi","phase","set",$p],score:0.7}'; done ;;
+    files=() pics=""
+    while IFS= read -r t; do
+      for d in "$HOME/.config/takumi/themes" /usr/share/takumi/themes "$here/../../themes"; do
+        [[ -f "$d/$t/theme.toml" ]] || continue
+        files+=("$d/$t/theme.toml"); [[ ! -f "$d/$t/sample.png" ]] || pics+="$d/$t"$'\n'
+        break
+      done
+    done < <(takumi theme list)
+    # One awk reads every theme and one jq writes every row: this runs at each sign-in.
+    (( ${#files[@]} == 0 )) || awk '
+      BEGIN { S = "\037"; split("background surface accent foreground", want, " ") }
+      function row(  sw, i) {
+        if (file == "") return
+        for (i = 1; i <= 4; i++) if (want[i] in c) sw = sw (sw == "" ? "" : ",") c[want[i]]
+        print file S m["title"] S m["about"] S m["mode"] S sw
+      }
+      FNR == 1 { row(); file = FILENAME; part = ""; split("", m); split("", c) }
+      /^\[/ { part = $0; next }
+      !/^[a-z]+ *= *"/ { next }
+      { key = $0; sub(/ *=.*/, "", key); value = substr($0, index($0, "\"") + 1); sub(/"[^"]*$/, "", value) }
+      part ~ /^\[meta\]/ && !(key in m) { m[key] = value }
+      part ~ /^\[palette\]/ && !(key in c) && length(value) == 7 && value ~ /^#[0-9a-fA-F]+$/ { c[key] = value }
+      END { row() }' "${files[@]}" | NAMED=$(words "Theme {name}") CUR=${cur:-} PICS=$pics jq -Rnc '
+      (env.PICS | split("\n") | map({key: ., value: true}) | from_entries) as $pics
+      | inputs | split("\u001f") as [$f, $title, $about, $mode, $sw]
+      | ($f | rtrimstr("/theme.toml")) as $dir | ($dir | split("/") | last) as $t | (if $title != "" then $title else $t end) as $n
+      | {id: ("theme:" + $t), title: (env.NAMED | split("{name}") | join($n)), name: $n,
+         subtitle: ((if $t == env.CUR then "In use · " else "" end) + (if $about != "" then $about else "Switch theme, keep the phase" end)),
+         keywords: ("theme look colours colors " + $t + " " + $mode), swatch: ($sw | split(",") | map(select(. != ""))), run: ["takumi", "theme", "set", $t],
+         score: (if $t == env.CUR then 0.72 else 0.7 end)} + (if $pics[$dir] then {preview: ($dir + "/sample.png")} else {} end)'
+    for p in dawn day dusk night auto; do
+      words_as_is title "$p"
+      jq -cn --arg p "$p" --arg t "$(words "Phase: {phase}" phase="$title")" '{id:("phase:"+$p),title:$t,
+        subtitle:(if $p=="auto" then "Follow the clock" else "The sky stays at this time of day" end),
+        keywords:("phase sky theme look " + $p),run:["takumi","phase","set",$p],score:0.7}'
+    done ;;
   wifi)
     # Nearby networks and what you can do with them (docs/wifi.md). "wifi", "network" or "internet"
     # lists them; three letters of a network's name find it. Enter on a network joins it in the Core,
@@ -283,8 +308,8 @@ KEYS
     for w in wifi wi-fi wireless network networks internet; do [[ ${#ql} -ge 3 && "$w" == "$ql"* ]] && topic=yes; done
     if ! wifi_present; then
       [[ $topic == yes ]] || exit 0
-      s="Plug in a network cable, or add a Wi-Fi adapter"
-      [[ "$(LC_ALL=C nmcli -t -f TYPE,STATE device 2>/dev/null)" == *ethernet:connected* ]] && s="Connected by cable"
+      s=$(words "Plug in a network cable, or add a Wi-Fi adapter")
+      [[ "$(LC_ALL=C nmcli -t -f TYPE,STATE device 2>/dev/null)" == *ethernet:connected* ]] && s=$(words "Connected by cable")
       jq -cn --arg s "$s" '{id:"wifi:none",title:"No Wi-Fi on this computer",subtitle:$s,glyph:"wired",kind:"Wi-Fi",keywords:"wifi wi-fi wireless network internet",run:["true"],score:0.9}'
       exit 0
     fi

@@ -8,6 +8,7 @@
 # line: sound, camera, and each module it loaded into the sound server. The last choice made in the Core is in
 # ~/.config/takumi/capture.toml.
 
+declare -F words >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
 capture_run="${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}"
 capture_marker="$capture_run/takumi-recording"
 capture_parts="$capture_run/takumi-recording.parts"
@@ -59,17 +60,17 @@ capture_save() {
   mv "$capture_config.tmp" "$capture_config"
 }
 
-# capture_words <sound> <yes|no>: the choice, as the Core says it.
+# capture_words <sound> <yes|no>: the choice, as the Core says it, in the person's language.
 capture_words() {
   case "$1:$2" in
-    none:no) echo "No sound" ;;
-    computer:no) echo "Computer sound" ;;
-    mic:no) echo "Your microphone" ;;
-    both:no) echo "Computer sound and microphone" ;;
-    none:yes) echo "Your camera, no sound" ;;
-    computer:yes) echo "Computer sound and your camera" ;;
-    mic:yes) echo "Your microphone and camera" ;;
-    *) echo "Sound, microphone and camera" ;;
+    none:no) words "No sound" ;;
+    computer:no) words "Computer sound" ;;
+    mic:no) words "Your microphone" ;;
+    both:no) words "Computer sound and microphone" ;;
+    none:yes) words "Your camera, no sound" ;;
+    computer:yes) words "Computer sound and your camera" ;;
+    mic:yes) words "Your microphone and camera" ;;
+    *) words "Sound, microphone and camera" ;;
   esac
 }
 

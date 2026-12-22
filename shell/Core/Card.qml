@@ -57,15 +57,15 @@ Item {
             verticalCenter: parent.verticalCenter
         }
         spacing: Style.space(6)
-        Label { micro: true; text: card.info?.kicker ?? ""; visible: text !== "" }   // a kind, in the small labels' ink: the accent is kept for the one action
+        Label { micro: true; text: Words.tr(card.info?.kicker ?? ""); visible: text !== "" }   // a kind, in the small labels' ink: the accent is kept for the one action
         Label { micro: true; text: Words.tr("Your screen is shared · Enter shows the code"); color: Theme.waitingText; visible: card.codeHidden }   // waits on you, not a failure
-        Label { width: parent.width; text: card.info?.title ?? ""; font.pixelSize: Style.title; font.weight: Font.DemiBold }
+        Label { width: parent.width; text: Words.tr(card.info?.title ?? ""); font.pixelSize: Style.title; font.weight: Font.DemiBold }
         Label {
-            width: parent.width; text: card.info?.detail ?? ""; dim: Style.textDim
+            width: parent.width; text: Words.tr(card.info?.detail ?? ""); dim: Style.textDim
             wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight
         }
         Item { width: 1; height: Style.space(8); visible: card.secret !== "" }
-        Label { micro: true; text: card.info?.secretLabel ?? ""; visible: card.secret !== "" }
+        Label { micro: true; text: Words.tr(card.info?.secretLabel ?? ""); visible: card.secret !== "" }
         Label {
             id: secretText
             visible: card.secret !== ""
@@ -113,7 +113,7 @@ Item {
             id: copyButton
             visible: (card.info?.copy ?? "") !== "" && card.secret === ""
             raised: true
-            readonly property string word: card.info?.copyLabel || Words.tr("Copy")
+            readonly property string word: Words.tr(card.info?.copyLabel || "Copy")
             width: Style.iconSmall + Style.space(6) + Math.max(wordWidth.width, copiedWidth.width) + Style.space(28)
             height: Style.space(30); radius: height / 2
             accessibleName: card.copied ? Words.tr("Copied") : word

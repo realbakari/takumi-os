@@ -15,5 +15,6 @@ rgb=$(jq -r 'if type == "object" and (.rgb | type) == "array" then .rgb | map(. 
 read -r r g b <<< "$rgb"
 hex=$(printf '#%02x%02x%02x' "$r" "$g" "$b")
 printf '%s' "$hex" | wl-copy
-takumi notice "$hex" "Copied $hex" "rgb($r, $g, $b)" -1
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/words.sh" ]] && { . "$l/words.sh"; break; }; done
+takumi notice "$hex" "$(words "Copied {value}" value="$hex")" "rgb($r, $g, $b)" -1
 echo "$hex"

@@ -11,5 +11,6 @@ declare -F bt_valid >/dev/null || { echo "takumi: the Bluetooth library is missi
 mac=${1:-}; bt_valid "$mac" || { echo "usage: takumi bluetooth disconnect <address>" >&2; exit 2; }
 name=$(bt_field "$mac" Name); name=${name:-$mac}
 bluetoothctl disconnect "$mac" >/dev/null 2>&1 || true
-takumi notice bt "Disconnected $name" "" -1
-echo "Disconnected $name"
+words -v said "Disconnected {name}" name="$name"
+takumi notice bt "$said" "" -1
+echo "$said"

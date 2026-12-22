@@ -66,7 +66,8 @@ for m in "${pending[@]}"; do
     printf '%s\n' "$b" > "$state/failed"
     # At login this runs before the desktop is up, so the notice waits for the Core in the background.
     ( sleep "${TAKUMI_MIGRATE_SAY_AFTER:-15}"
-      takumi notice warn "A settings update could not finish: $(plain "$b")." "Takumi tries again at your next login." -1 10 ) >/dev/null 2>&1 &
+      for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/words.sh" ]] && { . "$l/words.sh"; break; }; done
+      takumi notice warn "$(words "A settings update could not finish: {name}." name="$(plain "$b")")" "Takumi tries again at your next login." -1 10 ) >/dev/null 2>&1 &
   fi
   exit 0
 done

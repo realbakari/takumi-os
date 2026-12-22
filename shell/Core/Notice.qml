@@ -75,19 +75,39 @@ Item {
     readonly property int fixedWidth: slot.width + row.spacing
         + (meter.visible ? meter.width + row.spacing : 0)
         + (valueText.visible ? valueText.width + row.spacing : 0)
-    // Measured on labels nobody sees, which have no width of their own: one that is cut short goes on giving the width
-    // it was cut to, so a notice that took another's place kept that one's ("Update finished" in the room for "Volume").
+    // The words' own widths on one line, measured on labels nobody sees, which have no width of their own: one that is
+    // cut short goes on giving the width it was cut to, so a notice that took another's place kept that one's ("Update
+    // finished" in the room for "Volume").
     Label { id: titleMeasure; visible: false; elide: Text.ElideNone; text: titleLabel.text; font.weight: titleLabel.font.weight }
     Label { id: detailMeasure; visible: false; elide: Text.ElideNone; text: detailLabel.text; textFormat: detailLabel.textFormat }
-    readonly property int titleWidth: Math.ceil(Math.min(titleMeasure.implicitWidth, Style.space(360)))
-    readonly property int detailWidth: Math.ceil(Math.min(detailMeasure.implicitWidth, Style.space(520)))
+    readonly property int titleWidth: Math.ceil(titleMeasure.implicitWidth)
+    readonly property int detailWidth: Math.ceil(detailMeasure.implicitWidth)
+    // The most one line holds, about half the smallest laptop's screen. More words than that are not cut: the title
+    // stands over the detail, each on two or three lines of about one length. An app's message is a preview, two
+    // lines of it; what Takumi says is said whole.
+    readonly property int oneLine: Style.space(620)
+    readonly property int lines: core.noticeSource ? 2 : 3
+    readonly property bool wordy: titleWidth + repeats + (detailWidth > 0 ? row.spacing + detailWidth : 0) > oneLine
+    function evened(w) {
+        const most = Style.space(520);
+        return !wordy || w <= most ? w : Math.max(Style.space(360), Math.min(most, Math.ceil(w * 0.58)));
+    }
+    // The same words as they wrap: a line hardly ever fills the width it was given, and the Core is cut to the widest
+    // one, so it has as much room after the words as before them.
+    Label { id: titleSet; visible: false; text: titleLabel.text; font.weight: titleLabel.font.weight; wrapMode: Text.Wrap; maximumLineCount: notice.lines
+            width: Math.min(notice.evened(notice.titleWidth), notice.titleRoom) }
+    Label { id: detailSet; visible: false; text: detailLabel.text; textFormat: detailLabel.textFormat; wrapMode: Text.Wrap; maximumLineCount: notice.lines
+            width: Math.min(notice.evened(notice.detailWidth), notice.textRoom) }
     readonly property int repeats: timesLabel.visible ? Math.ceil(timesLabel.width) + row.spacing : 0
     readonly property bool stacked: controlsWidth > 0 && controlsWidth + row.spacing + fixedWidth + repeats
         + Math.min(titleWidth, Style.space(176)) + (detailWidth ? row.spacing + Math.min(detailWidth, Style.space(100)) : 0) > room
     readonly property int textRoom: Math.max(0, room - fixedWidth - (!stacked && controlsWidth ? controlsWidth + row.spacing : 0))
     readonly property int titleRoom: Math.max(0, textRoom - repeats)
-    readonly property bool splitText: detailWidth > 0 && titleWidth + row.spacing + Math.min(detailWidth, Style.space(100)) > titleRoom
-    implicitWidth: inset + (stacked ? room : Math.min(room, Math.ceil(row.implicitWidth) + (controlsWidth ? controlsWidth + row.spacing : 0)))
+    readonly property bool splitText: detailWidth > 0 && (wordy || titleWidth + row.spacing + detailWidth > titleRoom)
+    // The column a title and the detail under it share, no wider than the longer of them needs.
+    readonly property int column: Math.min(textRoom, Math.max(Math.ceil(titleSet.contentWidth) + repeats, Math.ceil(detailSet.contentWidth)))
+    implicitWidth: inset + Math.min(room, stacked ? Math.max(Math.ceil(row.implicitWidth), controlsWidth)
+        : Math.ceil(row.implicitWidth) + (controlsWidth ? controlsWidth + row.spacing : 0))
     implicitHeight: row.height + (stacked ? controls.implicitHeight + Style.stepGroup : 0)
     width: implicitWidth
     height: implicitHeight
@@ -242,15 +262,15 @@ Item {
         Item {
             id: words
             anchors.verticalCenter: parent.verticalCenter
-            width: notice.splitText ? notice.textRoom : titleLabel.width + notice.repeats
+            width: notice.splitText ? notice.column : titleLabel.width + notice.repeats
                 + (detailLabel.width > 0 ? row.spacing + detailLabel.width : 0)
             height: titleLabel.height + (notice.splitText ? Style.stepTight + detailLabel.height : 0)
             Label {
                 id: titleLabel
                 text: notice.core.noticeTitle
                 font.weight: Font.DemiBold
-                width: Math.min(notice.titleWidth, notice.titleRoom)
-                maximumLineCount: notice.splitText || notice.stacked ? 2 : 1
+                width: notice.splitText ? Math.min(notice.titleWidth, notice.column - notice.repeats) : Math.ceil(titleSet.contentWidth)
+                maximumLineCount: notice.lines
                 wrapMode: Text.Wrap
             }
             Label {
@@ -274,8 +294,8 @@ Item {
                 onLinkActivated: link => notice.openLink(link)
                 x: notice.splitText ? 0 : titleLabel.width + notice.repeats + row.spacing
                 y: notice.splitText ? titleLabel.height + Style.stepTight : 0
-                width: notice.splitText ? notice.textRoom : Math.max(0, Math.min(notice.detailWidth, notice.titleRoom - titleLabel.width - row.spacing))
-                maximumLineCount: notice.splitText ? 2 : 1
+                width: notice.splitText ? notice.column : notice.detailWidth
+                maximumLineCount: notice.splitText ? notice.lines : 1
                 wrapMode: Text.Wrap
             }
         }
@@ -326,7 +346,7 @@ Item {
         opacity: notice.fade
         x: notice.stacked ? row.x : row.x + Math.ceil(row.width) + row.spacing
         y: notice.stacked ? row.height : Math.round((row.height - implicitHeight) / 2)
-        width: notice.stacked ? notice.room : notice.controlsWidth
+        width: Math.min(notice.room, notice.controlsWidth)
         // "Your code is 482913": copy it without opening the app.
         ActionChip {
             id: codeChip

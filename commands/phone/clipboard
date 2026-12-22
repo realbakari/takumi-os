@@ -27,7 +27,7 @@ while (( $# )); do
   esac
   shift
 done
-say() { takumi notice "$1" "$2" "$3" -1 6 >/dev/null 2>&1 || true; echo "$2${3:+: $3}"; }
+say() { local t d; words_as_is t "$2"; words_as_is d "$3"; takumi notice "$1" "$t" "$d" -1 6 >/dev/null 2>&1 || true; echo "$t${d:+: $d}"; }
 phone_have && phone_start || { say bell "No phone is paired" "type phone in the Core to connect one"; exit 2; }
 phone_pick "$to" || { say bell "No phone is paired" "type phone in the Core to connect one"; exit 2; }
 if [[ $ask == yes ]]; then
@@ -40,10 +40,10 @@ if [[ $ask == yes ]]; then
   # The plugin reads its settings as it starts: on, it is started (again) to take the change.
   if [[ $both == on ]]; then phone_method "$phone_id" - setPluginEnabled sb kdeconnect_clipboard true >/dev/null 2>&1 || true; fi
   [[ $phone_near == yes ]] && { phone_reload "$phone_id" kdeconnect_clipboard || true; }
-  if [[ $both == on ]]; then echo "What you copy goes to $phone_name as you copy it, and back"
-  else echo "Copies stay here until you send one to $phone_name"; fi
+  if [[ $both == on ]]; then words "What you copy goes to {name} as you copy it, and back" name="$phone_name"
+  else words "Copies stay here until you send one to {name}" name="$phone_name"; fi
   exit 0
 fi
-[[ $phone_near == yes ]] || { say bell "$phone_name is not connected" "open KDE Connect on it, on the same Wi-Fi"; exit 1; }
-kdeconnect-cli -d "$phone_id" --send-clipboard >/dev/null 2>&1 || { say edit "The clipboard did not reach $phone_name" "try once more"; exit 1; }
-say edit "Sent the clipboard to $phone_name" "paste it there"
+[[ $phone_near == yes ]] || { say bell "$(words "{name} is not connected" name="$phone_name")" "open KDE Connect on it, on the same Wi-Fi"; exit 1; }
+kdeconnect-cli -d "$phone_id" --send-clipboard >/dev/null 2>&1 || { say edit "$(words "The clipboard did not reach {name}" name="$phone_name")" "try once more"; exit 1; }
+say edit "$(words "Sent the clipboard to {name}" name="$phone_name")" "paste it there"

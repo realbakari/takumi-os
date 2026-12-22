@@ -55,7 +55,7 @@ esac
 
 list=(); while IFS= read -r f; do list+=("${f##*/}"); done < <(theme_skies "$name" "$dir")
 if (( ${#list[@]} == 0 )); then
-  takumi notice picture "$title has no pictures" "Its sky is painted from its colours. Add one with takumi theme sky <picture>" >/dev/null 2>&1 || true
+  takumi notice picture "$(words "{name} has no pictures" name="$title")" "Its sky is painted from its colours. Add one with takumi theme sky <picture>" >/dev/null 2>&1 || true
   echo "$title has no pictures; its sky is painted. Add one: takumi theme sky <picture>"
   exit 4
 fi

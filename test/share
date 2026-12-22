@@ -150,7 +150,7 @@ check "LocalSend is got only after asking, naming it and Flathub" '[[ "$(grep "^
 said=$(talk 'yes\n' share "$HOME/Pictures/My Photo.jpg" "$HOME/Pictures/café.txt")
 check "yes gets it from Flathub through the Shelf, for you only ($(tail -n 2 <<< "$said" | head -n 1))" 'grep -qx "app get org.localsend.localsend_app LocalSend" "$FAKE/calls" && [[ "$(tail -n 2 <<< "$said" | tr "\n" "|")" == "done LocalSend is open with 2 files: choose who gets them.|rc=0|" ]]'
 check "the files reach LocalSend through the document portal" 'waitfor "grep -qx \"flatpak run --file-forwarding org.localsend.localsend_app @@ $HOME/Pictures/My Photo.jpg $HOME/Pictures/café.txt @@\" \"\$FAKE/calls\""'
-check "Files gets right-click › Scripts › Send to…" '[[ -x "$HOME/.local/share/nautilus/scripts/Send to…" ]] && grep -q "^exec takumi share \"\$@\"$" "$HOME/.local/share/nautilus/scripts/Send to…"'
+check "Files gets right-click › Send to…" '[[ -x "$HOME/.local/share/nautilus/scripts/Send to…" ]] && grep -q "^exec takumi share \"\$@\"$" "$HOME/.local/share/nautilus/scripts/Send to…"'
 mkdir -p "$t/rec" "$HOME/Pictures/sub"; touch "$HOME/Pictures/sub/a b.png"
 printf '#!/bin/sh\nprintf "%%s|" "$@" > "%s/args"\n' "$t/rec" > "$t/rec/takumi"; chmod +x "$t/rec/takumi"
 (cd "$HOME/Pictures/sub" && PATH="$t/rec:$PATH" "$HOME/.local/share/nautilus/scripts/Send to…" "a b.png" "$HOME/Pictures/café.txt")
@@ -219,7 +219,7 @@ want=$( [[ $installed == yes ]] || printf '%s\n' "confirm Your phone connects th
 check "pairing in the Core: install, start, find, ask, compare the code, done" '[[ "$said" == "$want" ]]'
 check "KDE Connect from Arch's packages, the password asked in the Core" '[[ $installed == yes ]] || grep -qx "sudo -A pacman -S --needed --noconfirm kdeconnect" "$FAKE/calls"'
 check "it runs only as takumi-phone.service: its own autostart is off for this account" 'grep -qx "systemctl --user enable takumi-phone.service" "$FAKE/calls" && grep -qx "Hidden=true" "$HOME/.config/autostart/org.kde.kdeconnect.daemon.desktop"'
-check "Files gets right-click › Scripts › Send to phone" 'grep -q "^exec takumi phone send \"\$@\"$" "$HOME/.local/share/nautilus/scripts/Send to phone"'
+check "Files gets right-click › Send to phone" 'grep -q "^exec takumi phone send \"\$@\"$" "$HOME/.local/share/nautilus/scripts/Send to phone"'
 check "nothing starts KDE Connect behind the service's back" '! grep -q "^busctl" <<< "$(grep "^busctl" "$FAKE/calls" | grep -v -- "--auto-start=no")"'
 said=$(talk '' phone pair dev1)
 check "already paired says so" '[[ "$(tail -n 2 <<< "$said" | head -n 1)" == "done Already paired with Pixel 8." ]]'
@@ -249,7 +249,7 @@ out=$(takumi phone send)
 check "without files: the one copied in Files ($out)" '[[ "$out" == "Sent b c.jpg to Pixel 8" ]] && grep -qx "kdeconnect-cli -d dev1 --share $HOME/Pictures/b c.jpg" "$FAKE/calls"'
 printf 'text/plain\n' > "$FAKE/clip-types"
 out=$(takumi phone send) && rc=0 || rc=$?
-check "nothing to send: 2, and how to choose files" '[[ $rc == 2 && "$out" == "Nothing to send: copy files in Files first, or right-click them: Scripts, Send to phone" ]]'
+check "nothing to send: 2, and how to choose files" '[[ $rc == 2 && "$out" == "Nothing to send: copy files in Files first, or right-click them: Send to phone" ]]'
 out=$(takumi phone clipboard)
 check "the clipboard: KDE Connect reads it itself ($out)" '[[ "$out" == "Sent the clipboard to Pixel 8: paste it there" ]] && grep -qx "kdeconnect-cli -d dev1 --send-clipboard" "$FAKE/calls"'
 check "status: connected, battery" '[[ "$(takumi phone status)" == "Pixel 8 · connected · battery 82%, charging" ]]'

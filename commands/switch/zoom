@@ -23,7 +23,8 @@ esac
 out=$(qs -c takumi ipc call zoom "$call" 2>/dev/null | tail -n 1) || out=""
 case "$out" in
   on\ *) level=${out#on }; echo "Zoom on, ${level} times"
-         takumi notice search "Zoom ${level}×" "Super+Alt+= and - change it, Super+Alt+0 turns it off" >/dev/null 2>&1 || true ;;
+         for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/words.sh" ]] && { . "$l/words.sh"; break; }; done
+         takumi notice search "$(words "Zoom {n}×" n="$level")" "Super+Alt+= and - change it, Super+Alt+0 turns it off" >/dev/null 2>&1 || true ;;
   off) echo "Zoom off" ;;
   *) echo "Zoom needs the desktop's shell, which is not running" >&2; exit 3 ;;
 esac

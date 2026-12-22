@@ -620,7 +620,7 @@ health_words() {
   words -v w "{name}: {why}"; say+=(--arg line "$w"); words -v w "Its limit is {n} °C"; say+=(--arg limit "$w")
   words -v w "rpm"; say+=(--arg rpm "$w"); words -v w "Not asked yet"; say+=(--arg unasked "$w")
   words -v w "Busiest right now"; say+=(--arg busy "$w"); words -v w "Using the most memory"; say+=(--arg big "$w")
-  words -v w "{said}. {next}"; say+=(--arg then "$w"); words -v w "{list}, {next}"; say+=(--arg list "$w")
+  words -v w "{said}. {next}"; say+=(--arg "then" "$w"); words -v w "{list}, {next}"; say+=(--arg list "$w")
   words -v w "{n}%"; say+=(--arg percent "$w")
   jq -r --argjson names "$names" "${say[@]}" "$health_say"'
     def named: $names[.] // .;

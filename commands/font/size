@@ -19,10 +19,11 @@ case "${1:-}" in
   *) echo "usage: takumi font size <10-20|bigger|smaller>" >&2; exit 2 ;;
 esac
 if [[ -z "$to" ]]; then
-  [[ "$1" == bigger ]] && edge=big || edge=small
-  takumi notice edit "Text is as $edge as it goes" >/dev/null 2>&1 || true; echo "Text is as $edge as it goes"; exit 0
+  if [[ "$1" == bigger ]]; then words -v said "Text is as big as it goes"; else words -v said "Text is as small as it goes"; fi
+  takumi notice edit "$said" >/dev/null 2>&1 || true; echo "$said"; exit 0
 fi
 display_set_text "$to"
 font_apply
-takumi notice edit "Text size $to" "the Core and apps now, the terminal from its next window" >/dev/null 2>&1 || true
-echo "Text size $to"
+words -v said "Text size {size}" size="$to"
+takumi notice edit "$said" "the Core and apps now, the terminal from its next window" >/dev/null 2>&1 || true
+echo "$said"

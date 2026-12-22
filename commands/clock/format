@@ -16,6 +16,6 @@ case "${1:-}" in
 esac
 clock_save "$want" "$(clock_auto_word)" "$(clock_cities)"
 clock_fmt=$want; t=$(clock_hm "$(clock_now)")
-name="${want%h}-hour clock"
-takumi notice clock "The $name" "$t in the Core, the lock and Today" >/dev/null 2>&1 || true
-echo "The $name: $t"
+if [[ $want == 12h ]]; then words -v said "The 12-hour clock"; else words -v said "The 24-hour clock"; fi
+takumi notice clock "$said" "$(words "{time} in the Core, the lock and Today" time="$t")" >/dev/null 2>&1 || true
+echo "$said: $t"

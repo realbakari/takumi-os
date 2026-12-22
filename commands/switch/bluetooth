@@ -26,5 +26,6 @@ case "${1:-}" in
 esac
 [[ $want == "$was" ]] || ! declare -F undo_note >/dev/null || undo_note switch bluetooth "$was"   # the way back (lib/undo.sh)
 bt_ctl power "$want" >/dev/null
-takumi notice bt "Bluetooth $want"
-echo "Bluetooth $want"
+if [[ $want == on ]]; then words -v said "Bluetooth on"; else words -v said "Bluetooth off"; fi
+takumi notice bt "$said"
+echo "$said"

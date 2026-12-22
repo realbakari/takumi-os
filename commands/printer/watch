@@ -40,28 +40,40 @@ job_lines() {
 }
 
 tell_job() {  # <number> <queue> <alerts>
-  local label title desc
+  local label title desc why
   desc=$(printer_queues | awk -F "$printer_sep" -v q="$2" '$1 == q { print $2; exit }')
   label=$(printer_label "$2" "$desc")
   title=$(awk -F "$printer_sep" -v n="$1" '$1 == n { t = $2 } END { print t }' "$titles_file" 2>/dev/null || true)
   case " $3 " in
     *completed-successfully*|*completed-with-warnings*) say printer "Printed" "${title:+$title · }$label" ;;
-    *completed-with-errors*) say warn "Printed, with a problem" "${title:+$title · }look at the pages from $label" -1 8 ;;
+    *completed-with-errors*) if [[ -n "$title" ]]; then words -v why "{title} · look at the pages from {name}" title="$title" name="$label"
+                              else words -v why "look at the pages from {name}" name="$label"; fi
+                              say warn "Printed, with a problem" "$why" -1 8 ;;
     *canceled*|*processing-to-stop-point*) ;;   # you stopped it, and know
-    *aborted*|*stopped*|*error*) say warn "Could not print" "${title:+$title · }$label could not take it" -1 8 ;;
+    *aborted*|*stopped*|*error*) if [[ -n "$title" ]]; then words -v why "{title} · {name} could not take it" title="$title" name="$label"
+                                      else words -v why "{name} could not take it" name="$label"; fi
+                                      say warn "Could not print" "$why" -1 8 ;;
   esac
 }
 
 tell_problem() {  # <queue> <label> <problem>
   local s=""
   case "$3" in empty|low) s=$(printer_supply "$1") ;; esac
+  case "$3:$s" in
+    empty:toner) words -v s "{name} is out of toner" name="$2" ;;
+    empty:ink) words -v s "{name} is out of ink" name="$2" ;;
+    empty:*) words -v s "{name} is out of ink or toner" name="$2" ;;
+    low:toner) words -v s "{name} is low on toner" name="$2" ;;
+    low:ink) words -v s "{name} is low on ink" name="$2" ;;
+    low:*) words -v s "{name} is low on ink or toner" name="$2" ;;
+  esac
   case "$3" in
-    jam) say warn "Paper is stuck in $2" "open it and take the sheet out" -1 10 ;;
-    paper) say printer "$2 is out of paper" "add paper and it goes on by itself" -1 10 ;;
-    empty) say warn "$2 is out of $s" "replace it to print again" -1 10 ;;
-    low) say printer "$2 is low on $s" "it still prints; have more ready" -1 8 ;;
-    cover) say warn "A cover is open on $2" "close it to go on" -1 10 ;;
-    offline) say warn "$2 is offline" "turn it on; your document waits for it" -1 10 ;;
+    jam) say warn "$(words "Paper is stuck in {name}" name="$2")" "open it and take the sheet out" -1 10 ;;
+    paper) say printer "$(words "{name} is out of paper" name="$2")" "add paper and it goes on by itself" -1 10 ;;
+    empty) say warn "$s" "replace it to print again" -1 10 ;;
+    low) say printer "$s" "it still prints; have more ready" -1 8 ;;
+    cover) say warn "$(words "A cover is open on {name}" name="$2")" "close it to go on" -1 10 ;;
+    offline) say warn "$(words "{name} is offline" name="$2")" "turn it on; your document waits for it" -1 10 ;;
   esac
 }
 

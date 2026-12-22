@@ -23,6 +23,11 @@ command -v jq >/dev/null && command -v python3 >/dev/null || { echo "Calendar ne
 # (lib/core.sh): with no words the Core asks for them. Exit status: 0 added · 3 an answer was needed and none
 # came · 4 no time in it that the clock knows, or a date that is no day · 5 no title · 6 your events cannot be read: nothing is written.
 hint="Lunch with Ana Friday 1pm"
+# A day said whole in the person's language, with its year when it is not this one: "Saturday 2 January 2027".
+day_said() {
+  local year=""; [[ "${1%%-*}" == "$(clock_date "$(clock_now)" +%Y)" ]] || year=year
+  words_day "$(clock_epoch "$1 12:00")" long $year
+}
 if (( $# )); then said="$*"; else core_ask said "$(words "What, and when? {hint}" hint="$hint")" || core_fail 3 "No event was added"; fi
 said=$(printf '%s' "$said" | tr '\t\n' '  ' | tr -s ' ' | sed 's/^ //; s/ $//')
 # A date in it ("Lunch 24 December 1pm", "Flight Dec 20 6:15am to 9am", "Holiday 2026-12-24", "Team sync every
@@ -30,7 +35,7 @@ said=$(printf '%s' "$said" | tr '\t\n' '  ' | tr -s ' ' | sed 's/^ //; s/ $//')
 rc=0; ev=$(calendar_engine sentence "$said" 2>/dev/null) || rc=$?
 (( rc != 5 )) || core_fail 4 "$(words "There is no day {date}: try {hint}" date="$ev" hint="Lunch 24 December 1pm")"
 if (( rc == 0 )) && [[ -n "$ev" ]]; then
-  what=$(jq -r .title <<< "$ev"); long=$(jq -r .long <<< "$ev")
+  what=$(jq -r .title <<< "$ev"); long=$(day_said "$(jq -r .day <<< "$ev")")
   [[ -n "$what" ]] || core_fail 5 "An event needs a title"
   if [[ "$(jq -r .allday <<< "$ev")" == true ]]; then words -v done_ "Added {title}: {day}, all day" title="$what" day="$long"
   elif [[ "$(jq -r '.to // ""' <<< "$ev")" != "" ]]; then
@@ -57,7 +62,7 @@ at=${r%%$'\t'*}; what=${r#*$'\t'}
 when=""
 if [[ "$said" == "$what "* ]]; then when=${said#"$what "}; elif [[ "$said" == *" $what" ]]; then when=${said%" $what"}; fi
 when=$(printf '%s' "$when" | tr '[:upper:]' '[:lower:]')
-day=$(clock_date "$at" +%Y-%m-%d); long=$(clock_date "$at" '+%A %-d %B')
+day=$(clock_date "$at" +%Y-%m-%d); long=$(day_said "$day")
 if calendar_only_days "$when"; then
   event=$(jq -cn --arg t "$what" --arg d "$day" '{title: $t, allday: true, day: $d}')
   words -v done_ "Added {title}: {day}, all day" title="$what" day="$long"

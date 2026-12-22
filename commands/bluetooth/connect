@@ -12,7 +12,8 @@ mac=${1:-}; bt_valid "$mac" || core_fail 2 "usage: takumi bluetooth connect <add
 name=$(bt_field "$mac" Name); name=${name:-$mac}
 core_note "$(words "Connecting to {name}…" name="$name")"
 if [[ "$(bluetoothctl --timeout 20 connect "$mac" 2>/dev/null || true)" == *"Connection successful"* ]]; then
-  takumi notice bt "Connected to $name" "" -1
-  core_done "$(words "Connected to {name}" name="$name")"; exit 0
+  words -v said "Connected to {name}" name="$name"
+  takumi notice bt "$said" "" -1
+  core_done "$said"; exit 0
 fi
 core_fail 1 "$(words "{name} did not connect: is it on, nearby and not in use by another device?" name="$name")"

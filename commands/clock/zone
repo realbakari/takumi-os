@@ -35,6 +35,7 @@ if ! clock_set_zone "$zone"; then
   core_sudo "Changing the time zone needs your password" timedatectl set-timezone "$zone" >/dev/null 2>&1 \
     || core_fail 1 "The time zone did not change"   # /etc/localtime
 fi
-words -v said "Time zone: {city} · {time}" city="$city" time="$(clock_hm "$now" "$zone")"
-core_in_core || takumi notice clock "Time zone: $city" "the clock says $(clock_hm "$now" "$zone")" >/dev/null 2>&1 || true
+time=$(clock_hm "$now" "$zone")
+words -v said "Time zone: {city} · {time}" city="$city" time="$time"
+core_in_core || takumi notice clock "$(words "Time zone: {city}" city="$city")" "$(words "the clock says {time}" time="$time")" >/dev/null 2>&1 || true
 core_done "$said"

@@ -13,18 +13,26 @@ Column {
     property string why: ""              // why the last request could not be asked, from Intent
     signal setUp(string engine)
     // Intent says why in the Palette's words (lib/intent.sh, intent_ready: exit 3); here the way on is the buttons
-    // just below, so each reason is said in this window's words. One not known here is shown as it came.
+    // just below, so each reason is said in this window's words. One not known here is shown as it came. It comes in
+    // the person's language, so it is known by the same sentence said here.
     readonly property string reason: {
         const w = String(why || "");
-        let m;
-        if (w === "" || /^The assistant is not set up\b/.test(w)) return "";
-        if (/^Claude Code is not installed\b/.test(w)) return Words.tr("Claude Code is not on this computer yet. Set up the assistant installs it and signs you in with your Claude account.");
-        if (/^The assistant has no Anthropic key\b/.test(w)) return Words.tr("There is no Anthropic key yet. Choose Use an Anthropic key below.");
-        if (/^The assistant has no OpenAI key\b/.test(w)) return Words.tr("There is no OpenAI key yet. Choose Use an OpenAI key below.");
-        if (/^The assistant has no model on this computer\b/.test(w)) return Words.tr("There is no model on this computer yet. Choose Use a model on this computer below.");
-        if (/^Ollama, which runs models, is not on this computer\b/.test(w)) return Words.tr("Ollama, which runs models, is not on this computer yet. Use a model on this computer below gets it.");
-        if (/^The model runtime did not start\b/.test(w)) return Words.tr("The model runtime did not start. Try again, or choose another way below.");
-        if ((m = w.match(/^(.+) is not on this computer any more\b/))) return Words.tr("{model} is not on this computer any more. Download it again on the Models page.", { model: m[1] });
+        const is = (said, args) => w === Words.tr(said, args);
+        const row = name => ({ row: Words.tr(name) });
+        if (w === "" || is("The assistant is not set up. Type assistant in the Palette to choose Claude, OpenAI or a model on this computer.")) return "";
+        if (is("Claude Code is not installed. Choose “{row}” in the Palette.", row("Use Claude for the assistant")))
+            return Words.tr("Claude Code is not on this computer yet. Set up the assistant installs it and signs you in with your Claude account.");
+        const noKey = "The assistant has no {provider} key yet. Choose “{row}” in the Palette.";
+        if (is(noKey, { provider: "Anthropic", row: Words.tr("Use an Anthropic API key for the assistant") })) return Words.tr("There is no Anthropic key yet. Choose Use an Anthropic key below.");
+        if (is(noKey, { provider: "OpenAI", row: Words.tr("Use OpenAI for the assistant") })) return Words.tr("There is no OpenAI key yet. Choose Use an OpenAI key below.");
+        const local = row("Use a model on this computer for the assistant");
+        if (is("The assistant has no model on this computer yet. Choose “{row}” in the Palette.", local)) return Words.tr("There is no model on this computer yet. Choose Use a model on this computer below.");
+        if (is("Ollama, which runs models, is not on this computer. Choose “{row}” in the Palette.", local)) return Words.tr("Ollama, which runs models, is not on this computer yet. Use a model on this computer below gets it.");
+        if (is("The model runtime did not start. journalctl --user -u takumi-models says why.")) return Words.tr("The model runtime did not start. Try again, or choose another way below.");
+        // The model's name stands wherever the language puts it: what is around it says which sentence this is.
+        const round = Words.tr("{model} is not on this computer any more. takumi model get {model} downloads it again.", { model: "\n" }).split("\n");
+        if (round.length > 2 && w.startsWith(round[0]) && w.endsWith(round[round.length - 1]) && w.indexOf(round[1], round[0].length) > 0)
+            return Words.tr("{model} is not on this computer any more. Download it again on the Models page.", { model: w.slice(round[0].length, w.indexOf(round[1], round[0].length)) });
         return w;
     }
     spacing: Style.stepBlock

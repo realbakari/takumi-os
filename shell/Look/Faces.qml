@@ -64,6 +64,11 @@ Singleton {
         if (id.startsWith("takumi:")) return Words.tr(id.slice(7));
         return (String(e?.id ?? "").startsWith("takumi-") ? Words.tr(e.name) : e?.name) ?? plainId(id);
     }
+    // The name a message's sender gave. Takumi's own senders give theirs in English, by which messages are told apart and
+    // let through (docs/focus.md); it is said in the person's language wherever it is shown.
+    readonly property var senders: ({ "Reminder": Words.tr("Reminder"), "Timer": Words.tr("Timer"),
+        "Focus": Words.tr("Focus"), "Routines": Words.tr("Routines") })
+    function sender(app) { return senders[app] ?? String(app ?? ""); }
     // An app with no .desktop file to name it: the last part of its id, capitalised ("org.mozilla.firefox" is
     // Firefox, its mark F), never the reverse-domain id itself.
     function plainId(appId) {

@@ -35,14 +35,14 @@ if focus_load; then
   case "$f_state" in
     running)
       left=$(( f_ends - $(clock_now) )); (( left > 0 )) || left=0
-      what=${f_intention:-$([[ "$f_quiet" == yes ]] && echo "Do not disturb" || echo "Focus")}
-      L=$(clock_length $(( (left + 59) / 60 * 60 ))) W=$what row '{id: "focus:end", title: "End focus", subtitle: (env.W + " · " + env.L + " left"),
+      what=${f_intention:-$(focus_timer_text)}; left=$(clock_length $(( (left + 59) / 60 * 60 )))
+      S=$(words "{what} · {length} left" what="$what" length="$left") row '{id: "focus:end", title: "End focus", subtitle: env.S,
         glyph: "check", kind: "Focus", keywords: "focus end stop finish", run: ["takumi", "focus", "end"], score: 1.0, steady: true}'
-      [[ "$f_quiet" == yes ]] || L=$(clock_length $(( (left + 59) / 60 * 60 ))) row '{id: "focus:pause", title: "Pause focus", subtitle: (env.L + " left; it waits for you"),
+      [[ "$f_quiet" == yes ]] || S=$(words "{length} left; it waits for you" length="$left") row '{id: "focus:pause", title: "Pause focus", subtitle: env.S,
         glyph: "pause", kind: "Focus", keywords: "focus pause break", run: ["takumi", "focus", "pause"], score: 0.95, steady: true}'
       exit 0 ;;
     paused)
-      L=$(clock_length "${f_left:-0}") W=${f_intention:-Focus} row '{id: "focus:resume", title: "Resume focus", subtitle: (env.W + " · " + env.L + " left"),
+      S=$(words "{what} · {length} left" what="${f_intention:-$(focus_timer_text)}" length="$(clock_length "${f_left:-0}")") row '{id: "focus:resume", title: "Resume focus", subtitle: env.S,
         glyph: "play", kind: "Focus", keywords: "focus resume continue", run: ["takumi", "focus", "resume"], score: 1.0, steady: true}'
       row '{id: "focus:end", title: "End focus", subtitle: "Paused; the minutes so far are kept", glyph: "check", kind: "Focus",
         keywords: "focus end stop", run: ["takumi", "focus", "end"], score: 0.9, steady: true}'
@@ -54,14 +54,16 @@ if focus_load; then
 fi
 
 if [[ $quiet == yes ]]; then
-  L=$(clock_length $(( qlen * 60 ))) T=$(clock_hm $(( $(clock_now) + qlen * 60 ))) M=$qlen Q=$q row '{id: "focus:quiet",
-    title: ("Do not disturb for " + (if env.L == "1 h" then "an hour" else env.L end)), subtitle: ("Until " + env.T + ", then back as it was · urgent messages and alarms still come"),
+  if (( qlen == 60 )); then words -v title "Do not disturb for an hour"; else words -v title "Do not disturb for {length}" length="$(clock_length $(( qlen * 60 )))"; fi
+  words -v until "Until {time}, then back as it was · urgent messages and alarms still come" time="$(clock_hm $(( $(clock_now) + qlen * 60 )))"
+  T=$title S=$until M=$qlen Q=$q row '{id: "focus:quiet", title: env.T, subtitle: env.S,
     glyph: "bellOff", kind: "Focus", keywords: env.Q, run: ["takumi", "focus", "quiet", env.M], score: 1.0}'
   exit 0
 fi
 
 if [[ $topic == deep ]]; then
-  T=$(clock_hm $(( $(clock_now) + 5400 ))) row '{id: "focus:deep", title: "Deep work for 90 min", subtitle: ("Do not disturb until " + env.T + " · asks what you are focusing on"),
+  S=$(words "Do not disturb until {time} · asks what you are focusing on" time="$(clock_hm $(( $(clock_now) + 5400 )))") row '
+   {id: "focus:deep", title: "Deep work for 90 min", subtitle: env.S,
     glyph: "leaf", kind: "Focus", keywords: "deep work concentrate focus pomodoro", converse: true, run: ["takumi", "focus", "start", "90"], score: 1.0}'
   exit 0
 fi
@@ -74,8 +76,10 @@ if (( ${#words[@]} )) && m=$(focus_minutes "${words[0]}"); then
   case "${words[1]:-}" in m|min|mins|minute|minutes|h|hr|hrs|hour|hours) m=$(focus_minutes "${words[0]} ${words[1]}") && skip=4 ;; esac
   intention=$(printf '%s' "${1:-}" | sed 's/^ *//; s/  */ /g' | cut -d ' ' -f "$skip"-)
   [[ "${#words[@]}" -ge $(( skip - 1 )) ]] || intention=""
-  T=$(clock_hm $(( $(clock_now) + m * 60 ))) L=$(clock_length $(( m * 60 ))) M=$m I=$intention row '{id: "focus:new",
-    title: ("Focus for " + env.L + (if env.I == "" then "" else ": " + env.I end)), subtitle: ("Do not disturb until " + env.T + " · the time left shows in the Core"),
+  length=$(clock_length $(( m * 60 )))
+  if [[ -n "$intention" ]]; then words -v title "Focus for {length}: {what}" length="$length" what="$intention"; else words -v title "Focus for {length}" length="$length"; fi
+  words -v until "Do not disturb until {time} · the time left shows in the Core" time="$(clock_hm $(( $(clock_now) + m * 60 )))"
+  T=$title S=$until M=$m I=$intention row '{id: "focus:new", title: env.T, subtitle: env.S,
     glyph: "leaf", kind: "Focus", keywords: "focus", converse: true,
     run: (["takumi", "focus", "start", env.M] + (if env.I == "" then [] else [env.I] end)), score: 1.0}'
   exit 0
@@ -83,17 +87,21 @@ fi
 
 # Your kinds, then the three lengths, then the window.
 kinds=$(focus_kinds_json)
-jq -c --arg r "$rest" '.[] | select($r == "" or (.name | ascii_downcase | contains($r)))
-  | {id: ("focus:kind:" + .name), title: ("Focus: " + .name),
-     subtitle: ((.minutes | tostring) + " min" + (if (.apps | length) > 0 then " · opens " + ([.apps[].name] | join(", ")) else "" end)
-                + (if .dnd then " · do not disturb" else "" end)),
+T=$(words "Focus: {name}") L=$(words "{n} min") O=$(words "opens {apps}") C=$(words "{list}, {next}" list="" next="") D=$(words "do not disturb") jq -c --arg r "$rest" '
+  def put($hole; $with): split("{" + $hole + "}") | join($with);
+  .[] | select($r == "" or (.name | ascii_downcase | contains($r)))
+  | {id: ("focus:kind:" + .name), title: (.name as $n | env.T | put("name"; $n)),
+     subtitle: ([(.minutes | tostring) as $n | env.L | put("n"; $n)]
+                + (if (.apps | length) > 0 then ([.apps[].name] | join(env.C)) as $a | [env.O | put("apps"; $a)] else [] end)
+                + (if .dnd then [env.D] else [] end) | join(" · ")),
      glyph: "leaf", kind: "Focus", keywords: ("focus " + (.name | ascii_downcase)), converse: true,
      run: ["takumi", "focus", "start", "--kind", .name], score: 0.98}' <<< "$kinds"
 [[ -n "$rest" ]] && exit 0
 n=0
 for m in $focus_lengths; do
-  T=$(clock_hm $(( $(clock_now) + m * 60 ))) M=$m S=$(awk -v n="$n" 'BEGIN { print 0.96 - n * 0.01 }') row '{id: ("focus:" + env.M),
-    title: ("Focus for " + env.M + " min"), subtitle: ("Do not disturb until " + env.T + " · asks what you are focusing on"),
+  words -v until "Do not disturb until {time} · asks what you are focusing on" time="$(clock_hm $(( $(clock_now) + m * 60 )))"
+  T=$(words "Focus for {length}" length="$(words "{n} min" n="$m")") U=$until M=$m S=$(awk -v n="$n" 'BEGIN { print 0.96 - n * 0.01 }') row '
+   {id: ("focus:" + env.M), title: env.T, subtitle: env.U,
     glyph: "leaf", kind: "Focus", keywords: "focus session pomodoro", converse: true, run: ["takumi", "focus", "start", env.M], score: (env.S | tonumber), steady: true}'
   n=$((n + 1))
 done

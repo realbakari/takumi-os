@@ -121,8 +121,8 @@ agents_focused() {
 # agents_since <seconds>: how long, in a person's words.
 agents_since() {
   local s=$1
-  if (( s < 60 )); then echo "under a minute"; elif (( s < 3600 )); then echo "$(( s / 60 )) min"
-  else echo "$(( s / 3600 )) h $(( s % 3600 / 60 )) min"; fi
+  if (( s < 60 )); then words "under a minute"; elif (( s < 3600 )); then words "{n} min" n=$(( s / 60 ))
+  else words "{h} h {m} min" h=$(( s / 3600 )) m=$(( s % 3600 / 60 )); fi
 }
 
 # agents_where <dir>: the folder as a person reads it, ~ for home.

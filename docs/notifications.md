@@ -11,10 +11,12 @@ has no icon of that name), the message's title and its first line, for five
 seconds, or eight when it carries buttons. The app's own
 buttons sit at the right end, up to three. A one-time code such as
 “Your verification code is 482913” gets a **Copy 482913** button.
-When space runs short, the message can use a second line and the buttons
-wrap below it. Resting the pointer on the notice keeps it open. If the
-notice changes during a press, releasing the button leaves the new notice
-untouched.
+More words than one line holds (about half a small laptop's screen) are not
+cut: the title stands over the rest, and the Core grows to hold both. An app's
+message shows two lines of each; what Takumi says itself is always said whole.
+When space runs short, the buttons wrap below. Resting the pointer on the
+notice keeps it open. If the notice changes during a press, releasing the
+button leaves the new notice untouched.
 
 | You see | It means |
 |---|---|

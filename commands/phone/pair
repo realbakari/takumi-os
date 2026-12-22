@@ -28,7 +28,7 @@ if ! phone_have; then
     core_fail 3 "Nothing changed. Your phone needs KDE Connect."
   core_note "Installing KDE Connect…"
   # /usr/bin/kdeconnectd, /usr/bin/kdeconnect-cli and the rest of the kdeconnect package.
-  core_sudo "Installing KDE Connect needs your password" pacman -S --needed --noconfirm kdeconnect >> "$log" 2>&1 ||
+  core_sudo "$(words "Installing {name} needs your password" name="KDE Connect")" pacman -S --needed --noconfirm kdeconnect >> "$log" 2>&1 ||
     core_fail 1 "$(words "KDE Connect did not install. What happened is in {log}" log="$log")"
   phone_have || core_fail 1 "KDE Connect did not install."
 fi

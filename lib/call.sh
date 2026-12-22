@@ -36,7 +36,9 @@ app_start() {
   done
   (( rc != 0 )) || return 0
   why=$(qs -p "$qml" log 2>/dev/null | sed -e $'s/\x1b\\[[0-9;]*m//g' -ne 's/^ *ERROR: *caused by *//p' | tail -n 1) || why=""
-  echo "$name could not open${why:+: $why}" >&2
-  takumi notice warn "$name could not open" "Its window did not load" >/dev/null 2>&1 || true
+  declare -F words >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
+  words -v name "{name} could not open" name="$name"
+  echo "$name${why:+: $why}" >&2
+  takumi notice warn "$name" "Its window did not load" >/dev/null 2>&1 || true
   return 1
 }

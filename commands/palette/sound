@@ -58,7 +58,7 @@ devices=$(audio_devices <<< "$dump"); streams=$(audio_streams <<< "$dump")
   # Who is listening: an app recording the microphone, named so it is never a secret.
   jq -c --arg w "$words" '
     select(.dir == "in" and .running and (.monitor | not)) |
-    {id: ("sound:rec:" + (.id | tostring)), title: (.app + " is using the microphone"), subtitle: "Mute the microphone from its row below",
+    {id: ("sound:rec:" + (.id | tostring)), title: (.app + " is using the microphone"), subtitle: "Mute the microphone from its row in this list",
      glyph: "mic", kind: "Sound", keywords: ($w + " microphone mic recording listening privacy"), steady: true, refresh: 4, run: ["true"], score: 0.95}' <<< "$streams"
 
   # Which app the media keys control, when more than one could be: the one they reach now says so.

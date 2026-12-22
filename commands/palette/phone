@@ -71,7 +71,7 @@ if phone_have && phone_up; then devices=$(phone_devices); fi
         {id: ("phone:ring:" + $id), title: "Find my phone", subtitle: ("Rings " + $n + " loudly, even on silent"), glyph: "bell", kind: "Phone",
          keywords: "phone find ring my phone lost where locate", run: ["takumi", "phone", "open", "ring", "--to", $id], score: 0.92},
         {id: ("phone:send:" + $id), title: ("Send to " + $n), kind: "Phone", glyph: "folder", keywords: "phone send share files transfer",
-         subtitle: (if env.K == "0" then "Copy files in Files first, or right-click them: Scripts, Send to phone"
+         subtitle: (if env.K == "0" then "Copy files in Files first, or right-click them: Send to phone"
                     elif env.K == "1" then "The file you copied" else "The " + env.K + " files you copied" end),
          run: ["takumi", "phone", "send", "--to", $id], score: 0.9},
         {id: ("phone:clip:" + $id), title: ("Send the clipboard to " + $n), subtitle: "What you copied, ready to paste there", glyph: "edit", kind: "Phone",

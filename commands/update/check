@@ -148,10 +148,11 @@ fi
 if (( n == 0 )) || [[ $ready == true ]]; then exit 0; fi
 [[ "$(cat "$told" 2>/dev/null || true)" != "$(clock_today)" ]] || exit 0
 clock_today > "$told"
+words -v said "Updates are ready: {n}" n="$n"
 if command -v notify-send >/dev/null; then
-  act=$(timeout 60 notify-send -a Takumi -i takumi-updates -A "default=Update" "Updates are ready: $n" "Press to update" 2>/dev/null || true)
+  act=$(timeout 60 notify-send -a Takumi -i takumi-updates -A "default=$(words "Update")" "$said" "$(words "Press to update")" 2>/dev/null || true)
   if [[ "$act" == default ]]; then qs -c takumi ipc --any-display call core search update >/dev/null 2>&1 || true; fi
 else
-  takumi notice restart "Updates are ready: $n" "type update in the Core" -1 6 >/dev/null 2>&1 || true
+  takumi notice restart "$said" "type update in the Core" -1 6 >/dev/null 2>&1 || true
 fi
 exit 0

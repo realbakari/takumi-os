@@ -35,7 +35,7 @@ case "$(get 802-11-wireless-security.key-mgmt)" in
   ""|owe)      type=nopass; secret="" ;;
   *)           say "$name" "A work or school network has no password to share" ;;
 esac
-[[ $type == nopass || -n "$secret" ]] || say "$name" "This computer cannot show the password for $name"
+[[ $type == nopass || -n "$secret" ]] || say "$name" "$(words "This computer cannot show the password for {name}" name="$name")"
 
 text="WIFI:T:$type;S:$(wifi_qr_escape "$name");"
 [[ -n "$secret" ]] && text+="P:$(wifi_qr_escape "$secret");"

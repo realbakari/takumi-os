@@ -7,6 +7,7 @@ import QtTest
 import "Look"
 import "Parts"
 import "Shared"
+import "Core"
 
 Item {
     id: root
@@ -361,6 +362,124 @@ Item {
             verify(asked > high, "the screen here is too large to show it");
             verify(least.height < high && opened.height < high, "least " + least.height + ", opened at " + opened.height + " of " + high);
             verify(least.width < wide && opened.width < wide, "least " + least.width + ", opened at " + opened.width + " of " + wide);
+        }
+    }
+
+    Component {
+        id: speaking
+        Window {
+            id: screen
+            property alias notice: card
+            property alias core: state
+            width: 1366; height: 400; visible: true
+            QtObject {
+                id: state
+                property string noticeIcon: "bell"
+                property string noticeTitle
+                property string noticeDetail
+                property var noticeSource: null
+                property var noticeActions: []
+                property int noticeGroup: 1
+                property int noticeTimes: 1
+                property int noticeMore: 0
+                property int noticeValue: -1
+                property int noticeSerial: 0
+                property bool noticeThumb: false
+                property string noticeImage: ""
+                property string noticeCode: ""
+                function plain(s) { return s; }
+                function holdNotice(v) {}
+            }
+            Notice { id: card; core: state }
+        }
+    }
+    Case {
+        name: "Message"
+        property var made: null
+        function cleanup() { if (made) made.destroy(); made = null; Style.fontBase = 13; root.Window.window.requestActivate(); }
+        // The label that says <text>, in the row on show.
+        function saying(item, text) {
+            for (const c of item.children) {
+                if (c.visible && c.text === text && c.truncated !== undefined) return c;
+                const found = saying(c, text);
+                if (found) return found;
+            }
+            return null;
+        }
+        function say(title, detail, wide) {
+            if (!made) made = speaking.createObject(null);
+            made.width = wide ?? 1366;
+            made.core.noticeTitle = title; made.core.noticeDetail = detail;
+            wait(30);
+            return { title: saying(made.notice, title), detail: detail ? saying(made.notice, detail) : null };
+        }
+        function test_short_ones_stay_on_one_line() {
+            for (const [title, detail] of [["Copied", ""], ["Reminder tomorrow at 09:30", "Call the dentist"], ["Night light on", "warm, until you turn it off"]]) {
+                const on = say(title, detail);
+                compare(made.notice.height, Style.coreHeight, title);
+                compare(on.title.lineCount, 1, title);
+                if (detail) verify(on.detail.x > on.title.x + on.title.width, "the detail stands beside " + title);
+            }
+        }
+        // What Takumi says is said whole, on the smallest laptop and with the largest text; the Core grows instead.
+        function test_long_ones_are_said_whole_data() {
+            const own = "Was für den Ruhezustand abgelegt ist, passt gerade nicht in den Arbeitsspeicher: Schließ ein paar Apps und versuch es noch einmal";
+            const why = "Der Ton des Computers wurde nicht gefunden, also nur dein Mikrofon · drück die rote Markierung im Core zum Beenden";
+            return [
+                { tag: "a title alone", title: own, detail: "", wide: 1366, size: 13 },
+                { tag: "a long detail", title: "Aufnahme läuft", detail: why, wide: 1366, size: 13 },
+                { tag: "both long", title: own, detail: why, wide: 1366, size: 13 },
+                { tag: "Japanese", title: "まだ KINGSTON が使われています。開いているものを閉じてから、もう一度試してください", detail: "コンピュータの音が見つからないため、マイクだけを録音します", wide: 1366, size: 13 },
+                { tag: "the largest text", title: "Recording", detail: why, wide: 1366, size: 20 },
+                { tag: "a narrow screen", title: "Recording", detail: "The computer's sound was not found, so your microphone only", wide: 390, size: 13 },
+            ];
+        }
+        function test_long_ones_are_said_whole(row) {
+            Style.fontBase = row.size;
+            const on = say(row.title, row.detail, row.wide);
+            verify(!on.title.truncated, "the title is cut");
+            verify(!on.detail || !on.detail.truncated, "the detail is cut");
+            verify(made.notice.width <= made.width - 2 * Style.gap, made.notice.width + " wide on a screen of " + made.width);
+            verify(row.wide < 1000 || made.notice.width < made.width * 0.66, "one long line: " + made.notice.width);
+            verify(made.notice.height > Style.coreHeight, "it grew no taller");
+        }
+        // An app's message is a preview: two lines of it, however much the app sent.
+        function test_an_endless_message_is_two_lines() {
+            made = speaking.createObject(null);
+            made.core.noticeSource = { body: "" };
+            const words = "Are we still on for dinner tonight, at the place by the river? ".repeat(12);
+            made.core.noticeTitle = "Ana"; made.core.noticeDetail = words;
+            wait(30);
+            const label = saying(made.notice, made.notice.detailMarkup);
+            verify(label.truncated && label.lineCount === 2, label.lineCount + " lines");
+            verify(made.notice.height < 2 * Style.coreHeight, made.notice.height + " high");
+        }
+        // A code to copy, three buttons and more waiting: on a narrow screen they wrap below the words, all of them inside
+        // the Core, and a notice that was away comes back the same.
+        function chips(item) {
+            let out = [];
+            for (const c of item.children) if (c.visible) out = c.activated && c.strong !== undefined ? out.concat(c) : out.concat(chips(c));
+            return out;
+        }
+        function test_every_button_has_its_place_data() {
+            return [{ tag: "a phone's width", wide: 390, size: 13 }, { tag: "narrower, larger text", wide: 320, size: 17 }, { tag: "a wide screen", wide: 1600, size: 13 }];
+        }
+        function test_every_button_has_its_place(row) {
+            Style.fontBase = row.size;
+            made = speaking.createObject(null);
+            Object.assign(made.core, { noticeSource: { body: "https://example.org" }, noticeCode: "482913", noticeGroup: 3, noticeTimes: 2, noticeMore: 4,
+                noticeActions: [{ id: "read", text: "Marquer comme déjà lu" }, { id: "keep", text: "Ajouter à mes favoris" }, { id: "later", text: "Me le rappeler plus tard" }] });
+            say("Numéro de vérification de votre compte personnel", "Choisissez une option pour continuer", row.wide);
+            made.notice.visible = false; wait(30); made.notice.visible = true; wait(60);
+            verify(made.notice.width <= row.wide - 2 * Style.gap, made.notice.width + " wide on a screen of " + row.wide);
+            verify(made.notice.height <= 450, made.notice.height + " high");
+            verify(row.wide > 400 || made.notice.height > Style.coreHeight, "the buttons stand below the words");
+            const all = chips(made.notice);
+            compare(all.length, 6);
+            for (const chip of all) {
+                const at = chip.mapToItem(made.notice, 0, 0);
+                verify(at.x >= 0 && at.y >= 0 && at.x + chip.width <= made.notice.width && at.y + chip.height <= made.notice.height, chip.text + " is outside: " + at.x + ", " + at.y);
+            }
         }
     }
 

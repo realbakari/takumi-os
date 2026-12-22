@@ -97,7 +97,7 @@ mkdir -p "$vids" "$capture_run"
 stamp=$(date '+%Y-%m-%d %H-%M-%S'); file="$vids/Recording $stamp.mp4"; n=2
 while [[ -e "$file" ]]; do file="$vids/Recording $stamp $n.mp4"; n=$((n + 1)); done
 mic=$(capture_mic); sound=mic said=""
-[[ -n "$mic" ]] || { sound=none; said="No microphone found, so the picture only"; }
+[[ -n "$mic" ]] || { sound=none; words -v said "No microphone found, so the picture only"; }
 
 # The screen in front, for the bubble: it sits in that screen's bottom right corner.
 IFS=$'\t' read -r _ geo <<< "$(capture_focused_output)" || true
@@ -131,6 +131,6 @@ if [[ -z "$how" ]]; then
 fi
 printf '%s %s %s\n' "$capture_pid" "$(date +%s)" "$file" > "$capture_marker"
 printf 'sound %s\ncamera film\n' "$sound" > "$capture_parts"
-what="Your camera and microphone"; [[ $sound == mic ]] || what="Your camera"
-capture_notice video "Recording you" "${said:-$what} · press the red mark in the Core to stop" -1 5
+if [[ -z "$said" ]]; then words -v said "Your camera and microphone"; fi
+capture_notice video "Recording you" "$(words "{what} · press the red mark in the Core to stop" what="$said")" -1 5
 echo "Recording you to $file"

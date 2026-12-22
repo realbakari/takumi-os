@@ -6,6 +6,7 @@
 # A line holds its fields split by the unit separator ($printer_sep), so an empty field (a printer with no
 # description) keeps its place. CUPS is read in the C locale: its words are parsed here, never shown.
 
+declare -F words >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
 printer_sep=$'\037'
 printer_run="${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}"
 printer_found_file="$printer_run/takumi-printers-found"
@@ -86,19 +87,27 @@ printer_supply() {
   case "$t" in *toner*) echo toner ;; *ink*) echo ink ;; *) echo "ink or toner" ;; esac
 }
 
-# printer_words <problem> <state> [supply]: how a printer is, in words.
+# printer_words <problem> <state> [supply]: how a printer is, in the person's language, each case a sentence of its own.
 printer_words() {
   local s=${3:-ink or toner}
   case "$1" in
-    jam) echo "Paper is stuck" ;;
-    paper) echo "Out of paper" ;;
-    empty) echo "Out of $s" ;;
-    cover) echo "A cover is open" ;;
-    offline) echo "Offline" ;;
-    paused) echo "Paused" ;;
-    stopped) echo "Stopped" ;;
-    low) if [[ "$2" == printing ]]; then echo "Printing · low on $s"; else echo "Ready · low on $s"; fi ;;
-    *) if [[ "$2" == printing ]]; then echo "Printing"; else echo "Ready"; fi ;;
+    jam) words "Paper is stuck" ;;
+    paper) words "Out of paper" ;;
+    empty) case "$s" in toner) words "Out of toner" ;; ink) words "Out of ink" ;; *) words "Out of ink or toner" ;; esac ;;
+    cover) words "A cover is open" ;;
+    offline) words "Offline" ;;
+    paused) words "Paused" ;;
+    stopped) words "Stopped" ;;
+    low)
+      case "$2:$s" in
+        printing:toner) words "Printing · low on toner" ;;
+        printing:ink) words "Printing · low on ink" ;;
+        printing:*) words "Printing · low on ink or toner" ;;
+        *:toner) words "Ready · low on toner" ;;
+        *:ink) words "Ready · low on ink" ;;
+        *) words "Ready · low on ink or toner" ;;
+      esac ;;
+    *) if [[ "$2" == printing ]]; then words "Printing"; else words "Ready"; fi ;;
   esac
 }
 

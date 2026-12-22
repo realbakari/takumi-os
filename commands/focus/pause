@@ -11,4 +11,4 @@ declare -F focus_load >/dev/null || { echo "takumi: the Takumi libraries are mis
 # Do not disturb stays on while paused; the timer goes, so the Core at rest shows no time. Exit status: 0 · 4 not running.
 rc=0; focus_pause || rc=$?
 (( rc == 0 )) || { echo "$focus_why"; exit "$rc"; }
-echo "Paused with $(clock_length "$f_left") left"
+words "Paused with {length} left" length="$(clock_length "$f_left")"

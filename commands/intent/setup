@@ -81,11 +81,11 @@ if [[ $engine == claude ]]; then
   fi
   if ! "$bin" auth status >/dev/null 2>&1; then
     core_confirm "Claude Code needs you to sign in once with your Claude account: a terminal opens, then your browser. Open it now?" ||
-      core_fail 3 "To finish, run claude auth login in a terminal, then choose Use Claude for the assistant again."
+      core_fail 3 "$(words "To finish, run claude auth login in a terminal, then choose “{row}” again." row="$(intent_row claude)")"
     core_note "Sign in in your browser, then come back here…"
     sign_in "$bin" || true
     "$bin" auth status >/dev/null 2>&1 ||
-      core_fail 3 "Not signed in yet. Run claude auth login in a terminal, then choose Use Claude for the assistant again."
+      core_fail 3 "$(words "Not signed in yet. Run claude auth login in a terminal, then choose “{row}” again." row="$(intent_row claude)")"
   fi
   use claude ""
   intent_link_skill

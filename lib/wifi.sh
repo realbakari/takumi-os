@@ -4,6 +4,8 @@
 # colon, a backslash or a trailing space in a name is kept exactly. Runs on bash 3.2 (the tests use a
 # fake nmcli on macOS).
 
+declare -F words >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
+
 # True when a Wi-Fi device is here and NetworkManager manages it.
 wifi_present() {
   local t s

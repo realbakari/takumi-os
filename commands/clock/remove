@@ -11,7 +11,8 @@ declare -F clock_city_remove >/dev/null || { echo "takumi: the clock library is 
 place="$*"
 [[ -n "$place" ]] || { echo "usage: takumi clock remove <city>" >&2; exit 2; }
 rc=0; clock_city_remove "$place" || rc=$?
-(( rc != 1 )) || { echo "No clock for $place"; exit 4; }
-(( rc == 0 )) || { echo "Could not read or save the city list" >&2; exit 1; }
-takumi notice clock "Removed $place" >/dev/null 2>&1 || true
-echo "Removed $place"
+(( rc != 1 )) || { words "No clock for {place}" place="$place"; exit 4; }
+(( rc == 0 )) || { words "Could not read or save the city list" >&2; exit 1; }
+words -v said "Removed {name}" name="$place"
+takumi notice clock "$said" >/dev/null 2>&1 || true
+echo "$said"

@@ -67,7 +67,7 @@ case "${1:-}" in
         [[ -n "$uid" ]] || continue
         grep -qxF "$uid" "$asked" && continue
         echo "$uid" >> "$asked"
-        takumi notice usb "$name waits for your permission" "Enter allows it" -1 >/dev/null 2>&1 || true
+        takumi notice usb "$(words "{name} waits for your permission" name="$name")" "Enter allows it" -1 >/dev/null 2>&1 || true
         if command -v qs >/dev/null; then qs -c takumi ipc --any-display call core search "allow this dock" >/dev/null 2>&1 || true; fi
       done < <(waiting)
     }

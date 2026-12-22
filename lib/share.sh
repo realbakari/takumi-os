@@ -3,10 +3,11 @@
 # commands/phone/* and the Palette's phone rows. Sourced, not run; bash 3.2 (the tests use fakes on macOS).
 # See docs/sharing.md.
 
+declare -F words >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
 share_app=org.localsend.localsend_app      # LocalSend, from Flathub
 share_state="$HOME/.local/state/takumi/share"
 share_run="${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}/takumi"
-share_scripts="$HOME/.local/share/nautilus/scripts"   # Files: right-click › Scripts
+share_scripts="$HOME/.local/share/nautilus/scripts"   # Files offers in its right-click menu what is here
 
 # --- What you copied in Files ---
 
@@ -24,13 +25,13 @@ share_copied() {
   return 0
 }
 
-# share_script <name> <command words...>: a script in Files' right-click › Scripts that runs a takumi command with
-# the files selected there, by their full paths.
+# share_script <name> <command words...>: an act in Files' right-click menu that runs a takumi command with the files
+# selected there, by their full paths (lib/files.sh files_places finds it). GNOME's file manager lists it too.
 share_script() {
   local n=$1; shift
   mkdir -p "$share_scripts"
   {
-    printf '#!/bin/sh\n# Takumi: right-click selected files › Scripts › %s (docs/sharing.md).\n' "$n"
+    printf '#!/bin/sh\n# Takumi: right-click selected files › %s (docs/sharing.md).\n' "$n"
     printf 'n=$#; while [ "$n" -gt 0 ]; do f=$1; shift; case $f in /*) ;; *) f=$PWD/$f ;; esac; set -- "$@" "$f"; n=$((n - 1)); done\n'
     printf 'exec %s "$@"\n' "$*"
   } > "$share_scripts/$n"

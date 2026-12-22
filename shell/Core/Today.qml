@@ -638,18 +638,18 @@ FocusScope {
                     id: said
                     required property var modelData
                     height: today.earlierRow
-                    accessibleName: [modelData.summary, modelData.app, today.when(modelData.at)].filter(w => w).join(", ")
+                    accessibleName: [modelData.summary, Faces.sender(modelData.app), today.when(modelData.at)].filter(w => w).join(", ")
                     onClicked: today.core.messages()
                     AppIcon {
                         anchors.verticalCenter: parent.verticalCenter
-                        size: today.markBox; name: said.modelData.app ?? ""
+                        size: today.markBox; name: Faces.sender(said.modelData.app)
                         source: Faces.find(said.modelData.icon) || Faces.iconOf(said.modelData.entry || said.modelData.app)
                     }
                     Column {
                         anchors { left: parent.left; leftMargin: today.markBox + Style.stepItem; right: parent.right; verticalCenter: parent.verticalCenter }
-                        Label { width: parent.width; text: said.modelData.summary || said.modelData.app; font.weight: Font.DemiBold }
+                        Label { width: parent.width; text: said.modelData.summary || Faces.sender(said.modelData.app); font.weight: Font.DemiBold }
                         Label { width: parent.width; font.pixelSize: Style.caption; dim: Style.textDim
-                            text: [said.modelData.summary ? said.modelData.app : "", today.when(said.modelData.at)].filter(w => w).join(" · ") }
+                            text: [said.modelData.summary ? Faces.sender(said.modelData.app) : "", today.when(said.modelData.at)].filter(w => w).join(" · ") }
                     }
                 }
             }

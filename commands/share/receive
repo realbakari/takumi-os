@@ -48,14 +48,14 @@ while share_running; do
     [[ -n "$who" ]] || continue
     mine=$(awk -F'\t' -v w="$who" '$3 == w' <<< "$new")
     while IFS=$'\t' read -r _ what _ text _; do
-      [[ $what == message ]] && takumi notice down "Message from $who" "$(printf '%s' "$text" | cut -c 1-90)" -1 8 >/dev/null 2>&1 || true
+      [[ $what == message ]] && takumi notice down "$(words "Message from {who}" who="$who")" "$(printf '%s' "$text" | cut -c 1-90)" -1 8 >/dev/null 2>&1 || true
     done <<< "$mine"
     paths=$(awk -F'\t' '$2 == "file" && $5 != "" { print $5 }' <<< "$mine")
     n=$(grep -c . <<< "$paths" || true)
     if (( n == 1 )); then
-      takumi notice --open "$paths" down "Received $(basename "$paths")" "from $who" -1 8 >/dev/null 2>&1 || true
+      takumi notice --open "$paths" down "$(words "Received {file}" file="$(basename "$paths")")" "$(words "from {who}" who="$who")" -1 8 >/dev/null 2>&1 || true
     elif (( n > 1 )); then
-      takumi notice --open "$(dirname "$(head -n 1 <<< "$paths")")" down "Received $n files" "from $who" -1 8 >/dev/null 2>&1 || true
+      takumi notice --open "$(dirname "$(head -n 1 <<< "$paths")")" down "$(words "Received {n} files" n="$n")" "$(words "from {who}" who="$who")" -1 8 >/dev/null 2>&1 || true
     fi
   done <<< "$(cut -f3 <<< "$new" | awk '!s[$0]++')"
 done

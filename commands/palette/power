@@ -15,7 +15,7 @@ q=${1:-}
 palette_short "$q" && exit 0
 command -v jq >/dev/null || exit 0
 words="power energy"
-src=$(power_source); where=$([[ $src == battery ]] && echo "on battery" || echo "when plugged in")
+src=$(power_source)
 ready=no; if power_hibernate_ready; then ready=yes; fi
 after=$(power_hibernate_after)
 limit=$(power_charge_limit_now)
@@ -23,43 +23,45 @@ limit=$(power_charge_limit_now)
   now=$(power_profile_now)
   while IFS= read -r p; do
     p=${p#\*}; [[ -n "$p" ]] || continue
-    P=$p NAME="$(power_profile_name "$p")" NOW=$now WHERE=$where W="$words" jq -cn '
+    P=$p NAME="$(power_profile_name "$p")" NOW=$now SRC=$src W="$words" jq -cn '
       {id: ("power:profile:" + env.P), title: env.NAME, kind: "Power", steady: true,
        glyph: (if env.P == "power-saver" then "leaf" else "bolt" end),
-       keywords: (env.W + " mode profile saver battery life performance fast quiet"),
-       subtitle: (if env.P == env.NOW then "In use · " + env.WHERE else
+       keywords: (env.W + " mode profile power saver battery life balanced performance fast quiet"),
+       subtitle: (if env.P == env.NOW then (if env.SRC == "battery" then "In use · on battery" else "In use · when plugged in" end) else
                   {"power-saver": "Longer battery, a little slower", "balanced": "The everyday choice", "performance": "Fastest, louder and warmer"}[env.P] end),
        run: (if env.P == env.NOW then ["true"] else ["takumi", "power", "profile", env.P] end),
        score: (if env.P == env.NOW then 0.9 else 0.85 end)}'
   done <<< "$(power_profiles)"
   if line=$(power_battery) && [[ -n "$line" ]]; then
     read -r cap status mins <<< "$line"
-    left=""; (( mins > 0 )) && left=" · $(power_duration "$mins") left"
     # Held below full, a plugged-in battery says so rather than "Full".
-    C=$cap S=$status L=$left M=${limit:-100} jq -cn '{id: "power:battery", title: ("Battery " + env.C + "%"), glyph: "battery", kind: "Power", steady: true,
-      keywords: "power battery charge charging left energy",
-      subtitle: (if env.S == "charging" then (if env.M != "100" then "Charging to " + env.M + "%" else "Charging" end)
-                 elif env.S == "full" then (if env.M != "100" and (env.C | tonumber) < 100 then "Plugged in · kept at " + env.M + "% so it lasts" else "Full, plugged in" end)
-                 else "On battery" + env.L end),
-      run: ["true"], score: 0.95}'
+    case "$status:${limit:-100}" in
+      charging:100) words -v how "Charging" ;;
+      charging:*) words -v how "Charging to {n}%" n="$limit" ;;
+      full:100) words -v how "Full, plugged in" ;;
+      full:*) if (( cap < 100 )); then words -v how "Plugged in · kept at {n}% so it lasts" n="$limit"; else words -v how "Full, plugged in"; fi ;;
+      *) if (( mins > 0 )); then words -v how "On battery · {length} left" length="$(power_duration "$mins")"; else words -v how "On battery"; fi ;;
+    esac
+    T=$(words "Battery {n}%" n="$cap") S=$how jq -cn '{id: "power:battery", title: env.T, subtitle: env.S, glyph: "battery", kind: "Power", steady: true,
+      keywords: "power battery charge charging left energy", run: ["true"], score: 0.95}'
     reminder="$power_run/takumi-charge-reminder"
     if [[ -f "$reminder" ]] && read -r goal < "$reminder" && [[ "$goal" =~ ^([1-9][0-9]?|100)$ ]]; then
-      GOAL=$goal jq -cn '{id: "power:reminder", title: "Cancel charge reminder", kind: "Power", glyph: "battery",
-        keywords: "battery charge charging reminder notify power", subtitle: ("Set for " + env.GOAL + "%"),
+      S=$(words "Set for {n}%" n="$goal") jq -cn '{id: "power:reminder", title: "Cancel charge reminder", kind: "Power", glyph: "battery",
+        keywords: "battery charge charging reminder notify power", subtitle: env.S,
         run: ["takumi", "power", "remind", "off"], score: 0.91}'
     else
       goal=100
       if [[ "$limit" =~ ^[1-9][0-9]?$ ]]; then goal=$limit; fi
       if (( cap < 80 && goal > 80 )); then goal=80; fi
       if (( cap < goal )); then
-        GOAL=$goal jq -cn '{id: "power:reminder", title: ("Remind me at " + env.GOAL + "%"), kind: "Power", glyph: "battery",
+        GOAL=$goal T=$(words "Remind me at {n}%" n="$goal") jq -cn '{id: "power:reminder", title: env.T, kind: "Power", glyph: "battery",
           keywords: "battery charge charging reminder notify power", subtitle: "One alert when the battery reaches this level",
           run: ["takumi", "power", "remind", env.GOAL], score: 0.78}'
       fi
     fi
   fi
   if until=$(power_awake_until); then
-    U=$(power_clock "$until") jq -cn '{id: "power:awake", title: ("Awake until " + env.U), subtitle: "No lock, no sleep · Enter to stop", glyph: "cup", kind: "Power",
+    T=$(words "Awake until {time}" time="$(power_clock "$until")") jq -cn '{id: "power:awake", title: env.T, subtitle: "No lock, no sleep · Enter to stop", glyph: "cup", kind: "Power",
       keywords: "power awake caffeine stay keep on screen sleep lock", run: ["takumi", "power", "awake", "stop"], score: 0.97}'
   else
     jq -cn '{id: "power:awake", title: "Stay awake for an hour", subtitle: "No lock, no sleep, then back to normal", glyph: "cup", kind: "Power",
@@ -69,17 +71,22 @@ limit=$(power_charge_limit_now)
   # the first of them said.
   held=$(power_held_words)
   if [[ -n "$held" ]]; then
-    H=$held WHY=$(power_held | head -n 1 | cut -f2) jq -cn '{id: "power:held", title: ("Kept awake by " + env.H), glyph: "cup", kind: "Power", steady: true,
-      subtitle: ((if env.WHY != "" then env.WHY + " · " else "" end) + "the screen does not lock or sleep while they ask"),
+    why=$(power_held | head -n 1 | cut -f2)
+    if [[ -n "$why" ]]; then words -v why "{why} · the screen does not lock or sleep while they ask" why="$why"; else words -v why "the screen does not lock or sleep while they ask"; fi
+    T=$(words "Kept awake by {app}" app="$held") S=$why jq -cn '{id: "power:held", title: env.T, subtitle: env.S, glyph: "cup", kind: "Power", steady: true,
       keywords: "power awake kept keep screen sleep lock video inhibit app holding why", run: ["true"], score: 0.96}'
   fi
   for what in lock sleep; do
     if [[ $what == lock ]]; then m=$(power_lock_after "$src"); else m=$(power_sleep_after "$src"); fi
-    WHAT=$what M=$m WHERE=$where jq -cn '
-      (if env.WHAT == "lock" then "Lock the screen" else "Sleep" end) as $verb |
-      {id: ("power:when:" + env.WHAT), kind: "Power", glyph: (if env.WHAT == "lock" then "lock" else "moon" end),
-       title: (if env.M == "0" then $verb + ": never" else $verb + " after " + env.M + " min" end),
-       subtitle: ("After no use, " + env.WHERE + " · Enter to change"),
+    case "$what:$m" in
+      lock:0) words -v title "Lock the screen: never" ;;
+      lock:*) words -v title "Lock the screen after {length}" length="$(words "{n} min" n="$m")" ;;
+      *:0) words -v title "Sleep: never" ;;
+      *) words -v title "Sleep after {length}" length="$(words "{n} min" n="$m")" ;;
+    esac
+    WHAT=$what T=$title SRC=$src jq -cn '
+      {id: ("power:when:" + env.WHAT), kind: "Power", glyph: (if env.WHAT == "lock" then "lock" else "moon" end), title: env.T,
+       subtitle: (if env.SRC == "battery" then "After no use, on battery · Enter to change" else "After no use, when plugged in · Enter to change" end),
        keywords: "power idle lock sleep screen minutes timeout away", converse: true, run: ["takumi", "power", "when", env.WHAT], score: 0.7}'
   done
   # The lid, for the power source in use now. On battery a choice holds plugged in too, unless plugged in has
@@ -88,7 +95,7 @@ limit=$(power_charge_limit_now)
     cur=$(power_lid_choice "$src"); own=no; if power_lid_own_charger; then own=yes; fi
     for c in sleep hibernate nothing; do
       [[ $c != hibernate || $ready == yes || $cur == hibernate ]] || continue
-      C=$c CUR=$cur SRC=$src OWN=$own READY=$ready AFTER=$after jq -cn '
+      C=$c CUR=$cur SRC=$src OWN=$own READY=$ready AFTER=$([[ -z "$after" ]] || words "Sleeps, then hibernates after {length}" length="$(words "{h} h" h="$after")") jq -cn '
         {id: ("power:lid:" + env.C), kind: "Power", glyph: "laptop", steady: true, converse: true,
          title: {"sleep": "Sleep when the lid closes", "hibernate": "Hibernate when the lid closes", "nothing": "Keep running when the lid closes"}[env.C],
          keywords: "power lid close closed closing laptop clamshell sleep hibernate keep running",
@@ -97,7 +104,7 @@ limit=$(power_charge_limit_now)
                        elif env.SRC == "power" then "In use · when plugged in"
                        elif env.OWN == "yes" then "In use · on battery"
                        else "In use · on battery and plugged in" end)
-                    elif env.C == "sleep" then (if env.AFTER != "" then "Sleeps, then hibernates after " + env.AFTER + " h" else "Wakes the moment you open it" end)
+                    elif env.C == "sleep" then (if env.AFTER != "" then env.AFTER else "Wakes the moment you open it" end)
                     elif env.C == "hibernate" then "Lasts for days; everything comes back as it was"
                     else "The screen locks; music and downloads go on" end),
          run: (["takumi", "power", "lid", env.C] + (if env.SRC == "power" then ["on-charger"] else [] end)),
@@ -107,26 +114,28 @@ limit=$(power_charge_limit_now)
   # Hibernation: on, off, hibernate now, and sleep that becomes hibernation after two hours.
   hw="power hibernate hibernation suspend sleep disk days"
   if [[ $ready == yes ]]; then
-    G=$(power_swapfile_gib) A=$after W="$hw" jq -cn '
+    if [[ "$after" == 1 ]]; then words -v later "Sleep, then hibernate after an hour"; else words -v later "Sleep, then hibernate after {n} hours" n="$after"; fi
+    G=$(words "Gives back {size} of the disk; sleep stays sleep" size="$(words_size "$(power_swapfile_gib) GB")") A=$after T=$later W="$hw" jq -cn '
       {id: "power:hibernate:now", title: "Hibernate now", subtitle: "Everything is kept on the disk and the computer turns off; it all comes back",
        glyph: "drive", kind: "Power", keywords: env.W, run: ["takumi", "power", "hibernate", "now"], score: 0.66},
       (if env.A == "" then
          {id: "power:hibernate:after", title: "Sleep, then hibernate after 2 hours", subtitle: "Asleep that long, it keeps everything on the disk and turns off",
           glyph: "moon", kind: "Power", keywords: env.W, converse: true, run: ["takumi", "power", "hibernate-after", "2"], score: 0.64}
        else
-         {id: "power:hibernate:after", title: ("Sleep, then hibernate after " + (if env.A == "1" then "an hour" else env.A + " hours" end)),
+         {id: "power:hibernate:after", title: env.T,
           subtitle: "In use · Enter to just sleep", glyph: "moon", kind: "Power", keywords: env.W, converse: true,
           run: ["takumi", "power", "hibernate-after", "never"], score: 0.66}
        end),
-      {id: "power:hibernate:off", title: "Turn off hibernation", subtitle: ("Gives back " + env.G + " GB of the disk; sleep stays sleep"),
+      {id: "power:hibernate:off", title: "Turn off hibernation", subtitle: env.G,
        glyph: "drive", kind: "Power", keywords: env.W, converse: true, risk: 2, run: ["takumi", "power", "hibernate", "off"], score: 0.5}'
   else
     why=$(power_hibernate_unable)
     if [[ -z "$why" ]]; then
       gib=$(power_memory_gib); have=$(power_swapfile_gib); free=$(power_disk_free_gib)
       need=$(( gib > have ? gib - have : 0 ))
-      if (( free < need + 8 )); then s="Needs $need GB of the disk with 8 GB left over for updates; $free GB is free"
-      else s="Sleep that lasts for days, kept on the disk · uses $gib GB"; fi
+      if (( free < need + 8 )); then
+        words -v s "Needs {need} of the disk with {kept} left over for updates; {free} is free" need="$(words_size "$need GB")" kept="$(words_size "8 GB")" free="$(words_size "$free GB")"
+      else words -v s "Sleep that lasts for days, kept on the disk · uses {size}" size="$(words_size "$gib GB")"; fi
       S=$s W="$hw" jq -cn '{id: "power:hibernate:on", title: "Turn on hibernation", subtitle: env.S, glyph: "drive", kind: "Power",
         keywords: env.W, converse: true, risk: 2, run: ["takumi", "power", "hibernate", "on"], score: 0.6}'
     elif [[ "$(printf '%s' "$q" | tr '[:upper:]' '[:lower:]')" == *hibernat* ]]; then
@@ -137,14 +146,16 @@ limit=$(power_charge_limit_now)
   # Battery care, where the laptop can hold its battery below full.
   # Lifted to charge to full once, the row says when the limit comes back and offers it now.
   if [[ -n "$limit" ]]; then
-    L=$limit K=$(power_charge_kept) O=$(power_charge_once) jq -cn '
+    kept=$(power_charge_kept)
+    L=$limit K=$kept O=$(power_charge_once) B=$(words "Back to {n}% when you unplug · Enter keeps it at {n}% now" n="$kept") \
+      H=$(words "Battery kept at {n}%" n="$limit") F=$(words "From now on, not only once · it stops at {n}% now" n="$limit") jq -cn '
       if env.O != "" and env.K != "" then
-        {id: "power:charge", title: "Charging to 100% this once", subtitle: ("Back to " + env.K + "% when you unplug · Enter keeps it at " + env.K + "% now"), glyph: "battery", kind: "Power",
+        {id: "power:charge", title: "Charging to 100% this once", subtitle: env.B, glyph: "battery", kind: "Power",
          keywords: "power battery charge charging limit health care full once 100 80 percent", converse: true, run: ["takumi", "power", "charge-limit", env.K], score: 0.68}
       elif env.L != "100" then
-        {id: "power:charge", title: ("Battery kept at " + env.L + "%"), subtitle: "So it lasts more years · Enter charges it to full once", glyph: "battery", kind: "Power",
+        {id: "power:charge", title: env.H, subtitle: "So it lasts more years · Enter charges it to full once", glyph: "battery", kind: "Power",
          keywords: "power battery charge charging limit health care full once trip 100 percent", converse: true, run: ["takumi", "power", "charge-limit", "once"], score: 0.68},
-        {id: "power:charge:always", title: "Let the battery charge to 100%", subtitle: ("From now on, not only once · it stops at " + env.L + "% now"), glyph: "battery", kind: "Power",
+        {id: "power:charge:always", title: "Let the battery charge to 100%", subtitle: env.F, glyph: "battery", kind: "Power",
          keywords: "power battery charge charging limit full always 100 percent", converse: true, run: ["takumi", "power", "charge-limit", "100"], score: 0.6}
       else
         {id: "power:charge", title: "Keep the battery at 80%", subtitle: "It lasts more years; for a laptop that is mostly plugged in", glyph: "battery", kind: "Power",
@@ -154,7 +165,7 @@ limit=$(power_charge_limit_now)
     P=""; lq=$(printf '%s' "$q" | tr '[:upper:]' '[:lower:]')
     if [[ " $lq " =~ [^0-9]([5-9][0-9])%?[^0-9] ]]; then P=${BASH_REMATCH[1]}; fi
     if [[ -n "$P" && "$P" != "$limit" && "$lq" =~ batter|charg|limit ]]; then
-      P=$P jq -cn '{id: ("power:charge:" + env.P), title: ("Keep the battery at " + env.P + "%"), subtitle: "Charging stops there; some laptops take only a few values, and say so",
+      P=$P T=$(words "Keep the battery at {n}%" n="$P") jq -cn '{id: ("power:charge:" + env.P), title: env.T, subtitle: "Charging stops there; some laptops take only a few values, and say so",
         glyph: "battery", kind: "Power", keywords: ("power battery charge charging limit health care percent " + env.P), converse: true,
         run: ["takumi", "power", "charge-limit", env.P], score: 0.7}'
     fi

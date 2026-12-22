@@ -18,9 +18,9 @@ command -v wl-copy >/dev/null || { echo "Copying needs wl-clipboard" >&2; exit 1
 name=$(basename "$f")
 if [[ "$(studio_kind_of "$f")" == picture ]]; then
   wl-copy --type "$(studio_mime "$f")" < "$f"
-  echo "Copied the picture: paste it in a message"
+  words "Copied the picture: paste it in a message"
 else
   studio_uri "$f" | wl-copy --type text/uri-list
-  echo "Copied $name: paste it in Files or a chat"
+  words "Copied {name}: paste it in Files or a chat" name="$name"
 fi
-[[ "${TAKUMI_STUDIO:-}" == 1 ]] || capture_notice picture "Copied $name" "" -1
+[[ "${TAKUMI_STUDIO:-}" == 1 ]] || capture_notice picture "$(words "Copied {name}" name="$name")" "" -1

@@ -16,6 +16,7 @@
 # A drive with several parts names each "<label> on SanDisk 64 GB". A drive with nothing to open (blank, or
 # in a format udisks does not know) has one line, state blank, for the whole drive, so it can be erased.
 
+declare -F words >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
 drive_sep=$'\037'
 drive_run="${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}"
 drive_open_list="$drive_run/takumi-drives-open"   # "<device><sep><name>" per volume the watch saw open
@@ -133,7 +134,6 @@ drive_find() {
 
 # drive_human <bytes>: "41 GB", "7.3 GB", "800 MB", decimal, as a Mac says it.
 drive_human() {
-  declare -F words_size >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
   words_size "$(awk -v b="${1:-0}" 'function dec(x) { return (x < 10) ? sprintf("%.1f", x) : sprintf("%d", x + 0.5) }
     BEGIN { if (b >= 1e12) print dec(b / 1e12) " TB"; else if (b >= 1e9) print dec(b / 1e9) " GB"; else if (b >= 1e6) print dec(b / 1e6) " MB"; else print dec(b / 1e3) " kB" }')"
 }
@@ -157,14 +157,14 @@ drive_mount() {
 # drive_why <udisks words> <type>: why a drive did not open, for a sentence.
 drive_why() {
   case "$2" in
-    apfs) echo "it is formatted for a Mac (APFS), which Takumi cannot read"; return ;;
-    hfsplus) echo "it is formatted for an older Mac (HFS+), which Takumi cannot open" ; return ;;
+    apfs) words "it is formatted for a Mac (APFS), which Takumi cannot read"; return ;;
+    hfsplus) words "it is formatted for an older Mac (HFS+), which Takumi cannot open"; return ;;
   esac
   case "$1" in
-    *NotAuthorized*|*"ot authorized"*) echo "it needs your password: open it from the Core" ;;
-    *"unknown filesystem"*|*"wrong fs type"*|*"bad superblock"*|*"ot supported"*) echo "Takumi cannot read the way it is formatted" ;;
-    *"ead-only"*) echo "it is locked against writing" ;;
-    *) echo "udisks said: $(printf '%s\n' "$1" | sed '/^[[:space:]]*$/d' | tail -n 1 | sed 's/^Error [a-z]* [^:]*: //')" ;;
+    *NotAuthorized*|*"ot authorized"*) words "it needs your password: open it from the Core" ;;
+    *"unknown filesystem"*|*"wrong fs type"*|*"bad superblock"*|*"ot supported"*) words "Takumi cannot read the way it is formatted" ;;
+    *"ead-only"*) words "it is locked against writing" ;;
+    *) words "udisks said: {why}" why="$(printf '%s\n' "$1" | sed '/^[[:space:]]*$/d' | tail -n 1 | sed 's/^Error [a-z]* [^:]*: //')" ;;
   esac
 }
 
@@ -188,9 +188,9 @@ drive_release() {
     [[ $d_state == open ]] || continue
     if ! out=$(LC_ALL=C udisksctl unmount -b "$d_dev" 2>&1); then
       case "$out" in
-        *[Bb]usy*) echo "Something is still using $d_dname. Close what is open from it, then try again"; return 1 ;;
+        *[Bb]usy*) words "Something is still using {name}. Close what is open from it, then try again" name="$d_dname"; return 1 ;;
         *NotMounted*|*"not mounted"*) ;;
-        *) echo "$d_dname could not be closed: $(drive_why "$out" "$d_type")"; return 1 ;;
+        *) words "{name} could not be closed: {why}" name="$d_dname" why="$(drive_why "$out" "$d_type")"; return 1 ;;
       esac
     fi
     drive_forget "$d_dev"
@@ -199,7 +199,7 @@ drive_release() {
     [[ -n "$v" ]] || continue
     drive_read "$v"
     [[ $d_state == unlocked ]] || continue
-    LC_ALL=C udisksctl lock -b "$d_dev" >/dev/null 2>&1 || { echo "$d_dname could not be locked"; return 1; }
+    LC_ALL=C udisksctl lock -b "$d_dev" >/dev/null 2>&1 || { words "{name} could not be locked" name="$d_dname"; return 1; }
   done 3<<< "$all"
   return 0
 }
@@ -259,7 +259,6 @@ drive_image_cat() {
 # in drive_line_with.
 drive_line_with=()
 drive_line_args() {
-  declare -F words >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
   local w; drive_line_with=()
   words_marks; drive_line_with+=(--arg drive_sep "$words_comma")
   words -v w "Healthy"; drive_line_with+=(--arg drive_healthy "$w")

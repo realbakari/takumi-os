@@ -12,10 +12,11 @@ declare -F remind_get >/dev/null || { echo "takumi: the clock library is missing
 id=${1:-}
 [[ "$id" =~ ^[0-9]+$ ]] || { echo "usage: takumi remind cancel <number>" >&2; exit 2; }
 line=$(remind_get "$id")
-[[ -n "$line" ]] || { echo "There is no reminder $id"; exit 4; }
+[[ -n "$line" ]] || { words "There is no reminder {id}" id="$id"; exit 4; }
 IFS=$'\t' read -r _ kind at made text <<< "$line"
 remind_unschedule "$id" "$kind"
 remind_drop "$id"
-if [[ $kind == timer ]]; then said="Timer stopped"; what=${text:-$(clock_length $(( at - made ))) timer}; else said="Reminder cancelled"; what=$text; fi
-takumi notice bell "$said" "$what" >/dev/null 2>&1 || true
-echo "$said: $what"
+if [[ $kind == timer ]]; then words -v said "Timer stopped"; else words -v said "Reminder cancelled"; fi
+[[ -n "$text" ]] || words -v text "{length} timer" length="$(clock_length $(( at - made )))"
+takumi notice bell "$said" "$text" >/dev/null 2>&1 || true
+echo "$said: $text"

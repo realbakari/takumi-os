@@ -54,10 +54,10 @@ Item {
         case "done": question = null; said = rest; saidDone = true; return;
         case "card": {
             question = null;
-            try { const c = JSON.parse(rest); said = [c.title, c.detail].filter(Boolean).join(" · "); } catch (e) {}
+            try { const c = JSON.parse(rest); said = [c.title, c.detail].filter(Boolean).map(w => Words.tr(w)).join(" · "); } catch (e) {}
             return;
         }
-        default: if (line.trim()) { lastLine = line.trim(); step(lastLine); }
+        default: if (line.trim()) { lastLine = Words.tr(line.trim()); step(lastLine); }
         }
     }
     // The answer leaves the screen the moment it is sent.

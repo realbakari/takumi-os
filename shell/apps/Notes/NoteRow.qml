@@ -7,11 +7,11 @@ import "../Parts"
 Pressable {   // keys: Up and Down in the search field
     id: row
     property var note: ({})
-    property string when: note.when ?? ""    // as the list says it: the time alone under its day's heading
+    property string when: ""                 // as the list says it: the time alone under its day's heading
     property bool current: false
     selected: current
     implicitHeight: Sizes.row
-    accessibleName: (note.title ?? "") + ", " + (note.when ?? "") + (note.pinned ? ", " + Words.tr("pinned") : "")
+    accessibleName: (note.title ?? "") + ", " + row.when + (note.pinned ? ", " + Words.tr("pinned") : "")
 
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter

@@ -15,12 +15,13 @@ while IFS=$'\t' read -r id kind at made text; do
   [[ $kind == timer ]] || continue
   [[ -z "$want" || "$id" == "$want" ]] || continue
   remind_unschedule "$id" timer; remind_drop "$id"; n=$((n + 1))
-  last=${text:-$(clock_length $(( at - made ))) timer}
+  last=$text
+  [[ -n "$last" ]] || words -v last "{length} timer" length="$(clock_length $(( at - made )))"
 done <<< "$(remind_lines)"
 if (( n == 0 )); then
-  if [[ -n "$want" ]]; then echo "There is no timer $want"; exit 4; fi
-  echo "No timer is running"; exit 0
+  if [[ -n "$want" ]]; then words "There is no timer {id}" id="$want"; exit 4; fi
+  words "No timer is running"; exit 0
 fi
-if (( n == 1 )); then said="Timer stopped: $last"; else said="$n timers stopped"; fi
+if (( n == 1 )); then words -v said "Timer stopped: {what}" what="$last"; else words -v said "{n} timers stopped" n="$n"; fi
 takumi notice clock "$said" >/dev/null 2>&1 || true
 echo "$said"

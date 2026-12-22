@@ -13,11 +13,12 @@ declare -F printer_queues >/dev/null || { echo "takumi: the printer library is m
 # no password. Exit status: 0 · 5 no such printer · 1 anything else.
 name=${1:-}
 [[ -n "$name" ]] || { echo "usage: takumi printer default <name>" >&2; exit 2; }
-command -v lpoptions >/dev/null || { echo "Printing needs CUPS (the cups package)"; exit 1; }
+command -v lpoptions >/dev/null || { words "Printing needs CUPS (the cups package)"; exit 1; }
 q=$(printer_find "$name")
-[[ -n "$q" ]] || { echo "No printer called $name"; exit 5; }
+[[ -n "$q" ]] || { words "No printer called {name}" name="$name"; exit 5; }
 desc=$(printer_queues | awk -F "$printer_sep" -v q="$q" '$1 == q { print $2; exit }')
 label=$(printer_label "$q" "$desc")
-lpoptions -d "$q" >/dev/null 2>&1 || { echo "Could not make $label the default"; exit 1; }
-takumi notice printer "Apps print to $label" "unless you choose another printer" -1 >/dev/null 2>&1 || true
-echo "Apps print to $label"
+lpoptions -d "$q" >/dev/null 2>&1 || { words "Could not make {name} the default" name="$label"; exit 1; }
+words -v said "Apps print to {name}" name="$label"
+takumi notice printer "$said" "unless you choose another printer" -1 >/dev/null 2>&1 || true
+echo "$said"

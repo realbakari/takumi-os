@@ -454,7 +454,7 @@ Item {
             t.progress = { n: n, of: of, words: m[3], misses: (was ? was.misses : 0) + (miss ? 1 : 0) };
             break;
         }
-        default: t.step = null; t.note = line;
+        default: t.step = null; t.note = Words.tr(line);   // a command's plain line, said in the language when it is a sentence the catalogues have
         }
         t.lastLine = line;
         talk = Object.assign({}, t);
@@ -526,7 +526,7 @@ Item {
         // Spoken to: the companion answers, in the capsule and aloud when spoken replies are on.
         if (t.row.voice && companion) {
             const spoke = /^(ask|secret|confirm|note|wrong|done|progress) /.test(t.lastLine);
-            const said = ok ? (t.done || Words.tr("Done.")) : (t.lastLine && !spoke ? t.lastLine : (t.note || Words.tr("That did not work")));
+            const said = ok ? (t.done || Words.tr("Done.")) : (t.lastLine && !spoke ? Words.tr(t.lastLine) : (t.note || Words.tr("That did not work")));
             talk = null; answer.text = "";
             if (active) pane.core.close();
             companion.answer(said, "", ok ? "happy" : t.declined ? "" : "sad", true);
@@ -545,7 +545,7 @@ Item {
             return;
         }
         const spoke = /^(ask|secret|confirm|note|wrong|done|progress) /.test(t.lastLine);
-        const said = t.lastLine && !spoke ? t.lastLine : (t.note || Words.tr("That did not work"));
+        const said = t.lastLine && !spoke ? Words.tr(t.lastLine) : (t.note || Words.tr("That did not work"));
         if (!active) { pane.core.notice(t.row.icon ?? "cmd", t.row.title, said, -1); talk = null; return; }
         talk = Object.assign({}, t, { step: null, note: said, tone: t.declined ? "" : "error", ended: true });
     }
@@ -730,7 +730,8 @@ Item {
         property string word: ""
         property string reading: ""     // a number or a mark beside the word, dimmer
         required property real limit
-        width: Math.min(limit, pillWord.implicitWidth + stat.implicitWidth + (reading ? Style.stepSnug : 0) + Style.stepGroup * 2)
+        readonly property real wanted: pillWord.implicitWidth + stat.implicitWidth + (reading ? Style.stepSnug : 0) + Style.stepGroup * 2
+        width: Math.min(limit, wanted)
         height: Style.themePill; radius: Style.slotRadius
         Accessible.checked: chosen
         Accessible.role: Accessible.RadioButton
@@ -757,6 +758,20 @@ Item {
         // At the panel's top it stands as far in as at its sides; under the field, a small step below it.
         readonly property int lead: pane.fromTop ? Style.stepItem : Style.stepBlock + Style.stepHair
         height: lead + Style.themePill + (stacked ? Style.stepItem + Style.themePill : 0) + Style.stepSnug
+        // The most a pill of a row may take: what its word needs while they all fit; past that the short ones keep
+        // their words and the long ones share what is left.
+        function fair(row) {
+            const all = [];
+            for (const pill of row.children) if (pill.wanted) all.push(pill.wanted);
+            all.sort((a, b) => a - b);
+            let room = width - Math.max(0, all.length - 1) * row.spacing;
+            for (let i = 0; i < all.length; i++) {
+                const share = Math.floor(room / (all.length - i));
+                if (all[i] > share) return Math.max(1, share);
+                room -= all[i];
+            }
+            return width;
+        }
 
         Rectangle {
             anchors { fill: modes; margins: -Style.stepHair }
@@ -778,7 +793,7 @@ Item {
                 model: [{ id: "all", label: Words.tr("All") }, { id: "dark", label: Words.tr("Dark") }, { id: "light", label: Words.tr("Light") }]
                 delegate: Pill {
                     required property var modelData
-                    limit: Math.max(1, Math.floor((themeHead.width - 2 * modes.spacing) / 3))
+                    limit: themeHead.fair(modes)
                     chosen: pane.galleryMode === modelData.id
                     word: modelData.label
                     reading: providers.themesRead ? String(pane.galleryCounts[modelData.id] ?? "") : ""
@@ -800,7 +815,7 @@ Item {
                 delegate: Pill {
                     id: phasePill
                     required property string modelData
-                    limit: Math.max(1, Math.floor((themeHead.width - 4 * phases.spacing) / 5))
+                    limit: themeHead.fair(phases)
                     readonly property string nowWord: Words.tr(Theme.phaseInUse.charAt(0).toUpperCase() + Theme.phaseInUse.slice(1))
                     readonly property bool now: modelData === Theme.phaseInUse
                     chosen: modelData === Theme.phasePin

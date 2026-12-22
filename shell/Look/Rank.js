@@ -70,8 +70,8 @@ function typed(query) { return fold(String(query ?? "").trim()).replace(/-/g, ""
 function held(r, query) {
     const t = read((r.title ?? "") + " \u00b7 " + (r.subtitle ?? "") + " \u00b7 " + (r.keywords ?? "")), name = read(r.title);
     return typed(query).reduce((least, w) => {
-        const short = w.length < 3 && w[0] < "\u0590", i = stands(short ? name : t, w);
-        const well = i >= 0 && ((short ? name : t).at[i] || w.length >= 5);
+        const brief = w.length < 3 && w[0] < "\u0590", i = stands(brief ? name : t, w);
+        const well = i >= 0 && ((brief ? name : t).at[i] || w.length >= 5);
         return Math.min(least, well ? 2 : t.text.includes(w) ? 1 : 0);
     }, 2);
 }
@@ -82,7 +82,8 @@ function matches(r, query) {
     return held(r, query) > 0 || (r.kind !== "Intent" && near(r.title ?? "", query));
 }
 
-// Boosts: the query is the whole title (0.6), starts it or a word of it (0.5), is one of the search words (0.5) or
+// Boosts: the query is the whole title (0.6), or the whole name of the app a row gets (its named, 0.9: asked for
+// "chatgpt", getting ChatGPT comes before another app that is found by the word; one you have is still first), starts it or a word of it (0.5), is one of the search words (0.5) or
 // starts one (0.25 to 0.45, by how much of the word it is: "power" is half of "powerpoint"), or every word of a
 // longer query is in the title, hyphens ignored (0.4: "wifi off"), or the title holds it (0.3). A query
 // that names a row's kind ("power", "bluetooth", "wifi") lifts that kind's rows by 0.35 more, so the
@@ -102,6 +103,7 @@ function rank(list, query, history) {
         const part = words.reduce((best, w) => w && w.startsWith(l) ? Math.max(best, l.length / w.length) : best, 0);
         const kind = fold(r.kind ?? "").replace(/-/g, "");
         const match = !l || r.kind === "Intent" ? 0
+                    : r.named && fold(r.named).replace(/-/g, "") === ln ? 0.9
                     : tn === ln ? 0.6
                     : (t.startsWith(l) || t.split(/[\s·]+/).some(w => w.startsWith(l))) ? 0.5
                     : part === 1 ? 0.5

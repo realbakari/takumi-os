@@ -72,6 +72,10 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
   check("a steady row keeps its provider's order", near(scoreOf([Object.assign({ steady: true }, b)], "", "app:b", { "app:b": 3 }), 1));
   check("an empty query boosts nothing", near(scoreOf([a], "  ", "app:a"), 1));
   const many = Array.from({ length: 60 }, (_, i) => ({ id: "r" + i, title: "Row " + i, score: i }));
+  const shelf = [{ id: "get", kind: "Get", title: "ChatGPT holen", named: "ChatGPT", score: 0.49 }, { id: "codex", kind: "Command", title: "Codex öffnen", keywords: "chatgpt openai", score: 0.72 }];
+  check("an app asked for by its whole name comes before one found by a word", order(shelf, "chatgpt")[0] === "get");
+  check("and after the one you have", order(shelf.concat([{ id: "app", kind: "App", title: "ChatGPT", score: 1 }]), "chatgpt")[0] === "app");
+  check("a part of its name is not its name", order(shelf, "chat")[0] === "codex");
   check("at most 40 rows, best first", Rank.rank(many, "", {}).length === 40 && Rank.rank(many, "", {})[0].id === "r59");
 }
 {

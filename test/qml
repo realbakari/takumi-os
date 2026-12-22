@@ -29,6 +29,11 @@ done
 python3 -I test/qml-objects.py || status=1
 # What every screen keeps: one way to draw words, one field, pages a finger can move, inks that can be read.
 python3 -I test/ui-rules.py || status=1
+# Names JavaScript once kept for itself. The newest Qt takes them; the one before does not load the file.
+# shellcheck disable=SC2086
+if grep -nE '\b(const|let|var) (abstract|boolean|byte|char|double|final|float|goto|int|long|native|short|signal|synchronized|throws|transient|volatile)\b' $qml; then
+  echo "a word some readers of QML keep for themselves: give it another name"; status=1
+fi
 # A FileView whose path changes inside its own onLoadFailed never reads the new one (Quickshell 0.3.2): the next place
 # is taken after the handler (shell/Look/Words.qml), or every window stays in English.
 if grep -rnE 'onLoadFailed: *(\{[^}]*)?[a-zA-Z.]+(\+\+| *\+= *1)' shell --include='*.qml'; then

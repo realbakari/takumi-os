@@ -5,7 +5,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/rooms.sh" ]] && { . "$l/rooms.sh"; . "$l/source.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/rooms.sh" ]] && { . "$l/rooms.sh"; . "$l/source.sh"; . "$l/words.sh"; break; }; done
 declare -F rooms_current >/dev/null || { echo "takumi: the rooms library is missing" >&2; exit 1; }
 report_desktop() {
   local live seen="$HOME/.local/state/takumi/desktop-revision"
@@ -21,10 +21,12 @@ newest=$(rooms_names | tail -n 1)
 if [[ -z "$newest" || "$newest" == "$cur" ]]; then report_desktop; exit 0; fi
 seen="$HOME/.local/state/takumi/room-reported-$newest"
 if [[ -e "$seen" ]]; then report_desktop; exit 0; fi
-when=$(rooms_label "$cur")
+when=$(rooms_when "$cur")
 case "$(state_get "$newest" status)" in
-  failed) takumi notice restart "Update undone, nothing lost" "$(state_get "$newest" reason) · back on $when" -1 10 ;;
-  staged) takumi notice restart "Update did not start, nothing lost" "back on $when" -1 10 ;;
+  failed) words_as_is why "$(state_get "$newest" reason)"
+          if [[ -n "$why" ]]; then words -v why "{why} · back on {when}" why="$why" when="$when"; else words -v why "back on {when}" when="$when"; fi
+          takumi notice restart "Update undone, nothing lost" "$why" -1 10 ;;
+  staged) takumi notice restart "Update did not start, nothing lost" "$(words "back on {when}" when="$when")" -1 10 ;;
   *) report_desktop; exit 0 ;;
 esac
 mkdir -p "${seen%/*}"; : > "$seen"

@@ -37,8 +37,9 @@ if [[ $kind == terminal ]]; then
   echo "No terminal is installed" >&2; exit 3
 fi
 if ! id=$(apps_default "$kind"); then
-  takumi notice "$(apps_kind_glyph "$kind")" "No app opens $(apps_kind_what "$kind")" "type default in the Core to choose one" >/dev/null 2>&1 || true
-  echo "No app opens $(apps_kind_what "$kind"). Type default in the Core to choose one." >&2; exit 3
+  words -v said "No app opens {what}" what="$(apps_kind_what "$kind")"; words -v how "type default in the Core to choose one"
+  takumi notice "$(apps_kind_glyph "$kind")" "$said" "$how" >/dev/null 2>&1 || true
+  echo "$said: $how" >&2; exit 3
 fi
 if (( focus && $# == 0 )) && command -v niri >/dev/null && command -v jq >/dev/null; then
   win=$(apps_window "$id" 2>/dev/null || true)

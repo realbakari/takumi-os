@@ -14,9 +14,9 @@ here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/share.sh" ]] && { . "$l/share.sh"; break; }; done
 declare -F phone_pick >/dev/null || { echo "takumi: the sharing library is missing" >&2; exit 1; }
 to=""; if [[ "${1:-}" == --to ]]; then to=${2:-}; fi
-say() { takumi notice "$1" "$2" "$3" -1 6 >/dev/null 2>&1 || true; echo "$2${3:+: $3}"; }
+say() { local t d; words_as_is t "$2"; words_as_is d "$3"; takumi notice "$1" "$t" "$d" -1 6 >/dev/null 2>&1 || true; echo "$t${d:+: $d}"; }
 phone_have && phone_start || { say bell "No phone is paired" "type phone in the Core to connect one"; exit 2; }
 phone_pick "$to" || { say bell "No phone is paired" "type phone in the Core to connect one"; exit 2; }
-[[ $phone_near == yes ]] || { say bell "$phone_name is not connected" "open KDE Connect on it, on the same Wi-Fi"; exit 1; }
-kdeconnect-cli -d "$phone_id" --ring >/dev/null 2>&1 || { say bell "$phone_name did not ring" "try once more"; exit 1; }
-say bell "Ringing $phone_name" "it rings even on silent"
+[[ $phone_near == yes ]] || { say bell "$(words "{name} is not connected" name="$phone_name")" "open KDE Connect on it, on the same Wi-Fi"; exit 1; }
+kdeconnect-cli -d "$phone_id" --ring >/dev/null 2>&1 || { say bell "$(words "{name} did not ring" name="$phone_name")" "try once more"; exit 1; }
+say bell "$(words "Ringing {name}" name="$phone_name")" "it rings even on silent"

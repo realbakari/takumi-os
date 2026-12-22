@@ -23,7 +23,7 @@ command -v jq >/dev/null || core_fail 1 "Tailscale from the Core needs jq"
 log="$HOME/.local/state/takumi/vpn.log"; mkdir -p "${log%/*}"
 me=$(id -un)
 dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/takumi-tailscale-$(id -u)"
-admin() { core_sudo "Setting up Tailscale needs your password" "$@"; }
+admin() { core_sudo "$(words "Setting up {name} needs your password" name="Tailscale")" "$@"; }
 run() { if core_in_core; then "$@" >> "$log" 2>&1; else "$@"; fi; }
 lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 said() { sed -e 's/^[Ee]rror: //' <<< "$1" | sed '/^[[:space:]]*$/d' | head -n 1; }

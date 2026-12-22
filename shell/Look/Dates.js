@@ -30,8 +30,8 @@ function inOrder(form, language, longFormat) {
 function yearLeads(language) { return /^(ja|zh)/i.test(String(language || "")); }
 // Whether a language's long date names the month before the day: "December 22", 12月22日.
 function monthLeads(longFormat) {
-    const long = String(longFormat || "").replace(/d{3,4}/g, "");
-    return long.indexOf("M") >= 0 && long.indexOf("M") < long.indexOf("d");
+    const full = String(longFormat || "").replace(/d{3,4}/g, "");
+    return full.indexOf("M") >= 0 && full.indexOf("M") < full.indexOf("d");
 }
 
 // A day as someone types it in their own language ("22. Dez. 2026", "22 de diciembre", "1er mars", "12月22日",

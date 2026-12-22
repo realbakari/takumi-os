@@ -306,7 +306,7 @@ out=$("$repo/commands/intent/ask" "keep going")
 check "at most eight rounds ($(said "$out"))" '(( $(wc -l < "$FAKE/curl.bodies") == 8 )) && [[ "$(said "$out")" == "I stopped after eight steps." ]]'
 echo '401 {"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}' > "$FAKE/replies"
 rc=0; out=$("$repo/commands/intent/ask" "do something" 2>&1) || rc=$?
-check "a refused key: 4 ($rc)" '[[ $rc == 4 && "$(said "$out")" == "Anthropic did not accept the assistant'"'"'s key. Set it again with Use an Anthropic API key for the assistant in the Palette." ]]'
+check "a refused key: 4 ($rc)" '[[ $rc == 4 && "$(said "$out")" == "Anthropic did not accept the assistant'"'"'s key. Set it again with “Use an Anthropic API key for the assistant” in the Palette." ]]'
 
 # --- OpenAI: the newest general GPT model the key can use, the plan, and the loop.
 reset
@@ -372,7 +372,7 @@ fi
 mv "$FAKE/claude-away" "$t/bin/claude"
 reset
 res=$(setup claude no)
-check "declining the sign-in: 3 and what to do ($res)" '[[ "$res" == "3|To finish, run claude auth login in a terminal, then choose Use Claude for the assistant again." ]]'
+check "declining the sign-in: 3 and what to do ($res)" '[[ "$res" == "3|To finish, run claude auth login in a terminal, then choose “Use Claude for the assistant” again." ]]'
 touch "$FAKE/claude.signed-in"
 res=$(setup claude)
 check "signed in already: no questions ($res)" '[[ "$res" == "0|The assistant now uses Claude, through your Claude account." ]] && conf_is engine claude'
@@ -409,7 +409,7 @@ check "through Claude Code too, Keep this? reaches the person ($(tail -n 2 <<< "
 check "and Claude reads how it ended" '[[ "$(jq -r "select(.id == 1) | .result.content[0].text" "$FAKE/claude.mcp")" == "Everything at 125%" ]]'
 rm -f "$FAKE/claude.signed-in"
 rc=0; out=$("$repo/commands/intent/ask" "hello" 2>&1) || rc=$?
-check "signed out: 4 and what to do ($rc)" '[[ $rc == 4 && "$(said "$out")" == "Claude Code is not signed in. Choose Use Claude for the assistant in the Palette to sign in." ]]'
+check "signed out: 4 and what to do ($rc)" '[[ $rc == 4 && "$(said "$out")" == "Claude Code is not signed in. Choose “Use Claude for the assistant” in the Palette to sign in." ]]'
 
 # --- The model command.
 check "the model in use" '[[ "$("$repo/commands/intent/model")" == "claude: the model Claude Code chooses" ]]'

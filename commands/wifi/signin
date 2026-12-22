@@ -24,5 +24,6 @@ if [[ "${1:-}" == --auto ]]; then
   if [[ -n "$last" && "${last#*"$tab"}" == "$name" ]] && (( now - ${last%%"$tab"*} < 3600 )); then exit 0; fi
   printf '%s\t%s\n' "$now" "$name" > "$mark"
 fi
-takumi notice globe "Sign in to ${name:-this network}" "the sign-in page is opening" >/dev/null 2>&1 || true
-gio open "$url" >/dev/null 2>&1 || xdg-open "$url" >/dev/null 2>&1 || { echo "Open $url in a browser to sign in"; exit 1; }
+if [[ -n "$name" ]]; then words -v said "Sign in to {name}" name="$name"; else words -v said "Sign in to this network"; fi
+takumi notice globe "$said" "the sign-in page is opening" >/dev/null 2>&1 || true
+gio open "$url" >/dev/null 2>&1 || xdg-open "$url" >/dev/null 2>&1 || { words "Open {url} in a browser to sign in" url="$url"; exit 1; }

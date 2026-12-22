@@ -64,10 +64,13 @@ stop() {
     core_in_core || capture_notice video "Saving the recording" "evening out the sound" -1 30
     capture_loudness "$file" || true
   fi
-  where="in Videos, Recordings"; [[ "${file%/*}" == "$(capture_videos)" ]] || where="in Videos"
   # A voice memo (takumi voice memo) is sound alone, kept in Music.
-  if [[ "$file" == *.m4a ]]; then capture_notice --open "$file" mic "Voice memo saved" "$len · in Music, Voice memos · press to play" -1 6
-  else capture_notice --open "$file" video "Recording saved" "$len · $where · press to open" -1 6; fi
+  if [[ "$file" == *.m4a ]]; then capture_notice --open "$file" mic "Voice memo saved" "$(words "{length} · in Music, Voice memos · press to play" length="$len")" -1 6
+  else
+    if [[ "${file%/*}" == "$(capture_videos)" ]]; then words -v where "{length} · in Videos, Recordings · press to open" length="$len"
+    else words -v where "{length} · in Videos · press to open" length="$len"; fi
+    capture_notice --open "$file" video "Recording saved" "$where" -1 6
+  fi
   core_in_core || echo "Saved $file ($len)"
 }
 
@@ -98,7 +101,7 @@ choose() {
   local s c
   if [[ -f "$capture_config" ]]; then
     s=$(capture_saved sound); c=$(capture_saved camera)
-    if core_confirm "$(capture_words "$s" "$c"), like last time?"; then sound=$s camera=$c; return 0; fi
+    if core_confirm "$(words "{what}, like last time?" what="$(capture_words "$s" "$c")")"; then sound=$s camera=$c; return 0; fi
   fi
   sound=none camera=no
   core_confirm "Record the computer's sound?" || return 0
@@ -143,11 +146,11 @@ case "$sound" in computer | both) sink=$(capture_sink) ;; esac
 case "$sound" in mic | both) mic=$(capture_mic) ;; esac
 case "$sound" in
   both)
-    if [[ -z "$mic" && -n "$sink" ]]; then sound=computer; said="No microphone found, so the computer's sound only"
-    elif [[ -z "$sink" && -n "$mic" ]]; then sound=mic; said="The computer's sound was not found, so your microphone only"
-    elif [[ -z "$sink" ]]; then sound=none; said="No sound was found to record"; fi ;;
-  computer) [[ -n "$sink" ]] || { sound=none; said="The computer's sound was not found, so no sound"; } ;;
-  mic) [[ -n "$mic" ]] || { sound=none; said="No microphone found, so no sound"; } ;;
+    if [[ -z "$mic" && -n "$sink" ]]; then sound=computer; words -v said "No microphone found, so the computer's sound only"
+    elif [[ -z "$sink" && -n "$mic" ]]; then sound=mic; words -v said "The computer's sound was not found, so your microphone only"
+    elif [[ -z "$sink" ]]; then sound=none; words -v said "No sound was found to record"; fi ;;
+  computer) [[ -n "$sink" ]] || { sound=none; words -v said "The computer's sound was not found, so no sound"; } ;;
+  mic) [[ -n "$mic" ]] || { sound=none; words -v said "No microphone found, so no sound"; } ;;
 esac
 case "$sound" in
   computer) audio="$sink.monitor" ;;
@@ -155,15 +158,15 @@ case "$sound" in
   both)
     capture_unmix_stale
     if mods=$(capture_mix "$sink" "$mic"); then audio="$capture_mix_sink.monitor"
-    else sound=computer audio="$sink.monitor" mods="" said="Your microphone could not be added, so the computer's sound only"; fi ;;
+    else sound=computer audio="$sink.monitor" mods=""; words -v said "Your microphone could not be added, so the computer's sound only"; fi ;;
 esac
 
 # The camera's bubble goes up before the first frame, in a corner of what is recorded.
 if [[ $camera == yes ]]; then
   if ! capture_camera; then
-    camera=no; said="${said:+$said · }No camera found"
+    camera=no; said="${said:+$said · }$(words "No camera found")"
   elif ! nums=$(capture_numbers "$geo") || ! read -r cx cy cw ch <<< "$nums" || ! capture_camera_show "$cx" "$cy" "$cw" "$ch"; then
-    camera=no; said="${said:+$said · }The camera could not start"
+    camera=no; said="${said:+$said · }$(words "The camera could not start")"
   else
     sleep 1   # its first pictures
   fi
@@ -201,7 +204,7 @@ fi
 if [[ -n "$audio" ]] && ! kill -0 "$capture_pid" 2>/dev/null; then
   # shellcheck disable=SC2086 # one module id per word
   capture_unload $mods
-  sound=none audio="" mods="" said="The sound could not be recorded, so the picture only"
+  sound=none audio="" mods=""; words -v said "The sound could not be recorded, so the picture only"
   rm -f "$file"; recorder
   capture_spawn "$capture_log" wf-recorder "${args[@]}"
   started=$(date +%s)
@@ -218,6 +221,6 @@ printf '%s %s %s\n' "$capture_pid" "$started" "$file" > "$capture_marker"
   # shellcheck disable=SC2086 # one module id per word
   [[ -z "$mods" ]] || printf 'module %s\n' $mods
 } > "$capture_parts"
-if [[ -n "$said" ]]; then capture_notice video "Recording" "$said · press the recording mark in the Core to stop" -1 5
-else capture_notice video "Recording" "$(capture_words "$sound" "$camera") · press the recording mark in the Core to stop" -1; fi
+words -v what "{what} · press the recording mark in the Core to stop" what="${said:-$(capture_words "$sound" "$camera")}"
+if [[ -n "$said" ]]; then capture_notice video "Recording" "$what" -1 5; else capture_notice video "Recording" "$what" -1; fi
 echo "Recording to $file"

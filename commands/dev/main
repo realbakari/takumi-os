@@ -21,7 +21,7 @@ declare -F apps_slug >/dev/null && declare -F core_ask >/dev/null || { echo "tak
 # long wait. Exit status: 0 · 2 not a language · 3 an answer was needed and none came, or no · 1 anything
 # else. The last line says it in words.
 log="$apps_state/dev.log"; mkdir -p "$apps_state"
-admin() { core_sudo "Setting up $label needs your password" "$@"; }
+admin() { core_sudo "$(words "Setting up {name} needs your password" name="$label")" "$@"; }
 run() { if core_in_core; then "$@" >> "$log" 2>&1; else "$@"; fi; }
 lang_of() {
   case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -d ' ')" in

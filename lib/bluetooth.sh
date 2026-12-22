@@ -2,6 +2,8 @@
 # Bluetooth through BlueZ's bluetoothctl, for commands/bluetooth/* and the Palette's Bluetooth rows.
 # Sourced, not run. Runs on bash 3.2 (the tests use a fake bluetoothctl on macOS). See docs/bluetooth.md.
 
+declare -F words >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
+
 # bluetoothctl waits for the Bluetooth service forever when it is not running (a computer without an
 # adapter never starts it), so every call has a time limit.
 bt_ctl() { if command -v timeout >/dev/null; then timeout "${TAKUMI_BT_WAIT:-4}" bluetoothctl "$@"; else bluetoothctl "$@"; fi; }

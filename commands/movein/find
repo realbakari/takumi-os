@@ -28,12 +28,12 @@ if command -v udisksctl >/dev/null; then
     [[ $d_state == unlocked || $d_state == blank ]] && continue
     if [[ $d_removable != yes ]]; then
       case "$d_type" in ntfs|BitLocker) ;; *) continue ;; esac
-      [[ -n "$d_label" ]] && d_name="$d_label on this computer" || d_name="Windows on this computer"
+      if [[ -n "$d_label" ]]; then words -v d_name "{label} on this computer" label="$d_label"; else words -v d_name "Windows on this computer"; fi
     fi
     why=""
     case "$d_type" in apfs|hfsplus) why=$(drive_why "" "$d_type") ;; esac
     kind=$d_type; case "$d_type" in ntfs) kind="Windows (NTFS)" ;; exfat) kind=exFAT ;; vfat) kind=FAT ;; apfs) kind="Mac (APFS)" ;; hfsplus) kind="Mac (HFS+)" ;; esac
-    [[ $d_state == locked ]] && kind="Locked"
+    [[ $d_state == locked ]] && words -v kind "Locked"
     jq -cn --arg id "$d_dev" --arg l "$d_name" --arg k "$kind" --arg s "$d_state" --arg p "$d_mount" --arg w "$why" --arg z "$(movein_human "${d_size:-0}")" \
       '{kind: "drive", id: $id, label: $l, detail: ($k + " · " + $z), state: $s, path: $p, why: $w}'
   done < <(drive_volumes)
@@ -45,8 +45,8 @@ for d in "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"/gvfs/smb-share:*; do
   spec=${d##*/smb-share:}
   server=$(printf '%s\n' "$spec" | tr ',' '\n' | sed -n 's/^server=//p')
   share=$(printf '%s\n' "$spec" | tr ',' '\n' | sed -n 's/^share=//p')
-  jq -cn --arg id "smb://$server/$share" --arg l "$server" --arg s "$share" --arg p "$d" \
-    '{kind: "network", id: $id, label: $l, detail: ("The folder " + $s), state: "open", path: $p}'
+  jq -cn --arg id "smb://$server/$share" --arg l "$server" --arg s "$(words "The folder {name}" name="$share")" --arg p "$d" \
+    '{kind: "network", id: $id, label: $l, detail: $s, state: "open", path: $p}'
 done
 
 # Macs that share files say so on the network (_smb._tcp). avahi-browse -p prints

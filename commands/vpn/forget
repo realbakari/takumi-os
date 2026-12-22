@@ -12,16 +12,17 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do 
 declare -F vpn_uuids >/dev/null || { echo "takumi: the VPN library is missing" >&2; exit 1; }
 # Exit status: 0 forgotten · 5 no VPN by that name · 1 it could not be removed.
 name=${1:-}; [[ -n "$name" ]] || { echo "usage: takumi vpn forget <name>" >&2; exit 2; }
-command -v nmcli >/dev/null || { echo "NetworkManager is not installed"; exit 1; }
+command -v nmcli >/dev/null || { words "NetworkManager is not installed"; exit 1; }
 uuids=$(vpn_uuids "$name")
-[[ -n "$uuids" ]] || { echo "There is no VPN called $name"; exit 5; }
+[[ -n "$uuids" ]] || { words "There is no VPN called {name}" name="$name"; exit 5; }
 while IFS= read -r u; do
   # An OpenVPN import writes the certificates inside its file to ~/.cert/nm-openvpn; they go with it.
   for k in ca cert key ta tls-crypt tls-crypt-v2; do
     f=$(vpn_data "$u" "$k"); f=${f#file://}
     [[ "$f" == "$HOME/.cert/nm-openvpn/"* && -f "$f" ]] && rm -f -- "$f"
   done
-  LC_ALL=C nmcli connection delete uuid "$u" >/dev/null 2>&1 || { echo "VPN $name could not be removed"; exit 1; }
+  LC_ALL=C nmcli connection delete uuid "$u" >/dev/null 2>&1 || { words "VPN {name} could not be removed" name="$name"; exit 1; }
 done <<< "$uuids"
-takumi notice lock "Forgot VPN $name" "its password and certificates are gone" >/dev/null 2>&1 || true
-echo "Forgot VPN $name"
+words -v said "Forgot VPN {name}" name="$name"
+takumi notice lock "$said" "its password and certificates are gone" >/dev/null 2>&1 || true
+echo "$said"

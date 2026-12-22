@@ -20,6 +20,6 @@ list=$(agents_turns "$d")
 [[ -n "$list" ]] || { echo "No agent has worked in $(agents_where "$d") yet"; exit 0; }
 clock_fmt=$(clock_format)
 while IFS=$'\t' read -r n t a l c; do
-  when="$(clock_date "$t" +%a) $(clock_col "$t")"
+  when="$(words_weekday "$t" short) $(clock_col "$t")"
   printf '%3s  %s  %-11s %-20s %s\n' "$n" "$when" "$(agents_label "$a")" "$l" "$([[ $c == 1 ]] && echo "1 file" || echo "$c files")"
 done <<< "$list"

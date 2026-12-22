@@ -16,7 +16,7 @@ stop() {
   systemctl --user restart takumi-idle.service >/dev/null 2>&1 || true
 }
 case "${1:-}" in
-  stop) stop; takumi notice clock "Back to normal" "the screen locks and sleeps as usual" >/dev/null 2>&1 || true; echo "Back to normal"; exit 0 ;;
+  stop) stop; takumi notice clock "Back to normal" "the screen locks and sleeps as usual" >/dev/null 2>&1 || true; words "Back to normal"; exit 0 ;;
   ''|*[!0-9]*) echo "usage: takumi power awake <minutes|stop>" >&2; exit 2 ;;
 esac
 stop
@@ -31,5 +31,6 @@ if command -v setsid >/dev/null; then setsid bash -c "$job" _ "$(( $1 * 60 ))" "
 else bash -c "$job" _ "$(( $1 * 60 ))" "$power_awake_marker" </dev/null >/dev/null 2>&1 & fi
 echo "$! $end" > "$power_awake_marker"
 systemctl --user restart takumi-idle.service >/dev/null 2>&1 || true
-takumi notice clock "Awake until $(power_clock "$end")" "no lock, no sleep" >/dev/null 2>&1 || true
-echo "Awake until $(power_clock "$end")"
+words -v said "Awake until {time}" time="$(power_clock "$end")"
+takumi notice clock "$said" "no lock, no sleep" >/dev/null 2>&1 || true
+echo "$said"

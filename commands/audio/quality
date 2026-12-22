@@ -11,11 +11,12 @@ set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; break; }; done
 declare -F audio_quality_set >/dev/null || { echo "takumi: the sound library is missing" >&2; exit 1; }
 case "${1:-}" in
-  '') echo "Sound: $(audio_quality_name "$(audio_quality_now)")"; exit 0 ;;
+  '') words "Sound: {name}" name="$(audio_quality_name "$(audio_quality_now)")"; exit 0 ;;
   studio) detail="songs at their own sample rate, a short delay" ;;
   balanced) detail="one sample rate, a longer buffer, less battery" ;;
   *) echo "usage: takumi audio quality [studio|balanced]" >&2; exit 2 ;;
 esac
 audio_quality_set "$1"
-takumi notice vol "Sound: $(audio_quality_name "$1")" "$detail" >/dev/null 2>&1 || true
-echo "Sound: $(audio_quality_name "$1")"
+words -v said "Sound: {name}" name="$(audio_quality_name "$1")"
+takumi notice vol "$said" "$detail" >/dev/null 2>&1 || true
+echo "$said"

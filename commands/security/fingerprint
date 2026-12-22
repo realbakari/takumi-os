@@ -81,7 +81,7 @@ disown "$pid" 2>/dev/null || true   # ended here when nobody touches the sensor,
 trap 'pkill -P "$pid" 2>/dev/null || true; kill "$pid" 2>/dev/null || true; rm -rf "$dir"' EXIT
 exec 4< "$dir/out"
 
-total="" stage=0 dev="" how="Touch the sensor" result=""
+total="" stage=0 dev="" how="Touch the sensor" longer="Touch the sensor again, a little longer" result=""
 # progress <what to say>: the touches counted so far and of how many, when the reader says (core_progress): the Core
 # lights a ridge of its fingertip for each, and shakes it when the count stays (a touch that did not count); at a
 # terminal, "Touch the sensor · 3 of 8".
@@ -103,11 +103,11 @@ while :; do
       if [[ -n "$dev" ]] && command -v busctl >/dev/null; then
         t=$(reader num-enroll-stages || true)
         if [[ "$t" =~ ^[0-9]+$ ]] && (( t > 0 )); then total=$t; fi
-        if [[ "$(reader scan-type || true)" == swipe ]]; then how="Swipe your finger across the sensor"; fi
+        if [[ "$(reader scan-type || true)" == swipe ]]; then how="Swipe your finger across the sensor" longer="Swipe your finger across the sensor again, a little longer"; fi
       fi
       progress "$how" ;;
     *enroll-stage-passed) stage=$((stage + 1)); progress "$how" ;;
-    *enroll-retry-scan) progress "$how again, a little longer" ;;
+    *enroll-retry-scan) progress "$longer" ;;
     *enroll-swipe-too-short) progress "Swipe more slowly, all the way across" ;;
     *enroll-finger-not-centered) progress "Center your finger on the sensor" ;;
     *enroll-remove-and-retry) progress "Lift your finger, then try again" ;;

@@ -30,7 +30,7 @@ if [[ -z "$kind" ]]; then
     name=""; [[ -z "$id" ]] || name=$(apps_name "$id")
     if [[ $json == yes ]]; then K=$k L=$(apps_kind_label "$k") I=$id N=$name jq -cn '{kind: env.K, label: env.L, id: env.I, name: env.N}'
     elif [[ -n "$id" ]]; then printf '%-9s %s (%s)\n' "$(apps_kind_label "$k")" "$name" "$id"
-    else printf '%-9s %s\n' "$(apps_kind_label "$k")" "none chosen"; fi
+    else printf '%-9s %s\n' "$(apps_kind_label "$k")" "$(words "none chosen")"; fi
   done <<< "$all"
   exit 0
 fi
@@ -47,7 +47,7 @@ if [[ -z "$want" ]]; then
   if [[ -n "$cur" ]] && ! cut -f1 <<< "$cands" | awk -v c="$cur" '$0 == c { f = 1 } END { exit !f }'; then
     cands=$(printf '%s\t%s\n%s' "$cur" "$(apps_name "$cur")" "$cands")
   fi
-  [[ -n "$cands" ]] || { echo "No app for $(apps_kind_what "$kind") is installed"; exit 0; }
+  [[ -n "$cands" ]] || { words "No app opens {what}" what="$(apps_kind_what "$kind")"; exit 0; }
   while IFS=$'\t' read -r id name; do
     [[ -n "$id" ]] || continue
     if [[ $json == yes ]]; then I=$id N=$name C=$cur jq -cn '{id: env.I, name: env.N, current: (env.I == env.C)}'
@@ -66,7 +66,7 @@ else
   hits=$(apps_candidates "$kind" | WL="$wl" awk -F '\t' 'tolower($2) == ENVIRON["WL"] || tolower($1) == ENVIRON["WL"] ".desktop"')
   [[ -n "$hits" ]] || hits=$(apps_candidates "$kind" | WL="$wl" awk -F '\t' 'index(tolower($2), ENVIRON["WL"]) || index(tolower($1), ENVIRON["WL"])')
   n=$(printf '%s\n' "$hits" | awk 'NF { n++ } END { print n + 0 }')
-  if (( n == 0 )); then echo "No app called $want can open $(apps_kind_what "$kind")" >&2; exit 4; fi
+  if (( n == 0 )); then words "{name} cannot open {what}" name="$want" what="$(apps_kind_what "$kind")" >&2; exit 4; fi
   if (( n > 1 )); then echo "More than one app matches $want: $(cut -f2 <<< "$hits" | paste -sd ',' - | sed 's/,/, /g'). Say which." >&2; exit 4; fi
   id=$(cut -f1 <<< "$hits")
 fi
@@ -74,10 +74,10 @@ fi
 rc=0; apps_set_default "$kind" "$id" || rc=$?
 case $rc in
   0) ;;
-  4) echo "No app called $want is installed" >&2; exit 4 ;;
+  4) words "No app called {name}" name="$want" >&2; exit 4 ;;
   5) echo "Choosing default apps needs xdg-utils, which Takumi's desktop packages include" >&2; exit 5 ;;
-  *) echo "The default for $(apps_kind_what "$kind") did not change" >&2; exit 1 ;;
+  *) words "The app for {what} did not change" what="$(apps_kind_what "$kind")" >&2; exit 1 ;;
 esac
-label=$(apps_kind_label "$kind"); name=$(apps_name "$id")
-takumi notice "$(apps_kind_glyph "$kind")" "$label: $name" "$(apps_kind_what "$kind") open there now" >/dev/null 2>&1 || true
-echo "$label: $name"
+words -v said "{label}: {name}" label="$(apps_kind_label "$kind")" name="$(apps_name "$id")"
+takumi notice "$(apps_kind_glyph "$kind")" "$said" "$(words "{what} open there now" what="$(apps_kind_what "$kind")")" >/dev/null 2>&1 || true
+echo "$said"

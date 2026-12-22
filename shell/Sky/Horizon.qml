@@ -279,8 +279,8 @@ Item {
     // The most a flag needs for its words: the name, then what is said of it, then a word to press. At 1x each letter
     // stands on whole pixels, a little wider than it was drawn, so there is slack; the flag itself takes what it needs.
     function flagWide(name, small, act) {
-        const long = (metrics, words) => words ? Math.ceil(metrics.advanceWidth(words) * 1.08) + 2 : 0;
-        const words = [long(nameSize, name), long(smallSize, small), act ? long(smallSize, act) + Style.stepItem : 0].filter(w => w > 0);
+        const room = (metrics, words) => words ? Math.ceil(metrics.advanceWidth(words) * 1.08) + 2 : 0;
+        const words = [room(nameSize, name), room(smallSize, small), act ? room(smallSize, act) + Style.stepItem : 0].filter(w => w > 0);
         return words.reduce((n, w) => n + w, 0) + (words.length - 1) * Style.stepItem + 2 * Style.space(10);
     }
     readonly property var done: {

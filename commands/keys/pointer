@@ -12,7 +12,7 @@ set -euo pipefail
 # the config at once makes the change feel instant. natural and tap without on or off switch over. Speed is
 # the touchpad's and the mouse's together, in eight steps; key repeat is how long a held key waits and how fast it
 # then repeats, in six. Exit status: 0 done · 2 usage · 4 already as fast or as slow as it goes.
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/keys.sh" ]] && { . "$l/keys.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/keys.sh" ]] && { . "$l/keys.sh"; . "$l/words.sh"; break; }; done
 declare -F keys_pointer_load >/dev/null || { echo "takumi: the keyboard library is missing" >&2; exit 1; }
 usage() { echo "usage: takumi keys pointer [show] | natural [on|off] | tap [on|off] | speed <faster|slower> | repeat <faster|slower>" >&2; exit 2; }
 (( $# <= 2 )) || usage
@@ -22,9 +22,17 @@ onoff() {  # <now yes|no> <word>: yes or no
   case "$2" in on) echo yes ;; off) echo no ;; "") if [[ $1 == yes ]]; then echo no; else echo yes; fi ;; *) usage ;; esac
 }
 say() {  # <title> [detail]
-  takumi notice "${glyph:-pointer}" "$1" "${2:-}" >/dev/null 2>&1 || true
-  echo "$1"
+  local title
+  words_as_is title "$1"
+  takumi notice "${glyph:-pointer}" "$title" "${2:-}" >/dev/null 2>&1 || true
+  echo "$title"
 }
+place() {  # <list> <now>: "3 of 8", in the person's language
+  local at
+  at=$(keys_place "$1" "$2"); words "{n} of {total}" n="${at%% *}" total="${at##* }"
+}
+speed_words() { words "Pointer speed {place}" place="$(place "$keys_speeds" "$KEYS_SPEED")"; }
+repeat_words() { words "Key repeat {place}" place="$(place "$keys_repeats" "$KEYS_DELAY/$KEYS_RATE")"; }
 apply() { keys_pointer_write; niri msg action load-config-file >/dev/null 2>&1 || true; }
 
 case "${1:-show}" in
@@ -32,8 +40,7 @@ case "${1:-show}" in
     (( $# <= 1 )) || usage
     if [[ $KEYS_NATURAL == yes ]]; then echo "Natural scrolling on"; else echo "Natural scrolling off"; fi
     if [[ $KEYS_TAP == yes ]]; then echo "Tap to click on"; else echo "Tap to click off"; fi
-    echo "Pointer speed $(keys_place "$keys_speeds" "$KEYS_SPEED")"
-    echo "Key repeat $(keys_place "$keys_repeats" "$KEYS_DELAY/$KEYS_RATE")" ;;
+    speed_words; repeat_words ;;
   natural)
     KEYS_NATURAL=$(onoff "$KEYS_NATURAL" "${2:-}"); apply; glyph=touchpad
     if [[ $KEYS_NATURAL == yes ]]; then say "Natural scrolling on" "the page follows your fingers"
@@ -49,7 +56,7 @@ case "${1:-show}" in
       exit 4
     fi
     KEYS_SPEED=$next; apply
-    say "Pointer speed $(keys_place "$keys_speeds" "$KEYS_SPEED")" "type pointer speed in the Core to change it again" ;;
+    say "$(speed_words)" "type pointer speed in the Core to change it again" ;;
   repeat)
     case "${2:-}" in faster) dir=1 ;; slower) dir=-1 ;; *) usage ;; esac
     next=$(keys_step "$keys_repeats" "$KEYS_DELAY/$KEYS_RATE" "$dir")
@@ -58,6 +65,6 @@ case "${1:-show}" in
       exit 4
     fi
     KEYS_DELAY=${next%/*}; KEYS_RATE=${next#*/}; apply; glyph=keyboard
-    say "Key repeat $(keys_place "$keys_repeats" "$next")" "waits ${KEYS_DELAY} ms, then ${KEYS_RATE} a second" ;;
+    say "$(repeat_words)" "$(words "waits {ms} ms, then {rate} a second" ms="$KEYS_DELAY" rate="$KEYS_RATE")" ;;
   *) usage ;;
 esac

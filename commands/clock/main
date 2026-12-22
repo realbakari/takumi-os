@@ -16,8 +16,8 @@ line() {
   local off day="" d
   off=$(clock_offset "$2")
   d=$(( ((now + off) / 86400) - ((now + here) / 86400) ))
-  if (( d > 0 )); then day=" tomorrow"; elif (( d < 0 )); then day=" yesterday"; fi
-  printf '%s · %s%s · %s\n' "$1" "$(clock_hm "$now" "$2")" "$day" "$(clock_diff $(( off - here )))"
+  if (( d > 0 )); then words -v day "tomorrow"; elif (( d < 0 )); then words -v day "yesterday"; fi
+  printf '%s · %s%s · %s\n' "$1" "$(clock_hm "$now" "$2")" "${day:+ $day}" "$(clock_diff $(( off - here )))"
 }
 
 if (( $# )); then
@@ -25,15 +25,15 @@ if (( $# )); then
   rc=0; found=$(clock_place "$place") || rc=$?
   case $rc in
     0) IFS=$'\t' read -r zone city _ <<< "$found"; line "$city" "$zone"; exit 0 ;;
-    4) echo "$place could mean several time zones: $(clock_several "$found")"; exit 4 ;;
-    *) echo "No time zone found for $place"; exit 4 ;;
+    4) words "{place} has several time zones: try {zones}" place="$place" zones="$(clock_several "$found")"; exit 4 ;;
+    *) words "No time zone found for {place}" place="$place"; exit 4 ;;
   esac
 fi
 
 zone=$(clock_zone)
-printf '%s · %s · %s (%s)\n' "$(clock_hm "$now")" "$(clock_date "$now" '+%A %-d %B')" "$(clock_city "$zone")" "$zone"
-if [[ "$(clock_format)" == 12h ]]; then f="12-hour clock"; else f="24-hour clock"; fi
-if clock_auto_on; then a="the network sets the time zone"; else a="the time zone is set by hand"; fi
+printf '%s · %s · %s (%s)\n' "$(clock_hm "$now")" "$(words_day "$now" long)" "$(clock_city "$zone")" "$zone"
+if [[ "$(clock_format)" == 12h ]]; then words -v f "The 12-hour clock"; else words -v f "The 24-hour clock"; fi
+if clock_auto_on; then words -v a "the network sets the time zone"; else words -v a "the time zone is set by hand"; fi
 echo "$f · $a"
 while IFS='|' read -r city z; do [[ -n "$city" && -n "$z" ]] && line "$city" "$z"; done <<< "$(clock_cities_in_order)"
 exit 0

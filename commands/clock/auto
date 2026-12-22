@@ -54,13 +54,15 @@ check() {
   if [[ "$zone" == "$(clock_zone)" ]]; then found="$city"; changed=no; return 0; fi
   if ! clock_set_zone "$zone"; then
     if [[ $mode == network ]]; then
-      takumi notice clock "You're in $city" "the clock could not change to $(clock_hm "$now" "$zone"); type time zone in the Core" -1 8 >/dev/null 2>&1 || true
+      words -v said "the clock could not change to {time}; type time zone in the Core" time="$(clock_hm "$now" "$zone")"
+      takumi notice clock "$(words "You're in {city}" city="$city")" "$said" -1 8 >/dev/null 2>&1 || true
       return 1
     fi
     core_sudo "Changing the time zone needs your password" timedatectl set-timezone "$zone" >/dev/null 2>&1 \
       || { [[ $mode == quiet ]] && return 1; core_fail 1 "The time zone did not change"; }   # /etc/localtime
   fi
-  takumi notice clock "You're in $city" "clock set to $(clock_hm "$now" "$zone")" -1 6 >/dev/null 2>&1 || true
+  words -v said "clock set to {time}" time="$(clock_hm "$now" "$zone")"
+  takumi notice clock "$(words "You're in {city}" city="$city")" "$said" -1 6 >/dev/null 2>&1 || true
   found="$city"; changed=yes
 }
 

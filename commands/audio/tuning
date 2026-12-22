@@ -49,14 +49,14 @@ case "$what" in
     [[ -n "$name" ]] || name=$(audio_setting tuning profile)
     [[ -n "$name" ]] || name=$(audio_tuning_computer)
     [[ -n "$name" ]] || name=laptop-speakers
-    file=$(audio_tuning_file "$name") || audio_fail 3 "There is no speaker tuning called $name"
+    file=$(audio_tuning_file "$name") || audio_fail 3 "$(words "There is no speaker tuning called {name}" name="$name")"
     title=$(title_of "$name")
-    if need=$(audio_tuning_missing "$file"); then audio_fail 5 "$title needs $need, which is not installed"; fi
+    if need=$(audio_tuning_missing "$file"); then audio_fail 5 "$(words "{title} needs {what}, which is not installed" title="$title" what="$need")"; fi
     dump=$(audio_dump) || audio_fail 1 "Sound is not running"
     node="" route=""
     if [[ -n "$output" ]]; then
       dev=$(audio_devices <<< "$dump" | audio_find out "$output")
-      [[ -n "$dev" ]] || audio_fail 4 "There is no output called $output"
+      [[ -n "$dev" ]] || audio_fail 4 "$(words "There is no output called {name}" name="$output")"
       IFS=$'\t' read -r node route <<< "$(jq -r '[.name, .route] | @tsv' <<< "$dev")"
     elif [[ -z "$(audio_speakers <<< "$dump")" ]]; then
       audio_fail 4 "This computer has no built-in speakers to tune"
@@ -91,9 +91,9 @@ case "$what" in
       [[ ! -e "$audio_machine/tuning" ]] || audio_fail 6 "Only an administrator can change the computer's tuning"
       echo "This computer has no speaker tuning of its own"; exit 0
     fi
-    audio_tuning_file "$name" >/dev/null || audio_fail 3 "There is no speaker tuning called $name"
+    audio_tuning_file "$name" >/dev/null || audio_fail 3 "$(words "There is no speaker tuning called {name}" name="$name")"
     { mkdir -p "$audio_machine" && printf '%s\n' "$name" > "$audio_machine/tuning"; } 2>/dev/null ||
-      audio_fail 6 "Only an administrator can choose the computer's tuning: sudo takumi audio tuning default $name"
+      audio_fail 6 "$(words "Only an administrator can choose the computer's tuning: sudo takumi audio tuning default {name}" name="$name")"
     echo "$(title_of "$name") is this computer's speaker tuning from the next login, for everyone who has not chosen" ;;
 
   run)

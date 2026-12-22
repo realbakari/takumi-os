@@ -13,13 +13,15 @@ case "${1:-}" in
   *) echo "usage: takumi remind list [--json]" >&2; exit 2 ;;
 esac
 lines=$(remind_lines)
-[[ -n "$lines" ]] || { echo "Nothing to remind you of"; exit 0; }
+[[ -n "$lines" ]] || { words "Nothing to remind you of"; exit 0; }
 now=$(clock_now)
 while IFS=$'\t' read -r id kind at made text; do
   [[ -n "$id" ]] || continue
   if [[ $kind == timer ]]; then
     left=$(( at - now )); (( left > 0 )) || left=0
-    printf '%4s  %-26s %s\n' "$id" "timer, rings $(clock_say_when "$at")" "${text:-$(clock_length $(( at - made ))) timer} ($(clock_length "$left") left)"
+    [[ -n "$text" ]] || words -v text "{length} timer" length="$(clock_length $(( at - made )))"
+    printf '%4s  %-26s %s\n' "$id" "$(words "timer, rings {when}" when="$(clock_say_when "$at")")" \
+      "$(words "{name} ({length} left)" name="$text" length="$(clock_length "$left")")"
   else
     printf '%4s  %-26s %s\n' "$id" "$(clock_say_when "$at")" "$text"
   fi

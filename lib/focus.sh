@@ -69,9 +69,9 @@ focus_minutes() {
 
 # focus_timer_text: what the session's timer says in Today and in the timer's own rows.
 focus_timer_text() {
-  if [[ "$f_quiet" == yes ]]; then printf 'Do not disturb'
-  elif [[ -n "$f_intention" ]]; then printf 'Focus · %s' "$f_intention"
-  else printf 'Focus'; fi
+  if [[ "$f_quiet" == yes ]]; then words "Do not disturb"
+  elif [[ -n "$f_intention" ]]; then words "Focus · {what}" what="$f_intention"
+  else words "Focus"; fi
 }
 
 # focus_timer_alive: the session's timer is still in reminders.tsv (takumi timer stop takes it away).
@@ -230,7 +230,7 @@ focus_week_json() {
   monday=$(( noon - (dow - 1) * 86400 ))
   for (( i = 0; i < 7; i++ )); do
     day=$(clock_date $(( monday + i * 86400 )) +%Y-%m-%d)
-    days+="$day $(clock_date $(( monday + i * 86400 )) +%a)"$'\n'
+    days+="$day $(LC_ALL=C clock_date $(( monday + i * 86400 )) +%a)"$'\n'   # in English: the window says it in the language
   done
   { [[ -f "$focus_log" ]] && cat "$focus_log"; true; } | jq -R -s -c --arg days "$days" --arg today "$today" '
     (split("\n") | map(select(. != "") | split("\t") | select(length >= 3)
@@ -270,8 +270,8 @@ focus_finish() {
   mins=$(( (${f_focused:-0} + 30) / 60 )); (( mins >= 1 )) || mins=1
   if [[ "$f_quiet" == yes ]]; then
     focus_forget
-    said="Do not disturb is off"
-    [[ "$how" == early ]] && said="Do not disturb is off, after $(clock_length $(( mins * 60 > 0 ? mins * 60 : 60 )))"
+    if [[ "$how" == early ]]; then words -v said "Do not disturb is off, after {length}" length="$(clock_length $(( mins * 60 )))"
+    else words -v said "Do not disturb is off"; fi
     [[ "${2:-}" == quietly ]] || takumi notice bell "$said" >/dev/null 2>&1 || true
     printf '%s\n' "$said"
     return 0
@@ -281,9 +281,9 @@ focus_finish() {
   f_focused=$(( mins * 60 ))
   focus_save
   if [[ "$how" == "done" ]]; then
-    said="$(clock_length $(( mins * 60 > 0 ? mins * 60 : 60 ))) of focus"
+    words -v said "{length} of focus" length="$(clock_length $(( mins * 60 )))"
   else
-    said="Ended after $(clock_length $(( mins * 60 > 0 ? mins * 60 : 60 ))) of $(clock_length $(( f_minutes * 60 )))"
+    words -v said "Ended after {spent} of {length}" spent="$(clock_length $(( mins * 60 )))" length="$(clock_length $(( f_minutes * 60 )))"
   fi
   printf '%s\n' "$said"
 }
@@ -297,7 +297,7 @@ focus_start() {
   intention=$(focus_line "$2")
   if focus_load; then
     case "$f_state" in
-      running|paused) focus_why="Focus is already on. End it before starting another"; return 4 ;;
+      running|paused) words -v focus_why "Focus is already on. End it before starting another"; return 4 ;;
       *) focus_forget ;;   # one that waited for its outcome: its line in focus.tsv stays as it is
     esac
   fi
@@ -312,7 +312,7 @@ focus_start() {
   f_state=running; f_intention=$intention; f_kind=$kind; f_minutes=$mins; f_started=$now
   f_ends=$(( now + mins * 60 )); f_focused=0; f_resumed=$now
   [[ "$quiet" == yes ]] && f_quiet=yes
-  f_timer=$(remind_add timer "$f_ends" "$(focus_timer_text)") || { focus_why="The session could not start: systemd did not take its timer"; return 1; }
+  f_timer=$(remind_add timer "$f_ends" "$(focus_timer_text)") || { words -v focus_why "The session could not start: systemd did not take its timer"; return 1; }
   focus_save
   focus_apply "$dnd" "$theme" "$phase" "$allow"
   focus_open_apps "$apps"
@@ -322,7 +322,7 @@ focus_start() {
 # focus_pause / focus_resume: the time stops, and starts again where it stopped. The timer goes while paused.
 focus_pause() {
   local now
-  focus_load && [[ "$f_state" == running ]] || { focus_why="Focus is not running"; return 4; }
+  focus_load && [[ "$f_state" == running ]] || { words -v focus_why "Focus is not running"; return 4; }
   now=$(clock_now)
   f_left=$(( f_ends - now )); (( f_left > 0 )) || f_left=0
   f_focused=$(( ${f_focused:-0} + now - f_resumed )); f_resumed=""; f_ends=""
@@ -332,10 +332,10 @@ focus_pause() {
 }
 focus_resume() {
   local now
-  focus_load && [[ "$f_state" == paused ]] || { focus_why="Focus is not paused"; return 4; }
+  focus_load && [[ "$f_state" == paused ]] || { words -v focus_why "Focus is not paused"; return 4; }
   now=$(clock_now)
   f_ends=$(( now + ${f_left:-0} )); f_resumed=$now; f_left=""; f_state=running
-  f_timer=$(remind_add timer "$f_ends" "$(focus_timer_text)") || { focus_why="Focus could not go on: systemd did not take its timer"; return 1; }
+  f_timer=$(remind_add timer "$f_ends" "$(focus_timer_text)") || { words -v focus_why "Focus could not go on: systemd did not take its timer"; return 1; }
   focus_save
 }
 
@@ -345,10 +345,10 @@ focus_ring() {
   local f="/usr/share/sounds/freedesktop/stereo/complete.oga" title act wait=()
   command -v timeout >/dev/null && wait=(timeout 300)
   if [[ -f "$f" ]] && command -v pw-play >/dev/null; then (pw-play "$f" >/dev/null 2>&1 &); fi
-  title="Time is up"; [[ -n "$f_intention" ]] && title="Time is up: $f_intention"
+  if [[ -n "$f_intention" ]]; then words -v title "Time is up: {what}" what="$f_intention"; else words -v title "Time is up"; fi
   if command -v notify-send >/dev/null; then
-    act=$(${wait[@]+"${wait[@]}"} notify-send -a Focus -u critical -i takumi-focus -A "default=Write what you did" \
-      "$title" "$(clock_length $(( f_focused > 0 ? f_focused : 60 ))) of focus · what did you get done?" 2>/dev/null || true)
+    act=$(${wait[@]+"${wait[@]}"} notify-send -a Focus -u critical -i takumi-focus -A "default=$(words "Write what you did")" \
+      "$title" "$(words "{length} of focus · what did you get done?" length="$(clock_length $(( f_focused > 0 ? f_focused : 60 )))")" 2>/dev/null || true)
     [[ "$act" == default ]] && { takumi focus open >/dev/null 2>&1 || true; }
     return 0
   fi
@@ -406,7 +406,7 @@ PROMPT
 # focus_draft: one line from the assistant, for the session waiting for its outcome; intent_why says why not.
 focus_draft() {
   local engine key model act base
-  focus_load && [[ "$f_state" == ended ]] || { intent_why="No session is waiting for what you did"; return 4; }
+  focus_load && [[ "$f_state" == ended ]] || { words -v intent_why "No session is waiting for what you did"; return 4; }
   engine=$(intent_engine)
   intent_ready "$engine" || return $?
   act=$(focus_activity "$f_started" "${f_ended:-$(clock_now)}")
@@ -435,8 +435,8 @@ focus_draft() {
       [[ "$intent_status" == 200 ]] || { intent_trouble "$engine"; return $?; }
       # A cut or declined answer is not a line to offer.
       case "$(jq -r '.stop_reason // ""' "$intent_tmp/answer" 2>/dev/null || true)" in
-        refusal) intent_why="The model declined that request."; return 6 ;;
-        max_tokens | model_context_window_exceeded) intent_why="The model's answer was cut short."; return 1 ;;
+        refusal) words -v intent_why "The model declined that request."; return 6 ;;
+        max_tokens | model_context_window_exceeded) words -v intent_why "The model's answer was cut short."; return 1 ;;
       esac
       intent_text=$(jq -r '[.content[]? | select(.type == "text") | .text] | join(" ")' "$intent_tmp/answer" 2>/dev/null || true)
     else
@@ -450,7 +450,7 @@ focus_draft() {
   fi
   intent_text=$(intent_say "$intent_text" | sed 's/^"//; s/"$//')
   intent_text=$(focus_line "$intent_text")
-  [[ -n "$intent_text" ]] || { intent_why="$(intent_provider "$engine") sent no words back"; return 1; }
+  [[ -n "$intent_text" ]] || { words -v intent_why "{who} sent no words back" who="$(intent_provider "$engine")"; return 1; }
   intent_log "$(jq -cn --arg i "$f_intention" '{focus_draft: $i}')"
   return 0
 }

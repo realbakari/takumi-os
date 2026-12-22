@@ -41,7 +41,7 @@ if line=$(power_battery) && [[ -n "$line" ]]; then
       read -r target < "$reminder" && [[ "$target" =~ ^([1-9][0-9]?|100)$ ]] && (( cap >= target )); then
     # Claim it once even when a manual check overlaps the timer.
     if mv "$reminder" "$reminder.$$" 2>/dev/null; then
-      if takumi notice bolt "Battery at $cap%" "Charge reminder · reached $target%" -1 8 >/dev/null 2>&1; then
+      if takumi notice bolt "$(words "Battery at {n}%" n="$cap")" "$(words "Charge reminder · reached {n}%" n="$target")" -1 8 >/dev/null 2>&1; then
         rm -f "$reminder.$$"
       else
         mv -n "$reminder.$$" "$reminder"
@@ -78,21 +78,25 @@ elif [[ "$status" == discharging && "$cap" =~ ^[0-9]+$ ]]; then
     systemctl suspend || true; exit 0
   elif (( cap <= 5 )); then
     if (( last_level > 5 )); then
-      if [[ -n "$weak" ]]; then takumi notice bolt "The charger is too weak" "$cap% left; the computer sleeps at 3%" -1 10 >/dev/null 2>&1 || true
-      else takumi notice bolt "Plug in now" "$cap% left; the computer sleeps at 3%" -1 10 >/dev/null 2>&1 || true; fi
+      words -v left "{n}% left; the computer sleeps at 3%" n="$cap"
+      if [[ -n "$weak" ]]; then takumi notice bolt "The charger is too weak" "$left" -1 10 >/dev/null 2>&1 || true
+      else takumi notice bolt "Plug in now" "$left" -1 10 >/dev/null 2>&1 || true; fi
     fi
     level=5
   elif (( cap <= 10 )); then
     if (( last_level > 10 )); then
-      if [[ -n "$weak" ]]; then urgent "Battery at $cap%" "the charger is too weak to keep up"; else urgent "Battery at $cap%" "plug in soon"; fi
+      if [[ -n "$weak" ]]; then words -v why "the charger is too weak to keep up"; else words -v why "plug in soon"; fi
+      urgent "$(words "Battery at {n}%" n="$cap")" "$why"
     fi
     level=10
   elif (( cap <= 20 )); then
     if (( last_level > 20 )); then
       left=""; m=$(awk '{ print $3 }' <<< "$line")
-      if [[ "$m" =~ ^[0-9]+$ ]] && (( m > 0 )); then left="$(power_duration "$m") left"; fi
-      [[ -z "$weak" ]] || left="still going down on this charger${left:+ · $left}"
-      takumi notice battery "Battery at $cap%" "$left" -1 8 >/dev/null 2>&1 || true
+      if [[ "$m" =~ ^[0-9]+$ ]] && (( m > 0 )); then left=$(power_duration "$m"); fi
+      if [[ -n "$weak" && -n "$left" ]]; then words -v left "still going down on this charger · {length} left" length="$left"
+      elif [[ -n "$weak" ]]; then words -v left "still going down on this charger"
+      elif [[ -n "$left" ]]; then words -v left "{length} left" length="$left"; fi
+      takumi notice battery "$(words "Battery at {n}%" n="$cap")" "$left" -1 8 >/dev/null 2>&1 || true
     fi
     level=20
   fi

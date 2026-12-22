@@ -468,8 +468,8 @@ rc=0; takumi settings reset --diff firefox >/dev/null </dev/null || rc=$?
 check "--diff of an app Takumi has no settings for: 2" '[[ $rc -eq 2 ]]'
 
 # ---- Migrations: in order, the first that fails stops the queue, exit 75 waits quietly
-reset; mig=$t/mig; rm -rf "$mig"; mkdir -p "$mig/commands/migrate" "$mig/migrations"
-cp commands/migrate/main "$mig/commands/migrate/main"   # beside its own migrations/, as in a checkout
+reset; mig=$t/mig; rm -rf "$mig"; mkdir -p "$mig/commands/migrate" "$mig/migrations" "$mig/lib"
+cp commands/migrate/main "$mig/commands/migrate/main"; cp lib/words.sh "$mig/lib/"   # beside its own migrations/ and lib/, as in a checkout
 migration() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$mig/migrations/$1.sh"; }
 migrate() { TAKUMI_MIGRATE_SAY_AFTER=0 bash "$mig/commands/migrate/main" "$@"; }
 said() { local i; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do grep -q "could not finish" "$FAKE/notices" && break; sleep 0.1; done; grep -c "could not finish" "$FAKE/notices" || true; }

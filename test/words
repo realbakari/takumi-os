@@ -52,6 +52,12 @@ check "a sentence filled already, translated whole or kept" '[[ "$(in_lang de_DE
 # The catalogues Takumi ships, with a cache of their own: the copies kept above are of this test's.
 day() { TZ=UTC LC_ALL=C XDG_CACHE_HOME=$t/shipped TAKUMI_LANGUAGE=$1 bash -c '. lib/words.sh; words_day 1796774400; words_day 1796774400 year' | tr '\n' '|'; }   # 9 December 2026
 check "a day as each language writes it, the year when asked ($(day en) $(day de) $(day ja) $(day zh_CN))" '[[ "$(day en)" == "9 Dec|9 Dec 2026|" && "$(day de)" == "9. Dec|9. Dec 2026|" && "$(day ja)" == "12月9日|2026年12月9日|" && "$(day zh_CN)" == "12月9日|2026年12月9日|" ]]'
+long() { TZ=UTC LC_ALL=C XDG_CACHE_HOME=$t/shipped TAKUMI_LANGUAGE=$1 bash -c '. lib/words.sh; words_day 1796774400 long; words_day 1796774400 year long; words_weekday 1796774400; words_weekday 1796774400 short' | tr '\n' '|'; }
+check "a day said whole, in each language's order ($(long en) $(long de) $(long es) $(long ja))" '[[ "$(long en)" == "Wednesday 9 December|Wednesday 9 December 2026|Wednesday|Wed|" && "$(long de)" == "Wednesday, 9. December|Wednesday, 9. December 2026|"* && "$(long es)" == "Wednesday, 9 de December|Wednesday, 9 de December de 2026|"* && "$(long ja)" == "12月9日 Wednesday|2026年12月9日 Wednesday|"* ]]'
+# Whose names of days and months a sentence takes: the language's, never the formats' when those are another country's.
+names() { env -u LC_ALL -u LC_MESSAGES -u TAKUMI_LANGUAGE -u LANGUAGE "$@" XDG_CACHE_HOME="$t/shipped" bash -c '. lib/words.sh; __words_names; echo "$__words_place"' 2>/dev/null; }
+check "German words with the formats of the United States take German names ($(names LANG=de_DE.UTF-8 LC_TIME=en_US.UTF-8))" '[[ "$(names LANG=de_DE.UTF-8 LC_TIME=en_US.UTF-8)" == de_DE.UTF-8 ]]'
+check "English words with the formats of Germany, English ones; a language said by LANGUAGE alone, its own country's" '[[ "$(names LANG=en_US.UTF-8 LC_TIME=de_DE.UTF-8)|$(names LANGUAGE=pt_BR:pt LANG=en_US.UTF-8)|$(names LANGUAGE=ja LANG=en_US.UTF-8)" == "C|pt_BR.UTF-8|ja_JP.UTF-8" ]]'
 nb=$'\xc2\xa0'   # a no-break space: a number and its unit stay on one line
 # Numbers and sizes, as each language writes them. Under TAKUMI_LANGUAGE by the catalogue; else by the formats in use.
 sizes() { XDG_CACHE_HOME=$t/shipped bash -c '. lib/words.sh; words_size "1.5 TB"; words_size "41 GB"; words_size "1 byte"; words_size "640 bytes"; words_figure 59.95; words_marks; echo "1${words_comma}000"' | tr '\n' '|'; }
@@ -65,13 +71,20 @@ if [[ "$(LC_ALL=en_US.UTF-8 bash -c "printf \"%'.1f\" 1000" 2>/dev/null)" == 1,0
   check "the formats set apart from the language decide how a number is written" '[[ "$(LANGUAGE=de LANG=en_US.UTF-8 sizes)" == "1.5${nb}TB|41${nb}GB|1${nb}Byte|640${nb}Byte|59.95|1,000|" ]]'
 fi
 check "whether Takumi speaks a language" 'TAKUMI_WORDS=$w bash -c ". lib/words.sh; words_spoken de_DE.UTF-8 && words_spoken en_US.UTF-8 && words_spoken C && ! words_spoken nl_NL.UTF-8"'
-# The compiled copy: written once, read after, made again when the catalogue changes.
-cache=$HOME/.cache/takumi/words/de.sh
-check "the compiled copy is kept" '[[ -f "$cache" ]] && grep -q "Verbunden mit" "$cache"'
-printf '# a copy changed by hand\n__words_find() { case $1 in Search) __w_s=Kept ;; *) return 1 ;; esac; }\n' > "$cache"; touch -t 203001010000 "$cache"
+# The compiled copy: written once, read after, made again when the catalogue changes; in parts, and only the ones asked
+# for are read.
+kept=$HOME/.cache/takumi/words/de
+part=$(TAKUMI_WORDS=$w LANG=de_DE bash -c '. lib/words.sh; __words_part Search; echo "$__w_part"')
+check "the compiled copy is kept, in parts" '[[ -f "$kept/made" && -f "$kept/$part.sh" ]] && grep -q "Verbunden mit" "$kept"/*.sh'
+printf '# a copy changed by hand\n__words_in_%s() { case $1 in Search) __w_s=Kept ;; *) return 1 ;; esac; }\n' "$part" > "$kept/$part.sh"; touch -t 203001010000 "$kept/made"
 check "the copy is read, not made again" '[[ "$(in_lang de_DE words Search)" == Kept ]]'
+check "only the part a sentence is in is read" '[[ "$(TAKUMI_WORDS=$w LANG=de_DE bash -c ". lib/words.sh; words Search >/dev/null; declare -F" | grep -c "__words_in_[0-9]")" == 1 ]]'
+: > "$HOME/.cache/takumi/words/de.sh"
 touch -t 203101010000 "$w/de.json"
-check "a changed catalogue is compiled again" '[[ "$(in_lang de_DE words Search)" == Suchen ]] && grep -q "Verbunden mit" "$cache"'
+check "a changed catalogue is compiled again, and the one file of before goes" '[[ "$(in_lang de_DE words Search)" == Suchen && ! -e "$HOME/.cache/takumi/words/de.sh" ]] && ! grep -q "changed by hand" "$kept/$part.sh"'
+# Every sentence Takumi ships is found in its part: jq's sum and bash's are the same one.
+tail_of() { jq -r 'to_entries[] | select(.key | startswith("_") | not) | .value | if type == "object" then .other else . end' default/words/ja.json; }
+check "every sentence of a whole catalogue is found" 'cmp -s <(tail_of) <(jq -r "keys_unsorted[] | select(startswith(\"_\") | not)" default/words/ja.json | XDG_CACHE_HOME=$t/shipped TAKUMI_LANGUAGE=ja bash -c ". lib/words.sh; while IFS= read -r k; do words \"\$k\"; done")'
 check "no home to keep a copy in: still translated" '[[ "$(HOME=/nonexistent LANG=de_DE say words Search)" == Suchen ]]'
 check "Core lines are said in the language" '[[ "$(LANG=de_DE TAKUMI_WORDS=$w TAKUMI_CORE=1 bash -c ". lib/core.sh; core_note Search; core_done \"\$(words \"Connected to {name}\" name=Home)\"")" == "note Suchen"$'"'"'\n'"'"'"done Verbunden mit Home" ]]'
 check "Core lines stay English in English" '[[ "$(TAKUMI_WORDS=$w TAKUMI_CORE=1 bash -c ". lib/core.sh; core_note Search")" == "note Search" ]]'
@@ -104,7 +117,7 @@ fi
 # ---- The shipped catalogues.
 src=$t/source.txt
 # Takumi's own helpers in default/ (the keyring's prompter) say sentences the shell then translates.
-{ cat commands/*/* lib/*.sh bin/takumi default/applications/*.desktop; find shell \( -name "*.qml" -o -name "*.js" \) -exec cat {} +; find default lib -name "*.py" -exec cat {} +; } > "$src"
+{ cat commands/*/* lib/*.sh bin/takumi default/applications/*.desktop install/shelf.tsv; find shell \( -name "*.qml" -o -name "*.js" \) -exec cat {} +; find default lib -name "*.py" -exec cat {} +; } > "$src"
 # The English sentences the code marks for translation: Words.tr("…") and Words.n(…, "…", "…") in the shell;
 # words "…", words -v x "…", words_n n "…" "…" and the Core's lines (lib/core.sh) with a fixed sentence in the
 # commands. The key of a sentence with a number is its "other" form.
@@ -131,14 +144,16 @@ marked() (  # a block that finds none is no failure
     find shell -name '*.js' -exec grep -ohE "W\.tr\($str" {} + | sed -E 's/^W\.tr\("//; s/"$//'
     find shell -name '*.js' -exec grep -ohE "W\.n\([^\"]*, *$str, *$str" {} + | sed -E "s/^.*, *$str, *$str\$/\\3/"
     find shell -name '*.qml' -exec grep -ohE "Words\.n\([^,\"]*, *$str, *$str" {} + | sed -E "s/^.*, *$str, *$str\$/\\3/"
-    cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' | grep -ohE "(^|[^_a-z])words( -v ([a-z_]+|\"\\\$[0-9]\"))? $str" | sed -E "s/^.*words( -v ([a-z_]+|\"\\\$[0-9]\"))? $str\$/\\3/"
+    cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' | grep -ohE "(^|[^_a-z])words( -v ([A-Za-z_]+|\"\\\$[0-9]\"))? $str" | sed -E "s/^.*words( -v ([A-Za-z_]+|\"\\\$[0-9]\"))? $str\$/\\3/"
     # What a port is for (lib/connections.sh), said by Connections
     sed -n '/function what(/,/^    }/p' lib/connections.sh | grep -oE 'return "[a-z][^"]* [^"]*"$' | sed 's/^return "//; s/"$//' | grep -v '^port '
     # Why a sum has no answer (Calc/Engine.js), said by the page
     grep -E 'fail\(|error: |why = ' shell/apps/Calc/Engine.js | grep -oE '"[A-Z{][^"]* [^"]*"' | sed 's/^"//; s/"$//'
     grep -L '^NoDisplay=true' default/applications/*.desktop | xargs sed -n -e 's/^Name=//p' -e 's/^Comment=//p'
-    # The Palette's live rows: a title or a subtitle that is a whole sentence (Providers.qml's said)
-    grep -ohE "(title|subtitle): *$str *[,}]" commands/palette/* | sed -E 's/^[a-z]+: *"//; s/" *[,}]$//' | grep -vF '\(' | grep '[ …]' | grep -vE '^[^A-Z]'
+    # The Palette's live rows: a title or a subtitle that is a whole sentence (Providers.qml's said); and the Core's
+    # short messages given whole, which takumi notice says in the language (test/said.py reads both)
+    python3 -I test/said.py rows
+    python3 -I test/said.py whole
     sed -n '/def known: {/,/};/p' commands/update/changes | grep -oE ': "[A-Za-z][^"]* [^"]*"' | sed -E 's/^: "//; s/"$//'
     sed -n '/^important() {/,/^}/p' commands/update/check | grep -oE 'echo "[^"]* [^"]*"' | sed 's/^echo "//; s/"$//'
     cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' | grep -ohE "words_n( -v [a-z_]+)? [^ ]+ $str $str" | sed -E "s/^.* $str $str\$/\\3/"
@@ -147,16 +162,25 @@ marked() (  # a block that finds none is no failure
   } | unq | grep -v '[$`]' | grep -vE '^\{[a-z_]+\}$' | grep -v '^$' | grep -v '^ ' | LC_ALL=C sort -u
 )
 marked > "$t/marked"
-# Names said through a table are headings: none may be missing in any language, not even one.
-{ tables; health_names; } | unq | LC_ALL=C sort -u > "$t/named"
+# A message that joins a name or a number to English words by hand is English in every language, whatever the catalogues
+# hold: words "Copied {name}" name="$name" says it in the person's.
+by_hand=$(python3 -I test/said.py by-hand)
+[[ -z "$by_hand" ]] || { echo "words: these messages stay English in every language: put them through words, as \"Copied {name}\" name=…"; sed 's/^/words:   /' <<< "$by_hand"; status=1; }
+check "the messages and rows are found ($(python3 -I test/said.py whole | wc -l | tr -d ' ') and $(python3 -I test/said.py rows | wc -l | tr -d ' '))" 'grep -qx "Recording saved" "$t/marked" && grep -qx "Turn tap to click off" "$t/marked" && grep -qx "Share the whole screen" "$t/marked"'
+# Names said through a table are headings: none may be missing in any language, not even one. Nor may the line of an app
+# to get (install/shelf.tsv), but for one that is the same word everywhere.
+shelf_lines() { awk -F '\t' '!/^#/ && NF >= 4 && $4 != "3D" { print $4 }' install/shelf.tsv; }
+{ tables; health_names; shelf_lines; } | unq | LC_ALL=C sort -u > "$t/named"
 ph='def ph: [scan("\\{[A-Za-z_][A-Za-z0-9_]*\\}")] | unique;'
-# The keys the code no longer says, looked for once for every catalogue: each is somewhere in the source as written, or
-# with \\" for a quote. The source is read whole; concatenating it a line at a time in awk copies the buffer each time.
+# The keys the code no longer says, looked for once for every catalogue: each is somewhere in the source as written,
+# with \\" for a quote, or with bash's '"'"' for an apostrophe inside a jq program. The source is read whole;
+# concatenating it a line at a time in awk copies the buffer each time.
 jq -r 'keys[] | select(startswith("_") | not)' default/words/*.json | LC_ALL=C sort -u > "$t/all-keys"
 perl -e '
   open my $src, "<", shift or die $!;
   my $text = do { local $/; <$src> };
   (my $said = $text) =~ s/\\"/"/g;
+  $said =~ s/\x27(?:"\x27"|\\\x27)\x27/\x27/g;
   while (<>) { chomp; print "$_\n" if index($text, $_) < 0 && index($said, $_) < 0 }
 ' "$src" "$t/all-keys" > "$t/gone"
 n_cat=0
@@ -227,9 +251,10 @@ if ls default/words/*.json >/dev/null 2>&1; then
   bin/takumi --manifest | jq -r '.[] | (if .title != "" then .title else empty end), .summary' | LC_ALL=C sort -u \
     | LC_ALL=C comm -23 - "$t/one" > "$about_left"
 fi
-printf '   still in English: %s lines in the shell, %s conversation lines with a name or number in the commands, %s Palette titles and summaries\n' \
-  "$(wc -l < "$qml_left" | tr -d ' ')" "$(wc -l < "$sh_left" | tr -d ' ')" "$(wc -l < "$about_left" | tr -d ' ')"
+rows_left=$t/rows-left; python3 -I test/said.py rows-by-hand > "$rows_left"
+printf '   still in English: %s lines in the shell, %s conversation lines with a name or number in the commands, %s Palette titles and summaries, %s Palette rows joined by hand\n' \
+  "$(wc -l < "$qml_left" | tr -d ' ')" "$(wc -l < "$sh_left" | tr -d ' ')" "$(wc -l < "$about_left" | tr -d ' ')" "$(wc -l < "$rows_left" | tr -d ' ')"
 if [[ "${TAKUMI_WORDS_LIST:-}" == 1 ]]; then
-  sed 's/^/     shell: /' "$qml_left"; sed 's/^/     commands: /' "$sh_left"; sed 's/^/     palette: /' "$about_left"
+  sed 's/^/     shell: /' "$qml_left"; sed 's/^/     commands: /' "$sh_left"; sed 's/^/     palette: /' "$about_left"; sed 's/^/     rows: /' "$rows_left"
 fi
 exit $status

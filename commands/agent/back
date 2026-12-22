@@ -35,7 +35,7 @@ fi
 agents_snapshot "$d" takumi "before turning back" >/dev/null
 changed=$(agents_tg "$d" diff --name-only "$target" "$(agents_turn_id "$d" 1)" 2>/dev/null | wc -l | tr -d ' ')
 (( changed > 0 )) || { core_done "$(words "{where} is already as it was then" where="$where")"; exit 0; }
-when=$(agents_tg "$d" log -1 --format=%ct "$target"); when="$(clock_date "$when" +%a) $(clock_hm "$when")"
+when=$(agents_tg "$d" log -1 --format=%ct "$target"); when="$(words_weekday "$when" short) $(clock_hm "$when")"
 core_confirm "$(words "Turn {where} back to {when}? {n} files change; what is there now is kept, so this can be turned back too." where="$where" when="$when" n="$changed")" || core_fail 3 "Nothing changed"
 agents_back "$d" "$target" || core_fail 1 "The folder could not be turned back"
 agents_note takumi "$d" back "turned $where back to $when" "$changed files"

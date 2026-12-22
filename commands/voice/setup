@@ -31,7 +31,7 @@ if ! command -v whisper-cli >/dev/null; then
   core_note "Installing whisper-cpp…"
   log="$HOME/.local/state/takumi/install.log"; mkdir -p "${log%/*}"
   # sudo: pacman installs the whisper-cpp package, /usr/bin/whisper-cli and its libraries under /usr/lib
-  core_sudo "Installing whisper-cpp needs your password" pacman -S --needed --noconfirm whisper-cpp >> "$log" 2>&1 ||
+  core_sudo "$(words "Installing {name} needs your password" name="whisper-cpp")" pacman -S --needed --noconfirm whisper-cpp >> "$log" 2>&1 ||
     core_fail 1 "$(words "whisper-cpp did not install. What happened is in {log}" log="$log")"
   command -v whisper-cli >/dev/null || core_fail 1 "$(words "whisper-cpp did not install. What happened is in {log}" log="$log")"
 fi

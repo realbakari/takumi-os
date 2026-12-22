@@ -114,10 +114,11 @@ rooms_esp_private() {
 }
 
 # "20261108-093000" → "Sun 8 Nov 09:30"; a restore point says so, by its name when it has one:
-# "Mon 9 Nov 10:00 (Before trying Docker)", "Mon 9 Nov 10:00 (restore point)".
+# "Mon 9 Nov 10:00 (Before trying Docker)", "Mon 9 Nov 10:00 (restore point)". Its names are English ones whatever the
+# formats are: the lines round it are, and the letters are ones every firmware can draw in the boot menu.
 rooms_label() {
   local n=$1 when name
-  when=$(date -d "${n:0:4}-${n:4:2}-${n:6:2} ${n:9:2}:${n:11:2} UTC" '+%a %-d %b %H:%M' 2>/dev/null || echo "$n")
+  when=$(LC_ALL=C date -d "${n:0:4}-${n:4:2}-${n:6:2} ${n:9:2}:${n:11:2} UTC" '+%a %-d %b %H:%M' 2>/dev/null || echo "$n")
   if [[ "$(state_get "$n" point)" == yes ]]; then
     name=$(state_get "$n" name)
     echo "$when (${name:-restore point})"

@@ -3,6 +3,8 @@
 # Sourced, not run; bash 3.2 (the tests use a fake nmcli and a fake tailscale on macOS). See docs/vpn.md.
 # nmcli prints with --escape no and a name is always the last field, so a colon in a name is kept.
 
+declare -F words >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
+
 # Saved VPNs, most recently used first: uuid <tab> type <tab> state <tab> name. type is wireguard, or vpn for a
 # NetworkManager plugin such as OpenVPN; state is activated, activating, deactivating or off.
 vpn_list() {

@@ -221,7 +221,7 @@ check "a family Takumi does not know: 3; several: which one" '[[ "$(run takumi f
 touch "$FAKE/pacman-fails"; said=$(talk '' takumi font get hack); rm -f "$FAKE/pacman-fails"
 check "pacman fails: 1 and where the log is" '[[ "$said" == *"Hack did not install: $HOME/.local/state/takumi/install.log"*"rc=1" ]]'
 l=$(takumi font get)
-check "the list says where each comes from, and which are here" 'grep -q "^  Inter  *inter-font  *extra  .*(here)$" <<< "$l" && grep -q "^  IBM Plex  *ttf-ibm-plex  *extra  *IBM.*(here)$" <<< "$l" && grep -q "^  Hack  *ttf-hack  *extra  *a face for code grown from DejaVu Sans Mono$" <<< "$l"'
+check "the list says where each comes from, and which are here" 'grep -q "^  Inter  *inter-font  *extra  .*(here)$" <<< "$l" && grep -q "^  IBM Plex  *ttf-ibm-plex  *extra  *IBM.*(here)$" <<< "$l" && grep -q "^  Hack  *ttf-hack  *extra  *A face for code grown from DejaVu Sans Mono$" <<< "$l"'
 r=$(takumi palette fonts fonts)
 check "rows are JSON with an id, a title and a kind" '[[ -n "$r" ]] && jq -e "select(.id and .title and .kind == \"Font\") | true" <<< "$r" >/dev/null'
 check "the fonts in use, then every family with its line to preview it" '[[ "$(jq -r "select(.id == \"font:ui\" or .id == \"font:mono\") | .title" <<< "$r" | tr "\n" "|")" == "Interface font: Noto Sans|Code font: Fira Code|" && "$(jq -r "select(.id == \"font:family:Inter\") | .font + \"|\" + .subtitle" <<< "$r")" == "Inter|Sphinx of black quartz, judge my vow · 3 styles" ]]'

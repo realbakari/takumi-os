@@ -43,7 +43,7 @@ if ! voice_can_speak; then
   log="$HOME/.local/state/takumi/install.log"; mkdir -p "${log%/*}"
   # sudo: pacman installs RHVoice and its voice: /usr/bin/RHVoice-test, /usr/share/RHVoice and /etc/RHVoice
   # shellcheck disable=SC2046 # one package name per word
-  core_sudo "Installing RHVoice needs your password" pacman -S --needed --noconfirm $(voice_speak_packages) >> "$log" 2>&1 ||
+  core_sudo "$(words "Installing {name} needs your password" name="RHVoice")" pacman -S --needed --noconfirm $(voice_speak_packages) >> "$log" 2>&1 ||
     core_fail 1 "$(words "RHVoice did not install. What happened is in {log}" log="$log")"
   voice_can_speak || core_fail 1 "$(words "RHVoice did not install. What happened is in {log}" log="$log")"
 fi

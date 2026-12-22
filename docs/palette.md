@@ -51,6 +51,8 @@ Fields a row can carry:
 | `risk` | above 0, Enter asks in place first |
 | `interactive` | runs in a terminal, because it asks questions |
 | `preview` | 16:9 thumbnail image path (`sample.png`, themes) |
+| `name` | a theme's own name, under its picture; the title says "Theme …" in the language |
+| `named` | the whole name of an app to get, which finds its row first |
 | `swatch` | colours to show when a theme has no `preview` image |
 | `char` | a character to show instead of an icon (emoji) |
 | `app` | an app's id, to show that app's own icon |
@@ -290,7 +292,7 @@ not find Erase this computer for its "saved Wi-Fi" (`bigChangeFits` in
 `Providers.qml`).
 
 A row's score is the provider's score times its weight, plus a boost: the
-query is the whole title (0.6), starts the title or a word of it (0.5), is one of its keywords (0.5)
+query is the whole title (0.6) or the whole name of an app to get (0.9), starts the title or a word of it (0.5), is one of its keywords (0.5)
 or starts one (0.25 to 0.45, by how much of the keyword it is: "power" is
 half of "powerpoint"), every word of a longer query is in the title (0.4),
 or the title holds the query (0.3). A title that is a near miss of a

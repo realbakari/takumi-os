@@ -18,7 +18,7 @@ declare -F share_kind >/dev/null && declare -F core_note >/dev/null || { echo "t
 # and chat app plays. Each copy is written next to its original as "<name> (small).jpg" or ".mp4"; the originals
 # are never changed. The first time, it offers to install what it needs from Arch (imagemagick with libheif and
 # libjpeg-turbo, ffmpeg). Notes say how far it got; the last word is one sentence with the sizes before and after.
-# Run from Files (right-click › Scripts › Make smaller to send) it works in the background and says it in the
+# Run from Files (right-click › Make smaller to send) it works in the background and says it in the
 # Core; when something needs installing, the Core opens on the row that asks. Exit status: 0 made smaller · 2 no
 # photo or video to shrink · 3 what it needs was not installed · 1 one or more did not shrink (in the log).
 log="$HOME/.local/state/takumi/share-shrink.log"; mkdir -p "$(dirname "$log")" "$share_run"
@@ -33,7 +33,7 @@ else
     while IFS= read -r f; do [[ -n "$f" ]] && add "$f"; done < "$share_picked"
   fi
 fi
-(( ${#files[@]} )) || core_fail 2 "No photo or video to make smaller. Copy them in Files first, or right-click them: Scripts, Make smaller to send"
+(( ${#files[@]} )) || core_fail 2 "No photo or video to make smaller. Copy them in Files first, or right-click them: Make smaller to send"
 photos=0 videos=0 heic=no
 for f in "${files[@]}"; do
   case "$(share_kind "$f")" in photo) photos=$((photos + 1)) ;; video) videos=$((videos + 1)) ;; esac

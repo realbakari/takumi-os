@@ -21,17 +21,17 @@ declare -F earlier_beside >/dev/null && declare -F backup_load >/dev/null || { e
 json=no; [[ "${1:-}" == --json ]] && { json=yes; shift; }
 snap=${1:-}; path=${2:-}
 [[ "$snap" =~ ^[0-9a-f]{8,64}$ && -n "$path" ]] || { echo "usage: takumi earlier restore [--json] <backup> <path>" >&2; exit 2; }
-fail() { echo "$2" >&2; exit "$1"; }
-case "$path" in "$HOME"/*) ;; *) fail 2 "Earlier restores files from your home folder: $path is not in it" ;; esac
-case "/$path/" in */../*|*/./*) fail 2 "That is not a file's place: $path" ;; esac
+fail() { local t; words_as_is t "$2"; echo "$t" >&2; exit "$1"; }
+case "$path" in "$HOME"/*) ;; *) fail 2 "$(words "Earlier restores files from your home folder: {path} is not in it" path="$path")" ;; esac
+case "/$path/" in */../*|*/./*) fail 2 "$(words "That is not a file's place: {path}" path="$path")" ;; esac
 command -v jq >/dev/null || fail 1 "Restoring needs jq"
 backup_load
 [[ -n "$place_kind" ]] || fail 2 "Backups are not set up, so there are no earlier versions"
 command -v restic >/dev/null || fail 1 "Restoring needs restic: set up backups again to install it"
 backup_key_have || fail 1 "Your backups need their key: open \"Restore files from a backup\" once to type it"
 rc=0; backup_locate || rc=$?
-(( rc != 3 )) || fail 3 "Plug in $place_name to get this version back"
-(( rc == 0 )) || fail 1 "$place_name could not be opened"
+(( rc != 3 )) || fail 3 "$(words "Plug in {name} to get this version back" name="$place_name")"
+(( rc == 0 )) || fail 1 "$(words "{name} could not be opened" name="$place_name")"
 tmp=""
 cleanup() {
   [[ -n "$tmp" ]] && rm -f "$tmp"
@@ -45,14 +45,14 @@ t=$(earlier_snapshot_time "$snap")
 if [[ -z "$t" ]]; then
   t=$(backup_restic snapshots --json "$snap" 2>/dev/null | jq -r "$earlier_jq_time"' .[0].time // empty | rtime' 2>/dev/null || true)
 fi
-[[ "$t" =~ ^[0-9]+$ ]] || fail 1 "That backup is no longer on $place_name"
+[[ "$t" =~ ^[0-9]+$ ]] || fail 1 "$(words "That backup is no longer on {name}" name="$place_name")"
 if [[ "$(earlier_ymd "$t")" == "$(earlier_ymd "$(earlier_now)")" ]]; then stamp=$(earlier_fmt "$t" %H.%M)
 else stamp=$(earlier_fmt "$t" "%d %b %H.%M" | sed 's/^0//'); fi
 
 dest=$(earlier_beside "$path" "$stamp")
 mkdir -p "$(dirname "$dest")"
 tmp=$(mktemp "$(dirname "$dest")/.takumi-restore.XXXXXX")
-backup_restic dump "$snap" "$path" > "$tmp" 2>/dev/null || fail 1 "That version could not be read from $place_name"
+backup_restic dump "$snap" "$path" > "$tmp" 2>/dev/null || fail 1 "$(words "That version could not be read from {name}" name="$place_name")"
 [[ ! -e "$dest" ]] || dest=$(earlier_beside "$path" "$stamp")
 mv -n "$tmp" "$dest"
 [[ ! -e "$tmp" ]] || fail 1 "A file appeared where the copy was going; nothing was replaced"

@@ -22,7 +22,8 @@ esac
 display_save "$(display_text_size)" "$mode"
 case "$mode" in
   on) takumi notice moon "Night light on" "warm until you turn it off" >/dev/null 2>&1 || true; echo "Night light on" ;;
-  schedule) takumi notice moon "Night light from $(display_clock dusk) to $(display_clock dawn)" "it follows the sky's clock" >/dev/null 2>&1 || true
-            echo "Night light from $(display_clock dusk) to $(display_clock dawn)" ;;
+  schedule) words -v said "Night light from {from} to {to}" from="$(display_clock dusk)" to="$(display_clock dawn)"
+            takumi notice moon "$said" "it follows the sky's clock" >/dev/null 2>&1 || true
+            echo "$said" ;;
   off) takumi notice moon "Night light off" >/dev/null 2>&1 || true; echo "Night light off" ;;
 esac

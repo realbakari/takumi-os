@@ -83,13 +83,13 @@ if [[ $want == pdf ]]; then
   fi
   if [[ $made == no ]]; then
     rm -f "$out"; saved="${out%.pdf}.jpg"; mv -f "$page" "$saved"; title="Scanned as a picture"
-    if command -v img2pdf >/dev/null || command -v magick >/dev/null; then detail="${saved##*/} · the PDF could not be made · press to open"
-    else detail="${saved##*/} · PDFs need img2pdf · press to open"; fi
+    if command -v img2pdf >/dev/null || command -v magick >/dev/null; then words -v detail "{file} · the PDF could not be made · press to open" file="${saved##*/}"
+    else words -v detail "{file} · PDFs need img2pdf · press to open" file="${saved##*/}"; fi
   fi
 else
   mv -f "$page" "$out"
 fi
-[[ -n "$detail" ]] || detail="${saved##*/} · in Documents · press to open"
+[[ -n "$detail" ]] || words -v detail "{file} · in Documents · press to open" file="${saved##*/}"
 takumi notice --open "$saved" scan "$title" "$detail" -1 8 >/dev/null 2>&1 || true
 core_in_core || echo "Saved $saved"
 exit 0

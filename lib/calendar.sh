@@ -89,7 +89,7 @@ calendar_reminders() {
   all=$(remind_json | jq -sc . 2>/dev/null) || all='[]'
   while IFS=$'\t' read -r id secs; do
     [[ -n "$id" ]] || continue
-    names=$(I=$id N="$(clock_length "$secs") timer" jq -c '. + {(env.I): env.N}' <<< "$names")
+    names=$(I=$id N="$(words "{length} timer" length="$(clock_length "$secs")")" jq -c '. + {(env.I): env.N}' <<< "$names")
   done <<< "$(jq -r '.[] | select(.kind == "timer" and .text == "") | "\(.id)\t\(.at - .made)"' <<< "$all")"
   jq -c --argjson names "$names" 'map(. + {title: (if .text != "" then .text else ($names[.id] // "Timer") end)})' <<< "$all"
 }

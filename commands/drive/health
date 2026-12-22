@@ -28,7 +28,7 @@ if ! command -v smartctl >/dev/null; then
     core_fail 3 "Nothing was checked. Checking disks needs smartmontools."
   core_note "Installing smartmontools…"
   # installs /usr/bin/smartctl (the smartmontools package)
-  core_sudo "Installing smartmontools needs your password" pacman -S --needed --noconfirm smartmontools >> "$log" 2>&1 ||
+  core_sudo "$(words "Installing {name} needs your password" name="smartmontools")" pacman -S --needed --noconfirm smartmontools >> "$log" 2>&1 ||
     core_fail 1 "$(words "smartmontools did not install. What happened is in {log}" log="$log")"
 fi
 

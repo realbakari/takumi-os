@@ -31,7 +31,7 @@ while (( $# )); do
   esac
 done
 log="$apps_state/windows.log"; mkdir -p "$apps_state"
-admin() { core_sudo "Setting up Windows needs your password" "$@"; }
+admin() { core_sudo "$(words "Setting up {name} needs your password" name="Windows")" "$@"; }
 run() { if core_in_core; then "$@" >> "$log" 2>&1; else "$@"; fi; }
 
 image=$(apps_windows_image) || core_fail 5 "Windows in a window needs an Intel, AMD or Arm processor, and this one is $(uname -m)"

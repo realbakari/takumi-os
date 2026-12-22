@@ -21,7 +21,7 @@ arch=$(uname -m)
   core_fail 5 "$(words "Steam runs only on Intel and AMD computers (x86_64), and this one is {arch}. RetroArch and Moonlight run here: type their names in the Core." arch="$arch")"
 command -v pacman >/dev/null || core_fail 1 "Steam needs pacman, Arch's package manager"
 log="$HOME/.local/state/takumi/install.log"; mkdir -p "${log%/*}"
-admin() { core_sudo "Getting Steam needs your password" "$@"; }
+admin() { core_sudo "$(words "Getting {name} needs your password" name="Steam")" "$@"; }
 run() { if core_in_core; then "$@" >> "$log" 2>&1; else "$@"; fi; }
 
 # The graphics chips' makers: 1002 AMD, 8086 Intel, 10de NVIDIA. lspci when it is here, else the kernel's list.

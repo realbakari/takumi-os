@@ -77,18 +77,21 @@ fi
 # Elsewhere it signs in in the background, where it waits for you on GitHub's page, and says how it ended.
 dir="${XDG_RUNTIME_DIR:-$apps_state}"; mkdir -p "$dir"
 out="$dir/takumi-gh-login.$$"
-# Fifteen minutes on GitHub's page at most: a sign-in that cannot finish says so instead of waiting unseen.
+# Fifteen minutes on GitHub's page at most: a sign-in that cannot finish says so instead of waiting unseen. The
+# sentence with your name in it is handed over whole, in your language, with its hole still open.
 job='t=; command -v timeout > /dev/null && t="timeout 900"
 $t gh auth login --web --git-protocol https --hostname github.com $2 > "$1" 2>&1 < /dev/null; ok=$?; rm -f "$1"
 if [ "$ok" -eq 0 ]; then
   gh auth setup-git > /dev/null 2>&1
   who=$(gh api user --jq .login 2> /dev/null)
-  takumi notice person "Signed in to GitHub" "${who:+as $who: }git uses it to push" -1 8
+  uses="git uses it to push"; [ -z "$who" ] || uses="${3%%\{who\}*}$who${3#*\{who\}}"
+  takumi notice person "Signed in to GitHub" "$uses" -1 8
 else
   takumi notice person "GitHub sign-in did not finish" "type git in the Core to try again" -1 10
 fi'
-if command -v setsid >/dev/null; then setsid sh -c "$job" _ "$out" "${store[*]:-}" </dev/null >/dev/null 2>&1 &
-else sh -c "$job" _ "$out" "${store[*]:-}" </dev/null >/dev/null 2>&1 & fi
+as=$(words "as {who}: git uses it to push")
+if command -v setsid >/dev/null; then setsid sh -c "$job" _ "$out" "${store[*]:-}" "$as" </dev/null >/dev/null 2>&1 &
+else sh -c "$job" _ "$out" "${store[*]:-}" "$as" </dev/null >/dev/null 2>&1 & fi
 code="" url="https://github.com/login/device"
 for _ in $(seq 1 40); do
   if [[ -s "$out" ]]; then

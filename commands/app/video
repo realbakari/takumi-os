@@ -19,6 +19,7 @@ case "${1:-}" in
   *) echo "usage: takumi app video [on|off]" >&2; exit 2 ;;
 esac
 apps_video "$1"
-if [[ "$1" == on ]]; then msg="Browser video uses the graphics chip"; else msg="Browser video uses the processor"; fi
-takumi notice video "$msg" "from the browser's next start" >/dev/null 2>&1 || true
-echo "$msg, from the browser's next start"
+if [[ "$1" == on ]]; then words -v msg "Browser video uses the graphics chip"; else words -v msg "Browser video uses the processor"; fi
+words -v from "from the browser's next start"
+takumi notice video "$msg" "$from" >/dev/null 2>&1 || true
+echo "$msg, $from"

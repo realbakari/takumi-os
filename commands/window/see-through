@@ -33,10 +33,10 @@ window_app_ok "$app" || { echo "$app is not an app id a rule can name"; exit 4; 
 if [[ -z "$want" ]]; then if window_is_clear "$app"; then want=off; else want=on; fi; fi
 if [[ $want == on ]]; then
   { window_clear_apps | grep -vxF "$app" || true; printf '%s\n' "$app"; } | window_render_clear
-  said="$app is see-through"
+  words -v said "{name} is see-through" name="$app"
 else
   { window_clear_apps | grep -vxF "$app" || true; } | window_render_clear
-  said="$app is solid"
+  words -v said "{name} is solid" name="$app"
 fi
 window_reload
 takumi notice contrast "$said" "Super+Ctrl+Backspace switches it back" >/dev/null 2>&1 || true

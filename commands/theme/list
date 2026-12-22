@@ -6,6 +6,6 @@ ABOUT
 set -euo pipefail
 for d in "$(dirname "$(readlink -f "$0")")/../../themes" /usr/share/takumi/themes "$HOME/.config/takumi/themes"; do
   [[ -d "$d" ]] || continue
-  for t in "$d"/*/theme.toml; do [[ -f "$t" ]] || continue; basename "$(dirname "$t")"; done
+  for t in "$d"/*/theme.toml; do [[ -f "$t" ]] || continue; t=${t%/theme.toml}; printf '%s\n' "${t##*/}"; done
 done | sort -u
 exit 0

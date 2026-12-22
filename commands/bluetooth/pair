@@ -67,7 +67,7 @@ case "$result" in
     while (( $(date +%s) < end )); do
       heard 2 || continue
       case "$line" in
-        *"Connection successful"*) takumi notice bt "Connected to $name" "" -1; core_done "$(words "Paired and connected to {name}" name="$name")"; exit 0 ;;
+        *"Connection successful"*) takumi notice bt "$(words "Connected to {name}" name="$name")" "" -1; core_done "$(words "Paired and connected to {name}" name="$name")"; exit 0 ;;
         *"Failed to connect"*) break ;;
       esac
     done

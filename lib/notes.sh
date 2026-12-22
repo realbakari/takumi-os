@@ -63,8 +63,9 @@ def clock($twelve): localtime as $b | $b[3] as $h | "\(if $b[4] < 10 then "0" el
 def when($now; $say): . as $at | (($now | localday) - ($at | localday)) as $ago
   | if $ago == 0 then ($at | clock($say.twelve)) as $t | $say.today | sub("\\{time\\}"; $t)
     elif $ago == 1 then $say.yesterday
-    else "\($at | localtime | .[2]) \($at | strflocaltime("%B"))"
-      + (if ($at | localtime | .[0]) != ($now | localtime | .[0]) then " \($at | localtime | .[0])" else "" end) end;
+    else ($at | localtime) as $b | (if $b[0] == ($now | localtime | .[0]) then $say.day else $say.dated end)
+      | sub("\\{day\\}"; "\($b[2])") | sub("\\{month\\}"; if $say.numbered then "\($b[1] + 1)月" else $at | strflocaltime("%B") end)
+      | sub("\\{year\\}"; "\($b[0])") end;
 # The files as stat names them ("<seconds>\t./<name>" a line) with what each one holds, read a line at a time.
 def table($t): $t | split("\n") | map(select(. != "") | split("\t") | {id: (.[1:] | join("\t") | sub("^\\./"; "")), modified: (.[0] | tonumber)});
 def held: reduce inputs as $l ({}; (input_filename | sub("^\\./"; "")) as $k | .[$k][.[$k] | length] = ($l | sub("\r$"; "")));
@@ -156,10 +157,12 @@ notes_pins_rename() {
 
 # What the list says of a day, in the person's language, and the clock's format.
 notes_say() {
-  local today yesterday twelve=false
-  words -v today "Today {time}"; words -v yesterday "Yesterday"
+  local today yesterday day dated twelve=false numbered=false
+  words -v today "Today {time}"; words -v yesterday "Yesterday"; words -v day "{day} {month}"; words -v dated "{day} {month} {year}"
   [[ "$(clock_format)" == 12h ]] && twelve=true
-  T=$today Y=$yesterday jq -cn --argjson twelve "$twelve" '{today: env.T, yesterday: env.Y, twelve: $twelve}'
+  case "$(words_language)" in ja* | zh*) numbered=true ;; esac   # their months are numbers (lib/words.sh, words_day)
+  T=$today Y=$yesterday D=$day E=$dated jq -cn --argjson twelve "$twelve" --argjson numbered "$numbered" \
+    '{today: env.T, yesterday: env.Y, day: env.D, dated: env.E, twelve: $twelve, numbered: $numbered}'
 }
 
 # notes_list_json [words…]: one line, {folder, total, query, notes: [...], problem}. Each note is {id (its file
@@ -186,9 +189,10 @@ notes_list_json() {
   say=$(notes_say)
   files=(); while IFS= read -r f; do files+=("$f"); done <<< "$names"
   # One stat and one jq for the whole folder, however many notes it has. A note that cannot be read is listed
-  # by its name alone.
+  # by its name alone. The months' names are the language's.
+  __words_names
   out=$(cd "$folder" && F=$folder Q=$query T=$(notes_stat "${files[@]}" 2>/dev/null || true) P=$(notes_pinned) NOW=$(clock_now) \
-    jq -cnR --argjson say "$say" "$notes_jq"'
+    LC_ALL=$__words_place jq -cnR --argjson say "$say" "$notes_jq"'
       foldmap as $m | (env.NOW | tonumber) as $now | pins(env.P) as $pins
       | (env.Q | fold($m) | [scan("\\S+")] | map(literal)) as $find
       | held as $held

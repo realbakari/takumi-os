@@ -17,9 +17,14 @@ Flickable {
     readonly property var info: earlier ? earlier.info : ({})
     readonly property var sources: info.sources ?? ({})
     readonly property bool narrowed: !!earlier && (earlier.query.trim() !== "" || earlier.filter !== "all") && earlier.moments.length > 0
-    // Each heading whole, so a language can put the day where it belongs.
+    // Each heading whole, so a language can put the day where it belongs; the day with its year when it is another.
+    readonly property string dayName: {
+        const p = String(info.day ?? "").split("-");
+        return p.length !== 3 ? "" : Words.date(new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12),
+                                                Number(p[0]) === new Date().getFullYear() ? "dddd d MMMM" : "dddd d MMMM yyyy");
+    }
     readonly property string heading: {
-        const q = earlier ? earlier.query.trim() : "", day = info.subtitle ?? "", yesterday = info.title === "Yesterday";
+        const q = earlier ? earlier.query.trim() : "", day = dayName, yesterday = info.title === "Yesterday";
         if (narrowed && q !== "")
             return info.today ? Words.tr("Nothing today matches “{query}”", { query: q })
                 : yesterday ? Words.tr("Nothing yesterday matches “{query}”", { query: q })

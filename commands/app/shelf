@@ -6,7 +6,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; . "$l/palette.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; . "$l/palette.sh"; . "$l/words.sh"; break; }; done
 declare -F apps_shelf_file >/dev/null && declare -F palette_filter >/dev/null || exit 0
 command -v jq >/dev/null || exit 0
 
@@ -23,8 +23,19 @@ for w in ${words[@]+"${words[@]}"}; do
   for t in remove uninstall delete; do [[ "$t" == "$w"* || "$w" == "$t"* ]] && asked=yes; done
 done
 
+# Each app's line in the language, before the rows are made; its name stays its maker's.
+said() {
+  local name src words line
+  while IFS=$'\t' read -r name src words line; do
+    [[ -n "$name" && "$name" != \#* && -n "$line" ]] || continue
+    words_as_is line "$line"; printf '%s\t%s\t%s\t%s\n' "$name" "$src" "$words" "$line"
+  done
+}
+GET=$(words "Get {name}"); REMOVE=$(words "Remove {name}"); export GET REMOVE
+
 {
-  jq -Rc --arg have "$(apps_flatpak_apps | cut -f1)" --arg made "$(apps_web_list | cut -f1)" '
+  said < "${list:-/dev/null}" | WEB=$(words "a web app in its own window") HUB=$(words "from Flathub, just for you") jq -Rc --arg have "$(apps_flatpak_apps | cut -f1)" --arg made "$(apps_web_list | cut -f1)" '
+    def called($n): env.GET | split("{name}") | join($n);
     ($have | split("\n")) as $have | ($made | split("\n")) as $made
     | select(length > 0 and (startswith("#") | not)) | split("\t") | select(length >= 4)
     | {name: .[0], src: .[1], words: .[2], line: (.[3:] | join(" "))}
@@ -32,36 +43,41 @@ done
     | .src as $src
     | if ($src | test("^https?://")) then
         select($made | any(. == $slug) | not)
-        | {id: ("get:web:" + $slug), title: ("Get " + .name), subtitle: (.line + " · a web app in its own window"),
-           keywords: (.words + " web app get install"), glyph: "globe", kind: "Get", converse: true,
+        | {id: ("get:web:" + $slug), title: called(.name), named: .name, subtitle: (.line + " · " + env.WEB),
+           keywords: (.words + " web app get install " + .name), glyph: "globe", kind: "Get", converse: true,
            run: ["takumi", "app", "web", $src, .name], score: 0.7}
       else
         select($have | any(. == $src) | not)
-        | {id: ("get:" + $src), title: ("Get " + .name), subtitle: (.line + " · from Flathub, just for you"),
-           keywords: (.words + " get install download app store"), glyph: "down", kind: "Get",
+        | {id: ("get:" + $src), title: called(.name), named: .name, subtitle: (.line + " · " + env.HUB),
+           keywords: (.words + " get install download app store " + .name), glyph: "down", kind: "Get",
            run: ["takumi", "app", "get", $src, .name], risk: 1, score: 0.7}
-      end' ${list:+"$list"} </dev/null
+      end'
   if [[ $asked == yes ]]; then
-    row='{id: ("remove:" + $id), title: ("Remove " + $name), subtitle: $sub, glyph: "cross", kind: "Remove",
+    row='{id: ("remove:" + $id), title: (env.REMOVE | split("{name}") | join($name)), subtitle: $sub, glyph: "cross", kind: "Remove",
           keywords: ("remove uninstall delete app apps " + $id), converse: true, risk: 1, run: ["takumi", "app", "remove", $id], score: 0.75}'
+    web=$(words "Web app · what you signed in to stays in the browser"); term=$(words "Terminal app · the command itself stays installed")
+    own=$(words "Added from a download · what it saved stays"); disk=$(words "Its disk and everything in it · ~/Windows stays")
+    all=$(words "From Flathub, for everyone here · needs your password"); you=$(words "From Flathub, just for you")
+    apart=$(words "Installed apart from Takumi · needs your password"); export web term own disk all you apart
     rem=$({
       apps_web_list | jq -Rc "split(\"\t\") | (\"takumi-web-\" + .[0]) as \$id | .[1] as \$name
-        | \"Web app · what you signed in to stays in the browser\" as \$sub | $row"
+        | env.web as \$sub | $row"
       apps_term_list | jq -Rc "split(\"\t\") | (\"takumi-term-\" + .[0]) as \$id | .[1] as \$name
-        | \"Terminal app · the command itself stays installed\" as \$sub | $row"
+        | env.term as \$sub | $row"
       apps_own_list | jq -Rc "split(\"\t\") | (\"takumi-own-\" + .[0]) as \$id | .[1] as \$name
-        | \"Added from a download · what it saved stays\" as \$sub | $row"
+        | env.own as \$sub | $row"
       apps_flatpak_apps | jq -Rc "split(\"\t\") | .[0] as \$id | .[1] as \$name
-        | (if .[2] == \"system\" then \"From Flathub, for everyone here · needs your password\" else \"From Flathub, just for you\" end) as \$sub | $row"
-      apps_pacman_apps | jq -Rc "split(\"\t\") | .[0] as \$id | .[2] as \$name | \"Installed apart from Takumi · needs your password\" as \$sub | $row"
+        | (if .[2] == \"system\" then env.all else env.you end) as \$sub | $row"
+      apps_pacman_apps | jq -Rc "split(\"\t\") | .[0] as \$id | .[2] as \$name | env.apart as \$sub | $row"
       if apps_windows_exists; then
-        jq -cn "\"$apps_windows_name\" as \$id | \"Windows\" as \$name | \"Its disk and everything in it · ~/Windows stays\" as \$sub | $row"
+        jq -cn "\"$apps_windows_name\" as \$id | \"Windows\" as \$name | env.disk as \$sub | $row"
       fi
     })
     if [[ -n "$rem" ]]; then
       printf '%s\n' "$rem"
     else
-      jq -cn '{id: "remove:none", title: "No removable apps installed", subtitle: "Apps you add from Flathub, the web, the terminal or pacman show here; Takumi\u2019s own apps stay", glyph: "info", kind: "Remove", keywords: "remove uninstall delete app apps", run: ["true"], score: 0.6}'
+      NONE=$(words "No removable apps installed") WHY=$(words "Apps you add from Flathub, the web, the terminal or pacman show here; Takumi’s own apps stay") \
+        jq -cn '{id: "remove:none", title: env.NONE, subtitle: env.WHY, glyph: "info", kind: "Remove", keywords: "remove uninstall delete app apps", run: ["true"], score: 0.6}'
     fi
   fi
 } | palette_filter "$q"

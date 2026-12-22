@@ -315,7 +315,7 @@ QtObject {
         noticesHeld = 0;
         heldFrom = [];
         showFlash({ icon: "bell", title: Words.n(count, "A message came in", "{n} messages came in"),
-                    detail: Words.tr("From {apps} · press to see them", { apps: inWords(from) }), act: () => state.search("earlier") }, 6000);
+                    detail: Words.tr("From {apps} · press to see them", { apps: inWords(from.map(a => Faces.sender(a))) }), act: () => state.search("earlier") }, 6000);
     }
 
     function listOf(l) { const out = []; if (l) for (let k = 0; k < l.length; k++) out.push(l[k]); return out; }

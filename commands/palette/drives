@@ -133,7 +133,7 @@ search="qs -c takumi ipc --any-display call core search"   # the Core searching 
       keywords: "shrink smaller compress resize reduce email mail send photo photos picture video heic jpeg mp4 size",
       title: (if env.W != "" then "Shrink " + env.W + " for email" else "Make photos smaller to send" end),
       subtitle: (if env.W != "" then "Copies next to the originals: photos as JPEG, videos as 1080p MP4"
-                 else "Copy them in Files first, or right-click them: Scripts, Make smaller to send" end)}
+                 else "Copy them in Files first, or right-click them: Make smaller to send" end)}
       + (if env.W != "" then {converse: true, run: ["takumi", "share", "shrink"], score: 0.9} else {run: ["true"], score: 0.6} end)'
   fi
   # What fills this computer's disk, when Disk Usage (baobab) is installed.

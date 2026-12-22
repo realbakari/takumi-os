@@ -15,7 +15,7 @@ set -euo pipefail
 # goes in your home folder). Then LocalSend opens on its Send page with the files, and you pick who gets them;
 # phones and computers with LocalSend on the same network show there. --receive keeps LocalSend ready in the
 # background instead, so others can send to this computer; what arrives is said in the Core with Open. Files gives
-# the same through right-click › Scripts › Send to… Exit status: 0 LocalSend is open · 1 it could not open · 2 a file
+# the same through right-click › Send to… Exit status: 0 LocalSend is open · 1 it could not open · 2 a file
 # is not there · 3 LocalSend is needed and was not got. See docs/sharing.md.
 here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/share.sh" ]] && { . "$l/core.sh"; . "$l/share.sh"; break; }; done

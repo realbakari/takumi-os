@@ -15,7 +15,7 @@ declare -F drive_removables >/dev/null && declare -F core_ask >/dev/null && decl
   { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
 # A conversation (lib/core.sh). The image: the one named, else one copied in Files, else the one picked there
-# (right-click › Scripts › Write to a USB stick), else the newest in Downloads, asked about. The drive: only a
+# (right-click › Write to a USB stick), else the newest in Downloads, asked about. The drive: only a
 # USB drive or memory card (lib/drive.sh drive_removables), never a disk this computer runs from; with several,
 # it asks which. Then the Core says what goes and wants the drive's name typed, the way a careful person erases
 # a disk. Every part of it is closed, the image is written whole with dd (decompressed on the way for .xz, .zst

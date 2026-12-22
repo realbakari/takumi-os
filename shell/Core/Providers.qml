@@ -347,8 +347,13 @@ QtObject {
     }
     // A provider's row as the Palette draws it: its kind, its stroke icon or its app's, its score by the weight.
     // A command writes its rows in English: a sentence of Takumi's is said in your language here, and the English
-    // still finds it. One word alone may be a network's or a file's name, so it stays as it came.
-    function said(text) { return typeof text === "string" && /[ …]/.test(text) ? Words.tr(text) : text; }
+    // still finds it. One word alone may be a network's or a file's name, so it stays as it came. A line made of
+    // parts, "In use · Claude, paid for by your API key", is said part by part.
+    function said(text) {
+        if (typeof text !== "string" || !/[ …]/.test(text)) return text;
+        const whole = Words.tr(text);
+        return whole !== text ? whole : text.split(" · ").map(part => /[ …]/.test(part) ? Words.tr(part) : part).join(" · ");
+    }
     function shaped(prov, r) {
         const title = said(r.title);
         return Object.assign({}, r, title === r.title ? {} : { title: title, keywords: (r.keywords ?? "") + " " + r.title },

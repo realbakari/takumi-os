@@ -89,10 +89,10 @@ Item {
         case "done": question = null; said = rest; return;
         case "card": {
             question = null;
-            try { const c = JSON.parse(rest); said = [c.title, c.detail].filter(Boolean).join(" · "); } catch (e) {}
+            try { const c = JSON.parse(rest); said = [c.title, c.detail].filter(Boolean).map(w => Words.tr(w)).join(" · "); } catch (e) {}
             return;
         }
-        default: if (line.trim()) { lastLine = line.trim(); note = lastLine; }
+        default: if (line.trim()) { lastLine = Words.tr(line.trim()); note = lastLine; }
         }
     }
     // The answer leaves the field the moment it is sent, so a secret is never on screen while the command works.

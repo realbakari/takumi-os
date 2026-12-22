@@ -18,23 +18,26 @@ set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/window.sh" ]] && { . "$l/window.sh"; . "$l/display.sh"; break; }; done
 usage() { echo "usage: takumi keys tablet [show] | all | focused | <screen>" >&2; exit 2; }
 (( $# <= 1 )) || usage
-label_of() {  # <screen name>: its words, "the built-in screen" or the monitor's model
-  display_screens 2>/dev/null | awk -F '\t' -v n="$1" '$1 == n { print $2; exit }'
+on_screen() {  # <screen name>: where a tablet draws, by the screen's own words
+  local label
+  label=$(display_screens 2>/dev/null | awk -F '\t' -v n="$1" '$1 == n { print $2; exit }')
+  if [[ "$label" == "the built-in screen" ]]; then words "A tablet draws on the built-in screen"
+  else words "A tablet draws on {name}" name="${label:-$1}"; fi
 }
 case "${1:-show}" in
   show)
     case "$(window_tablet_now)" in
-      all) echo "A tablet draws on every screen together" ;;
-      focused) echo "A tablet draws on the screen you are using" ;;
-      *) n=$(window_tablet_now); echo "A tablet draws on $(label_of "$n" | grep . || echo "$n")" ;;
+      all) words "A tablet draws on every screen together" ;;
+      focused) words "A tablet draws on the screen you are using" ;;
+      *) on_screen "$(window_tablet_now)" ;;
     esac
     exit 0 ;;
   all)
-    rm -f "$window_tablet"; said="A tablet draws on every screen together" ;;
+    rm -f "$window_tablet"; words -v said "A tablet draws on every screen together" ;;
   focused)
     printf 'input {\n    tablet {\n        map-to-focused-output\n    }\n}\n' |
       window_write "$window_tablet" "The screen a drawing tablet draws on (takumi keys tablet, docs/laptop-keys.md). Written whole by that command."
-    said="A tablet draws on the screen you are using" ;;
+    words -v said "A tablet draws on the screen you are using" ;;
   -*) usage ;;
   *)
     command -v jq >/dev/null || { echo "Takumi needs jq to read the desktop’s screens"; exit 1; }
@@ -42,7 +45,7 @@ case "${1:-show}" in
     N=$1 jq -e 'any(.[]; .name == env.N)' <<< "$outs" >/dev/null || { echo "No screen is called $1"; exit 4; }
     printf 'input {\n    tablet {\n        map-to-output %s\n    }\n}\n' "$(window_kdl_string "$1")" |
       window_write "$window_tablet" "The screen a drawing tablet draws on (takumi keys tablet, docs/laptop-keys.md). Written whole by that command."
-    said="A tablet draws on $(label_of "$1" | grep . || echo "$1")" ;;
+    said=$(on_screen "$1") ;;
 esac
 niri msg action load-config-file >/dev/null 2>&1 || true
 takumi notice edit "$said" >/dev/null 2>&1 || true

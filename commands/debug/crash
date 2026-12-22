@@ -169,15 +169,16 @@ detail() {
 # copies the report. An app the memory closed has its own notice (closed_together, below), and no crash notice
 # as well: a crash waits a moment first, in case the journal is about to say the memory ran out.
 tell() {  # <pid> <exe> <comm> <unit>
-  local pid=$1 exe=$2 comm=$3 unit=$4 entry name icon="" chosen args
+  local pid=$1 exe=$2 comm=$3 unit=$4 entry name icon="" chosen args why
   sleep "$oom_wait"
   if closed_lately "$unit" "$comm"; then return 0; fi
   entry=$(app_entry "$exe" "$unit")
   name=""; [[ -n "$entry" ]] && { name=$(desktop_key Name "$entry"); icon=$(desktop_key Icon "$entry"); }
   [[ -n "$name" ]] || name=${comm:-${exe##*/}}
-  args=(--app-name="$name" --action=default="See why" --action=why="See why" --action=copy="Copy details")
+  why=$(words "See why")
+  args=(--app-name="$name" --action=default="$why" --action=why="$why" --action=copy="$(words "Copy details")")
   [[ -n "$icon" ]] && args+=(--icon="$icon")
-  chosen=$(notify-send "${args[@]}" "$name quit unexpectedly" 2>/dev/null) || true
+  chosen=$(notify-send "${args[@]}" "$(words "{name} quit unexpectedly" name="$name")" 2>/dev/null) || true
   case "$chosen" in
     default|why) qs -c takumi ipc --any-display call core search crash >/dev/null 2>&1 || true ;;
     copy) takumi debug crash "$pid" --copy >/dev/null 2>&1 || true ;;
@@ -235,7 +236,7 @@ closed_lately() {  # <unit> <comm>
 # The apps the memory closed in the last few seconds, as one notice: "Spotify was closed to free memory",
 # "Spotify and Firefox were …", "Spotify and 2 more were …". See why opens the same card as for a crash.
 closed_together() {
-  local batch u c p got name icon first="" firsticon="" names="" units="" n=0 others=0 seen=" " title chosen args
+  local batch u c p got name icon first="" firsticon="" names="" units="" n=0 others=0 seen=" " title chosen args why more
   sleep "$oom_wait"
   batch=$(mktemp "$work/batch.XXXXXX")
   mv "$work/pending" "$batch" 2>/dev/null || { rm -f "$batch"; return 0; }
@@ -254,17 +255,18 @@ closed_together() {
   done < "$batch"
   rm -f "$batch"
   if (( n == 0 && others == 0 )); then return 0
-  elif (( n == 0 && others == 1 )); then title="An app was closed to free memory"
-  elif (( n == 0 )); then title="$others apps were closed to free memory"
-  elif (( n + others == 1 )); then title="$first was closed to free memory"
-  elif (( n == 2 && others == 0 )); then title="$first and ${names#*, } were closed to free memory"
-  else title="$first and $((n + others - 1)) more were closed to free memory"; fi
+  elif (( n == 0 && others == 1 )); then words -v title "An app was closed to free memory"
+  elif (( n == 0 )); then words -v title "{n} apps were closed to free memory" n="$others"
+  elif (( n + others == 1 )); then words -v title "{name} was closed to free memory" name="$first"
+  elif (( n == 2 && others == 0 )); then words -v title "{name} and {other} were closed to free memory" name="$first" other="${names#*, }"
+  else more=$((n + others - 1)); words_n -v title "$more" "{name} and {n} more were closed to free memory" "{name} and {n} more were closed to free memory" name="$first"; fi
   mkdir -p "${memory_log%/*}"
   printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "$title" "$names" "$units" >> "$memory_log"
   if (( $(wc -l < "$memory_log") > 20 )); then tail -n 20 "$memory_log" > "$memory_log.new" && mv "$memory_log.new" "$memory_log"; fi
-  args=(--app-name="${first:-Takumi}" --action=default="See why" --action=why="See why")
+  why=$(words "See why")
+  args=(--app-name="${first:-Takumi}" --action=default="$why" --action=why="$why")
   [[ -n "$firsticon" ]] && args+=(--icon="$firsticon")
-  chosen=$(notify-send "${args[@]}" "$title" "$memory_words" 2>/dev/null) || true
+  chosen=$(notify-send "${args[@]}" "$title" "$(words "The computer ran out of memory. Closing a few apps or browser tabs helps.")" 2>/dev/null) || true
   case "$chosen" in
     default|why) qs -c takumi ipc --any-display call core search crash >/dev/null 2>&1 || true ;;
   esac
@@ -346,7 +348,7 @@ if [[ $have_memory == yes ]] && (( mem_at >= $(epoch_of "$stamp") )); then show_
 if [[ $copy == yes ]]; then
   command -v wl-copy >/dev/null || core_fail 1 "Copying needs wl-copy (wl-clipboard)"
   report | wl-copy
-  takumi notice check "Crash details copied" "$name · paste them where you ask for help" >/dev/null 2>&1 || true
+  takumi notice check "Crash details copied" "$(words "{name} · paste them where you ask for help" name="$name")" >/dev/null 2>&1 || true
   core_done "Crash details copied"
   exit 0
 fi

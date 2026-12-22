@@ -64,7 +64,7 @@ if [[ -z "$pids" && "$want" =~ ^[0-9]+$ ]]; then
     name=$(name_of "$app" "$title")
   fi
 fi
-[[ -n "$pids" ]] || { echo "No window of $want is open"; exit 4; }
+[[ -n "$pids" ]] || { words "No window of {name} is open" name="$want"; exit 4; }
 
 # What opens it again, read before it goes: its .desktop entry, or the command its process ran.
 again=""
@@ -88,12 +88,14 @@ if [[ -n "$left" ]]; then
   sleep 0.2
   for p in $left; do
     if kill -0 "$p" 2>/dev/null; then
-      takumi notice warn "$name would not quit" "" >/dev/null 2>&1 || true
-      echo "$name would not quit"; exit 1
+      words -v said "{name} would not quit" name="$name"
+      takumi notice warn "$said" "" >/dev/null 2>&1 || true
+      echo "$said"; exit 1
     fi
   done
 fi
 
+words -v said "{name} was made to quit" name="$name"
 if [[ $restart == yes ]]; then
   sleep 0.3   # the old windows go before the new one comes
   if [[ -n "$app" ]] && f=$(apps_path "$app" 2>/dev/null); then
@@ -103,12 +105,13 @@ if [[ $restart == yes ]]; then
     while IFS= read -r w; do words+=("$w"); done <<< "$again"
     setsid -f "${words[@]}" >/dev/null 2>&1 < /dev/null || true
   else
-    takumi notice cross "$name was made to quit" "open it again from the Core" >/dev/null 2>&1 || true
-    echo "$name was made to quit; open it again from the Core"; exit 0
+    words -v how "open it again from the Core"
+    takumi notice cross "$said" "$how" >/dev/null 2>&1 || true
+    echo "$said; $how"; exit 0
   fi
-  takumi notice restart "$name opened again" >/dev/null 2>&1 || true
-  echo "$name opened again"
+  words -v said "{name} opened again" name="$name"
+  takumi notice restart "$said" >/dev/null 2>&1 || true
 else
-  takumi notice cross "$name was made to quit" >/dev/null 2>&1 || true
-  echo "$name was made to quit"
+  takumi notice cross "$said" >/dev/null 2>&1 || true
 fi
+echo "$said"

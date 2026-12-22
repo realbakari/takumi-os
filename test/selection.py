@@ -192,6 +192,8 @@ def check_ask(folder):
     ]
     transcript = "\n".join(json.dumps(row) for row in records)
     window.load(transcript, "{}", 13)
+    # A window opens no wider than its screen, and the one here is a small one that is not there.
+    window.resize(1366, 768)
     QTest.qWait(250)
 
     def find(item, name, role="accessibleName"):

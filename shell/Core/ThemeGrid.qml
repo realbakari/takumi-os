@@ -76,7 +76,7 @@ GridView {
         required property int index
         readonly property bool current: index === grid.currentIndex
         readonly property string slug: String(modelData.id ?? "").replace(/^theme:/, "")
-        readonly property string cleanTitle: String(modelData.title ?? "").replace(/^Theme /, "")
+        readonly property string cleanTitle: modelData.name ?? String(modelData.title ?? "").replace(/^Theme /, "")
         readonly property bool inUse: slug === Theme.name
         readonly property string previewPath: modelData.preview ?? ""
         readonly property var sw: modelData.swatch ?? []

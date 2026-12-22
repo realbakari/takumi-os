@@ -34,8 +34,8 @@ routine_slug() {  # <name>: the file's name for it: lowercase letters, digits an
 
 routine_file() {  # <name or file name>: the routine's file; fails, with routine_why, when there is none
   local s
-  s=$(routine_slug "$1") || { routine_why="A routine needs a name."; return 1; }
-  [[ -f "$routine_dir/$s.toml" ]] || { routine_why="There is no routine called $1."; return 1; }
+  s=$(routine_slug "$1") || { words -v routine_why "A routine needs a name."; return 1; }
+  [[ -f "$routine_dir/$s.toml" ]] || { words -v routine_why "There is no routine called {name}." name="$1"; return 1; }
   printf '%s' "$routine_dir/$s.toml"
 }
 
@@ -176,14 +176,14 @@ routine_units_write() {
     printf '%s\n' "# Takumi: when the routine $slug runs (docs/routines.md)" "[Path]" "PathChanged=$watch" "Unit=$unit.service" "" \
       "[Install]" "WantedBy=paths.target" > "$routine_units/$unit.path"
   fi
-  routine_systemctl daemon-reload || { routine_why="systemd did not take the routine's schedule."; return 1; }
+  routine_systemctl daemon-reload || { words -v routine_why "systemd did not take the routine's schedule."; return 1; }
   [[ "$paused" == true ]] && return 0
   case $kind in
     timer) u="$unit.timer" ;; path) u="$unit.path" ;; login) u="$unit.service" ;;
   esac
   # A login routine is only enabled: starting it now would run it now.
-  if [[ $kind == login ]]; then routine_systemctl enable "$u" || { routine_why="systemd did not start the routine's schedule."; return 1; }
-  else routine_systemctl enable --now "$u" || { routine_why="systemd did not start the routine's schedule."; return 1; }; fi
+  if [[ $kind == login ]]; then routine_systemctl enable "$u" || { words -v routine_why "systemd did not start the routine's schedule."; return 1; }
+  else routine_systemctl enable --now "$u" || { words -v routine_why "systemd did not start the routine's schedule."; return 1; }; fi
 }
 
 routine_units_pause() {  # <file name> <true|false>: stops or starts its schedule, leaving the units in place

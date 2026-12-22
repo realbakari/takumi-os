@@ -69,8 +69,11 @@ Dates, times, numbers, money, paper and units (`LC_TIME`, `LC_NUMERIC`,
 language: English menus with dates written as in Germany. The formats row
 shows how they write the last day of 2026, a number and the paper size.
 Choosing a new language keeps formats you set apart; choosing the language's
-own formats puts them back with it. Apps that write a month's name write it
-in the formats' language, since glibc keeps the names with the date formats.
+own formats puts them back with it. Other apps write the names of days and
+months in the formats' language, since glibc keeps the names with the date
+formats; Takumi writes them in the language of the sentence they stand in
+(`Words.date` in QML, `words_day` and `words_weekday` in bash), so German with
+the formats of the United States says "am Samstag um 3:00 PM".
 
 Takumi's own windows and commands write numbers as the formats do when those
 are set apart, and as the language does when they are not: `1.5 GB` is
@@ -188,6 +191,8 @@ words "Connected to {name}" name="$ssid"             # a line, in the language
 words -v line "Joining {name}…" name="$ssid"          # into $line, no process
 words_n "$n" "{n} update is waiting" "{n} updates are waiting"
 words_day "$epoch"                                    # "22 Dec", "22. Dez", "12月22日"; with `year`, the year too
+words_day "$epoch" long                               # "Tuesday 22 December", "Dienstag, 22. Dezember", "12月22日 火曜日"
+words_weekday "$epoch"                                # "Tuesday", "Dienstag"; with `short`, "Tue", "Di"
 words_as_is unit "GB"                                 # a word handed on: "Go" in French, or as it is
 ```
 
@@ -200,10 +205,19 @@ Every Core line (`core_note`, `core_done`, `core_ask`, `core_confirm`, …),
 every `takumi notice` title and detail, and every ABOUT block's `title` and
 `summary` in `takumi --manifest` is looked up whole, so a fixed sentence
 needs nothing more; one with a name or a number in it is written with
-`words`. The first lookup in a process reads the catalogue from a copy
-compiled for bash (`~/.cache/takumi/words/<code>.sh`, a `case` that `jq`
-writes when the catalogue is newer), so a lookup starts no process: Palette
-providers run on every key. In English nothing is read at all.
+`words`. `notify-send` looks nothing up: a message sent straight with it, and
+the words on its buttons, go through `words` too. The name a message comes
+under stays Takumi's English one ("Reminder", "Focus"), which is what do not
+disturb and Today go by, and the shell says it in the language
+(`Faces.sender`). `test/said.py` reads every message as bash would split it:
+`whole` lists the sentences handed over whole, which every catalogue should
+have, and `by-hand` the ones joined to a name or a number in English, which
+`test/words` refuses. A catalogue is read from a copy compiled for bash
+(`~/.cache/takumi/words/<code>/`, which `jq` writes when the catalogue is
+newer), so a lookup starts no process: Palette providers run on every key. The
+copy is in 64 parts, by how many of a few letters a sentence has, and a command
+reads only the parts its own sentences are in: reading 6,500 sentences to say
+three took most of a small command's time. In English nothing is read at all.
 
 **The shell.** `shell/Look/Words.qml`, a singleton beside Style and Theme
 (apps reach it through their `Look` link), reads the catalogue once with a
@@ -249,9 +263,15 @@ window that shows it says it again in the language: `shell/Look/Events.js`
 does this for `takumi calendar list` ("Every weekday", "Turns 40"), with
 `Words` handed in as `W`. The Palette's live rows (`commands/palette/`) are
 written in English too, and `Providers.qml` says a title or a line under it
-in the language when it is a whole sentence the catalogue has; one with a
-name or a number joined into it is still English unless its command uses
-`words`.
+in the language when it is a whole sentence the catalogue has, and says a line
+of parts joined by " · " part by part; one with a name or a number joined into
+it is still English unless its command uses `words`, and a title of one word
+stays as it came, since it may be a name. The tables of keys and settings go
+through `words_as_is` as their rows are made. An app to get
+(`install/shelf.tsv`) keeps its maker's name, and its line is in every
+catalogue; the Palette finds it by its name whatever the language. `test/said.py rows` lists the whole ones, wherever they stand in a
+row's `if … then … else`, and `rows-by-hand` the joined ones. A row said
+through `words` keeps its English search words in `keywords`.
 
 An app is listed under its own name in the language: `commands/palette/index`
 reads `Name[de]=` and `Comment[de]=` from its desktop entry, as the
@@ -277,6 +297,13 @@ the days come from the locale (`Words.date(day, "ddd")`), so "Sun" is the
 star. When a one-word label is reused, look at what it says in German and
 Japanese in the new place.
 
+A reason one function hands to another is a sentence too: why a password is
+asked, why the assistant could not answer, what a card says. The function that
+makes it uses `words -v`, so it can hold a name; one it only passes on is looked
+up whole where it is shown. `test/said.py` follows a text through such
+functions, reads the lists in a heredoc, and lists what it finds with the rest.
+A plain line a command prints in the Core is looked up whole as well.
+
 A name the shell picks from a table (`Words.tr(sectionNames[kind])`) is a
 heading on the screen: `test/words` reads the table and wants every one of
 its names in every catalogue, with no allowance.
@@ -292,20 +319,21 @@ screen and the Lock may not write a sentence out instead of through `Words`
   languages (Arabic, Hebrew, Persian, Urdu): the shell's layouts do not turn
   around yet, so they get no catalogue until they do.
 - Every sentence. What the shell and the commands mark for translation is in
-  all seven catalogues. Still English: the parts of the Palette's provider
-  rows that are put together from pieces (`commands/palette/*`); some words a
-  few libraries hand on (`lib/share.sh`, `lib/update.sh`, `lib/focus.sh`), so
-  a translated line can carry an English part; the names of cities and
-  keyboard layouts; lists joined with "and"; and what other programs say
-  (polkit, pacman, the assistant).
+  all seven catalogues, and so is every short message in the Core. Still
+  English: about 110 of the Palette's rows, put together from pieces
+  (`python3 -I test/said.py rows-by-hand`: displays, drives, keyboards,
+  sound); the themes' own one-line descriptions; about 120 lines a
+  conversation in the terminal says with a name or a number in them; some words a few libraries hand on (`lib/share.sh`,
+  `lib/update.sh`), so a translated line can carry an English part; the names
+  of cities and keyboard layouts; some lists joined with "and"; and what other
+  programs say (polkit, pacman, the assistant).
   `TAKUMI_WORDS_LIST=1 test/words` lists the command lines that pass on a
   sentence built elsewhere.
 - Words a person types back stay English inside a translated sentence:
   `here`, `last`, "first 30 seconds", schedule words like `daily`, the
   word that confirms erasing a drive.
-- Dates written out in an app follow the formats' language, not
-  Takumi's words; the window titles of Takumi's apps stay English, since the
-  Core finds an app's window and icon by its title.
+- The window titles of Takumi's apps stay English, since the Core finds an
+  app's window and icon by its title.
 - Search words in the language: a Palette row is found by its translated
   title and summary, and by its English words.
 - A language for one account only: the language is the computer's.

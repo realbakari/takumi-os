@@ -196,7 +196,7 @@ check "pictures: only the types the app opens ($res)" '[[ "$res" == "0|Images: I
 res=$(last commands/app/default editor e)
 check "two apps match: 4, and their names ($res)" '[[ "$res" == "4|More than one app matches e: Text Editor, Visual Studio Code. Say which." ]]'
 res=$(last commands/app/default browser opera)
-check "no such app: 4 ($res)" '[[ "$res" == "4|No app called opera can open web links and pages" ]]'
+check "no such app: 4 ($res)" '[[ "$res" == "4|opera cannot open web links and pages" ]]'
 res=$(last commands/app/default spreadsheets calc)
 check "not a kind: 2" '[[ "${res%%|*}" == 2 ]]'
 : > "$FAKE/calls"; commands/app/open browser
@@ -234,7 +234,7 @@ check "choosing a terminal writes xdg-terminals.list ($res)" '[[ "$res" == "0|Te
 : > "$FAKE/calls"; commands/app/open terminal btop
 check "then the terminal comes from xdg-terminal-exec, with the command" 'grep -qx "xdg-terminal-exec btop" "$FAKE/calls"'
 res=$(last commands/app/open mail)
-check "no mail app: 3, and how to choose one ($res)" '[[ "$res" == "3|No app opens email links. Type default in the Core to choose one." ]]'
+check "no mail app: 3, and how to choose one ($res)" '[[ "$res" == "3|No app opens email links: type default in the Core to choose one" ]]'
 # Mail as a webmail: email links open its compose page in the browser.
 check "mail offers the webmails beside the apps" '[[ "$(commands/app/default mail | tr -s " " | grep -c "in the browser")" -eq 3 ]]'
 res=$(last commands/app/default mail gmail)

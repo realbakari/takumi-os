@@ -9,6 +9,7 @@
 # look/foot-theme.ini and look/fontconfig.conf, linked into fontconfig's own folder. Qt apps get them, at
 # the point size for font_size, from qt6ct's and qt5ct's settings (lib/qt.sh).
 
+declare -F words >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
 font_shell="$HOME/.config/takumi/shell.toml"
 font_look="$HOME/.local/state/takumi/look"
 font_conf="$HOME/.config/fontconfig/conf.d/60-takumi-fonts.conf"
@@ -42,11 +43,12 @@ font_save() {
 
 # font_families: the installed families that set English text, one per line, by name:
 #   family <tab> styles <tab> mono (yes or no)
-# One fc-list call; a family is monospaced when any of its files says so.
+# One fc-list call; a family is monospaced when any of its files says so. Ghostscript's two fonts of ornaments and of
+# signs say they hold English letters and hold none: text set in them is unreadable, so they are no choice.
 font_families() {
   command -v fc-list >/dev/null || return 0
   fc-list :lang=en --format '%{family[0]}\t%{spacing}\n' 2>/dev/null | awk -F '\t' '
-    { f = $1; gsub(/\\/, "", f); if (f == "") next; n[f]++
+    { f = $1; gsub(/\\/, "", f); if (f == "" || f == "D050000L" || f == "Standard Symbols PS") next; n[f]++
       if ($2 == "100" || $2 == "90" || $2 == "110" || $2 == "mono" || $2 == "dual" || $2 == "charcell") m[f] = 1 }
     END { for (f in n) printf "%s\t%d\t%s\n", f, n[f], (f in m ? "yes" : "no") }' | sort -f
 }
@@ -62,9 +64,9 @@ font_find() {
 #   name | package | repository | ui, mono or symbols | the family to choose | what it is
 font_catalog() {
   cat <<'FONTS'
-Inter|inter-font|extra|ui|Inter|the interface face Takumi starts with
-JetBrains Mono|ttf-jetbrains-mono|extra|mono|JetBrains Mono|the code face Takumi starts with
-Noto|noto-fonts|extra|ui|Noto Sans|one family for every script: Noto Sans, Noto Serif and Noto Sans Mono
+Inter|inter-font|extra|ui|Inter|The interface face Takumi starts with
+JetBrains Mono|ttf-jetbrains-mono|extra|mono|JetBrains Mono|The code face Takumi starts with
+Noto|noto-fonts|extra|ui|Noto Sans|One family for every script: Noto Sans, Noto Serif and Noto Sans Mono
 IBM Plex|ttf-ibm-plex|extra|ui|IBM Plex Sans|IBM's family: Plex Sans, Plex Serif and Plex Mono
 Fira Sans|ttf-fira-sans|extra|ui|Fira Sans|Mozilla's interface face
 Fira Mono|ttf-fira-mono|extra|mono|Fira Mono|Fira for code
@@ -73,13 +75,13 @@ Source Sans|adobe-source-sans-fonts|extra|ui|Source Sans 3|Adobe's interface fac
 Source Serif|adobe-source-serif-fonts|extra|ui|Source Serif 4|Adobe's serif for reading
 Source Code Pro|adobe-source-code-pro-fonts|extra|mono|Source Code Pro|Adobe's face for code
 Cascadia Code|ttf-cascadia-code|extra|mono|Cascadia Code|Microsoft's terminal face, with Cascadia Mono beside it
-Hack|ttf-hack|extra|mono|Hack|a face for code grown from DejaVu Sans Mono
+Hack|ttf-hack|extra|mono|Hack|A face for code grown from DejaVu Sans Mono
 Roboto|ttf-roboto|extra|ui|Roboto|Android's interface face
 Roboto Mono|ttf-roboto-mono|extra|mono|Roboto Mono|Roboto for code
 Ubuntu|ttf-ubuntu-font-family|extra|ui|Ubuntu|Ubuntu's face, with Ubuntu Mono
-DejaVu|ttf-dejavu|extra|ui|DejaVu Sans|the long-serving family with wide coverage, DejaVu Sans Mono among it
-Open Sans|ttf-opensans|extra|ui|Open Sans|a plain, friendly face for screens
-Iosevka|ttc-iosevka|extra|mono|Iosevka|a narrow face for code
+DejaVu|ttf-dejavu|extra|ui|DejaVu Sans|The long-serving family with wide coverage, DejaVu Sans Mono among it
+Open Sans|ttf-opensans|extra|ui|Open Sans|A plain, friendly face for screens
+Iosevka|ttc-iosevka|extra|mono|Iosevka|A narrow face for code
 JetBrains Mono Nerd Font|ttf-jetbrains-mono-nerd|extra|mono|JetBrainsMono Nerd Font|JetBrains Mono with Nerd Fonts' symbols
 IBM Plex Mono Nerd Font|ttf-ibmplex-mono-nerd|extra|mono|BlexMono Nerd Font|IBM Plex Mono with Nerd Fonts' symbols
 Fira Code Nerd Font|ttf-firacode-nerd|extra|mono|FiraCode Nerd Font|Fira Code with Nerd Fonts' symbols
@@ -87,7 +89,7 @@ Source Code Pro Nerd Font|ttf-sourcecodepro-nerd|extra|mono|SauceCodePro Nerd Fo
 Cascadia Code Nerd Font|ttf-cascadia-code-nerd|extra|mono|CaskaydiaCove Nerd Font|Cascadia Code with Nerd Fonts' symbols
 Cascadia Mono Nerd Font|ttf-cascadia-mono-nerd|extra|mono|CaskaydiaMono Nerd Font|Cascadia Mono with Nerd Fonts' symbols
 Hack Nerd Font|ttf-hack-nerd|extra|mono|Hack Nerd Font|Hack with Nerd Fonts' symbols
-Nerd Font symbols|ttf-nerd-fonts-symbols|extra|symbols|Symbols Nerd Font|only the symbols, for prompts and tools that draw them
+Nerd Font symbols|ttf-nerd-fonts-symbols|extra|symbols|Symbols Nerd Font|Only the symbols, for prompts and tools that draw them
 FONTS
 }
 

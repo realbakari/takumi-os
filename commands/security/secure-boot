@@ -68,7 +68,7 @@ else core_note "The firmware is ready for this computer's own keys. Microsoft's 
 core_decide "Make this computer's own keys and sign Takumi with them?" || core_fail 1 "Nothing changed."
 core_note "Making the keys and signing Takumi…"
 rc=0
-core_sudo "Setting up Secure Boot needs your password" "$self" --root enroll >/dev/null 2>&1 || rc=$?   # the firmware's PK, KEK and db; systemd-boot and each room's signed image on the boot partition; /var/lib/takumi/secure-boot; /var/lib/sbctl and the DKMS setting in each room; /etc/fwupd/fwupd.conf
+core_sudo "$(words "Setting up {name} needs your password" name="Secure Boot")" "$self" --root enroll >/dev/null 2>&1 || rc=$?   # the firmware's PK, KEK and db; systemd-boot and each room's signed image on the boot partition; /var/lib/takumi/secure-boot; /var/lib/sbctl and the DKMS setting in each room; /etc/fwupd/fwupd.conf
 case "$rc" in
   0) ;;
   5) core_fail 1 "The firmware is no longer waiting for keys. Nothing changed." ;;

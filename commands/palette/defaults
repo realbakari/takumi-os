@@ -62,21 +62,25 @@ kinfo=$(for k in $apps_kinds; do
   printf '%s\t%s\t%s\t%s\t%s\n' "$k" "$(apps_kind_label "$k")" "$(apps_kind_what "$k")" "$(apps_kind_glyph "$k")" \
     "$(for p in $own $broad; do [[ "${p%%:*}" != "$k" ]] || printf '%s ' "${p#*:}"; done)"
 done)
-printf '%s\n' "$lines" | jq -Rc --arg kinfo "$kinfo" --arg shell takumi '
+# The rows' sentences, each with its holes for jq to fill.
+said=$(for s in "$(words "{label}: {name}")" "$(words "{label}: none chosen")" "$(words "{what} · Enter to choose")" "$(words "Nothing opens {what} yet")" \
+  "$(words "In use for {what}")" "$(words "Enter to use it for {what}")"; do printf '%s\n' "$s"; done | jq -Rnc '[inputs]')
+printf '%s\n' "$lines" | jq -Rc --arg kinfo "$kinfo" --arg shell takumi --argjson said "$said" '
+  def put($hole; $with): split("{" + $hole + "}") | join($with);
   ($kinfo | split("\n") | map(select(length > 0) | split("\t") | {key: .[0], value: {label: .[1], what: .[2], glyph: .[3], words: .[4]}}) | from_entries) as $k
   | split("\t") | .[0] as $row | .[1] as $kind | .[2] as $id | .[3] as $name | $k[$kind] as $i
   | ($i.words | split(" ") | map(select(length > 0)) | .[0]) as $word
+  | (if $name == "" then $said[1] else ($said[0] | put("name"; $name)) end | put("label"; $i.label)) as $title
+  | def about($n): $said[$n] | put("what"; $i.what); .
   | {glyph: $i.glyph, kind: "Defaults", steady: true,
      keywords: ("default defaults app apps open with choose change set use make " + $i.words)}
   + if $row == "summary" then
-      {id: ("default:" + $kind), title: ($i.label + ": " + (if $name == "" then "none chosen" else $name end)),
-       subtitle: (($i.what | .[0:1] | ascii_upcase) + ($i.what | .[1:]) + " · Enter to choose"),
+      {id: ("default:" + $kind), title: $title, subtitle: ($said[2] | put("what"; $i.what | (.[0:1] | ascii_upcase) + .[1:])),
        run: ["qs", "-c", $shell, "ipc", "--any-display", "call", "core", "search", ("default " + $word)], score: 0.9}
     elif $row == "current" then
-      {id: ("default:" + $kind + ":" + $id), title: ($i.label + ": " + (if $name == "" then "none chosen" else $name end)),
-       subtitle: (if $id == "" then "Nothing opens " + $i.what + " yet" else "In use for " + $i.what end), run: ["true"], score: 0.9}
+      {id: ("default:" + $kind + ":" + $id), title: $title, subtitle: (if $id == "" then about(3) else about(4) end), run: ["true"], score: 0.9}
     elif $row == "choice" then
-      {id: ("default:" + $kind + ":" + $id), title: ($i.label + ": " + $name), subtitle: ("Enter to use it for " + $i.what),
+      {id: ("default:" + $kind + ":" + $id), title: $title, subtitle: about(5),
        run: ["takumi", "app", "default", $kind, $id], score: 0.85}
     else
       {id: ("default:" + $kind + ":more"),

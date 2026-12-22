@@ -5,6 +5,7 @@
 
 theme_lib_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$theme_lib_dir/greeter.sh"
+declare -F words >/dev/null || . "$theme_lib_dir/words.sh"
 theme_user_dir="$HOME/.config/takumi/themes"
 theme_look="$HOME/.local/state/takumi/look"
 theme_keys="accent background surface foreground muted red yellow green cyan blue magenta"

@@ -159,7 +159,12 @@ audio_find() {
 }
 
 # Say why, in words, where the person is (a notice in the Core, the line at a terminal), and exit.
-audio_fail() { takumi notice mute "$2" >/dev/null 2>&1 || true; printf '%s\n' "$2"; exit "$1"; }
+audio_fail() {
+  local said
+  words_as_is said "$2"
+  takumi notice mute "$said" >/dev/null 2>&1 || true
+  printf '%s\n' "$said"; exit "$1"
+}
 
 # audio_move <out|in> <device line> <dump>: make it the default and move every stream of that kind to it.
 # The streams are pinned with pw-metadata rather than left to follow the default, so a stream that an app
@@ -167,7 +172,7 @@ audio_fail() { takumi notice mute "$2" >/dev/null 2>&1 || true; printf '%s\n' "$
 audio_move() {
   local dir=$1 dev=$2 dump=$3 id serial plain s
   IFS=$'\t' read -r id serial plain <<< "$(jq -r '[.id, .serial, .plain] | @tsv' <<< "$dev")"
-  wpctl set-default "$id" >/dev/null 2>&1 || audio_fail 1 "Could not switch to $plain"
+  wpctl set-default "$id" >/dev/null 2>&1 || audio_fail 1 "$(words "Could not switch to {name}" name="$plain")"
   while IFS= read -r s; do
     if [[ -n "$s" ]]; then pw-metadata "$s" target.object "$serial" >/dev/null 2>&1 || true; fi
   done <<< "$(audio_streams <<< "$dump" | jq -r --arg d "$dir" 'select(.dir == $d and (.monitor | not)) | .id')"
@@ -180,8 +185,8 @@ audio_switch() {
   dump=$(audio_dump) || audio_fail 1 "Sound is not running"
   dev=$(audio_devices <<< "$dump" | audio_find "$dir" "$q")
   if [[ -z "$dev" ]]; then
-    [[ $dir == out ]] && audio_fail 3 "There is no output called $q"
-    audio_fail 3 "There is no microphone called $q"
+    [[ $dir == out ]] && audio_fail 3 "$(words "There is no output called {name}" name="$q")"
+    audio_fail 3 "$(words "There is no microphone called {name}" name="$q")"
   fi
   # PipeWire can reuse an id between drawing a row and clicking it.
   if [[ -n "${3:-}" && "$(jq -r .serial <<< "$dev")" != "$3" ]]; then
@@ -191,10 +196,10 @@ audio_switch() {
   IFS=$'\t' read -r plain glyph <<< "$(jq -r '[.plain, .glyph] | @tsv' <<< "$dev")"
   if [[ $dir == out ]]; then
     takumi notice "$glyph" "$plain" "Sound goes here" >/dev/null 2>&1 || true
-    echo "Sound goes to $plain"
+    words "Sound goes to {name}" name="$plain"
   else
     takumi notice mic "$plain" "Your microphone" >/dev/null 2>&1 || true
-    echo "$plain is now your microphone"
+    words "{name} is now your microphone" name="$plain"
   fi
 }
 
@@ -214,12 +219,13 @@ audio_next() {
   audio_move "$dir" "$dev" "$dump"
   IFS=$'\t' read -r glyph short pct muted <<< "$(jq -r '[.glyph, .short, .percent, .muted] | @tsv' <<< "$dev")"
   if [[ $dir == out ]]; then
-    takumi notice "$glyph" "Sound: $short" "$([[ $muted == true ]] && echo muted || true)" "$pct" >/dev/null 2>&1 || true
-    echo "Sound: $short"
+    words -v short "Sound: {name}" name="$short"
+    takumi notice "$glyph" "$short" "$([[ $muted == true ]] && words "muted" || true)" "$pct" >/dev/null 2>&1 || true
   else
-    takumi notice mic "Microphone: $short" >/dev/null 2>&1 || true
-    echo "Microphone: $short"
+    words -v short "Microphone: {name}" name="$short"
+    takumi notice mic "$short" >/dev/null 2>&1 || true
   fi
+  echo "$short"
 }
 
 # audio_level <sink|source>: "<0-100> <muted yes|no>" for the output or microphone in use, from wpctl,
@@ -242,21 +248,21 @@ audio_set_app() {
   esac
   dump=$(audio_dump) || audio_fail 1 "Sound is not running"
   line=$(audio_streams <<< "$dump" | jq -cn --arg id "$id" 'first(inputs | select((.id | tostring) == $id))')
-  [[ -n "$line" ]] || audio_fail 3 "No app is playing with the number $id"
+  [[ -n "$line" ]] || audio_fail 3 "$(words "No app is playing with the number {n}" n="$id")"
   if [[ -n "${3:-}" && "$(jq -r .serial <<< "$line")" != "$3" ]]; then
     audio_fail 3 "That audio stream has changed. Choose it again."
   fi
   IFS=$'\t' read -r app pct <<< "$(jq -r '[.app, .percent] | @tsv' <<< "$line")"
   case "$level" in
     mute)
-      wpctl set-mute "$id" 1 >/dev/null 2>&1 || audio_fail 1 "Could not mute $app"
-      takumi notice mute "$app" "Muted" 0 >/dev/null 2>&1 || true; echo "$app is muted" ;;
+      wpctl set-mute "$id" 1 >/dev/null 2>&1 || audio_fail 1 "$(words "Could not mute {name}" name="$app")"
+      takumi notice mute "$app" "Muted" 0 >/dev/null 2>&1 || true; words "{app} is muted" app="$app" ;;
     unmute)
-      wpctl set-mute "$id" 0 >/dev/null 2>&1 || audio_fail 1 "Could not unmute $app"
-      takumi notice vol "$app" "" "$pct" >/dev/null 2>&1 || true; echo "$app is back on at $pct%" ;;
+      wpctl set-mute "$id" 0 >/dev/null 2>&1 || audio_fail 1 "$(words "Could not unmute {name}" name="$app")"
+      takumi notice vol "$app" "" "$pct" >/dev/null 2>&1 || true; words "{app} is back on at {n}%" app="$app" n="$pct" ;;
     *)
-      { wpctl set-volume -l 1.0 "$id" "$level%" && wpctl set-mute "$id" 0; } >/dev/null 2>&1 || audio_fail 1 "Could not set $app to $level%"
-      takumi notice vol "$app" "" "$level" >/dev/null 2>&1 || true; echo "$app at $level%" ;;
+      { wpctl set-volume -l 1.0 "$id" "$level%" && wpctl set-mute "$id" 0; } >/dev/null 2>&1 || audio_fail 1 "$(words "Could not set {name} to {n}%" name="$app" n="$level")"
+      takumi notice vol "$app" "" "$level" >/dev/null 2>&1 || true; words "{app} at {n}%" app="$app" n="$level" ;;
   esac
 }
 
@@ -427,14 +433,14 @@ audio_player_choose() {
         if [[ -z "$pick" ]] && { [[ "$p" == "$want" ]] || [[ "$(audio_player_kind "$p")" == "$want" ]] ||
              [[ "$(audio_player_name "$p" | tr '[:upper:]' '[:lower:]')" == "$lower" ]]; }; then pick=$p; fi
       done <<< "$players"
-      [[ -n "$pick" ]] || audio_fail 3 "No media app called $want is open" ;;
+      [[ -n "$pick" ]] || audio_fail 3 "$(words "No media app called {name} is open" name="$want")" ;;
   esac
   mkdir -p "$(dirname "$audio_player_file")"
   printf '%s\n' "$pick" > "$audio_player_file"
   name=$(audio_player_name "$pick")
   track=$(playerctl -p "$pick" metadata title 2>/dev/null || true)
-  takumi notice play "Media keys: $name" "$track" >/dev/null 2>&1 || true
-  echo "The media keys control $name"
+  takumi notice play "$(words "Media keys: {name}" name="$name")" "$track" >/dev/null 2>&1 || true
+  words "The media keys control {name}" name="$name"
 }
 
 # Sound quality: Balanced (one sample rate, a longer buffer: the least battery, never a crackle) or Studio
@@ -446,10 +452,10 @@ audio_quality_now() {
   if [[ -f "$audio_quality_file" ]]; then q=$(sed -n '1s/^# takumi sound quality: //p' "$audio_quality_file"); fi
   case "$q" in studio) echo studio ;; *) echo balanced ;; esac
 }
-audio_quality_name() { if [[ $1 == studio ]]; then echo "Studio quality"; else echo Balanced; fi; }
+audio_quality_name() { if [[ $1 == studio ]]; then words "Studio quality"; else words "Balanced"; fi; }
 audio_quality_set() {
   local src="$audio_default/pipewire/$1.conf" key val
-  [[ -f "$src" ]] || audio_fail 1 "Takumi's sound settings are missing ($src)"
+  [[ -f "$src" ]] || audio_fail 1 "$(words "Takumi's sound settings are missing ({path})" path="$src")"
   mkdir -p "$(dirname "$audio_quality_file")"
   cp "$src" "$audio_quality_file.tmp" && mv "$audio_quality_file.tmp" "$audio_quality_file"
   while read -r key val; do

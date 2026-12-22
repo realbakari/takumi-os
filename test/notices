@@ -364,7 +364,7 @@ let now = 1000000; Date.now = () => now;
 const log = [];
 const Quickshell = { execDetached: a => log.push("run " + a.join(" ")), screens: [] };
 // Look/Faces.qml: Takumi's own drawing of an icon first, then the icon theme, "" for a name neither has.
-const Faces = { find: n => !n ? "" : n.startsWith("takumi-") ? "file:///drawn/" + n + ".svg" : n === "appointment-soon" ? "" : n.includes("://") ? n : n.startsWith("/") ? "file://" + n : "icon:" + n, iconOf: (id, e) => Faces.find(e.icon) };
+const Faces = { find: n => !n ? "" : n.startsWith("takumi-") ? "file:///drawn/" + n + ".svg" : n === "appointment-soon" ? "" : n.includes("://") ? n : n.startsWith("/") ? "file://" + n : "icon:" + n, iconOf: (id, e) => Faces.find(e.icon), sender: a => a };
 const DesktopEntries = { byId: () => null };
 const NotificationUrgency = { Low: 0, Normal: 1, Critical: 2 };
 // Style.holdFor as Look/Style.qml says it: how long a notice stays for its words.

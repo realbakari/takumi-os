@@ -33,8 +33,8 @@ row() { jq -cn "$@"; }   # row <jq arguments> <filter>: one row
 # ---- The time zone, the clock's format, clocks for other places
 if has time timezone zone clock clocks travel date; then
   facts
-  Z=$zone C=$city T=$(clock_hm "$now") K=$(clock_country "$zone") row '{id: "time:zone", title: ("Time zone: " + env.C),
-    subtitle: ([env.T, env.K, "Enter to change"] | map(select(. != "")) | join(" · ")), glyph: "clock", kind: "Time",
+  Z=$zone C=$(words "Time zone: {city}" city="$city") T=$(clock_hm "$now") K=$(clock_country "$zone") E=$(words "Enter to change") row '
+   {id: "time:zone", title: env.C, subtitle: ([env.T, env.K, env.E] | map(select(. != "")) | join(" · ")), glyph: "clock", kind: "Time",
     keywords: "time zone timezone clock city travel location date", converse: true, run: ["takumi", "clock", "zone"], score: 0.9}'
   if clock_auto_on; then
     row '{id: "time:auto", title: "Time zone by location: on", subtitle: "Asks ipinfo.io on each new network · Enter to turn off", glyph: "globe",
@@ -45,8 +45,9 @@ if has time timezone zone clock clocks travel date; then
       run: ["takumi", "clock", "auto", "on"], score: 0.8}'
   fi
   if [[ "$(clock_format)" == 12h ]]; then other=24h; else other=12h; fi
-  O=$other T=$(clock_fmt=$other; clock_hm "$now") row '{id: "time:format", title: ("Use the " + (env.O | rtrimstr("h")) + "-hour clock"),
-    subtitle: (env.T + " in the Core, the lock and Today"), glyph: "clock", kind: "Time", keywords: "time clock format 12 24 hour am pm date",
+  O=$other S=$(words "{time} in the Core, the lock and Today" time="$(clock_fmt=$other; clock_hm "$now")") row '
+   {id: "time:format", title: (if env.O == "12h" then "Use the 12-hour clock" else "Use the 24-hour clock" end), subtitle: env.S,
+    glyph: "clock", kind: "Time", keywords: "time clock format 12 24 hour am pm date",
     run: ["takumi", "clock", "format", env.O], score: 0.75}'
 fi
 mine=""
@@ -55,8 +56,8 @@ if has time clock clocks world city cities; then
   while IFS='|' read -r c z; do
     [[ -n "$c" && -n "$z" ]] || continue
     off=$(clock_offset "$z")
-    C=$c Z=$z T=$(clock_hm "$now" "$z") D=$(clock_diff $(( off - here ))) row '{id: ("time:city:" + env.Z), title: (env.C + " " + env.T),
-      subtitle: (env.D + " · in Today · Enter to take it out"), glyph: "clock", kind: "Time", steady: true,
+    C=$c Z=$z T=$(clock_hm "$now" "$z") S=$(words "{difference} · in Today · Enter to take it out" difference="$(clock_diff $(( off - here )))") row '
+     {id: ("time:city:" + env.Z), title: (env.C + " " + env.T), subtitle: env.S, glyph: "clock", kind: "Time", steady: true,
       keywords: "world clock clocks time city remove", run: ["takumi", "clock", "remove", env.C], score: 0.85}'
   done <<< "$mine"
   row '{id: "time:add", title: "Add a clock to Today", subtitle: "Another city'"'"'s time beside the month", glyph: "clock", kind: "Time",
@@ -84,13 +85,14 @@ if (( ${#place} >= 3 )); then
     n=$((n + 1))
     off=$(clock_offset "$z")
     if [[ "$z" != "$zone" && $'\n'"$mine"$'\n' != *"|$z"$'\n'* ]]; then
-      Z=$z C=$c K=$k T=$(clock_hm "$now" "$z") D=$(clock_diff $(( off - here ))) row '{id: ("time:city:" + env.Z), title: (env.C + " " + env.T),
-        subtitle: ([env.K, env.D, "Enter to add to Today"] | map(select(. != "")) | join(" · ")), glyph: "clock", kind: "Time",
+      Z=$z C=$c K=$k T=$(clock_hm "$now" "$z") D=$(clock_diff $(( off - here ))) E=$(words "Enter to add to Today") row '
+       {id: ("time:city:" + env.Z), title: (env.C + " " + env.T),
+        subtitle: ([env.K, env.D, env.E] | map(select(. != "")) | join(" · ")), glyph: "clock", kind: "Time",
         keywords: ("time clock world city add " + (env.K | ascii_downcase)), run: ["takumi", "clock", "add", env.Z], score: 0.6}'
     fi
     if [[ "$z" != "$zone" ]] && has zone timezone travel move; then
-      Z=$z C=$c K=$k T=$(clock_hm "$now" "$z") row '{id: ("time:set:" + env.Z), title: ("Set the time zone to " + env.C),
-        subtitle: ([env.K, "the clock would say " + env.T] | map(select(. != "")) | join(" · ")), glyph: "clock", kind: "Time",
+      Z=$z K=$k C=$(words "Set the time zone to {city}" city="$c") T=$(words "the clock would say {time}" time="$(clock_hm "$now" "$z")") row '
+       {id: ("time:set:" + env.Z), title: env.C, subtitle: ([env.K, env.T] | map(select(. != "")) | join(" · ")), glyph: "clock", kind: "Time",
         keywords: "time zone timezone set change travel move", risk: 1, converse: true, run: ["takumi", "clock", "zone", env.Z], score: 0.7}'
     fi
   done <<< "$found"
@@ -103,14 +105,15 @@ if [[ "${qw[0]}" == remind* ]]; then
   words=(); read -r -a words <<< "$q"; words=("${words[@]:1}")
   if (( ${#words[@]} )) && r=$(clock_when "${words[@]}"); then
     at=${r%%$'\t'*}; what=${r#*$'\t'}
-    if (( at - now <= 3600 )); then when="in $(clock_length $(( at - now )))"; else when=$(clock_say_when "$at"); fi
+    if (( at - now <= 3600 )); then words -v when "in {length}" length="$(clock_length $(( at - now )))"; else when=$(clock_say_when "$at"); fi
+    if [[ -n "$what" ]]; then words -v title "Remind me {when}: {what}" when="$when" what="$what"; else words -v title "Remind me {when}" when="$when"; fi
     J=$(printf '%s\n' "${words[@]}" | jq -R . | jq -cs .)
-    W=$when T=$what Q=$q row --argjson run "$J" '{id: "remind:new", title: ("Remind me " + env.W + (if env.T == "" then "" else ": " + env.T end)),
+    N=$title T=$what Q=$q row --argjson run "$J" '{id: "remind:new", title: env.N,
       subtitle: (if env.T == "" then "Enter, then say what" else "Enter to set it · it rings in the Core" end), glyph: "bell", kind: "Reminder",
       keywords: env.Q, converse: true, run: (["takumi", "remind"] + $run), score: 1.0}'
   elif (( ${#words[@]} )); then
     J=$(printf '%s\n' "${words[@]}" | jq -R . | jq -cs .)
-    T=$(printf '%s ' "${words[@]}" | sed 's/ $//; s/^me //; s/^to //') Q=$q row --argjson run "$J" '{id: "remind:new", title: ("Remind me to " + env.T),
+    T=$(words "Remind me to {what}" what="$(printf '%s ' "${words[@]}" | sed 's/ $//; s/^me //; s/^to //')") Q=$q row --argjson run "$J" '{id: "remind:new", title: env.T,
       subtitle: "Enter, then say when: in 10 min, at 15:00, tomorrow 9:00", glyph: "bell", kind: "Reminder", keywords: env.Q,
       converse: true, run: (["takumi", "remind"] + $run), score: 0.95}'
   fi
@@ -120,7 +123,7 @@ if has remind reminder reminders remember; then
     keywords: "remind reminder reminders remember alarm", converse: true, run: ["takumi", "remind"], score: 0.8}'
   while IFS=$'\t' read -r id kind at _ text; do
     [[ "$kind" == remind ]] || continue
-    I=$id T=$text W=$(clock_say_when "$at") row '{id: ("remind:" + env.I), title: env.T, subtitle: ("Reminder " + env.W + " · Enter to cancel"),
+    I=$id T=$text S=$(words "Reminder {when} · Enter to cancel" when="$(clock_say_when "$at")") row '{id: ("remind:" + env.I), title: env.T, subtitle: env.S,
       glyph: "bell", kind: "Reminder", steady: true, keywords: "remind reminder reminders remember cancel", risk: 1,
       run: ["takumi", "remind", "cancel", env.I], score: 0.85}'
   done <<< "$coming"
@@ -131,8 +134,10 @@ if [[ "${qw[0]}" == timer || "${qw[${#qw[@]}-1]}" == timer ]] && (( ${#qw[@]} > 
   if r=$(clock_duration "${words[@]}"); then
     secs=${r%%$'\t'*}; name=${r#*$'\t'}
     J=$(printf '%s\n' "${words[@]}" | jq -R . | jq -cs .)
-    L=$(clock_length "$secs") N=$name T=$(clock_hm $(( now + secs ))) Q=$q row --argjson run "$J" '{id: "timer:new",
-      title: ("Start a " + env.L + " timer" + (if env.N == "" then "" else ": " + env.N end)), subtitle: ("Counts down in Today · rings at " + env.T),
+    if [[ -n "$name" ]]; then words -v title "Start a {length} timer: {name}" length="$(clock_length "$secs")" name="$name"
+    else words -v title "Start a {length} timer" length="$(clock_length "$secs")"; fi
+    T=$title S=$(words "Counts down in Today · rings at {time}" time="$(clock_hm $(( now + secs )))") Q=$q row --argjson run "$J" '
+     {id: "timer:new", title: env.T, subtitle: env.S,
       glyph: "clock", kind: "Timer", keywords: env.Q, converse: true, run: (["takumi", "timer"] + $run), score: 1.0}'
   fi
 fi
@@ -142,8 +147,9 @@ if has timer timers countdown; then
   while IFS=$'\t' read -r id kind at made text; do
     [[ "$kind" == timer ]] || continue
     left=$(( at - now )); (( left > 0 )) || left=0
-    I=$id N=${text:-Timer} L=$(clock_length "$left") T=$(clock_hm "$at") row '{id: ("timer:" + env.I), title: (env.N + ": " + env.L + " left"),
-      subtitle: ("Rings at " + env.T + " · Enter to stop"), glyph: "clock", kind: "Timer", steady: true, refresh: 15,
+    [[ -n "$text" ]] || words -v text "Timer"
+    I=$id T=$(words "{name}: {length} left" name="$text" length="$(clock_length "$left")") S=$(words "Rings at {time} · Enter to stop" time="$(clock_hm "$at")") row '
+     {id: ("timer:" + env.I), title: env.T, subtitle: env.S, glyph: "clock", kind: "Timer", steady: true, refresh: 15,
       keywords: "timer timers countdown stop", run: ["takumi", "timer", "stop", env.I], score: 0.9}'
   done <<< "$coming"
 fi
@@ -185,8 +191,9 @@ if has weather temperature forecast; then
   if (( ${#other} >= 3 )); then
     words=(); read -r -a words <<< "$other"
     J=$(printf '%s\n' "${words[@]}" | jq -R . | jq -cs .)
-    P=$(printf '%s' "$other" | awk '{ for (i = 1; i <= NF; i++) $i = toupper(substr($i, 1, 1)) substr($i, 2); print }') Q=$q row --argjson run "$J" '
-      {id: "weather:place", title: ("Weather in " + env.P), subtitle: "Asks Open-Meteo once", glyph: "sun", kind: "Weather", keywords: env.Q,
+    P=$(printf '%s' "$other" | awk '{ for (i = 1; i <= NF; i++) $i = toupper(substr($i, 1, 1)) substr($i, 2); print }')
+    P=$(words "Weather in {place}" place="$P") Q=$q row --argjson run "$J" '
+      {id: "weather:place", title: env.P, subtitle: "Asks Open-Meteo once", glyph: "sun", kind: "Weather", keywords: env.Q,
        converse: true, run: (["takumi", "weather"] + $run), score: 0.95}'
   fi
 fi
@@ -204,7 +211,7 @@ if has update updates upgrade software; then
     N=$N M=$M Y=$Y row '{id: "update:main", title: "Update Takumi", subtitle: ([env.N, env.M, env.Y] | map(select(. != "")) | join(" · ")),
       glyph: "restart", kind: "Update", keywords: "update updates upgrade software new version", risk: 2, converse: true, run: ["takumi", "update"], score: 0.9}'
   elif [[ -n "$checked" && "$checked" != 0 ]]; then
-    W=$(clock_say_when "$checked") row '{id: "update:main", title: "No updates waiting", subtitle: ("Looked " + env.W + " · Enter to verify the desktop"),
+    S=$(words "Looked {when} · Enter to verify the desktop" when="$(clock_say_when "$checked")") row '{id: "update:main", title: "No updates waiting", subtitle: env.S,
       glyph: "restart", kind: "Update", keywords: "update updates upgrade software new version check", converse: true, run: ["takumi", "update", "check"], score: 0.85}'
   else
     row '{id: "update:main", title: "Update Takumi", subtitle: "A new system with the latest software; yours is not touched until you restart",

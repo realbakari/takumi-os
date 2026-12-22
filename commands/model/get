@@ -35,7 +35,7 @@ if ! models_has_runtime; then
     core_fail 3 "Nothing changed."
   core_note "$(words "Installing {pkg}…" pkg="$pkg")"
   # installs /usr/bin/ollama and its libraries under /usr/lib/ollama
-  core_sudo "Installing Ollama needs your password" pacman -S --needed --noconfirm "$pkg" >> "$log" 2>&1 ||
+  core_sudo "$(words "Installing {name} needs your password" name="Ollama")" pacman -S --needed --noconfirm "$pkg" >> "$log" 2>&1 ||
     core_fail 1 "$(words "{pkg} did not install. What happened is in {log}" pkg="$pkg" log="$log")"
 fi
 core_note "Starting the runtime…"

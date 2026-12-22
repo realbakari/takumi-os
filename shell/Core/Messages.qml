@@ -176,15 +176,16 @@ FocusScope {
             id: group
             readonly property var r: parent ? parent.row : null
             readonly property string path: r ? Faces.find(r.icon) || Faces.iconOf(r.entry || r.app) : ""
+            readonly property string name: Faces.sender(r?.app)
             width: list.width; height: Style.rowHeightCompact
             Accessible.role: Accessible.Heading
-            Accessible.name: r ? r.app + ", " + r.count : ""
+            Accessible.name: r ? name + ", " + r.count : ""
             Row {
                 x: Style.stepGroup - Math.round(Style.sectionHeight * Style.platePad)   // the plate itself, not the air round it, on the edge
                 anchors.bottom: parent.bottom; anchors.bottomMargin: Style.stepTight
                 spacing: Style.stepItem
-                AppIcon { anchors.verticalCenter: parent.verticalCenter; size: Style.sectionHeight; source: group.path; name: group.r ? group.r.app : "" }
-                Label { anchors.verticalCenter: parent.verticalCenter; micro: true; text: group.r ? group.r.app : "" }
+                AppIcon { anchors.verticalCenter: parent.verticalCenter; size: Style.sectionHeight; source: group.path; name: group.name }
+                Label { anchors.verticalCenter: parent.verticalCenter; micro: true; text: group.name }
                 Label { anchors.verticalCenter: parent.verticalCenter; visible: text !== ""; text: group.r && group.r.count > 1 ? String(group.r.count) : ""; font.pixelSize: Style.micro; dim: Style.textFaint }
             }
         }
@@ -206,7 +207,7 @@ FocusScope {
             radius: Style.rowRadius
             color: area.pressed ? Theme.tint(Style.fillPressed) : chosen ? Theme.accentTint(Style.fillSelected) : area.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
             Accessible.role: Accessible.ListItem
-            Accessible.name: r ? [r.urgent ? Words.tr("Urgent") : "", r.summary || r.app, view.firstLine(r.body), r.times > 1 ? Words.tr("{n} times", { n: r.times }) : "", Style.formatTime(new Date(r.at)), r.did].filter(s => s).join(", ") : ""
+            Accessible.name: r ? [r.urgent ? Words.tr("Urgent") : "", r.summary || Faces.sender(r.app), view.firstLine(r.body), r.times > 1 ? Words.tr("{n} times", { n: r.times }) : "", Style.formatTime(new Date(r.at)), r.did].filter(s => s).join(", ") : ""
             RowRail { visible: item.chosen }
             MouseArea {
                 id: area
@@ -231,7 +232,7 @@ FocusScope {
                     Label {
                         id: title
                         anchors { left: mark.visible ? mark.right : parent.left; leftMargin: mark.visible ? Style.stepSnug : 0; right: when.left; rightMargin: Style.stepItem }
-                        text: item.r ? (item.r.summary || item.r.app) : ""; font.weight: Font.DemiBold
+                        text: item.r ? (item.r.summary || Faces.sender(item.r.app)) : ""; font.weight: Font.DemiBold
                     }
                     Label {
                         id: when
@@ -295,7 +296,7 @@ FocusScope {
                             width: field.width - x
                             anchors.verticalCenter: parent.verticalCenter
                             visible: field.text === ""
-                            text: Words.tr("{prompt} · Enter sends", { prompt: item.r?.n?.inlineReplyPlaceholder || Words.tr("Reply to {app}", { app: item.r ? item.r.app : "" }) })
+                            text: Words.tr("{prompt} · Enter sends", { prompt: item.r?.n?.inlineReplyPlaceholder || Words.tr("Reply to {app}", { app: Faces.sender(item.r?.app) }) })
                             font.pixelSize: Style.body; dim: Style.textFaint
                         }
                         Keys.onPressed: event => {

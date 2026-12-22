@@ -34,7 +34,11 @@ if [[ $want == off ]]; then
   takumi notice pointer "No hot corner" "type hot corner in the Core to choose one" >/dev/null 2>&1 || true
   echo "No hot corner"
 else
-  said=$(for c in $want; do window_corner_words "$c"; echo; done | paste -sd, - | sed 's/,/, /g')
-  takumi notice pointer "The overview opens from $said" >/dev/null 2>&1 || true
-  echo "The overview opens from $said"
+  said=""
+  for c in $want; do
+    if [[ -z "$said" ]]; then said=$(window_corner_words "$c"); else words -v said "{list}, {next}" list="$said" next="$(window_corner_words "$c")"; fi
+  done
+  words -v said "The overview opens from {what}" what="$said"
+  takumi notice pointer "$said" >/dev/null 2>&1 || true
+  echo "$said"
 fi

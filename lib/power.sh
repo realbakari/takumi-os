@@ -8,6 +8,7 @@
 # unplugged (takumi power battery, every two minutes, and at once when asked). The lid, what sleep means,
 # hibernation and the charge limit are the computer's, kept in system files (below).
 
+declare -F words >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
 power_config="$HOME/.config/takumi/power.toml"
 power_run="${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}"
 power_supply="${TAKUMI_POWER_SUPPLY:-/sys/class/power_supply}"
@@ -79,10 +80,10 @@ power_source() {
   esac
 }
 
-# power_duration <minutes>: "2 h 10 min", "45 min".
+# power_duration <minutes>: "2 h 10 min", "45 min", in your language.
 power_duration() {
   local h=$(( $1 / 60 )) m=$(( $1 % 60 ))
-  if (( h > 0 )); then printf '%s h %s min' "$h" "$m"; else printf '%s min' "$m"; fi
+  if (( h == 0 )); then words "{n} min" n="$m"; elif (( m == 0 )); then words "{h} h" h="$h"; else words "{h} h {m} min" h="$h" m="$m"; fi
 }
 
 # power_setting <table> <key> <default>: from power.toml.
@@ -119,7 +120,9 @@ power_save() {
 # power_profiles: the profiles this computer offers, one per line, the one in use marked with "*".
 power_profiles() { powerprofilesctl list 2>/dev/null | sed -n 's/^\(\*\{0,1\}\) *\([a-z-]*\):$/\1\2/p'; }
 power_profile_now() { powerprofilesctl get 2>/dev/null || true; }
-power_profile_name() { case "$1" in power-saver) echo "Power saver" ;; balanced) echo Balanced ;; performance) echo Performance ;; *) echo "$1" ;; esac; }
+power_profile_name() {
+  case "$1" in power-saver) words "Power saver" ;; balanced) words "Balanced" ;; performance) words "Performance" ;; *) echo "$1" ;; esac
+}
 
 # Staying awake: one background job holds the sleep inhibitor and keeps the idle watcher stopped; its
 # marker holds "<pid> <until, epoch seconds>".
@@ -151,8 +154,14 @@ power_held() {
 # power_held_words: who keeps the screen awake, in words: "Firefox", "Firefox and Steam", "Firefox and 2 more";
 # nothing when no app does.
 power_held_words() {
-  power_held | awk -F '\t' '!seen[$1]++ { a[++n] = $1 }
-    END { if (n == 1) print a[1]; else if (n == 2) print a[1] " and " a[2]; else if (n > 2) print a[1] " and " n - 1 " more" }'
+  local apps=() app
+  while IFS= read -r app; do apps+=("$app"); done < <(power_held | awk -F '\t' '!seen[$1]++ { print $1 }')
+  case ${#apps[@]} in
+    0) ;;
+    1) printf '%s\n' "${apps[0]}" ;;
+    2) words "{app} and {other}" app="${apps[0]}" other="${apps[1]}" ;;
+    *) words "{app} and {n} more" app="${apps[0]}" n=$(( ${#apps[@]} - 1 )) ;;
+  esac
 }
 
 # The service itself: bash cannot hold a D-Bus name, so python3 with GObject does (as lib/security.sh does for the
@@ -540,18 +549,18 @@ power_initramfs_systemd() {
 power_hibernate_unable() {
   local lockdown
   if [[ "$(findmnt -no FSTYPE / 2>/dev/null || true)" != btrfs ]] || ! takumi room enabled >/dev/null 2>&1; then
-    echo "Hibernation needs the disk layout a Takumi install has, and this computer does not have it"
+    words "Hibernation needs the disk layout a Takumi install has, and this computer does not have it"
   elif [[ "$(cat "$power_root/sys/power/state" 2>/dev/null || true)" != *disk* ]]; then
     lockdown=$(cat "$power_root/sys/kernel/security/lockdown" 2>/dev/null || true)
     if [[ "$lockdown" == *"[integrity]"* || "$lockdown" == *"[confidentiality]"* ]]; then
-      echo "Secure Boot has locked this computer's system, and a locked system cannot hibernate"
+      words "Secure Boot has locked this computer's system, and a locked system cannot hibernate"
     elif [[ " $(cat "$power_root/proc/cmdline" 2>/dev/null || true) " == *" nohibernate "* ]]; then
-      echo "Hibernation is turned off in this computer's start options"
+      words "Hibernation is turned off in this computer's start options"
     else
-      echo "This computer's system cannot hibernate"
+      words "This computer's system cannot hibernate"
     fi
   elif [[ -f "$power_root/etc/mkinitcpio.conf" ]] && ! power_initramfs_systemd; then
-    echo "This computer starts in an older way that cannot wake from hibernation"
+    words "This computer starts in an older way that cannot wake from hibernation"
   fi
   return 0
 }
@@ -644,7 +653,7 @@ power_app_name() {
     [[ -n "$1" && -r "$f" ]] || continue
     name=$(sed -n 's/^Name=//p' "$f" | head -n 1); break
   done
-  printf '%s\n' "${name:-${2:-An app}}"
+  printf '%s\n' "${name:-${2:-$(words "An app")}}"
 }
 
 # power_once <what in words>: one leaving at a time. A second Shut down, Restart or Log out while one is under way
@@ -670,13 +679,19 @@ power_once() {
 # power_leave <what to do in words, "shut down"> : close the apps first; when one stays, say so in the Core and
 # stop (exit 3), leaving the computer as it is.
 power_leave() {
-  local left n words
+  local left n name said how
   power_once "$1"
   left=$(power_close_apps) && return 0
-  n=$(grep -c . <<< "$left" || true)
-  words=$(head -n 1 <<< "$left"); (( n > 1 )) && words="$words and $((n - 1)) more"
-  takumi notice power "$words still open" "Save or close it, then $1 again" >/dev/null 2>&1 || true
-  echo "$words still open: save or close it, then $1 again" >&2
+  n=$(grep -c . <<< "$left" || true); name=$(head -n 1 <<< "$left")
+  if (( n > 1 )); then words_n -v said $((n - 1)) "{name} and {n} more still open" "{name} and {n} more still open" name="$name"
+  else words -v said "{name} still open" name="$name"; fi
+  case "$1" in
+    "log out") words -v how "Save or close it, then log out again" ;;
+    restart) words -v how "Save or close it, then restart again" ;;
+    *) words -v how "Save or close it, then shut down again" ;;
+  esac
+  takumi notice power "$said" "$how" >/dev/null 2>&1 || true
+  echo "$said. $how" >&2
   exit 3
 }
 
@@ -687,7 +702,8 @@ power_leave() {
 # shell that answers (a terminal on a console, a shell that is not running) it acts at once. Exits the command's
 # status with the words on stderr when it fails.
 power_go() {
-  local words=$1 out rc=0 farewell=no how=logout; shift
+  local said out rc=0 farewell=no how=logout
+  words_as_is said "$1"; shift
   case "$*" in *reboot*) how=restart ;; *poweroff*) how=off ;; esac
   if command -v qs >/dev/null 2>&1 && qs -c takumi ipc --any-display call core farewell "$how" >/dev/null 2>&1; then
     farewell=yes; sleep "${TAKUMI_FAREWELL_HOLD:-1.1}"
@@ -695,8 +711,8 @@ power_go() {
   out=$("$@" 2>&1) || rc=$?
   (( rc != 0 )) || return 0
   out=$(printf '%s\n' "$out" | grep . | tail -n 1 || true)
-  if [[ $farewell == yes ]]; then qs -c takumi ipc --any-display call core stay "$words" "$out" >/dev/null 2>&1 || true; fi
-  echo "$words${out:+: $out}" >&2
+  if [[ $farewell == yes ]]; then qs -c takumi ipc --any-display call core stay "$said" "$out" >/dev/null 2>&1 || true; fi
+  echo "$said${out:+: $out}" >&2
   exit "$rc"
 }
 

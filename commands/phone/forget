@@ -18,10 +18,11 @@ declare -F phone_pick >/dev/null || { echo "takumi: the sharing library is missi
 to=""; if [[ "${1:-}" == --to ]]; then to=${2:-}; fi
 phone_have && phone_start || { echo "No phone is paired"; exit 0; }
 phone_pick "$to" || { echo "No phone is paired"; exit 0; }
-kdeconnect-cli -d "$phone_id" --unpair >/dev/null 2>&1 || { echo "$phone_name could not be forgotten"; exit 1; }
+kdeconnect-cli -d "$phone_id" --unpair >/dev/null 2>&1 || { words "{name} could not be forgotten" name="$phone_name"; exit 1; }
 if [[ -z "$(phone_devices | awk -F'\t' '$3 == 1')" ]]; then
   systemctl --user disable --now "$phone_unit" >/dev/null 2>&1 || true
   rm -f "$share_scripts/Send to phone"
 fi
-takumi notice cross "Forgot $phone_name" "it needs pairing again to connect" >/dev/null 2>&1 || true
-echo "Forgot $phone_name"
+words -v said "Forgot {name}" name="$phone_name"
+takumi notice cross "$said" "it needs pairing again to connect" >/dev/null 2>&1 || true
+echo "$said"
