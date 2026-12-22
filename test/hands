@@ -222,13 +222,15 @@ kdl=$HOME/.config/niri/takumi/hands.kdl
 check "stopped: niri's Esc bind emptied, the file kept" '[[ "$(cat "$kdl")" == "// Hands is off" ]]'
 check "on: niri's Esc bind written" '[[ "$(TAKUMI_CORE=0 takumi hands)" == "Hands is on. Say or type what you want." ]] && grep -q "Escape repeat=false { spawn \"takumi\" \"hands\" \"escape\"; }" "$kdl"'
 rm -f "$FAKE/wtype"
-check "one Esc: given back to the app, Hands goes on" 'takumi hands escape >/dev/null && sleep 0.7 && takumi hands escape >/dev/null && [[ -f "$run/pid" && "$(cat "$FAKE/wtype")" == $'"'"'-k Escape\n-k Escape'"'"' ]]'
-sleep 0.7; rm -f "$FAKE/wtype"
-check "Esc twice within 600 ms stops it, the second not given back" '[[ "$(takumi hands escape; sleep 0.25; takumi hands escape)" == "Hands stopped." ]] && ! [[ -f "$run/pid" ]] && [[ "$(cat "$FAKE/wtype")" == "-k Escape" ]] && [[ "$(cat "$kdl")" == "// Hands is off" ]]'
-TAKUMI_CORE=0 takumi hands >/dev/null; sleep 0.7; rm -f "$FAKE/wtype"; touch "$FAKE/wtype-echo"
-check "an Esc that comes back through the bind is not given back again, nor counted" 'takumi hands escape >/dev/null && [[ "$(cat "$FAKE/wtype")" == "-k Escape" && -f "$run/pid" ]]'
-rm -f "$FAKE/wtype-echo"; sleep 0.7
-check "and a press after it still counts" '[[ "$(takumi hands escape; sleep 0.25; takumi hands escape)" == "Hands stopped." ]]'
+# A press at a time of its own, in ms: these are about the rule, not about how fast this computer starts a command.
+press() { TAKUMI_HANDS_CLOCK=$1 takumi hands escape; }
+check "one Esc: given back to the app, Hands goes on" 'press 10000 >/dev/null && press 10700 >/dev/null && [[ -f "$run/pid" && "$(cat "$FAKE/wtype")" == $'"'"'-k Escape\n-k Escape'"'"' ]]'
+rm -f "$FAKE/wtype"
+check "Esc twice within 600 ms stops it, the second not given back" '[[ "$(press 20000; press 20250)" == "Hands stopped." ]] && ! [[ -f "$run/pid" ]] && [[ "$(cat "$FAKE/wtype")" == "-k Escape" ]] && [[ "$(cat "$kdl")" == "// Hands is off" ]]'
+TAKUMI_CORE=0 takumi hands >/dev/null; rm -f "$FAKE/wtype"; touch "$FAKE/wtype-echo"
+check "an Esc that comes back through the bind is not given back again, nor counted" 'press 30000 >/dev/null && [[ "$(cat "$FAKE/wtype")" == "-k Escape" && -f "$run/pid" ]]'
+rm -f "$FAKE/wtype-echo"
+check "and a press after it still counts" '[[ "$(press 30700; press 30950)" == "Hands stopped." ]]'
 if [[ -r /proc/uptime ]]; then   # where a press's time can be read: slow starts do not pull two quick presses apart
   late() { sleep "$1"; exec takumi hands escape; }   # a press now whose command gets to run only after $1 seconds
   TAKUMI_CORE=0 takumi hands >/dev/null; sleep 0.7

@@ -45,8 +45,10 @@ core_fail() { local __c=$1 __t; shift; words_as_is __t "$*"; update_step "" fail
 fail_say() {
   (( view )) || { printf '%s\n' "$1"; return 0; }
   if (( drawn )); then view_last; else echo; fi
+  view_say "$v_fg" "$1"
   # shellcheck disable=SC2088  # said to a person, not opened
-  view_say "$v_fg" "$1"; view_say "$v_faint" "~/.local/state/takumi/update.log"; echo
+  view_say "$v_faint" "~/.local/state/takumi/update.log"
+  echo
 }
 # declined: a No to a question; the same exit as before, but calm in the window (cancelled, not failed).
 declined() { local __t; words_as_is __t "Nothing changed."; update_step "" cancelled "$__t"; if (( view )); then echo; view_say "$v_dim" "$__t"; echo; else printf '%s\n' "$__t"; fi; exit 1; }

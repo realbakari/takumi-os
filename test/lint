@@ -36,6 +36,11 @@ done
 # shellcheck disable=SC2086
 bad=$(perl -ne 'print "$ARGV:$.: $_" if /\$[A-Za-z_][A-Za-z0-9_]*(?=[^\x00-\x7F])/; close ARGV if eof' $scripts)
 [[ -z "$bad" ]] || { printf '%s\n' "$bad"; echo "write a variable before a letter outside ASCII in braces, as \${name}"; status=1; }
+# A path a person reads, "~/…", needs shellcheck's SC2088 turned off right above it, and that holds only for the first
+# command of the next line. Checked here too, since shellcheck is not on every computer.
+# shellcheck disable=SC2086
+bad=$(perl -ne 'if (/^\s*(#|example:|usage:)/ || $ARGV =~ m{^test/}) {} elsif (/^(.*?)(?:^|[\s=(])["\x27]~\//) { my $before = $1; print "$ARGV:$.: $_" if $before =~ /;/ || $above !~ /disable=\S*SC2088/ } $above = $_; close ARGV if eof' $scripts)
+[[ -z "$bad" ]] || { printf '%s\n' "$bad"; echo "put # shellcheck disable=SC2088 on the line right above, and give the words with the path a line of their own"; status=1; }
 # Under `set -o pipefail`, `cmd | grep -q` fails when grep exits early and cmd gets SIGPIPE. Capture, then test.
 if grep -rnE '\|\s*grep -q' bin commands install default etc lib 2>/dev/null; then echo "use [[ \"\$(cmd)\" == *x* ]] or grep -q <<< \"\$(cmd)\" instead of cmd | grep -q"; status=1; fi
 

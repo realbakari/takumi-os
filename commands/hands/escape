@@ -7,13 +7,15 @@ ABOUT
 set -euo pipefail
 # When Esc was pressed, in ms: when this process began (niri starts it on the press, and the router becomes it), so a
 # busy computer that is slow to get here does not make two quick presses look far apart. Elsewhere, now.
+# TAKUMI_HANDS_CLOCK, in ms, stands in for the clock in test/hands.
 now_ms() {
-  if [[ -n "${EPOCHREALTIME:-}" ]]; then local s=${EPOCHREALTIME/[.,]/}; echo $(( s / 1000 ))
+  if [[ "${TAKUMI_HANDS_CLOCK:-}" =~ ^[0-9]+$ ]]; then echo "$TAKUMI_HANDS_CLOCK"
+  elif [[ -n "${EPOCHREALTIME:-}" ]]; then local s=${EPOCHREALTIME/[.,]/}; echo $(( s / 1000 ))
   else python3 -c 'import time; print(int(time.time() * 1000))'; fi
 }
 pressed_ms() {
   local at up line age fields; at=$(now_ms)
-  if [[ -r /proc/uptime && -r "/proc/$$/stat" ]]; then
+  if [[ -z "${TAKUMI_HANDS_CLOCK:-}" && -r /proc/uptime && -r "/proc/$$/stat" ]]; then
     read -r up _ < /proc/uptime; IFS= read -r line < "/proc/$$/stat"
     read -ra fields <<< "${line##*) }"   # from field 3 on; field 22 is the start, in hundredths of a second since boot
     age=$(( (10#${up/./} - ${fields[19]:-0}) * 10 ))
