@@ -62,9 +62,11 @@ Reduce Motion its pointer jumps instead of travelling.
 - **Anything that cannot be taken back** (sending a message, posting,
   paying, buying, deleting for good, submitting a form) waits on you: Hands
   stops with its pointer on the button and the Core asks "Send the email? ·
-  Enter sends now · Esc stops", counting down three seconds (kept by the engine;
-  the Core only shows it) before it goes on by itself unless "Always ask first" is on (`takumi hands confirm always`). A
-  sent message says it cannot be unsent.
+  Enter sends now · Esc stops". It waits for your yes for as long as that takes,
+  and with no answer nothing is sent. If you would rather it went on by itself,
+  `takumi hands confirm countdown` gives you three seconds to stop it (kept by the
+  engine; the Core only shows them). Only you can choose that: a model that asks
+  for it needs your yes. A sent message says it cannot be unsent.
 - **A yes covers that one act.** Hands keeps what you said yes to: the button (its id, role and name), or the
   window and the point, the keys, or a hash of the text. Just before it acts it checks that what is about to run
   is still that; if the screen turned it into something else (the button under the pointer now reads Delete), it
@@ -148,7 +150,7 @@ engine = ""          # empty: the assistant's, when it can; or anthropic, openai
 model = ""           # at pace default: empty for claude-opus-5-5 or gpt-6.2-sol
 speed = "normal"     # its pointer: slow, normal or fast
 pace = "default"     # default: the model above, medium effort; fastest: claude-haiku-5-5 or gpt-6.1-terra, low effort
-confirm = "countdown" # countdown (three seconds) or always
+confirm = "always"   # always: waits for your yes; countdown: three seconds, then goes on
 listen = "held"      # held: while Super+Space is held; free: all the while Hands is on
 words = "ink"        # the colour of its words: ink, accent or a theme colour name
 ```
@@ -166,7 +168,7 @@ A running Hands keeps its model and pace until it starts again.
 | `takumi hands status` | what it is doing, as one line; `--json` gives `on, mode, step, engine, since, ready, why, speed, confirm, pace, listen, listening` |
 | `takumi hands speed slow\|normal\|fast` | how fast its pointer travels |
 | `takumi hands pace default\|fastest` | the model's pace: the engine's best model, or its quickest |
-| `takumi hands confirm countdown\|always` | how it waits before what cannot be taken back |
+| `takumi hands confirm always\|countdown` | before what cannot be taken back: wait for your yes (as it starts out), or three seconds and go on |
 | `takumi hands listen free\|held` | listen all the while Hands is on, or only while `Super+Space` is held |
 | `takumi hands setup anthropic\|openai` | the engine and key for Hands alone |
 | `takumi hands escape` | (hidden) what `Esc` runs while Hands is on: one press is given back to the app (`wtype -k Escape`), a second within 600 ms stops Hands, counted from when the keys were pressed, however busy the computer is; a call within 150 ms of its own give-back is an echo, neither given back nor counted |

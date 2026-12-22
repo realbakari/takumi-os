@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: How Hands waits before what cannot be taken back: a three-second countdown, or always asking first
-usage: [countdown|always]
-example: takumi hands confirm always
+summary: Wait for your yes before a send or a delete, or only three seconds
+usage: [always|countdown]
+example: takumi hands confirm countdown
 risk: 0
 undo: said
-title: Hands: always ask first
-words: hands confirm ask first always countdown send pay delete
+title: When Hands waits for your yes
+words: hands confirm ask first always yes wait countdown send pay delete
 glyph: shield
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
 declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
-# Without a word, says which. Written in ~/.config/takumi/hands.toml and read by a running Hands at the next
-# question. Exit status: 0 · 2 usage.
+# Without a word, says which: always, until you choose. Written in ~/.config/takumi/hands.toml and read by a running
+# Hands at the next question. Exit status: 0 · 2 usage.
 if (( ! $# )); then hands_get confirm; echo; exit 0; fi
-case "$1" in countdown|always) ;; *) echo "usage: takumi hands confirm countdown|always" >&2; exit 2 ;; esac
+case "$1" in countdown|always) ;; *) echo "usage: takumi hands confirm always|countdown" >&2; exit 2 ;; esac
 undo_note hands confirm "$(hands_get confirm)"
 hands_set confirm "$1"
 if [[ $1 == always ]]; then core_done "Hands now always asks before what cannot be taken back."

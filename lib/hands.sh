@@ -20,7 +20,8 @@ hands_engine_py="$__hands_lib/hands/engine.py"
 hands_get() {  # <key>: its value, or the default
   local intent_conf=$hands_conf v
   v=$(intent_get "$1")
-  if [[ -z "$v" ]]; then case "$1" in speed) v=normal ;; confirm) v=countdown ;; words) v=ink ;; pace) v=default ;; listen) v=held ;; esac; fi
+  if [[ -z "$v" ]]; then case "$1" in speed) v=normal ;; words) v=ink ;; pace) v=default ;; listen) v=held ;; esac; fi
+  if [[ $1 == confirm && $v != countdown ]]; then v=always; fi   # it goes on without a yes only where the person chose that, spelled right
   printf '%s' "$v"
 }
 hands_set() {  # <key> <value>

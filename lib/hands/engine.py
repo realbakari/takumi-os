@@ -17,12 +17,12 @@ It talks to the shell through $XDG_RUNTIME_DIR/takumi/hands/:
   own          act.py: a line "<epoch ms> <kind>" for each act Hands injected
 
 What it will not do without the person is enforced here, not only asked of the model: an act whose target reads
-as sending, posting, paying, buying, deleting, submitting or publishing waits on ask.json (three seconds, then it
-goes on, unless hands.toml says confirm = "always"), and runs only if what is about to run is still what the
-person said yes to (a yes covers that one act); risk 1 and 2 commands ask; it never types into a password or
-secret field; it never logs out, powers off, restarts, sleeps or locks (keys, parts, commands or typed lines that
-would), and says so; it stops when the screen locks; it pauses when the person touches the computer. Just before
-each act it checks that the target is still the one it planned on (see.recheck(), see.glance()) and that keys go
+as sending, posting, paying, buying, deleting, submitting or publishing waits on ask.json for a yes, however long
+(only where hands.toml says confirm = "countdown" does it go on after three seconds), and runs only if what is
+about to run is still what the person said yes to (a yes covers that one act); risk 1 and 2 commands ask; it never
+types into a password or secret field; it never logs out, powers off, restarts, sleeps or locks (keys, parts,
+commands or typed lines that would), and says so; it stops when the screen locks; it pauses when the person touches
+the computer. Just before each act it checks that the target is still the one it planned on (see.recheck(), see.glance()) and that keys go
 only to the window that was in front when they were planned (see.focus_now(), before every batch); when not, it
 does nothing and tells the model to look again. Every act is a line in the session's record (lib/hands/record.py),
 which Earlier reads. Screenshots stay in memory.
@@ -52,7 +52,7 @@ import record  # noqa: E402
 
 HANDS_SH = os.path.join(os.path.dirname(HERE), "hands.sh")
 IDLE = float(os.environ.get("TAKUMI_HANDS_IDLE", "600"))   # ten minutes with nothing said and nothing to do
-COUNTDOWN = 3                # seconds before a held act goes on by itself
+COUNTDOWN = 3                # seconds before a held act goes on by itself, where the person chose the countdown
 OWN_WINDOW = 400             # ms: a touch this close to one of Hands' own acts is Hands'
 MAX_ROUNDS = 60              # rounds for one instruction before Hands checks with the person
 
@@ -694,7 +694,7 @@ class Engine:
         if where is not None:
             with self.acting():
                 self.hands.move(*where)
-        countdown = 0 if conf_get("confirm", "countdown") == "always" else COUNTDOWN
+        countdown = COUNTDOWN if conf_get("confirm") == "countdown" else 0   # anything else waits for the yes
         f = self.look.get("focused") or {}
         detail = " · ".join(x for x in (f.get("title", ""), self.app()) if x)
         answer = self.ask("irreversible", question or self.say("Press {name} in {app}?", name=name, app=self.app()), detail,

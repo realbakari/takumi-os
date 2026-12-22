@@ -147,24 +147,23 @@ check "its words under the Core" 'jq -e ".items[] | select(.id == \"w\") | .text
 check "its pointer drawn where it acted" 'jq -e ".items[] | select(.kind == \"pointer\") | .pressing == false" "$run/draw.json" >/dev/null'
 check "state.json: on, listening, with a rev" 'jq -e ".on and .mode == \"listening\" and .rev > 1 and .engine == \"anthropic\" and .since > 0" "$run/state.json" >/dev/null'
 check "status says it in one line" '[[ "$(takumi hands status)" == "Hands · Done." ]]'
-check "status --json for the Core" '[[ "$(takumi hands status --json | jq -c "[.on, .mode, .ready, .speed, .confirm]")" == "[true,\"listening\",true,\"normal\",\"countdown\"]" ]]'
+check "status --json for the Core" '[[ "$(takumi hands status --json | jq -c "[.on, .mode, .ready, .speed, .confirm]")" == "[true,\"listening\",true,\"normal\",\"always\"]" ]]'
 end
 check "stopped: off, nothing drawn, no pid" '[[ "$(jq -r .on "$run/state.json")" == false && "$(jq ".items | length" "$run/draw.json")" == 0 && ! -f "$run/pid" ]]'
 check "the record ends" 'jq -e "select(.end) | .end == \"asked\"" "$s" >/dev/null'
 
 # --- 2. A send waits on the person: the question, nothing pressed until yes.
-takumi hands confirm always >/dev/null
-check "confirm always is kept" '[[ "$(takumi hands confirm)" == always ]] && grep -q "^confirm = \"always\"" "$HOME/.config/takumi/hands.toml"'
+check "nothing chosen: it waits for the yes" '[[ "$(takumi hands confirm)" == always ]] && ! grep -qs "^confirm" "$HOME/.config/takumi/hands.toml"'
 send='{"acts": [{"kind": "computer", "name": "click", "input": {"x": 922, "y": 20, "button": "left", "count": 1}}]}
 {"text": "Done."}'
 begin "$send"
 takumi hands tell "send it" >/dev/null
 check "a send is held with a question" 'wait_for 5 "[[ -f \"$run/ask.json\" ]]"'
-check "the question names the button, counts nothing down with always" '[[ "$(jq -c "[.kind, .question, .yes, .no, .countdown, .undo]" "$run/ask.json")" == "[\"irreversible\",\"Press Send in Geary?\",\"Send now\",\"Stop\",0,\"never\"]" ]]'
+check "the question names the button, counts nothing down" '[[ "$(jq -c "[.kind, .question, .yes, .no, .countdown, .undo]" "$run/ask.json")" == "[\"irreversible\",\"Press Send in Geary?\",\"Send now\",\"Stop\",0,\"never\"]" ]]'
 check "the state waits, with the question" '[[ "$(jq -r "[.mode, .step] | join(\"|\")" "$run/state.json")" == "waiting|Press Send in Geary?" ]]'
 check "its pointer is on the button" 'jq -e ".items[] | select(.kind == \"pointer\") | .x == 1844 and .y == 40" "$run/draw.json" >/dev/null'
-sleep 1
-check "nothing pressed while it waits" '! acts | grep -q "\"press\""'
+sleep 4   # longer than the countdown would be
+check "nothing pressed while it waits, however long" '! acts | grep -q "\"press\""'
 answer yes
 check "yes: it presses" 'said_done && [[ "$(acts | jq -c "select(.kind == \"press\") | [.x, .y]")" == "[1844,40]" ]]'
 check "the answer is kept" 'jq -e "select(.asked) | .answer == \"yes\" and .why == \"irreversible\"" "$(session)" >/dev/null'
@@ -188,6 +187,16 @@ check "it goes on by itself" 'said_done 10 && acts | grep -q "\"press\""'
 check "not before the three seconds" '(( $(date +%s) - asked_at >= 3 ))'
 check "the record says it was not answered" 'jq -e "select(.asked) | .answer == \"timeout\"" "$(session)" >/dev/null'
 end
+# A word it does not know never counts as leave to go on.
+sed -i.bak 's/^confirm = .*/confirm = "cuontdown"/' "$HOME/.config/takumi/hands.toml"; rm -f "$HOME/.config/takumi/hands.toml.bak"
+begin "$send"
+takumi hands tell "send it" >/dev/null
+check "a misspelt choice waits for the yes, and says so" 'wait_for 5 "[[ -f \"$run/ask.json\" ]]" && [[ "$(jq -r .countdown "$run/ask.json")|$(takumi hands confirm)" == "0|always" ]]'
+answer no
+said_done || true
+end
+takumi hands confirm always >/dev/null
+check "confirm always is kept" '[[ "$(takumi hands confirm)" == always ]] && grep -q "^confirm = \"always\"" "$HOME/.config/takumi/hands.toml"'
 
 # --- 4. A touch pauses Hands before its next act; go gives the computer back. One of its own does not.
 begin '{"acts": [{"kind": "part", "name": "press", "input": {"part": "p2"}}], "events": [{"before": 0, "touched": true}]}
@@ -209,7 +218,6 @@ check "a touch within 400 ms of its own act does not pause it" 'said_done && [[ 
 end
 
 # --- 5. The stop, while it waits on a question.
-takumi hands confirm always >/dev/null
 begin "$send"
 takumi hands tell "send it" >/dev/null
 wait_for 5 '[[ -f "$run/ask.json" ]]' || true
@@ -243,7 +251,6 @@ if [[ -r /proc/uptime ]]; then   # where a press's time can be read: slow starts
 fi
 check "takumi hands toggles it back on" '[[ "$(TAKUMI_CORE=0 takumi hands)" == "Hands is on. Say or type what you want." ]]'
 check "and off" '[[ "$(TAKUMI_CORE=0 takumi hands)" == "Hands stopped." ]]'
-takumi hands confirm countdown >/dev/null
 
 # --- 6. A new instruction while an act runs is read before the next one.
 begin '{"acts": [{"kind": "part", "name": "press", "input": {"part": "p2"}}, {"kind": "part", "name": "fill", "input": {"part": "p3", "text": "Tea"}}], "events": [{"after": 0, "inbox": "no, leave the subject"}]}
@@ -448,7 +455,6 @@ look p3
 
 # --- 9e. A yes covers exactly the act it was given to, and only that one: when the button under it changed before
 # it ran, the person is asked again; a second send in the same turn asks again too.
-takumi hands confirm always >/dev/null
 begin '{"acts": [{"kind": "part", "name": "press", "input": {"part": "p1"}}]}
 {"text": "Done."}'
 takumi hands tell "send it" >/dev/null
@@ -482,7 +488,6 @@ check "a yes is not used again for a second act: it asks again" 'wait_for 5 "[[ 
 answer no
 check "one press, for the one yes" 'said_done && [[ "$(acts | grep -c "\"part\"")" == 1 ]]'
 end
-takumi hands confirm countdown >/dev/null
 
 # --- 10. The lock stops it; ten quiet minutes end it.
 begin '{"text": "Done."}'
