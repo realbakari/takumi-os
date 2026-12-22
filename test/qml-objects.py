@@ -57,4 +57,11 @@ for f in sorted(shell.rglob("*.qml")):
         elif stack and stack[-1] is not None and text[start:m.start()].strip() == "":
             if t in stack[-1]: say(f, line, f"{t} is set twice in one object (first on line {stack[-1][t]}): the file will not load")
             else: stack[-1][t] = line
+    # Only what is drawn has a parent: inside a Connections, a Timer or a Process the word is not defined, and what
+    # uses it stops there, seen only in the journal. Give the item an id.
+    for m in re.finditer(r"(?<!\w)(Connections|Timer|Process|FileView|IpcHandler|Socket|SocketServer)\s*\{", text):
+        i, depth = m.end(), 1
+        while depth and i < len(text): depth += (text[i] == "{") - (text[i] == "}"); i += 1
+        for u in re.finditer(r"(?<![.\w])parent\b", text[m.end():i]):
+            say(f, text.count("\n", 0, m.end() + u.start()) + 1, f"a {m[1]} has no parent: name the item it means with an id")
 sys.exit(bad)

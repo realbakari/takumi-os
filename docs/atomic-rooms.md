@@ -19,7 +19,9 @@ One Btrfs filesystem (encrypted on a Takumi install, see the roadmap) with:
 ```
 
 `/` is whichever room was started. The boot partition (ESP) is mounted at
-`/efi`, and each room keeps its own kernel in its own `/boot`. Staging a room
+`/efi`, readable by root alone (`fmask=0077,dmask=0077` in `/etc/fstab`: FAT
+keeps no permissions of its own, and systemd-boot's random seed is there), and
+each room keeps its own kernel in its own `/boot`. Staging a room
 copies that room's kernel and initramfs to `/efi/takumi/<room>/a/` (or `b/`,
 below) and writes a
 systemd-boot entry for it with that room's own kernel options

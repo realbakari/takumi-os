@@ -32,11 +32,13 @@ PanelWindow {
         anchors.fill: parent
         opacity: win.shown ? 1 : 0
         // In slowly, as a theme changes (retint), decelerating; out at once, as anything leaving (calmFade). Both
-        // are opacity alone, so Reduce Motion keeps them, and neither eases in.
+        // are opacity alone, so Reduce Motion keeps them, and neither eases in. Which way it goes is read from where the
+        // opacity is going: win.shown would still hold its last time and curve when the fade starts.
         Behavior on opacity {
+            id: fade
             NumberAnimation {
-                duration: win.shown ? Style.retint : Style.calmFade
-                easing.type: Easing.BezierSpline; easing.bezierCurve: win.shown ? Style.easeEnter : Style.easeExit
+                duration: fade.targetValue > 0 ? Style.retint : Style.calmFade
+                easing.type: Easing.BezierSpline; easing.bezierCurve: fade.targetValue > 0 ? Style.easeEnter : Style.easeExit
             }
         }
         focus: win.shown
@@ -76,8 +78,10 @@ PanelWindow {
         }
 
         MouseArea {
+            id: pointer
             anchors.fill: parent
             hoverEnabled: true
+            cursorShape: Qt.BlankCursor     // it stays where it was, out of sight until it moves
             // The first position is where the pointer already was when the screensaver came; only a move counts.
             property point was: Qt.point(-1, -1)
             onPositionChanged: mouse => {
@@ -87,7 +91,7 @@ PanelWindow {
             }
             onPressed: win.dismissed()
             onWheel: win.dismissed()
-            Connections { target: win; function onShownChanged() { parent.was = Qt.point(-1, -1); } }
+            Connections { target: win; function onShownChanged() { pointer.was = Qt.point(-1, -1); } }
         }
     }
 }

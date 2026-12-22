@@ -182,14 +182,14 @@ $pal"
   host=$(cat /etc/hostname 2>/dev/null || hostname 2>/dev/null || true)
   if [[ -r "$plog" ]]; then
     born=$(head -n 1 "$plog" | sed -n 's/^\[\([0-9T:-]*\).*/\1/p')
-    updated=$(grep 'starting full system upgrade' "$plog" | tail -n 1 | sed -n 's/^\[\([0-9T:-]*\).*/\1/p' || true)
   fi
   if [[ -n "$born" ]]; then
     local days=$(( ( $(date +%s) - $(date -d "${born%%T*}" +%s 2>/dev/null || date +%s) ) / 86400 ))
     case $days in 0) since="today" ;; 1) since="1 day ago" ;; *) since="$days days ago" ;; esac
     since="$(date -d "${born%%T*}" '+%-d %b %Y' 2>/dev/null), $since"
   fi
-  [[ -z "$updated" ]] || updated=$(date -d "${updated/T/ }" '+%a %-d %b, %H:%M' 2>/dev/null || true)
+  updated=$(rooms_updated "$plog")
+  [[ -z "$updated" ]] || updated=$(date -d "@$updated" '+%a %-d %b, %H:%M' 2>/dev/null || true)
   local dots="" n
   for n in red yellow green cyan blue magenta; do v=$(col "$n"); [[ -z "$v" ]] || dots+="$(ink 38 "$v")●$off "; done
   [[ -z "$plain" ]] || dots=""

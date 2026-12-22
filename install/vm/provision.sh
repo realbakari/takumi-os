@@ -37,7 +37,7 @@ mount -o "$opts,subvol=/@var-log" "${disk}2" /mnt/var/log
 mount -o "$opts,subvol=/@var-lib-takumi" "${disk}2" /mnt/var/lib/takumi
 # The boot partition is /efi: each room keeps its kernel in its own /boot (docs/atomic-rooms.md).
 mkdir -p /mnt/efi
-mount "${disk}1" /mnt/efi
+mount -o fmask=0077,dmask=0077 "${disk}1" /mnt/efi
 
 echo "== pacstrap"
 pacman -Sy --noconfirm >/dev/null

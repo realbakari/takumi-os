@@ -56,6 +56,12 @@ if [[ -s "$cmdline" ]]; then
   done
 fi
 
+# The boot partition is root's alone (rooms_esp_private in lib/rooms.sh), from the next start.
+if [[ -f /etc/fstab ]]; then
+  private=$(rooms_esp_private /etc/fstab)
+  [[ -z "$private" || "$private" == "$(cat /etc/fstab)" ]] || printf '%s\n' "$private" | sudo tee /etc/fstab >/dev/null   # /etc/fstab
+fi
+
 # No menu: systemd-boot starts the default at once; holding Space while it starts shows the rooms.
 esp=$(rooms_esp || true)
 if [[ -n "$esp" && -f "$esp/loader/loader.conf" ]]; then

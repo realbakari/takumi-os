@@ -31,6 +31,7 @@ printf 'correct horse battery staple' > "$FAKE/answer"
 out=$(ask "Updating Takumi needs your password") && rc=0 || rc=$?
 check "the answer comes back on stdout" '[[ $rc -eq 0 && "$out" == "correct horse battery staple" ]]'
 check "the why reaches the Core" '[[ "$(cat "$FAKE/why")" == "Updating Takumi needs your password" ]]'
+check "a process it may not look into says nothing in the update's log" '[[ -z "$(TAKUMI_SUDO_WHY=x TAKUMI_ASKPASS_FROM=999999 takumi approve askpass < /dev/null 2>&1 >/dev/null)" ]]'
 check "the FIFO only this user can open" '[[ "$(cat "$FAKE/mode")" == 600 ]]'
 check "the FIFO is gone afterwards" '[[ -z "$(ls "$XDG_RUNTIME_DIR" | grep askpass || true)" ]]'
 : > "$FAKE/answer"

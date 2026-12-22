@@ -626,7 +626,7 @@ theme_icons_present() {
 # key=value lines, or the four colours given) and the icons inside apps. Nothing is rewritten when the stamp
 # matches. Returns 1 without Papirus.
 theme_folders() {
-  local colour inherit stamp new d size f base found dirs="" sections=""
+  local colour inherit stamp new d size f base found dirs="" sections="" made places=() sizes=() have=()
   local accent=$1 mode=$2 sf=${3:-} bg=${4:-} fg=${5:-} palette=${6:-} light=0
   [[ "$mode" == light ]] && light=1
   [[ -n "$sf" ]] || sf=$([[ "$light" == 1 ]] && echo "#ebe4da" || echo "#151c26")
@@ -639,20 +639,35 @@ theme_folders() {
   if [[ "$(cat "$theme_icon_dir/.takumi" 2>/dev/null)" == "$stamp" ]] && theme_icons_present; then printf '%s\n' "$colour"; return 0; fi
   mkdir -p "$(dirname "$theme_icon_dir")"
   new="$theme_icon_dir.new"; rm -rf "$new"; mkdir -p "$new"
+  # The folders are the same grey in every theme: hundreds of links, one process each, which was most of the time a
+  # theme change took on a slow laptop. So the last build's are copied whole while Papirus has the same files.
   for d in "$theme_icons_root/Papirus"/*x*/places; do
     size=${d%/places}; size=${size##*/}
     [[ "$size" =~ ^[0-9]+x[0-9]+$ ]] || continue
     found=no
     for f in "$d/folder-$colour.svg" "$d/folder-$colour-"*.svg "$d/user-$colour-"*.svg; do
       [[ -e "$f" ]] || continue
-      base=${f##*/}
-      mkdir -p "$new/$size/places"; ln -sfn "$f" "$new/$size/places/${base/-$colour/}"; found=yes
+      places+=("$size $f"); found=yes
     done
     [[ $found == yes ]] || continue
+    sizes+=("$size")
     dirs+="${dirs:+,}$size/places"
     sections+=$(printf '\n\n[%s/places]\nContext=Places\nSize=%s\nType=Fixed' "$size" "${size%%x*}")
   done
   [[ -n "$dirs" ]] || { rm -rf "$new"; return 1; }
+  made=$(printf '%s\n' "$colour" "${places[@]}" | cksum)
+  have=()
+  if [[ "$(cat "$theme_icon_dir/.places" 2>/dev/null)" == "$made" ]] && cp -R -P "${sizes[@]/#/$theme_icon_dir/}" "$new/" 2>/dev/null; then
+    for f in "$new"/*x*/places/*.svg; do [[ -e "$f" ]] && have+=("$f"); done
+  fi
+  if (( ${#have[@]} != ${#places[@]} )); then
+    for size in "${sizes[@]}"; do rm -rf "${new:?}/$size"; mkdir -p "$new/$size/places"; done
+    for f in "${places[@]}"; do
+      size=${f%% *}; f=${f#* }; base=${f##*/}
+      ln -sfn "$f" "$new/$size/places/${base/-$colour/}"
+    done
+  fi
+  printf '%s\n' "$made" > "$new/.places"
   # Takumi's own app icons. Every other app keeps its maker's icon, which the shell sets on Takumi's plate.
   if theme_faces "$new/scalable/apps" "$palette"; then
     theme_face_links "$new/scalable/apps"
@@ -777,17 +792,23 @@ theme_greeter_copy() {
 # theme_sync_greeter <name> [look folder]: keep the login screen's copy of the theme (one palette per phase,
 # each phase's sky picture and the current sky) current in /var/lib/takumi/greeter (TAKUMI_GREETER_DIR in tests).
 theme_sync_greeter() {
-  local name=$1 look=${2:-$theme_look} g=${TAKUMI_GREETER_DIR:-/var/lib/takumi/greeter} theme_dir="" p bg
+  local name=$1 look=${2:-$theme_look} g=${TAKUMI_GREETER_DIR:-/var/lib/takumi/greeter} theme_dir="" p bg made=()
   [[ -d "$g" && -w "$g" ]] || return 0
   theme_dir=$(theme_find "$name" 2>/dev/null || true)
+  # Each phase has a folder of its own, so the four are made side by side.
   for p in dawn day dusk night; do
-    mkdir -p "$g/$p" 2>/dev/null || true
-    chmod 2775 "$g/$p" 2>/dev/null || true
-    TAKUMI_RENDER_OUT="$g/$p" TAKUMI_RENDER_PALETTE_ONLY=1 takumi theme render "$name" "$p" >/dev/null 2>&1 || continue
-    bg=""
-    [[ -n "$theme_dir" ]] && bg=$(theme_sky "$name" "$theme_dir" "$p")
-    theme_greeter_copy "$bg" "$g/$p/sky" 2>/dev/null || true
+    {
+      mkdir -p "$g/$p" 2>/dev/null || true
+      chmod 2775 "$g/$p" 2>/dev/null || true
+      if TAKUMI_RENDER_OUT="$g/$p" TAKUMI_RENDER_PALETTE_ONLY=1 takumi theme render "$name" "$p" >/dev/null 2>&1; then
+        bg=""
+        [[ -n "$theme_dir" ]] && bg=$(theme_sky "$name" "$theme_dir" "$p")
+        theme_greeter_copy "$bg" "$g/$p/sky" 2>/dev/null || true
+      fi
+    } &
+    made+=($!)
   done
+  wait "${made[@]}" || true
   theme_greeter_copy "$look/sky" "$g/sky" 2>/dev/null || true
   theme_greeter_copy "$HOME/.config/takumi/phase.toml" "$g/phase.toml" 2>/dev/null || true
 }

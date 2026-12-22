@@ -160,7 +160,7 @@ health_space() {
 # --- Updates ------------------------------------------------------------------------------------------------------
 
 # How many wait and whether a new system is ready (~/.local/state/takumi/updates.json, takumi update check), when the
-# last update ran (pacman's log), the room in use and the one "Go back" would start (lib/rooms.sh).
+# last update ran (rooms_updated), the room in use and the one "Go back" would start (lib/rooms.sh).
 health_updates() {
   local f="$health_state/updates.json" count="" checked="" ready=false important="" last="" days=-1 st=ok word line
   local figs="" verbs="" cur="" prev="" curl="" prevl="" rooms=false
@@ -169,15 +169,10 @@ health_updates() {
     important=$(jq -r '(.important // []) | if type == "array" then join(", ") else tostring end' "$f" 2>/dev/null || true)
   fi
   if declare -F updates_ready >/dev/null && updates_ready >/dev/null 2>&1; then ready=true; fi
-  if [[ -r "$health_pacman_log" ]]; then
-    last=$(grep -E 'starting full system upgrade' "$health_pacman_log" | tail -n 1 | sed -E 's/^\[([0-9-]+)T?.*/\1/' || true)
-    if [[ "$last" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
-      local then_s now_s today
-      then_s=$(date -d "$last 00:00:00" +%s 2>/dev/null || date -j -f "%Y-%m-%d %H:%M:%S" "$last 00:00:00" +%s 2>/dev/null || echo 0)
-      today=$(health_date "$(health_now)" %Y-%m-%d)
-      now_s=$(date -d "$today 00:00:00" +%s 2>/dev/null || date -j -f "%Y-%m-%d %H:%M:%S" "$today 00:00:00" +%s 2>/dev/null || echo 0)
-      (( then_s > 0 )) && days=$(( (now_s - then_s + 43200) / 86400 ))
-    fi
+  if declare -F rooms_updated >/dev/null; then
+    last=$(rooms_updated "$health_pacman_log")
+    [[ -z "$last" ]] || days=$(rooms_days "$last" "$(health_now)")
+    (( days >= 0 )) || [[ -z "$last" ]] || days=0
   fi
   if declare -F rooms_current >/dev/null; then
     cur=$(rooms_current 2>/dev/null || true)

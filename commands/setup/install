@@ -189,10 +189,11 @@ mkdir -p "$target"/{efi,home,var/log,var/lib/takumi}
 mount -o "$opts,subvol=/@home" /dev/mapper/takumi "$target/home"
 mount -o "$opts,subvol=/@var-log" /dev/mapper/takumi "$target/var/log"
 mount -o "$opts,subvol=/@var-lib-takumi" /dev/mapper/takumi "$target/var/lib/takumi"
-mount "$esp" "$target/efi"
+root_only=fmask=0077,dmask=0077   # FAT keeps no modes: only root reads the boot partition (genfstab keeps this)
+mount -o "$root_only" "$esp" "$target/efi"
 # Beside Windows, its boot partition is shared: systemd-boot goes there, and each room's kernel stays on
 # Takumi's own boot partition at /efi (docs/setup.md).
-if [[ -n "$winesp" ]]; then mkdir -p "$target/boot/efi"; mount "$winesp" "$target/boot/efi"; fi
+if [[ -n "$winesp" ]]; then mkdir -p "$target/boot/efi"; mount -o "$root_only" "$winesp" "$target/boot/efi"; fi
 at 12
 
 step "Copying Takumi"

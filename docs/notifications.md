@@ -180,7 +180,8 @@ takumi switch dnd [on|off]         hold messages, or show them again; alone, the
 and, when you say yes, puts it on GitHub as a secret gist under your own
 account (`gh`, signed in by `takumi dev git`): only people with the link can
 read it, and you can delete it at gist.github.com. The copy that goes has
-your user name and the computer's name taken out (whole words only), on top
+your user name and the computer's name taken out (whole words only), with
+hardware addresses, IPv6 addresses and the ids of disks and partitions, on top
 of the lines with a password, token or key that every report leaves out.
 Takumi uses no anonymous paste site, because what goes there cannot be taken
 back. Nothing leaves without a yes: in the Core it asks, at a terminal only a
@@ -205,9 +206,10 @@ command line, the room in use, how the last update went (its room's record in
 `/var/lib/takumi/state` and the end of `update.log`), the theme and phase,
 the versions of niri, Quickshell, keyd and foot, free memory and swap, the
 last crash or the last apps closed to free memory (what `takumi debug crash`
-prints), `takumi doctor`'s report if it ran in the last day, the last 200
-journal lines at warning level or worse for this boot, and the last 200 of
-your own journal. A line that holds `password=`, `passphrase=`, `token=`,
+prints), a hardware trial run for the report ([hardware.md](hardware.md)),
+`takumi doctor`'s report if it ran in the last day, the last 200 journal lines
+at warning level or worse for this boot (the firewall's are counted, not
+listed), and the last 200 of your own journal. A line that holds `password=`, `passphrase=`, `token=`,
 `key=`, `secret=`, `psk=` or `Authorization:` is replaced whole by a line
 saying it was left out. Nothing is uploaded: the file stays until you send
 it.

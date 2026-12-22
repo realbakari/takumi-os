@@ -318,6 +318,16 @@ check "Show apps' own icons is gone: every other app already keeps its own" '[[ 
 rm -rf "$HOME/.local/share/applications"
 echo "'Yaru'" > "$FAKE/icon-theme"; : > "$FAKE/calls"; takumi theme set kiln >/dev/null
 check "a light theme, and an icon theme you chose yourself is left alone" 'grep -qx "Inherits=Papirus-Light,Papirus,hicolor" "$icons/index.theme" && ! grep -q "icon-theme Takumi" "$FAKE/calls"'
+# The folders are the same in every theme: copied from the last build, made again when one is gone or Papirus changed.
+folders() { (cd "$icons" && for f in *x*/places/*.svg; do printf '%s > %s\n' "$f" "$(readlink "$f")"; done); }
+kept=$(folders); printf '#!/bin/sh\necho "ln $*" >> "$FAKE/calls"\nexec /bin/ln "$@"\n' > "$t/bin/ln"; chmod +x "$t/bin/ln"; hash -r; : > "$FAKE/calls"
+takumi theme set ion >/dev/null
+check "another theme: the same folders, not made again one by one" '[[ -n "$kept" && "$(folders)" == "$kept" ]] && ! grep -q "^ln .*/places/" "$FAKE/calls"'
+rm -f "$icons/16x16/places/folder.svg"; takumi theme set kiln >/dev/null
+check "a folder icon that is gone comes back with the next theme" '[[ "$(folders)" == "$kept" ]]'
+: > "$TAKUMI_ICONS/Papirus/48x48/places/folder-grey-music.svg"; takumi theme set ion >/dev/null
+check "a folder icon new in Papirus is taken up" '[[ "$(readlink "$icons/48x48/places/folder-music.svg")" == "$TAKUMI_ICONS/Papirus/48x48/places/folder-grey-music.svg" ]]'
+rm -f "$t/bin/ln"; hash -r
 rm -rf "$TAKUMI_ICONS" "$icons"
 check "no Papirus: no icon theme, and the theme still applies" 'takumi theme apply && [[ ! -e "$icons" ]]'
 

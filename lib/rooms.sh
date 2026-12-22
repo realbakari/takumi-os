@@ -46,10 +46,13 @@ state_set() {
   if grep -q "^$2=" "$f"; then sed -i "s|^$2=.*|$2=$3|" "$f"; else printf '%s=%s\n' "$2" "$3" >> "$f"; fi
 }
 
-# The default boot entry's room, from systemd-boot. No pipe into head: under pipefail a cut-off producer fails.
+# The default boot entry's room, from systemd-boot. No pipe into head: under pipefail a cut-off producer fails. Only
+# root reads the boot partition; as yourself, the name comes from the variable bootctl set-default writes (four bytes
+# of attributes, then UTF-16: https://systemd.io/BOOT_LOADER_INTERFACE/), which everyone may read.
 rooms_default() {
-  local ids
+  local ids var=${TAKUMI_EFIVARS:-/sys/firmware/efi/efivars}/LoaderEntryDefault-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
   ids=$(bootctl list --json=short 2>/dev/null | jq -r '.[] | select(.isDefault == true) | .id' 2>/dev/null) || true
+  [[ -n "$ids" || ! -r "$var" ]] || ids=$(tail -c +5 "$var" 2>/dev/null | tr -d '\000') || true
   awk 'match($0, /^takumi-[0-9]{8}-[0-9]{6}/) { print substr($0, 8, 15); exit }' <<< "$ids"
 }
 
@@ -60,6 +63,54 @@ rooms_boot_time() {
   b=$(awk '$1 == "btime" { print $2 }' "${TAKUMI_PROC:-/proc}/stat" 2>/dev/null || true)
   [[ "$b" =~ ^[0-9]+$ ]] || return 0
   date -u -d "@$b" +%FT%TZ 2>/dev/null || date -u -r "$b" +%FT%TZ
+}
+
+# When the system in use last had an update, as seconds since 1970; nothing when nobody knows. An update is built in a
+# room of its own, and pacman writes its log inside that room, under the /var/log every room shares: the shared log
+# (<log>) only knows the updates made in place. So the room in use says when it was made ready ("staged"); a restore
+# point, or a room from before that was kept, is as old as the room it was copied from. The newer of the two counts.
+rooms_epoch() {   # "2026-12-22T03:32:39Z", "2026-12-09T20:58:11+1000" or "2026-12-09 20:58" (local) → seconds
+  local t=$1
+  date -d "$t" +%s 2>/dev/null && return 0
+  case "$t" in   # BSD date, for the tests on a Mac
+    *Z) TZ=UTC date -j -f %Y-%m-%dT%H:%M:%SZ "$t" +%s 2>/dev/null ;;
+    *T*) date -j -f %Y-%m-%dT%H:%M:%S%z "$t" +%s 2>/dev/null ;;
+    *) date -j -f '%Y-%m-%d %H:%M' "$t" +%s 2>/dev/null ;;
+  esac || true
+}
+rooms_updated() {   # <log>
+  local n when hops=0 room="" log=""
+  n=$(rooms_current 2>/dev/null || true)
+  while [[ -n "$n" ]] && (( hops < 40 )); do
+    when=$(state_get "$n" staged)
+    if [[ -n "$when" ]]; then room=$(rooms_epoch "$when"); break; fi
+    n=$(state_get "$n" parent); hops=$((hops + 1))
+  done
+  if [[ -r "$1" ]]; then
+    when=$(awk '/starting full system upgrade/ { t = $0 } END { if (match(t, /^\[[^]]*\]/)) print substr(t, 2, RLENGTH - 2) }' "$1")
+    [[ -z "$when" ]] || log=$(rooms_epoch "$when")
+  fi
+  if [[ -n "$room" ]] && (( room > ${log:-0} )); then echo "$room"; elif [[ -n "$log" ]]; then echo "$log"; fi
+}
+# rooms_days <seconds> [now]: whole days on the calendar between the two: yesterday is 1 whatever the hour.
+rooms_days() {
+  local a b
+  a=$(date -d "@$1" +%Y-%m-%d 2>/dev/null || date -r "$1" +%Y-%m-%d)
+  b=${2:-$(date +%s)}; b=$(date -d "@$b" +%Y-%m-%d 2>/dev/null || date -r "$b" +%Y-%m-%d)
+  echo $(( ( $(rooms_epoch "$b 00:00") - $(rooms_epoch "$a 00:00") + 43200 ) / 86400 ))
+}
+
+# rooms_esp_private <fstab>: the fstab with the boot partition (/efi, and Windows's at /boot/efi) mounted for root
+# alone. FAT keeps no owners or modes, so the mount says them, and without a word everyone may read it, the seed
+# systemd-boot starts the kernel's random numbers from too (bootctl(1), random-seed). Nothing else in it changes.
+rooms_esp_private() {
+  awk '
+    $1 !~ /^#/ && ($2 == "/efi" || $2 == "/boot/efi") && $3 == "vfat" {
+      n = split($4, o, ","); keep = ""
+      for (i = 1; i <= n; i++) if (o[i] !~ /^(fmask|dmask|umask)=/) keep = keep o[i] ","
+      $4 = keep "fmask=0077,dmask=0077"
+    }
+    { print }' "$1"
 }
 
 # "20261108-093000" → "Sun 8 Nov 09:30"; a restore point says so, by its name when it has one:

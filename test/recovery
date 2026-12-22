@@ -210,8 +210,35 @@ conflict "foo: /usr/bin/bar exists in filesystem" "foo: /usr/bin/foo exists in f
 rc=0; out=$(update_pacman "$r" -Syu --noconfirm) || rc=$?
 check "a file a package owns is never moved: nothing is, pacman is not tried again, and why is said" '[[ $rc -eq 1 && $(calls "pacman -Syu") -eq 1 && "$(cat "$r/usr/bin/foo")" == mine && "$(cat "$r/usr/bin/bar")" == mine && ! -e "$t/conflicts" ]] && [[ "$(update_why <<< "$out" | cut -f2)" == "The update would overwrite /usr/bin/foo, and it could not be moved aside: a package owns it." ]]'
 
-# A room is proved before it is chosen; nothing is built when bootctl cannot work.
 rooms() { (. lib/rooms.sh; "$@"); }
+# When this computer last had an update: an update's own pacman log stays inside its room, so the room in use says.
+rm -rf "${TAKUMI_STATE:?}"; mkdir -p "$TAKUMI_STATE"; plog=$t/pacman.log; echo 20261222-010000 > "$FAKE/current"
+at() { rooms rooms_epoch "$1"; }
+printf '[2026-10-01T09:00:00+0000] [PACMAN] installed bash\n[2026-12-09T09:00:00+0000] [PACMAN] starting full system upgrade\n' > "$plog"
+check "last update: rooms that do not know leave it to pacman's log" '[[ "$(rooms rooms_updated "$plog")" == "$(at 2026-12-09T09:00:00Z)" ]]'
+printf 'parent=20261209-000000\nstatus=good\nstaged=2026-12-22T03:32:39Z\n' > "$TAKUMI_STATE/20261222-010000"
+check "last update: the room in use was made ready later than the log knows" '[[ "$(rooms rooms_updated "$plog")" == "$(at 2026-12-22T03:32:39Z)" ]]'
+printf 'parent=20261222-010000\nstatus=good\npoint=yes\n' > "$TAKUMI_STATE/20261223-000000"; echo 20261223-000000 > "$FAKE/current"
+check "last update: a restore point is as old as the room it was copied from" '[[ "$(rooms rooms_updated "$plog")" == "$(at 2026-12-22T03:32:39Z)" ]]'
+printf '[2026-12-24T19:00:00+1000] [PACMAN] starting full system upgrade\n' >> "$plog"
+check "last update: one made in place since counts" '[[ "$(rooms rooms_updated "$plog")" == "$(at 2026-12-24T09:00:00Z)" ]]'
+printf 'parent=20261223-000000\n' > "$TAKUMI_STATE/20261223-000000"
+check "last update: nothing known is nothing said, and a room that names itself does not hang it" '[[ -z "$(rooms rooms_updated "$t/no-log")" ]]'
+check "days on the calendar, not hours" '[[ "$(TZ=UTC rooms rooms_days "$(at 2026-12-21T23:50:00Z)" "$(at 2026-12-22T00:10:00Z)") $(TZ=UTC rooms rooms_days "$(at 2026-12-22T00:10:00Z)" "$(at 2026-12-22T23:50:00Z)")" == "1 0" ]]'
+rm -f "$FAKE/current" "$plog"
+
+# The boot partition is root's alone: its line in fstab, whatever it said before, and no other line.
+printf '%s\n' "# /dev/sda1" "UUID=AB12-34CD  /efi  vfat  rw,relatime,fmask=0022,dmask=0022,codepage=437,errors=remount-ro 0 2" "UUID=77 /home btrfs rw,umask=0022 0 0" "UUID=EF /boot/efi vfat umask=0022 0 2" "# UUID=x /efi vfat rw 0 2" > "$t/fstab"
+out=$(rooms rooms_esp_private "$t/fstab"); printf '%s\n' "$out" > "$t/fstab2"
+check "boot partition: root alone reads it ($(sed -n 2p "$t/fstab2"))" '[[ "$(cat "$t/fstab2")" == "$(printf "%s\n" "# /dev/sda1" "UUID=AB12-34CD /efi vfat rw,relatime,codepage=437,errors=remount-ro,fmask=0077,dmask=0077 0 2" "UUID=77 /home btrfs rw,umask=0022 0 0" "UUID=EF /boot/efi vfat fmask=0077,dmask=0077 0 2" "# UUID=x /efi vfat rw 0 2")" ]]'
+check "boot partition: done once, the same after" '[[ "$(rooms rooms_esp_private "$t/fstab2")" == "$out" ]]'
+check "boot partition: a new install mounts it so" '[[ $(grep -c "^mount -o \"\$root_only\" \"\$esp\"\|mount -o \"\$root_only\" \"\$winesp\"" commands/setup/install) == 2 ]]'
+# As yourself bootctl cannot read it: the default comes from the firmware's variable.
+mkdir -p "$t/efivars"; { printf '\007\000\000\000'; printf 'takumi-20261222-010000.conf' | sed 's/./&@/g' | tr '@' '\000'; printf '\000\000'; } > "$t/efivars/LoaderEntryDefault-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f"
+rm -f "$FAKE/list"; out=$(TAKUMI_EFIVARS=$t/efivars; export TAKUMI_EFIVARS; . lib/rooms.sh; bootctl() { return 1; }; rooms_default)
+check "the default room is known without reading the boot partition ($out)" '[[ "$out" == 20261222-010000 ]]'
+
+# A room is proved before it is chosen; nothing is built when bootctl cannot work.
 e=$t/esp; k=$e/takumi/20261109-100000
 rm -rf "$e"; mkdir -p "$e/loader/entries" "$k"; echo kernel > "$k/linux"; : > "$k/initramfs.img"
 printf 'title      Takumi\nlinux      /takumi/20261109-100000/linux\ninitrd     /takumi/20261109-100000/initramfs.img\noptions    rw\n' > "$e/loader/entries/takumi-20261109-100000+3.conf"

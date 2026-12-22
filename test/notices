@@ -196,6 +196,8 @@ printf '%s\n' "status=failed" "reason=the desktop did not start" > "$t/rooms/202
 echo "All good: 14 checks passed" > "$HOME/.local/state/takumi/doctor.txt"
 printf '%s\n' "kernel: ACPI Warning: something odd" "NetworkManager: wifi psk=hunter22 set" "curl: Authorization: Bearer abc.def" \
   "app: login password=hunter2" "iwd: Passphrase=correcthorse" "app: token=xyz" > "$FAKE/journal"
+for ((k = 0; k < 230; k++)); do echo "kernel: [UFW BLOCK] IN=wlan0 SRC=0.0.0.0 DST=224.0.0.1 PROTO=2"; done >> "$FAKE/journal"
+echo "takumi hardware trial, 2020-01-01 09:00" > "$HOME/.local/state/takumi/trial.txt"
 : > "$FAKE/clipboard"
 res=$(TAKUMI_DEBUG_ROOT=$dbg TAKUMI_STATE=$t/rooms commands/debug/main < /dev/null)
 f=$(tail -n 1 <<< "$res")
@@ -204,7 +206,9 @@ r=$(cat "$f" 2>/dev/null || true)
 check "the computer and its firmware" '[[ "$r" == *"Model: LENOVO 21CB ThinkPad X1 Carbon Gen 10"* && "$r" == *"Firmware: LENOVO N3AET75W, 03/15/2025"* ]]'
 check "the kernel command line" '[[ "$r" == *"## kernel command line"*"root=/dev/mapper/takumi rw quiet zswap.enabled=0"* ]]'
 check "the room and the last update" '[[ "$r" == *"## room"* && "$r" == *"## last update"*"Room 20261128-093000:"*"status=failed"*"reason=the desktop did not start"* ]]'
-check "warnings this boot, asked of the journal" '[[ "$r" == *"## journal, warnings and worse, this boot (200)"*"ACPI Warning: something odd"* ]] && grep -qx -- "-b -p warning -n 200 --no-pager" "$FAKE/journalctl"'
+check "warnings this boot, asked of the journal" '[[ "$r" == *"## journal, warnings and worse, this boot (200)"*"ACPI Warning: something odd"* ]] && grep -qx -- "-b -p warning --no-pager" "$FAKE/journalctl"'
+check "the firewall's lines are counted and never push a warning out" '[[ "$r" == *"## journal, warnings and worse, this boot (200)"$'"'\n'"'"(230 lines from the firewall left out: it turned something away)"$'"'\n'"'"kernel: ACPI Warning: something odd"* ]]'
+check "the hardware trial is today's, never an old one kept" '[[ "$r" == *"takumi hardware trial, $(date +%Y-%m-%d)"* && "$r" != *"trial, 2020-01-01"* ]]'
 check "the last crash" '[[ "$r" == *"## last crash or closed to free memory"*"Text Editor quit unexpectedly"* ]]'
 check "memory and swap" '[[ "$r" == *"Memory: 4.0 GiB free of 15.5 GiB"*"Swap: 1.0 GiB used of 16.0 GiB"* ]]'
 check "a doctor report from today" '[[ "$r" == *"## doctor"*"All good: 14 checks passed"* ]]'
@@ -631,8 +635,10 @@ check "where the marks look is where the commands write" 'grep -q "voice_marker=
 # Sharing the debug report (commands/debug/share): a secret gist under your own GitHub, after a typed yes, your
 # names taken out of the copy that goes; never without GitHub, never on Enter alone.
 mkdir -p "$t/commands/debug"
-printf '#!/bin/sh\nf="$HOME/report.txt"; printf "user %%s on %%s, banana\\n" "$(id -un)" "$(uname -n)" > "$f"; echo "$f"\n' > "$t/commands/debug/main"
+printf '#!/bin/sh\nf="$HOME/report.txt"; printf "user %%s on %%s, banana\\n" "$(id -un)" "$(uname -n)" > "$f"; cat "$HOME/ids" >> "$f"; echo "$f"\n' > "$t/commands/debug/main"
 printf '#!/bin/sh\nprintf "gh %%s\\n" "$*" >> "$FAKE/calls"\n[ -f "$FAKE/gh-out" ] || exit 1\ncase "$1" in auth) exit 0 ;; gist) for a; do f=$a; done; cp "$f" "$FAKE/gist"; echo https://gist.github.com/x/abc ;; esac\n' > "$t/bin/gh"
+printf '%s\n' "MAC=01:00:5e:00:00:01:3c:78:95:94:8e:0e:08:00 SRC=0.0.0.0" "hci0/dev_50_B1_27_10_0F_A9 up" "rd.luks.name=0f94966b-59b4-4941-92cd-60b42b8fa861=cryptdisk" \
+  'dev-disk-by\x2duuid-0f94966b\x2d59b4\x2d4941\x2d92cd\x2d60b42b8fa861.device' "SRC=2a03:2880:f12f::25 DST=fe80::3e78:95ff:fe94:8e0e LEN=36" "at 13:34:09, pci 0000:00:1f.1 [8086:5a85] room 20261222-033025" > "$HOME/ids"
 chmod +x "$t/commands/debug/main" "$t/bin/gh"; : > "$FAKE/calls"
 out=$(commands/debug/share < /dev/null 2>&1) && rc=0 || rc=$?
 check "share: not signed in to GitHub, nothing goes and it says where the report is ($out)" '[[ $rc == 3 && "$out" == *"takumi dev git"* ]] && ! grep -q "gh gist" "$FAKE/calls"'
@@ -641,8 +647,10 @@ out=$(printf '\n' | commands/debug/share 2>&1) && rc=0 || rc=$?
 check "share: Enter alone is not a yes" '[[ $rc == 3 ]] && ! grep -q "gh gist" "$FAKE/calls"'
 out=$(printf 'yes\n' | commands/debug/share 2>&1) && rc=0 || rc=$?
 check "share: a typed yes puts it in a secret gist and gives the link ($(tail -n 1 <<< "$out"))" '[[ $rc == 0 && "$out" == *"https://gist.github.com/x/abc"* ]] && grep -q "^gh gist create --desc Takumi debug report " "$FAKE/calls" && ! grep -q -- "--public" "$FAKE/calls"'
-check "share: the copy that went has your name and the computer's taken out, other words kept" '[[ "$(cat "$FAKE/gist")" == "user you on the-computer, banana" ]]'
-rm -f "$t/commands/debug/main" "$t/bin/gh"
+check "share: the copy that went has your name and the computer's taken out, other words kept" '[[ "$(head -n 1 "$FAKE/gist")" == "user you on the-computer, banana" ]]'
+check "share: hardware and internet addresses and disk ids are out, times, parts and rooms kept ($(tail -n +2 "$FAKE/gist" | tr '\n' '|'))" \
+  '[[ "$(tail -n +2 "$FAKE/gist")" == "$(printf "%s\n" "MAC=(address) SRC=0.0.0.0" "hci0/dev_(address) up" "rd.luks.name=(id)=cryptdisk" "dev-disk-by\\x2duuid-(id).device" "SRC=(address) DST=(address) LEN=36" "at 13:34:09, pci 0000:00:1f.1 [8086:5a85] room 20261222-033025")" ]]'
+rm -f "$t/commands/debug/main" "$t/bin/gh" "$HOME/ids"
 
 # A failure reads as one (shell/Core/Notice.qml): the warn mark in the danger ink, a red hairline round the Core,
 # and words, never a log's path (commands/video/photo).

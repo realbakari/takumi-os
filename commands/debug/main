@@ -54,10 +54,9 @@ scrub() {
     '.rooms[$r].fixes // [] | .[] | "fix: \(.id) (\(.status))"' /var/lib/takumi/hardware.json 2>/dev/null || true
   command -v dkms >/dev/null && dkms status 2>/dev/null | sed 's/^/dkms: /' || true
   echo; echo "## hardware trial"
-  # None saved: the trial runs now (it only reads), and what stopped it, if it stops, goes in the report.
-  if [[ ! -s "$state/trial.txt" ]]; then
-    err=$(takumi hardware trial --quiet 2>&1 >/dev/null) || echo "takumi hardware trial stopped (exit $?)${err:+: $(tail -n 3 <<< "$err")}"
-  fi
+  # Always run now (it only reads): a saved one may be weeks old and from another kernel. What stopped it, if it
+  # stops, goes in the report, and then the saved one, with its own date, is better than nothing.
+  err=$(takumi hardware trial --quiet 2>&1 >/dev/null) || echo "takumi hardware trial stopped (exit $?)${err:+: $(tail -n 3 <<< "$err")}"
   if [[ -s "$state/trial.txt" ]]; then cat "$state/trial.txt"; else echo "takumi hardware trial has not run"; fi
   echo; echo "## sleep this start and the one before"
   { journalctl -k -b -1 --no-pager -o short-monotonic 2>/dev/null; journalctl -k -b 0 --no-pager -o short-monotonic 2>/dev/null; } |
@@ -66,7 +65,13 @@ scrub() {
   echo; echo "## last crash or closed to free memory"; takumi debug crash 2>&1 || true
   echo; echo "## doctor"
   if [[ -n "$(find "$state/doctor.txt" -mmin -1440 2>/dev/null)" ]]; then cat "$state/doctor.txt"; else echo "takumi doctor has not run in the last day"; fi
-  echo; echo "## journal, warnings and worse, this boot (200)"; journalctl -b -p warning -n 200 --no-pager 2>&1 || true
+  # The firewall writes a line for each thing it turns away (a router asks who listens once a minute): counted, not
+  # listed, or they push the real warnings out of the last 200.
+  echo; echo "## journal, warnings and worse, this boot (200)"
+  journalctl -b -p warning --no-pager 2>&1 | awk '/\[UFW [A-Z ]+\]/ { ufw++; next }
+    { line[++n % 200] = $0 }
+    END { if (ufw) printf "(%d lines from the firewall left out: it turned something away)\n", ufw
+          for (i = (n > 200 ? n - 199 : 1); i <= n; i++) print line[i % 200] }' || true
   echo; echo "## journal (user, 200)"; journalctl --user -n 200 --no-pager 2>&1 || true
 } 2>&1 | scrub > "$out"
 

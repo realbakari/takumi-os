@@ -90,7 +90,7 @@ reads needs a password:
 |---|---|
 | Battery | `/sys/class/power_supply` through `power_cell_json` and `power_battery` (`lib/power.sh`), and `~/.local/state/takumi/battery-health.tsv` |
 | Storage | `df -Pk /`; what fills it is `takumi health space` (`du`, a few seconds on a full home, so the window asks once when it opens and after a verb) |
-| Updates | `~/.local/state/takumi/updates.json` (`takumi update check`), `/var/log/pacman.log`, the room in use and the rooms' state in `/var/lib/takumi/state` (`lib/rooms.sh`) |
+| Updates | `~/.local/state/takumi/updates.json` (`takumi update check`), the room in use and the rooms' state in `/var/lib/takumi/state` (`lib/rooms.sh`); when it last updated is when the room in use was made ready, or the last upgrade in `/var/log/pacman.log` if that is newer (an update's own log stays inside its room) |
 | Backups | `takumi backup status --json` |
 | Security | `/etc/ufw/ufw.conf` and ufw's unit (`lib/firewall.sh`), `findmnt` and `lsblk -s` for a LUKS mapping under `/`, the firmware's `SecureBoot` and `SetupMode` variables (`lib/security.sh`), the lock times in `~/.config/takumi/power.toml` |
 | Temperatures and fans | `/sys/class/hwmon/*`: `name`, `temp*_input`, `temp*_label`, `temp*_crit`, `temp*_max`, `fan*_input` ([the kernel's hwmon interface](https://docs.kernel.org/hwmon/sysfs-interface.html)) |

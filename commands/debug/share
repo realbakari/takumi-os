@@ -10,9 +10,9 @@ glyph: send
 ABOUT
 set -euo pipefail
 # takumi debug makes the report, with lines that look like a password, token or key already left out. The copy
-# that is shared also has your user name and the computer's name taken out. It goes to GitHub as a secret gist
-# under your own account (gh, signed in by takumi dev git): only people with the link see it, and you can
-# delete it at gist.github.com. Takumi uses no anonymous paste site, because what is put there cannot be taken
+# that is shared also has your user name, the computer's name, hardware and internet addresses and disk ids taken
+# out. It goes to GitHub as a secret gist under your own account (gh, signed in by takumi dev git): only people with
+# the link see it, and you can delete it at gist.github.com. Takumi uses no anonymous paste site, because what is put there cannot be taken
 # back. Nothing leaves without a yes, and at a terminal only a typed yes counts. Exit status: 0 shared · 1 the
 # report or the upload failed · 3 not shared (no, or not signed in to GitHub).
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
@@ -29,6 +29,14 @@ gh_in ||
 copy=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/takumi-share.XXXXXX"); trap 'rm -rf "${copy:?}"' EXIT
 name=$(id -un); host=$(cat /etc/hostname 2>/dev/null || uname -n)
 file="$copy/takumi-debug-$(date +%Y%m%d-%H%M%S).txt"
+# What tells this computer from every other: hardware addresses (aa:bb:cc:dd:ee:ff, or with _ as Bluetooth's paths
+# have them), its own internet address (IPv6, whose first part is 2xxx, 3xxx, fdxx or fe80), and disk and partition
+# ids, also as systemd writes them in a unit's name (\x2d for each -).
+addresses_out() {
+  sed -E -e 's/([0-9A-Fa-f]{2}[:_]){5,}[0-9A-Fa-f]{2}/(address)/g' \
+    -e 's/(^|[^0-9A-Za-z:])([23][0-9a-f]{3}|fd[0-9a-f]{2}|fe80):[0-9a-f:]{6,}/\1(address)/g' \
+    -e 's/[0-9A-Fa-f]{8}((-|\\x2d)[0-9A-Fa-f]{4}){3}(-|\\x2d)[0-9A-Fa-f]{12}/(id)/g'
+}
 # Whole words only, as written: a short name is never taken out of the middle of another word.
 NAME=$name HOST=$host awk '
   function word(c) { return c ~ /[A-Za-z0-9_]/ }
@@ -42,9 +50,9 @@ NAME=$name HOST=$host awk '
     return out s
   }
   { if (ENVIRON["HOST"] != "") $0 = swap($0, ENVIRON["HOST"], "the-computer")
-    if (ENVIRON["NAME"] != "") $0 = swap($0, ENVIRON["NAME"], "you"); print }' "$report" > "$file"
+    if (ENVIRON["NAME"] != "") $0 = swap($0, ENVIRON["NAME"], "you"); print }' "$report" | addresses_out > "$file"
 
-q="Put the report on GitHub as a secret gist? Only people with the link can read it, and you can delete it. Your user name and the computer's name are taken out."
+q="Put the report on GitHub as a secret gist? Only people with the link can read it, and you can delete it. Your user name, the computer's name, its addresses and its disks' ids are taken out."
 if core_in_core; then
   core_confirm "$q" || core_fail 3 "$(words "Not shared. The report is in {path}" path="$shown")"
 else

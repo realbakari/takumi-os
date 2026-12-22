@@ -29,7 +29,7 @@ agent_named() {
   esac
 }
 # A process's arguments into the array named by $2 (bash 3's way: no mapfile).
-args_of() { local _l; eval "$2=()"; while IFS= read -r _l; do eval "$2+=(\"\$_l\")"; done < <(tr '\0' '\n' < "$proc/$1/cmdline" 2>/dev/null || true); }
+args_of() { local _l; eval "$2=()"; while IFS= read -r _l; do eval "$2+=(\"\$_l\")"; done < <(tr '\0' '\n' 2>/dev/null < "$proc/$1/cmdline" || true); }
 who="" what="" via_mcp=""
 pid=${TAKUMI_ASKPASS_FROM:-$PPID}
 # What: the sudo's own command line, its options dropped, cut at 80 characters.
@@ -51,7 +51,7 @@ fi
 hops=0
 while [[ -n "$pid" && "$pid" != 0 && "$pid" != 1 ]] && (( hops < 40 )); do
   hops=$((hops + 1))
-  a=$(tr '\0' '\n' < "$proc/$pid/environ" 2>/dev/null | sed -n 's/^TAKUMI_AGENT=//p' | head -n 1 || true)
+  a=$(tr '\0' '\n' 2>/dev/null < "$proc/$pid/environ" | sed -n 's/^TAKUMI_AGENT=//p' | head -n 1 || true)
   if [[ -n "$a" ]]; then who=$(agent_named "$a" || printf '%s' "$a"); break; fi
   args_of "$pid" av
   for name in "$(cat "$proc/$pid/comm" 2>/dev/null || true)" "${av[0]:+${av[0]##*/}}" "${av[1]:+${av[1]##*/}}"; do

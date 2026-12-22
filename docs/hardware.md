@@ -361,8 +361,8 @@ A part a laptop should have and this one does not show is a `problem`; on a
 desktop it is `none`. After the lines comes a list of eight things to try in
 an ordinary day (the lid, the keys, headphones, the charger, a second screen,
 Bluetooth, a video call). The lines are saved in
-`~/.local/state/takumi/trial.txt`, and `takumi debug` puts them in its report
-beside `takumi hardware` and the kernel's sleep lines, so `takumi debug share`
+`~/.local/state/takumi/trial.txt`, and `takumi debug` runs it again for its
+report, beside `takumi hardware` and the kernel's sleep lines, so `takumi debug share`
 sends someone helping all of it.
 
 ## Commands

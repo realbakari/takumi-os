@@ -11,7 +11,7 @@ set -euo pipefail
 # fixes happen by themselves (Wi-Fi switched back on, the sound service restarted, the clock set to
 # follow the network, the package cache trimmed when space is short); anything else is said in words,
 # with where to go next. The report is kept in ~/.local/state/takumi/doctor.txt (docs/doctor.md).
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; . "$l/power.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; . "$l/power.sh"; . "$l/rooms.sh"; break; }; done
 declare -F core_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 report="$HOME/.local/state/takumi/doctor.txt"; mkdir -p "${report%/*}"
 fixed=() needs=() lines=()
@@ -62,21 +62,14 @@ if (( free < 5 )); then
   fi
 else ok "$(words "{n} GB free" n="$free")"; fi
 
-# The last update.
-log=${TAKUMI_PACMAN_LOG:-/var/log/pacman.log}
-if [[ -r "$log" ]]; then
-  last=$(grep -E 'starting full system upgrade' "$log" | tail -n 1 | sed -E 's/^\[([0-9-]+)T?.*/\1/' || true)
-  if [[ -n "$last" ]]; then
-    # Calendar days, midnight to midnight: "yesterday" is yesterday whatever the hour.
-    then_s=$(date -d "$last 00:00:00" +%s 2>/dev/null || date -j -f "%Y-%m-%d %H:%M:%S" "$last 00:00:00" +%s 2>/dev/null || echo 0)
-    today=$(date +%Y-%m-%d)
-    now_s=$(date -d "$today 00:00:00" +%s 2>/dev/null || date -j -f "%Y-%m-%d %H:%M:%S" "$today 00:00:00" +%s)
-    days=$(( (now_s - then_s + 43200) / 86400 ))
-    if (( then_s > 0 && days > 30 )); then need "$(words 'Last updated {n} days ago: "update" brings it up to date, in a new room' n="$days")"
-    elif (( then_s > 0 && days == 0 )); then ok "Updated today"
-    elif (( then_s > 0 && days == 1 )); then ok "Updated yesterday"
-    elif (( then_s > 0 )); then ok "$(words "Updated {n} days ago" n="$days")"; fi
-  fi
+# The last update (rooms_updated in lib/rooms.sh: the room in use, or pacman's log).
+last=$(rooms_updated "${TAKUMI_PACMAN_LOG:-/var/log/pacman.log}")
+if [[ -n "$last" ]]; then
+  days=$(rooms_days "$last")
+  if (( days > 30 )); then need "$(words 'Last updated {n} days ago: "update" brings it up to date, in a new room' n="$days")"
+  elif (( days <= 0 )); then ok "Updated today"
+  elif (( days == 1 )); then ok "Updated yesterday"
+  else ok "$(words "Updated {n} days ago" n="$days")"; fi
 fi
 
 # Services that failed.

@@ -7,7 +7,7 @@ cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; doctor checks skipped)"; exit 0; }
 repo=$PWD; status=0; n=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-doctor.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
-export HOME=$t FAKE=$t/state TAKUMI_DOCTOR_WAIT=0 TAKUMI_POWER_SUPPLY=$t/ps TAKUMI_PACMAN_LOG=$t/pacman.log
+export HOME=$t FAKE=$t/state TAKUMI_DOCTOR_WAIT=0 TAKUMI_POWER_SUPPLY=$t/ps TAKUMI_PACMAN_LOG=$t/pacman.log TAKUMI_STATE=$t/rooms
 export TAKUMI_HW_LSPCI=/dev/null TAKUMI_HW_LSUSB=/dev/null TAKUMI_HW_SYS=$t/none TAKUMI_HW_KERNEL_LOG=/dev/null TAKUMI_HW_CPUINFO=/dev/null
 export PATH="$t/bin:$repo/bin:$PATH"; mkdir -p "$t/bin" "$FAKE" "$t/ps/BAT0"
 export TAKUMI_COMMANDS="$t/commands:$repo/commands"; mkdir -p "$t/commands/notice"   # fake takumi commands go in front of the real ones

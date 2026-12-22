@@ -219,7 +219,8 @@ grep -q 'sfdisk --wipe' "$CALLS" && bad "beside Windows, the partition table was
 grep -q 'sfdisk --append /dev/vda' "$CALLS" && ok || bad "the partitions were not added to the existing table"
 grep -q 'mkfs.fat -F 32 -n TAKUMIBOOT /dev/vda4' "$CALLS" && ok || bad "Takumi's boot partition: $(grep mkfs.fat "$CALLS")"
 grep -q 'mkfs.fat.* /dev/vda1' "$CALLS" && bad "Windows' boot partition was formatted" || ok
-grep -q "mount /dev/vda1 $t/target/boot/efi" "$CALLS" && ok || bad "Windows' boot partition is not shared at /boot/efi"
+grep -q "mount -o fmask=0077,dmask=0077 /dev/vda1 $t/target/boot/efi" "$CALLS" && ok || bad "Windows' boot partition is not shared at /boot/efi, for root alone"
+grep -qE "mount -o fmask=0077,dmask=0077 [^ ]+ $t/target/efi$" "$CALLS" && ok || bad "everyone may read the boot partition"
 grep -q 'bootctl --esp-path=/boot/efi --boot-path=/efi install' "$CALLS" && ok || bad "systemd-boot is not on Windows' boot partition"
 grep -q '^timeout 3$' "$t/target/boot/efi/loader/loader.conf" && ok || bad "beside Windows the menu must show"
 grep -qxF "luksFormat:$pw" "$SECRETS" && grep -q 'cryptsetup luksFormat .* /dev/vda5' "$CALLS" && ok || bad "the disk part Takumi uses is not encrypted"

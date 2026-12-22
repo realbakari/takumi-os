@@ -88,6 +88,11 @@ check "updates: the room to go back to is the newest good one before this" '[[ "
 printf '[2026-09-01T09:00:00+0000] [PACMAN] starting full system upgrade\n' > "$TAKUMI_PACMAN_LOG"; echo '{"count":0}' > "$HOME/.local/state/takumi/updates.json"
 check "updates: a month without one waits" '[[ "$(area updates | jq -r "[.status, .word] | join(\"|\")")" == "waits|"*" days old" ]]'
 
+printf 'status=good\nstaged=2026-11-28T09:00:00Z\n' > "$TAKUMI_STATE/20261201-090000"
+days=$(area updates | jq -r '.figures[] | select(.label == "Last updated") | .value')
+check "updates: the shared log misses an update built in a room; the room in use says when ($days)" '[[ "$days" =~ ^[0-9]$ && "$(area updates | jq -r .status)" == ok ]]'
+printf 'status=good\n' > "$TAKUMI_STATE/20261201-090000"
+
 # --- Backups (lib/backup.sh's record; restic is never asked) ------------------------------------------------------
 check "backups: off waits on you, with Set up backups" '[[ "$(area backups | jq -c "[.status, .word, .verbs[0].text]")" == "[\"waits\",\"Off\",\"Set up backups\"]" ]]'
 mkdir -p "$HOME/.config/takumi" "$HOME/.local/state/takumi/backup"
