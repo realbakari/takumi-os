@@ -11,7 +11,7 @@
 # words         one line about it
 #
 # name	title	download_gb	memory_gb	active_b	context_k	words
-qwen3.5:4b	Qwen3.5 4B	3.4	5	4	256	Small and quick; for computers with 8 GB
+qwen3.5:4b	Qwen3.5 4B	3.4	5	4	256	Small and quick; without a graphics card it needs more than 8 GB of memory
 qwen3.5:9b	Qwen3.5 9B	6.6	9	9	256	A good all-round model for 16 GB
 gpt-oss:20b	gpt-oss 20B	14	16	3.6	128	Uses a few experts for each word, so it is quick even without a graphics card
 gemma4:26b	Gemma 4 26B	16	20	4	256	Uses a few experts for each word; reads long requests well
