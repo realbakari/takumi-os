@@ -31,7 +31,7 @@ for k in $kinds; do
   check "the overlay draws $k" 'grep -qE "kinds: \[.*\"$k\"" $d && has $d "slot.kind === \"$k\" ? ${k}Kind" && has $d "id: ${k}Kind"'
 done
 check "and nothing else: an unknown kind is left out" 'has $d "kinds.includes(String(it.kind))"'
-check "items arrive from 0.96, decelerating, and leave quicker" 'has $d "Style.popFrom" && has $d "duration: live ? Style.enter : Style.exit" && has $d "easing.bezierCurve: Style.easeOut"'
+check "items arrive from 0.96, decelerating, and leave quicker" 'has $d "Style.popFrom" && has $d "duration: markGrow.targetValue === 1 ? Style.enter : Style.exit" && has $d "easing.bezierCurve: Style.easeOut"'
 check "Reduce Motion: no scale, the fade kept, the pointer appears where it stops" 'has $d "live || Style.reduceMotion ? 1 : Style.popFrom" && has $d "Style.gentle(167)" && has $d "if (Style.reduceMotion) settle.restart()"'
 check "the pointer has no easing of its own" '! awk "/id: pointerKind/,0" $d | grep -qE "Behavior on (x|y|atX|atY)"'
 check "theme tokens only: no colour written out in the drawing" '! grep -nE "\"#[0-9a-fA-F]{3,8}\"" $d $o'

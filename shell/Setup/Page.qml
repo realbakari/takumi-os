@@ -31,7 +31,7 @@ FocusScope {
     // The page arriving rises a few points as it fades in; the one leaving only fades, and faster, so the two
     // never cross for long. Reduce Motion removes the rise and keeps the fade, which says the page changed, so
     // the fade keeps its enter and exit lengths through Style.gentle().
-    Behavior on opacity { NumberAnimation { duration: page.current ? Style.gentle(167) : Style.gentle(133); easing.type: Easing.OutCubic } }
+    Behavior on opacity { id: pageFade; NumberAnimation { duration: pageFade.targetValue > 0 ? Style.gentle(167) : Style.gentle(133); easing.type: Easing.OutCubic } }
     transform: Translate { id: lift }
     NumberAnimation { id: rise; target: lift; property: "y"; from: Style.space(8); to: 0; duration: Style.enter; easing.type: Easing.OutCubic }
     onCurrentChanged: if (current) { rise.restart(); forceActiveFocus(); shown(); }

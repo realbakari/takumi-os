@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """What stops a window from loading that a text search does not see (test/qml): a property set twice in one object
-("Property value set multiple times"), and an import that leaves the folder Quickshell loads from (an app's folder
-is shell/apps: what is outside is reached through its Look and Parts links, or not at all)."""
+("Property value set multiple times"), an import that leaves the folder Quickshell loads from (an app's folder
+is shell/apps: what is outside is reached through its Look and Parts links, or not at all),
+a parent where there is none, and a Behavior whose time is read too late."""
 import re, sys
 from pathlib import Path
 
@@ -64,4 +65,13 @@ for f in sorted(shell.rglob("*.qml")):
         while depth and i < len(text): depth += (text[i] == "{") - (text[i] == "}"); i += 1
         for u in re.finditer(r"(?<![.\w])parent\b", text[m.end():i]):
             say(f, text.count("\n", 0, m.end() + u.start()) + 1, f"a {m[1]} has no parent: name the item it means with an id")
+    # A Behavior starts its animation before the bindings inside it hear of the change: a time or curve chosen by what
+    # the property follows (win.open ? enter : exit) is still the last one's, so things leave as slowly as they came.
+    # Its own targetValue is right in time, and so is the value it leaves from (thing.opacity > 0.5).
+    for m in re.finditer(r"(?<!\w)Behavior on ([\w.]+)\s*\{", text):
+        i, depth = m.end(), 1
+        while depth and i < len(text): depth += (text[i] == "{") - (text[i] == "}"); i += 1
+        for u in re.finditer(r"(?:duration|bezierCurve|easing\.type)\s*:([^;?{}\n]*)\?(?![.?])", text[m.end():i]):
+            if not re.search(r"\btargetValue\b|\." + re.escape(m[1]) + r"\b|\breduceMotion\b", u[1]):
+                say(f, text.count("\n", 0, m.end() + u.start()) + 1, f"this Behavior picks its time by{u[1].rstrip()}, read too late: use its own targetValue")
 sys.exit(bad)

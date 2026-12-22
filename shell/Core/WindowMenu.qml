@@ -60,11 +60,11 @@ Rectangle {
     opacity: shown ? 1 : 0
     visible: opacity > 0
     enabled: shown
-    Behavior on opacity { NumberAnimation { duration: menu.shown ? Style.calmFade : Style.fade; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+    Behavior on opacity { id: menuFade; NumberAnimation { duration: menuFade.targetValue > 0 ? Style.calmFade : Style.fade; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
     transform: Scale {
         origin.x: menu.originX; origin.y: menu.below ? 0 : menu.height
         xScale: menu.shown ? 1 : Style.popFrom; yScale: xScale
-        Behavior on xScale { NumberAnimation { duration: menu.shown ? Style.enter : Style.exit; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+        Behavior on xScale { id: menuGrow; NumberAnimation { duration: menuGrow.targetValue === 1 ? Style.enter : Style.exit; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
     }
 
     Accessible.role: Accessible.PopupMenu

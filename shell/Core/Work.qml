@@ -203,10 +203,10 @@ PanelWindow {
         anchors.fill: parent
         opacity: win.shown ? 1 : 0
         // In after niri has begun to zoom out, gone before the windows grow back over it.
-        Behavior on opacity {
+        Behavior on opacity { id: ownFade
             SequentialAnimation {
-                PauseAnimation { duration: win.shown ? Style.fade : 0 }
-                NumberAnimation { duration: win.shown ? Style.enter : Style.fade }
+                PauseAnimation { duration: ownFade.targetValue > 0 ? Style.fade : 0 }
+                NumberAnimation { duration: ownFade.targetValue > 0 ? Style.enter : Style.fade }
             }
         }
 

@@ -114,12 +114,12 @@ Item {
         property real originX: 0
         property real originY: 0
         opacity: live ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: live ? drawing.enterFade : drawing.exitFade; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+        Behavior on opacity { id: markFade; NumberAnimation { duration: markFade.targetValue > 0 ? drawing.enterFade : drawing.exitFade; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
         transform: Scale {
             origin.x: originX; origin.y: originY
             xScale: live || Style.reduceMotion ? 1 : Style.popFrom
             yScale: xScale
-            Behavior on xScale { NumberAnimation { duration: live ? Style.enter : Style.exit; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+            Behavior on xScale { id: markGrow; NumberAnimation { duration: markGrow.targetValue === 1 ? Style.enter : Style.exit; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
         }
     }
     // The quiet ground, with the Core's double hairline.

@@ -31,7 +31,7 @@ FocusScope {
     enabled: current
     // The page arriving rises a few points as it fades in; the one leaving only fades, and quicker. Reduce Motion
     // keeps the fade (Style.gentle) and drops the rise (Style.enter is 0 then).
-    Behavior on opacity { NumberAnimation { duration: page.current ? Style.gentle(167) : Style.gentle(133); easing.type: Easing.OutCubic } }
+    Behavior on opacity { id: pageFade; NumberAnimation { duration: pageFade.targetValue > 0 ? Style.gentle(167) : Style.gentle(133); easing.type: Easing.OutCubic } }
     transform: Translate { id: lift }
     NumberAnimation { id: rise; target: lift; property: "y"; from: Style.space(8); to: 0; duration: Style.enter; easing.type: Easing.OutCubic }
     onCurrentChanged: if (current) { rise.restart(); forceActiveFocus(); shown(); }

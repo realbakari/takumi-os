@@ -15,7 +15,7 @@ Item {
     visible: opacity > 0
     enabled: open
     opacity: open ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: sheet.open ? Style.calmFade : Style.fade } }
+    Behavior on opacity { id: sheetFade; NumberAnimation { duration: sheetFade.targetValue > 0 ? Style.calmFade : Style.fade } }
 
     Rectangle { anchors.fill: parent; color: Theme.withAlpha(Theme.background, Style.scrim) }
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: sheet.dismissed() }
@@ -26,7 +26,7 @@ Item {
         width: Math.min(parent.width - Style.stepRegionWide * 2, sheet.cardWidth)
         height: body.implicitHeight + Style.stepRegion * 2
         scale: sheet.open || Style.reduceMotion ? 1 : Style.popFrom
-        Behavior on scale { NumberAnimation { duration: sheet.open ? Style.enter : Style.exit; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+        Behavior on scale { id: sheetGrow; NumberAnimation { duration: sheetGrow.targetValue === 1 ? Style.enter : Style.exit; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
         Elevation { anchors.fill: parent; level: 16; radius: Style.coreOpenRadius }
         Rectangle {
             anchors.fill: parent

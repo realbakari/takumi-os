@@ -118,7 +118,7 @@ PanelWindow {
         // It explains a change of focus, so the fade stays with reduced motion; it does not travel to its place:
         // the window does not wait for it.
         opacity: win.shown ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: win.shown ? Style.calmFade : Style.fade; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+        Behavior on opacity { id: ownFade; NumberAnimation { duration: ownFade.targetValue > 0 ? Style.calmFade : Style.fade; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
 
         Accessible.role: Accessible.ToolBar
         Accessible.name: Words.tr("{app} window", { app: win.appName })

@@ -12,7 +12,7 @@ Item {
     readonly property real span: Math.max(0, width - radius * 2)
     opacity: running ? 1 : 0
     visible: opacity > 0 && span > Style.space(8)
-    Behavior on opacity { NumberAnimation { duration: shimmer.running ? Style.enter * 2 : Style.exit * 2 } }
+    Behavior on opacity { id: shimmerFade; NumberAnimation { duration: shimmerFade.targetValue > 0 ? Style.enter * 2 : Style.exit * 2 } }
 
     NumberAnimation on t {
         running: shimmer.running && Style.continuousMotion

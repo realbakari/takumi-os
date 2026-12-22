@@ -235,7 +235,7 @@ PanelWindow {
             spread: Style.space(1)
             color: Theme.accentTint(Style.auraAlpha)
             opacity: capsule.lit ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: capsule.lit ? Style.enter * 2 : Style.exit } }
+            Behavior on opacity { id: capsuleFade; NumberAnimation { duration: capsuleFade.targetValue > 0 ? Style.enter * 2 : Style.exit } }
         }
         // Lifted off the windows: a card's elevation at rest, a flyout's while open or asking.
         Elevation {
@@ -296,7 +296,7 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 opacity: win.voicing ? 1 : 0
                 visible: opacity > 0 && !!win.companion
-                Behavior on opacity { NumberAnimation { duration: win.voicing ? Style.enter : Style.exit } }
+                Behavior on opacity { id: voiceFade; NumberAnimation { duration: voiceFade.targetValue > 0 ? Style.enter : Style.exit } }
             }
             Notice {
                 id: notice
@@ -316,7 +316,7 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 opacity: win.approving ? 1 : 0
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: win.approving ? Style.enter : Style.exit } }
+                Behavior on opacity { id: approvalFade; NumberAnimation { duration: approvalFade.targetValue > 0 ? Style.enter : Style.exit } }
             }
             Open {
                 id: pane
@@ -324,7 +324,7 @@ PanelWindow {
                 anchors.fill: parent
                 opacity: active ? 1 : 0
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: pane.active ? Style.enter : Style.exit } }
+                Behavior on opacity { id: paneFade; NumberAnimation { duration: paneFade.targetValue > 0 ? Style.enter : Style.exit } }
             }
             WorkspaceMap {
                 id: mapView
@@ -342,7 +342,7 @@ PanelWindow {
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: quick.active ? Style.enter : Style.exit } }
+                Behavior on opacity { id: quickFade; NumberAnimation { duration: quickFade.targetValue > 0 ? Style.enter : Style.exit } }
             }
             Today {
                 id: today
@@ -353,7 +353,7 @@ PanelWindow {
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: today.active ? Style.enter : Style.exit } }
+                Behavior on opacity { id: todayFade; NumberAnimation { duration: todayFade.targetValue > 0 ? Style.enter : Style.exit } }
             }
             KeysSheet {
                 id: keysSheet
@@ -364,7 +364,7 @@ PanelWindow {
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: keysSheet.active ? Style.enter : Style.exit } }
+                Behavior on opacity { id: keysSheetFade; NumberAnimation { duration: keysSheetFade.targetValue > 0 ? Style.enter : Style.exit } }
             }
             SoundDeck {
                 id: soundDeck
@@ -375,7 +375,7 @@ PanelWindow {
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: soundDeck.active ? Style.enter : Style.exit } }
+                Behavior on opacity { id: soundDeckFade; NumberAnimation { duration: soundDeckFade.targetValue > 0 ? Style.enter : Style.exit } }
             }
             DisplayDeck {
                 id: displayDeck
@@ -386,7 +386,7 @@ PanelWindow {
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: displayDeck.active ? Style.enter : Style.exit } }
+                Behavior on opacity { id: displayDeckFade; NumberAnimation { duration: displayDeckFade.targetValue > 0 ? Style.enter : Style.exit } }
             }
             NetDeck {
                 id: netDeck
@@ -397,7 +397,7 @@ PanelWindow {
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: netDeck.active ? Style.enter : Style.exit } }
+                Behavior on opacity { id: netDeckFade; NumberAnimation { duration: netDeckFade.targetValue > 0 ? Style.enter : Style.exit } }
             }
             Cockpit {
                 id: cockpitView
@@ -408,7 +408,7 @@ PanelWindow {
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: cockpitView.active ? Style.enter : Style.exit } }
+                Behavior on opacity { id: cockpitViewFade; NumberAnimation { duration: cockpitViewFade.targetValue > 0 ? Style.enter : Style.exit } }
             }
             Messages {
                 id: messagesView
@@ -419,7 +419,7 @@ PanelWindow {
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: messagesView.active ? Style.enter : Style.exit } }
+                Behavior on opacity { id: messagesViewFade; NumberAnimation { duration: messagesViewFade.targetValue > 0 ? Style.enter : Style.exit } }
             }
         }
 
@@ -460,7 +460,7 @@ PanelWindow {
         Timer { id: dwell; interval: Style.peekDwell; onTriggered: peek.shown = true }
         opacity: shown ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: peek.shown ? Style.enter : Style.exit } }
+        Behavior on opacity { id: peekFade; NumberAnimation { duration: peekFade.targetValue > 0 ? Style.enter : Style.exit } }
         width: peekLabel.implicitWidth + Style.space(22)
         height: Style.peekHeight
         radius: height / 2

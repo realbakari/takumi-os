@@ -16,10 +16,10 @@ Item {
     opacity: open ? 1 : 0
     scale: open || Style.reduceMotion ? 1 : Style.popFrom
     transformOrigin: Item.TopLeft
-    Behavior on opacity { enabled: !pop.instant; NumberAnimation { duration: pop.open ? Style.calmFade : Style.fade } }
-    Behavior on scale {
+    Behavior on opacity { id: popFade; enabled: !pop.instant; NumberAnimation { duration: popFade.targetValue > 0 ? Style.calmFade : Style.fade } }
+    Behavior on scale { id: popGrow
         enabled: !pop.instant
-        NumberAnimation { duration: pop.open ? Style.enter : Style.exit; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
+        NumberAnimation { duration: popGrow.targetValue === 1 ? Style.enter : Style.exit; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
     }
     Elevation { anchors.fill: parent; level: 16; radius: Style.menuRadius }
     Rectangle {

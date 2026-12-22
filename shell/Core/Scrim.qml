@@ -22,7 +22,7 @@ PanelWindow {
         id: shade
         anchors.fill: parent
         opacity: win.open ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: win.open ? Style.enter : Style.exit } }
+        Behavior on opacity { id: scrimFade; NumberAnimation { duration: scrimFade.targetValue > 0 ? Style.enter : Style.exit } }
         // Optical smoke gradient: keeps the upper Sky open while grounding the open Core below.
         gradient: Gradient {
             GradientStop { position: 0.0; color: Theme.withAlpha(Theme.background, Style.scrim * 0.55) }
