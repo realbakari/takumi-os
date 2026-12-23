@@ -272,6 +272,10 @@ Claude Code or Codex started and let go, such as a server left running, is found
 by what they put in the environment of each command they run, and moved too. One
 that systemd will not move is stopped by a signal instead.
 
+**Your apps go on.** An app with a window that an agent opened for you, such as
+the browser a link started, is neither stopped nor ended, nor is a Flatpak. A
+terminal an agent opened is: what runs in it may be the agent's work.
+
 **While they are stopped** the Core says "Agents stopped" beside the mark, in
 the colour of what waits on you.
 
@@ -289,6 +293,10 @@ What it does not do:
   could start a program outside the slice through systemd. The Pen closes that.
 - Know every agent: one by another name, which Takumi did not open, is not found,
   nor is what OpenCode started and let go when you started it yourself.
+- Know an app before its window is there. A browser an agent has just started
+  is stopped with the rest, goes on with them, and ends if you end them. So is
+  one opened by an agent when you stop them from outside the desktop, over SSH,
+  where Takumi cannot see the windows.
 - End gently. `end` can cut an install halfway, and its question says so. A
   stopped connection may also have timed out by the time you go on.
 

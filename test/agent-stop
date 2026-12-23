@@ -31,7 +31,8 @@ fake "$t/bin/busctl" <<'F'
 echo "$*" >> "$FAKE/moved"; [ ! -f "$FAKE/refuses" ] || exit 1
 pids=$(echo "$*" | sed 's/.* PIDs au [0-9]* //; s/ 0$//')
 for p in $pids; do ! grep -qx "$p" "$FAKE/ended" 2>/dev/null || exit 1; done   # as systemd: one has ended, none is moved
-for p in $pids; do awk -v p="$p" '$1 == p { $3 = "0::/app-agents.slice/x.scope" } { print }' "$FAKE/ps" > "$FAKE/ps.new"; mv "$FAKE/ps.new" "$FAKE/ps"; done
+case "$*" in *" Slice s app-agents.slice "*) to=0::/app-agents.slice/x.scope ;; *) to=0::/app.slice/x.scope ;; esac
+for p in $pids; do awk -v p="$p" -v to="$to" '$1 == p { $3 = to } { print }' "$FAKE/ps" > "$FAKE/ps.new"; mv "$FAKE/ps.new" "$FAKE/ps"; done
 printf 'populated 1\nfrozen 1\n' > "$TAKUMI_CGROUPS/agents/cgroup.events"
 F
 printf '#!/bin/sh\necho "$*" >> "$FAKE/shell"\n' | fake "$t/bin/qs"
@@ -108,6 +109,38 @@ check "left running: a server and a watcher whose agent is no longer their paren
 check "left running: a terminal inside an editor, where you type, and the desktop go on" '! grep -qE "4000130|4000140|4000141" "$FAKE/moved"'
 check "left running: a ring for the agent, none for what it left" '[[ -z "$(ls "$XDG_RUNTIME_DIR/takumi/agents" | grep -E "found-40001[1-4]" || true)" ]]'
 
+# An app an agent opened for you is yours: a browser with a window, under the agent or let go, with what it started, and
+# a Flatpak in the scope it makes for itself. A server beside them, an agent inside one and a terminal are still held.
+printf '#!/bin/sh\ncat "$FAKE/windows" 2>/dev/null || echo "[]"\n' | fake "$t/bin/niri"
+apps() {
+  reset; echo '[{"id":1,"pid":4000210},{"id":2,"pid":4000220},{"id":3,"pid":4000240},{"id":4,"pid":4000250},{"id":5,"pid":null}]' > "$FAKE/windows"
+  cat >> "$FAKE/ps" <<P
+4000201 1 $1 claude claude
+4000202 4000201 $1 node node server.js
+4000210 4000201 $1 firefox firefox https://example.org
+4000211 4000210 $1 Web Content firefox -contentproc
+4000220 1 $1 firefox firefox
+4000221 4000220 $1 firefox firefox -contentproc
+4000230 1 0::/app.slice/app-flatpak-com.google.Chrome-1.scope bwrap bwrap
+4000231 4000230 0::/app.slice/app-flatpak-com.google.Chrome-1.scope chrome chrome
+4000240 1 $1 code code
+4000241 4000240 $1 codex codex
+4000250 1 $1 kitty kitty
+4000251 4000250 $1 bash bash work.sh
+4000260 1 $1 python3 python3 watch.py
+P
+  for p in 4000202 4000210 4000211 4000220 4000221 4000230 4000231 4000240 4000250 4000251 4000260; do marked "$p" CLAUDE_CODE_CHILD_SESSION=1; done
+}
+held() { awk '$3 ~ /app-agents.slice/ { print $1 % 1000 }' "$FAKE/ps" | sort -n | paste -sd ' ' -; }
+apps 0::/a.scope; res=$(run stop)
+check "apps an agent opened: they go on; its servers, an agent in one and a terminal do not ($res: $(held))" '[[ "$res" == "0|Every agent is stopped" && "$(held)" == "201 202 241 250 251 260" && ! -s "$stopped" ]]'
+apps 0::/app-agents.slice/y.scope; inside; res=$(run stop)
+check "apps opened from inside the slice: moved out of it, whole ($res: $(held))" '[[ "$res" == "0|Every agent is stopped" && "$(held)" == "201 202 241 250 251 260" ]] && grep -q "Slice s app.slice .* PIDs au 2 4000210 4000211 0$" "$FAKE/moved"'
+apps 0::/app-agents.slice/y.scope; inside; echo 4000211 > "$FAKE/ended"; run stop >/dev/null
+check "a part of an app that ends meanwhile: the app is moved all the same" '[[ " $(held) " != *" 210 "* && " $(held) " != *" 220 "* ]]'
+apps 0::/a.scope; : > "$FAKE/windows"; res=$(run stop)
+check "no list of windows: what an agent started is held, apps too ($res: $(held))" '[[ "$res" == "0|Every agent is stopped" && "$(held)" == "201 202 210 211 220 221 240 241 250 251 260" ]]'
+
 # One of its commands ends as the list is made: systemd then refuses the whole list.
 reset
 cat >> "$FAKE/ps" <<'P'
@@ -128,8 +161,10 @@ check "one it can neither move nor stop: it says so, never that all is stopped (
 reset; : > "$stopped"
 cat >> "$FAKE/ps" <<'P'
 4000101 1 0::/a.scope claude claude
-ME 4000101 0::/a.scope bash bash
+4000270 4000101 0::/a.scope firefox firefox
+ME 4000270 0::/a.scope bash bash
 P
+echo '[{"id":1,"pid":4000270}]' > "$FAKE/windows"          # through an app it opened, it is still the agent that asks
 for w in go end; do
   res=$(bash -c 'echo $$ > "$FAKE/me"; exec bash "$1" <<< yes' _ "commands/agent/$w" 2>&1) && rc=0 || rc=$?
   check "$w: an agent is refused ($rc $res)" '[[ $rc == 3 && "$res" == "Only you can"* && -e "$stopped" && ! -s "$g/cgroup.kill" ]]'
