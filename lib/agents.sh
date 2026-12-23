@@ -49,8 +49,9 @@ agents_put() {
 # now (agents_grant): [{command, until, from}], until "task" for the rest of its turn or a time in seconds, from
 # when you said so (0 for a grant from before that was kept), for the ring that shows the time left.
 agents_sum() {
-  local f pid out="" one changed grants='[]'
+  local f pid out="" one changed grants='[]' stopped=false
   mkdir -p "$agents_dir"
+  [[ ! -e "${agents_stopped:-}" ]] || stopped=true
   if [[ -s "${agents_grants:-}" ]]; then
     grants=$(jq -Rsc 'split("\n") | map(select(length > 0) | split("\t")
       | {agent: .[0], command: (.[1] // ""), until: (.[2] // ""), from: ((.[3] // "0") | tonumber? // 0)})' "$agents_grants" 2>/dev/null || echo '[]')
@@ -61,11 +62,11 @@ agents_sum() {
     # In the Pen the agent's own process is in another pid space: the Core outside drops ended ones.
     if [[ -n "${TAKUMI_PEN:-}" ]] || agents_alive "$pid"; then
       changed=$(cat "${f%.json}.changed" 2>/dev/null || true); [[ "$changed" =~ ^[0-9]+$ ]] || changed=0
-      one=$(jq -c --argjson g "$grants" --argjson now "$(agents_now)" --argjson files "$changed" '. as $s
+      one=$(jq -c --argjson g "$grants" --argjson now "$(agents_now)" --argjson files "$changed" --argjson stopped "$stopped" '. as $s
         | . + {grants: [$g[] | select(.agent == $s.agent)
             | if .until == ("turn:" + ($s.session | tostring)) then {command, until: "task", from}
               elif (.until | test("^[0-9]+$")) and (.until | tonumber) > $now then {command, until: (.until | tonumber), from}
-              else empty end], files: $files}' "$f" 2>/dev/null) && out+="$one"$'\n'
+              else empty end], files: $files} + (if $stopped then {stopped: true} else {} end)' "$f" 2>/dev/null) && out+="$one"$'\n'
     else rm -f "$f" "${f%.json}.changed"; fi
   done
   agents_put "$agents_summary" "$(printf '%s' "$out" | jq -sc 'sort_by(-.since)')"
@@ -322,4 +323,152 @@ agents_pen_why() {
   command -v bwrap >/dev/null || { echo "The Pen needs bubblewrap, which is not installed"; return; }
   case "$d" in "$HOME" | "$HOME/" | / ) echo "The Pen needs a project folder, not your whole home"; return ;; esac
   [[ "$d" == "$HOME"/* ]] || echo "The Pen works in a folder in your home"
+}
+
+# --- One stop for every agent (takumi agent stop, go, end; docs/development.md, "Stopping every agent") ------
+# Every agent runs in one slice of yours, app-agents.slice inside app.slice, a scope each, with whatever it started.
+# The kernel stops a slice whole: 1 in its cgroup.freeze and nothing in it runs until it is 0 again, 1 in its
+# cgroup.kill and all of it ends (https://docs.kernel.org/admin-guide/cgroup-v2.html). No agent, model or network is
+# asked. An agent you started yourself (claude, typed at a terminal) is found by name and moved in as you stop. One
+# that systemd will not move (a login outside your desktop's session) is stopped by a signal (SIGSTOP) instead.
+#   $XDG_RUNTIME_DIR/takumi/agents-stopped   there while they are stopped; a line for each one held by a signal: its
+#                                            pid and when it started, so a number used again is never touched
+agents_slice=${TAKUMI_AGENT_SLICE:-app-agents.slice}
+agents_cgroups=${TAKUMI_CGROUPS:-/sys/fs/cgroup}
+agents_stopped="${XDG_RUNTIME_DIR:-$HOME/.cache}/takumi/agents-stopped"
+agents_names=${TAKUMI_AGENT_NAMES:-claude codex opencode}
+
+agents_are_stopped() { [[ -e "$agents_stopped" ]]; }
+# agents_group: the slice's folder in the kernel's tree of groups, or fails when it has none.
+agents_group() {
+  local g
+  g=$(systemctl --user show "$agents_slice" -p ControlGroup --value 2>/dev/null) || return 1
+  [[ -n "$g" && -d "$agents_cgroups$g" ]] && printf '%s' "$agents_cgroups$g"
+}
+# agents_busy <group>: true while something runs in the slice.
+agents_busy() { grep -qx 'populated 1' "$1/cgroup.events" 2>/dev/null; }
+agents_started() { sed 's/^.*) //' "/proc/$1/stat" 2>/dev/null | cut -d ' ' -f 20; }   # when a process started, in ticks
+
+# agents_adopt <name> <pid>…: moves processes into the slice, in a scope of their own. Waits until they are there.
+agents_adopt() {
+  local unit="takumi-agent-$1-$$-$RANDOM.scope" i; shift
+  command -v busctl >/dev/null || return 1
+  busctl --user --quiet call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager \
+    StartTransientUnit 'ssa(sv)a(sa(sv))' "$unit" fail 4 Description s "Takumi: a coding agent and what it started" \
+    Slice s "$agents_slice" CollectMode s inactive-or-failed PIDs au "$#" "$@" 0 >/dev/null 2>&1 || return 1
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    [[ "$(ps -o cgroup= -p "$1" 2>/dev/null)" != *"$agents_slice"* ]] || return 0
+    sleep 0.05
+  done
+  return 1
+}
+
+# agents_strays: agents of yours that run outside the slice, with all they started: root <TAB> agent <TAB> pid, a line
+# for each process. An agent is known by its program's name, or its script's under node, bun or deno.
+agents_strays() {
+  ps -ww -u "$(id -u)" -o pid=,ppid=,cgroup:512=,comm=,args= 2>/dev/null | awk -v names="$agents_names" -v slice="$agents_slice" '
+    function base(s) { sub(/^.*\//, "", s); return s }
+    BEGIN { n = split(names, l, " "); for (i = 1; i <= n; i++) known[l[i]] = 1 }
+    { up[$1] = $2; order[++c] = $1; inside[$1] = index($3, slice) > 0
+      a = base($5); s = a ~ /^(node|bun|deno)$/ ? base($6) : ""
+      if ($4 in known) is[$1] = $4; else if (a in known) is[$1] = a; else if (s in known) is[$1] = s }
+    END { for (i = 1; i <= c; i++) { p = order[i]; root = ""; q = p; hops = 0
+            if (inside[p]) continue
+            while (q in up && hops++ < 64) { if (q in is) root = q; q = up[q] }
+            if (root != "") printf "%s\t%s\t%s\n", root, is[root], p } }'
+}
+# agents_above: true when an agent is among this process's parents, so stopping the agents would stop it too.
+agents_above() {
+  grep -q "$agents_slice" /proc/self/cgroup 2>/dev/null || agents_strays | awk -F '\t' -v me="$$" '$3 == me { f = 1 } END { exit !f }'
+}
+
+# agents_gather: each stray moved into the slice, or held by a signal. Looks again until a look finds none, since one
+# may start something as it is moved. Prints nothing; 1 when some still run after five looks.
+agents_gather() {
+  local look rows root name pids p left
+  for look in 1 2 3 4 5; do
+    rows=$(agents_strays); left=""
+    while IFS=$'\t' read -r root name p; do
+      [[ -n "$p" ]] || continue
+      grep -qx "$p $(agents_started "$p")" "$agents_stopped" 2>/dev/null || left+="$root"$'\t'"$name"$'\t'"$p"$'\n'
+    done <<< "$rows"
+    [[ -n "$left" ]] || return 0
+    while IFS=$'\t' read -r root name; do
+      pids=(); while IFS= read -r p; do pids+=("$p"); done < <(awk -F '\t' -v r="$root" '$1 == r { print $3 }' <<< "$left")
+      agents_known "$root" || agents_put "$agents_dir/found-$root.json" "$(jq -cn --arg s "found-$root" --arg a "$name" --arg n "$(agents_label "$name")" \
+        --arg d "$(readlink "/proc/$root/cwd" 2>/dev/null || true)" --arg w "$(agents_window "$root")" --argjson p "$root" --argjson t "$(agents_now)" \
+        '{session: $s, agent: $a, name: $n, pid: $p, dir: $d, since: $t, state: "working", changed: $t, window: ($w | tonumber? // null), found: true}')"
+      agents_adopt "$name" "${pids[@]}" && continue
+      for p in "${pids[@]}"; do
+        [[ "$(ps -o cgroup= -p "$p" 2>/dev/null)" != *"$agents_slice"* ]] || continue
+        kill -STOP "$p" 2>/dev/null && printf '%s %s\n' "$p" "$(agents_started "$p")" >> "$agents_stopped"
+      done
+    done < <(cut -f 1,2 <<< "$left" | awk 'NF && !seen[$0]++')
+  done
+  return 1
+}
+# agents_known <pid>: true when that process is a session already written.
+agents_known() {
+  local f
+  for f in "$agents_dir"/*.json; do [[ -f "$f" ]] && [[ "$(jq -r '.pid // 0' "$f" 2>/dev/null)" == "$1" ]] && return 0; done
+  return 1
+}
+# agents_held <signal>: that signal to each process held by one, when it is still the same process.
+agents_held() {
+  local p at
+  while read -r p at; do
+    [[ -n "$at" && "$(agents_started "$p")" == "$at" ]] && kill "-$1" "$p" 2>/dev/null || true
+  done < "$agents_stopped"
+}
+# agents_refuse: a no to each question an agent waits on (takumi agent ask, and sudo's password: an empty line), so
+# nothing said yes to later was asked before the stop. The Core stops asking.
+agents_refuse() {
+  local f pid
+  for f in "${XDG_RUNTIME_DIR:-/tmp}"/takumi-agent-ask.* "${XDG_RUNTIME_DIR:-/tmp}"/takumi-askpass.*; do
+    [[ -p "$f" ]] || continue
+    pid=${f##*.}
+    [[ "$f" == */takumi-agent-ask.* || "$(ps -o cgroup= -p "$pid" 2>/dev/null)" == *"$agents_slice"* ]] || continue
+    ( exec 4<>"$f"; if [[ "$f" == */takumi-agent-ask.* ]]; then echo no >&4; else echo >&4; fi; sleep 0.2 ) 2>/dev/null &
+    shell_call -c takumi approvals gone "$f" >/dev/null 2>&1 || true
+  done
+}
+
+# agents_halt: stops every agent. 0 all stopped · 3 none runs · 1 some may still run.
+agents_halt() {
+  local g i rc=0
+  mkdir -p "$agents_dir"; : >> "$agents_stopped"        # from here takumi agent run starts none
+  systemctl --user start "$agents_slice" >/dev/null 2>&1 || true
+  g=$(agents_group) || g=""
+  [[ -z "$g" ]] || echo 1 > "$g/cgroup.freeze" 2>/dev/null || true      # the ones in the slice, at once
+  agents_gather || rc=1
+  if [[ -n "$g" ]] && agents_busy "$g"; then
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+      ! grep -qx 'frozen 1' "$g/cgroup.events" 2>/dev/null || break
+      sleep 0.05
+    done
+    grep -qx 'frozen 1' "$g/cgroup.events" 2>/dev/null || rc=1
+  elif [[ ! -s "$agents_stopped" && $rc == 0 ]]; then
+    agents_release; return 3
+  fi
+  agents_refuse; agents_ungrant all; agents_sum
+  return "$rc"
+}
+# agents_release: lets them go on. The ones found by name keep their place in the slice, and their ring in the Core.
+agents_release() {
+  local g
+  [[ ! -e "$agents_stopped" ]] || agents_held CONT
+  if g=$(agents_group); then echo 0 > "$g/cgroup.freeze" || return 1; fi
+  rm -f "$agents_stopped"
+  agents_sum
+}
+# agents_finish: ends them all, stopped as they are: none of them runs again first.
+agents_finish() {
+  local g i
+  agents_held KILL
+  if g=$(agents_group); then
+    echo 1 > "$g/cgroup.kill" || return 1
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do agents_busy "$g" || break; sleep 0.05; done
+    ! agents_busy "$g" || return 1
+  fi
+  agents_release
 }

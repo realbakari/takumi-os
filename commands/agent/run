@@ -25,13 +25,19 @@ declare -F agents_write >/dev/null && declare -F apps_agent_bin >/dev/null || { 
 # act on this computer through Takumi's commands and their rule: a command that only reads runs, one that
 # changes something answers with the exact takumi line for you to run or approve. TAKUMI_AGENT_TOOLS=off leaves
 # it out.
-# Exit status: whatever the agent's is · 2 not an agent · 1 it is not on this computer, or the Pen cannot be made.
+# Exit status: whatever the agent's is · 2 not an agent · 1 it is not on this computer, the Pen cannot be made, or every
+# agent is stopped.
 # --pen shuts the agent in with its folder (lib/agents.sh, "The Pen"). The folder is snapshotted as it starts,
 # so takumi agent back can turn it back to before the agent's first turn.
 pen=""; [[ "${1:-}" == --pen ]] && { pen=yes; shift; }
 a=${1:-}; shift || true
 apps_agent_ok "$a" || { echo "usage: takumi agent run <claude|codex|opencode> [arguments]" >&2; exit 2; }
 bin=$(apps_agent_bin "$a") || { echo "$(apps_agent_label "$a") is not on this computer: takumi agent open $a installs it" >&2; exit 1; }
+
+# After takumi agent stop none starts until you let them go on. Then it moves into the agents' slice, itself and all it
+# starts, so one stop reaches it (lib/agents.sh, "One stop for every agent"); without systemd it runs where it is.
+if agents_are_stopped; then echo "Every agent is stopped: takumi agent go lets them go on" >&2; exit 1; fi
+grep -q "$agents_slice" /proc/self/cgroup 2>/dev/null || agents_adopt "$a" $$ || true
 
 if [[ -n "$pen" ]]; then
   why=$(agents_pen_why "$PWD"); [[ -z "$why" ]] || { echo "$why" >&2; exit 1; }

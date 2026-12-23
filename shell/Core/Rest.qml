@@ -586,13 +586,13 @@ Item {
             delegate: Segment {
                 id: agentSeg
                 required property var modelData
-                readonly property bool waits: modelData.state === "waiting"
+                readonly property bool waits: modelData.state === "waiting" && !modelData.stopped
                 readonly property var grants: rest.liveGrants(modelData)
                 readonly property bool granted: grants.length > 0
                 readonly property real share: rest.grantLeft(grants)
                 pad: Style.space(6)
                 hint: (modelData.name || modelData.agent) + " · "
-                    + (waits ? Words.tr("waits for you") : modelData.state === "idle" ? Words.tr("finished") : Words.tr("working"))
+                    + (modelData.stopped ? Words.tr("stopped") : modelData.found ? Words.tr("running") : waits ? Words.tr("waits for you") : modelData.state === "idle" ? Words.tr("finished") : Words.tr("working"))
                     + (modelData.dir ? " · " + rest.homeShort(modelData.dir) : "")
                     + " · " + rest.agentFor(rest.agentNow - (modelData.changed || modelData.since || rest.agentNow))
                     + (granted ? " · " + rest.grantWords(grants) : "")
@@ -610,7 +610,7 @@ Item {
                         anchors.fill: parent; radius: width / 2
                         color: agentSeg.waits ? Theme.waiting : "transparent"
                         border.width: agentSeg.waits ? 0 : ring.stroke
-                        border.color: Theme.withAlpha(Theme.foreground, agentSeg.modelData.state === "idle" ? Style.textFaint : Style.textDim)
+                        border.color: Theme.withAlpha(Theme.foreground, agentSeg.modelData.state === "idle" || agentSeg.modelData.stopped ? Style.textFaint : Style.textDim)
                     }
                     Shape {
                         visible: agentSeg.granted && !agentSeg.waits && agentSeg.share > 0
@@ -626,6 +626,23 @@ Item {
                     }
                 }
             }
+        }
+
+        // One stop for every agent, Hands too, beside their rings while any runs (takumi agent stop). While they are
+        // stopped it is the way on: a press lets them go on. A Tab stop wherever the Core has the keyboard.
+        Segment {
+            id: agentsStop
+            readonly property bool stopped: rest.agents.some(a => !!a.stopped)
+            visible: rest.agents.length > 0
+            keyboard: true
+            pad: Style.space(6)
+            hint: stopped ? Words.tr("Every agent is stopped · press to let them go on") : Words.tr("Stop every agent")
+            onHoveredChanged: rest.hover(agentsStop, hovered)
+            onClicked: {
+                if (stopped) Quickshell.execDetached(["takumi", "agent", "go"]);
+                else Quickshell.execDetached(["takumi", "agent", "stop"]);
+            }
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: agentsStop.stopped ? "play" : "stop"; size: Style.restIcon; color: Theme.foreground }
         }
 
         // What is playing: three bars in a quiet ink that move while it plays and nothing more important is moving

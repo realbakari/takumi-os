@@ -354,6 +354,7 @@ Full list in `config/niri/takumi/defaults.kdl`; this is the shape.
 | `Super+Return` | Terminal |
 | `Super+B` / `E` | The browser or Files: its open window you were in last, else a new one (`takumi app open --focus`); `Shift` for a new one always |
 | `Super+Alt+Escape` | Force quit an app ([harmony-keys.md](harmony-keys.md)) |
+| `Super+Alt+.` | Stop every agent, Hands too ([development.md](development.md#stopping-every-agent)) |
 | `Super+Alt+=` / `-` / `0` | Zoom in, out, off ([accessibility.md](accessibility.md)) |
 | `Super+Q` | Close window |
 | `Super+Left/Right` | Focus column left/right |

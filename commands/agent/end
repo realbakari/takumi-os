@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: End every agent for good, with all they started
+example: takumi agent end
+risk: 2
+undo: never · What they were in the middle of is lost
+title: End every agent
+words: agent agents end kill quit close force claude codex opencode
+glyph: cross
+converse: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/core.sh"; . "$l/call.sh"; . "$l/agents.sh"; . "$l/hands.sh"; break; }; done
+declare -F agents_halt >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# They are stopped first and ended as they stand, so none of them acts again. Files they wrote stay (takumi agent back
+# turns a folder back). A program they had changing the system, such as pacman, ends halfway too: the question says so.
+# Yours alone, as takumi agent go is. Exit status: 0 ended, or none runs · 1 some may still run · 3 no, or an agent asked.
+! agents_above || core_fail 3 "Only you can end the agents"
+core_confirm "End every agent? What they were in the middle of is lost, even an install halfway." || core_fail 3 "Nothing changed"
+rc=0; agents_halt || rc=$?
+[[ $rc != 3 ]] || { core_done "No agent is running"; exit 0; }
+[[ $rc == 0 ]] && agents_finish || core_fail 1 "Some agents may still run. Close their windows to be sure"
+agents_note takumi "$PWD" takumi "takumi agent end" "every agent ended"
+core_done "Every agent has ended"
