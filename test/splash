@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The boot screen itself (docs/boot.md), drawn by plymouth in a window: the theme as install/steps/30-boot.sh puts
 # it, plymouthd on a virtual X screen (plymouth's x11 renderer), the splash, then the disk's password asked the way
-# systemd asks it, typed into, and in German. Caps Lock is not drawn here: plymouth's window cannot pass it on. Each state is kept as a picture in
+# systemd asks it, typed into, answered, asked for again (so the answer was wrong), and in German. Caps Lock is not drawn here: plymouth's window cannot pass it on. Each state is kept as a picture in
 # $TAKUMI_SPLASH_OUT (CI keeps them with the run). Needs root, plymouth (its X11 renderer needs GTK 3), Xvfb, xwd, ImageMagick, xdotool and Inter:
 # without them it says so and passes. CI runs it in Arch's container (.github/workflows/test.yml).
 set -euo pipefail
@@ -34,8 +34,8 @@ install_theme() {
 shot() { sleep 1.5; xwd -root -silent | magick xwd:- "$out/$1.png"; }
 # How many pixels two pictures differ in.
 differ() { magick compare -metric AE "$out/$1.png" "$out/$2.png" null: 2>&1 | cut -d' ' -f1; }
-# The share of the picture that is not the night: something was drawn, and how much.
-lit() { magick "$out/$1.png" -fuzz 3% -fill black -opaque '#0b0f14' -fill white +opaque black -format '%[fx:mean*1000]' info:; }
+# The share of the picture in ink or the accent: something was drawn, and how much. The glow is too faint to count.
+lit() { magick "$out/$1.png" -fuzz 35% -fill black -opaque '#0b0f14' -fill white +opaque black -format '%[fx:mean*1000]' info:; }
 start() {
   plymouth quit >/dev/null 2>&1 || true; sleep 0.5
   # A container has no console: plymouthd gets a pseudo-terminal of its own (script, from util-linux).
@@ -49,23 +49,31 @@ start() {
 install_theme en_US.UTF-8
 start en
 shot 1-starting
-check "the splash draws the tile and the light ($(lit 1-starting))" 'awk -v v="$(lit 1-starting)" "BEGIN { exit !(v > 1) }"'
+check "the splash draws the mark and the line ($(lit 1-starting))" 'awk -v v="$(lit 1-starting)" "BEGIN { exit !(v > 1) }"'
 
 plymouth ask-for-password --prompt="Please enter passphrase for disk takumi" >/dev/null 2>&1 &
 shot 2-asking
-check "asking draws more than the starting screen: the field and its word" 'awk -v a="$(lit 2-asking)" -v b="$(lit 1-starting)" "BEGIN { exit !(a > b) }"'
+check "asking draws more than the starting screen: the line lit and its word ($(lit 1-starting) to $(lit 2-asking))" 'awk -v a="$(lit 2-asking)" -v b="$(lit 1-starting)" "BEGIN { exit !(a > b) }"'
 win=$(xdotool search --name . 2>/dev/null | tail -n 1 || true)
 [[ -n "$win" ]] && xdotool windowfocus "$win" 2>/dev/null || true
 xdotool type --delay 80 "secret12"
 shot 3-typed
-check "typing draws dots in the field ($(differ 2-asking 3-typed) pixels)" 'awk -v n="$(differ 2-asking 3-typed)" "BEGIN { exit !(n > 100) }"'
+check "typing draws dots on the line ($(differ 2-asking 3-typed) pixels)" 'awk -v n="$(differ 2-asking 3-typed)" "BEGIN { exit !(n > 100) }"'
+
+xdotool key Return
+shot 4-checking
+check "answered, the dots go and it says it is checking ($(differ 3-typed 4-checking) pixels)" 'awk -v n="$(differ 3-typed 4-checking)" "BEGIN { exit !(n > 100) }"'
+red() { magick "$out/$1.png" -fuzz 12% -fill black +opaque '#ff6b81' -fill white -opaque '#ff6b81' -format '%[fx:mean*w*h]' info:; }
+plymouth ask-for-password --prompt="Please enter passphrase for disk takumi" >/dev/null 2>&1 &
+shot 6-wrong
+check "asked again, the line is red: that password was wrong ($(red 2-asking) to $(red 6-wrong) red pixels)" 'awk -v a="$(red 2-asking)" -v b="$(red 6-wrong)" "BEGIN { exit !(a < 10 && b > 200) }"'
 
 install_theme de_DE.UTF-8
 check "the German theme says Passwort" 'grep -q "^words.password = \"Passwort\";" "$theme/takumi.script"'
 start de
 plymouth ask-for-password --prompt="Please enter passphrase for disk takumi" >/dev/null 2>&1 &
 shot 5-german
-check "the German field is drawn, with another word under it ($(differ 2-asking 5-german) pixels)" 'awk -v n="$(differ 2-asking 5-german)" "BEGIN { exit !(n > 50) }"'
+check "the German line is drawn, with another word on it ($(differ 2-asking 5-german) pixels)" 'awk -v n="$(differ 2-asking 5-german)" "BEGIN { exit !(n > 50) }"'
 plymouth quit >/dev/null 2>&1 || true; sleep 1
 # plymouthd writes its log as it quits.
 for l in en de; do

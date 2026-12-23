@@ -121,7 +121,17 @@
     "Fix what is safe": "New, by Claude: not yet read by a native speaker.",
     "What the last check found and Takumi can mend; it checks again after": "New, by Claude: not yet read by a native speaker.",
     "Nothing wrong was found, but {n} checks could not run": "New, by Claude: not yet read by a native speaker.",
-    "{n} hidden by you: takumi doctor ignore lists them": "New, by Claude: not yet read by a native speaker."
+    "{n} hidden by you: takumi doctor ignore lists them": "New, by Claude: not yet read by a native speaker.",
+    "A new one reaches this computer at once, tested or not": "New, by Claude: not yet read by a native speaker.",
+    "A new one reaches this computer once its tests have finished": "New, by Claude: not yet read by a native speaker.",
+    "Now a new version comes once it has passed every test": "New, by Claude: not yet read by a native speaker.",
+    "Now every new version comes at once, tested or not": "New, by Claude: not yet read by a native speaker.",
+    "Only versions of Takumi that passed every test": "New, by Claude: not yet read by a native speaker.",
+    "Take only tested versions of Takumi": "New, by Claude: not yet read by a native speaker.",
+    "Take the newest versions of Takumi at once": "New, by Claude: not yet read by a native speaker.",
+    "Takumi’s own updates come as soon as they are written, tested or not": "New, by Claude: not yet read by a native speaker.",
+    "Takumi’s own updates come once they have passed every test": "New, by Claude: not yet read by a native speaker.",
+    "Which versions of Takumi updates bring": "New, by Claude: not yet read by a native speaker."
   },
   "Too many wrong tries: wait a few minutes": "Tentativas erradas demais: espere alguns minutos",
   "Wrong password. Try again": "Senha errada. Tente de novo",
@@ -7545,5 +7555,15 @@
   "{n} hidden by you: takumi doctor ignore lists them": {
     "one": "{n} oculto por você: takumi doctor ignore mostra",
     "other": "{n} ocultos por você: takumi doctor ignore mostra"
-  }
+  },
+  "A new one reaches this computer at once, tested or not": "Uma nova chega a este computador na hora, testada ou não",
+  "A new one reaches this computer once its tests have finished": "Uma nova chega a este computador quando os testes dela terminam",
+  "Now a new version comes once it has passed every test": "Agora uma versão nova chega quando passa em todos os testes",
+  "Now every new version comes at once, tested or not": "Agora cada versão nova chega na hora, testada ou não",
+  "Only versions of Takumi that passed every test": "Só versões do Takumi que passaram em todos os testes",
+  "Take only tested versions of Takumi": "Receber só versões testadas do Takumi",
+  "Take the newest versions of Takumi at once": "Receber na hora as versões mais novas do Takumi",
+  "Takumi’s own updates come as soon as they are written, tested or not": "As atualizações do próprio Takumi chegam assim que são escritas, testadas ou não",
+  "Takumi’s own updates come once they have passed every test": "As atualizações do próprio Takumi chegam quando passam em todos os testes",
+  "Which versions of Takumi updates bring": "Quais versões do Takumi as atualizações trazem"
 }

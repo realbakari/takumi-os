@@ -182,6 +182,7 @@ default/systemd/user/takumi-activity.service     /usr/lib/systemd/user/         
 ~/.local/state/takumi/clipboard-times.tsv        when each copy was kept
 ~/.local/state/takumi/earlier/                   what each backup changed, read once: snapshots.tsv, backups.tsv, indexed
 ~/.config/takumi/app-history-off                 app history turned off
+~/.config/takumi/updates                         which versions of Takumi itself updates bring: tested (or no file) or newest
 ```
 
 <!-- Capture Studio -->

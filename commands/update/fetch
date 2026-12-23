@@ -13,21 +13,33 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do 
 declare -F source_dir >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # Takumi's code comes as a git checkout in your home (docs/updates.md, "Takumi itself"). takumi update runs this
 # before it prepares a new system, and installs the copy into that system; nothing here touches the system.
-#   (none)    fetch: a checkout moves forward to the newest commit (only forward, and only when you have not
-#             changed it yourself); a copy that is not a checkout, as the setup disc leaves it, is replaced by a
-#             fresh one and kept beside the state as source-before-<time>
+# It follows the versions that passed every test, or the newest (takumi update follow, lib/source.sh).
+#   (none)    fetch: a checkout moves forward to the newest commit there (only when you have not changed it
+#             yourself); a copy that is not a checkout, as the setup disc leaves it, is replaced by a fresh one and
+#             kept beside the state as source-before-<time>. The system in use is never taken back: when it is ahead
+#             of the tested version, it waits for the tests to catch up
 #   --check   only ask: is there a commit the system in use was not installed from?
 # The last line says what happened: "new <commit>", "same <commit>", or why not.
-# Exit status: 0 new code, or a newer version exists (--check) · 4 nothing newer · 3 your copy has changes of
+# Exit status: 0 new code, or a newer version exists (--check) · 4 nothing newer (or nothing tested yet) · 3 your copy has changes of
 # your own, or has gone its own way; it is left as it is · 1 the repository did not answer · 2 usage.
 mode=fetch
 case "${1:-}" in "") ;; --check) mode=check ;; *) echo "usage: takumi update fetch [--check]" >&2; exit 2 ;; esac
 command -v git >/dev/null || { echo "Takumi's own code needs git to update" >&2; exit 1; }
 dir=$(source_dir); ref=$(source_ref); installed=$(source_installed)
 
+# none_yet: no version has passed its tests yet, so the one in use stays; without one, that is an answer missing.
+none_yet() {
+  echo "no version of Takumi has passed its tests yet: $(source_repo) has no $ref" >&2
+  [[ "$installed" =~ ^[0-9a-f]{40}$ ]] || exit 1
+  echo "same $installed"; exit 4
+}
+no_answer() { echo "the repository did not answer: $(source_repo)" >&2; exit 1; }
+rc=0; remote=$(source_remote) || rc=$?
+case $rc in 0) ;; 2) none_yet ;; *) no_answer ;; esac
+
 if [[ $mode == check ]]; then
-  remote=$(source_remote) || { echo "the repository did not answer: $(source_repo)" >&2; exit 1; }
   if [[ "$remote" == "$installed" ]]; then echo "same $remote"; exit 4; fi
+  if source_has "$remote" "$installed"; then echo "same $installed"; exit 4; fi
   echo "new $remote"; exit 0
 fi
 
@@ -35,9 +47,17 @@ if [[ -d "$dir/.git" ]]; then
   if [[ -n "$(git -C "$dir" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then
     echo "your copy of Takumi in $dir has changes of your own; it is left as it is" >&2; exit 3
   fi
-  GIT_TERMINAL_PROMPT=0 git -C "$dir" fetch -q origin "$ref" 2>/dev/null || { echo "the repository did not answer: $(source_repo)" >&2; exit 1; }
-  if ! git -C "$dir" merge -q --ff-only FETCH_HEAD >/dev/null 2>&1 ||
-     [[ "$(git -C "$dir" rev-parse HEAD)" != "$(git -C "$dir" rev-parse FETCH_HEAD)" ]]; then
+  GIT_TERMINAL_PROMPT=0 git -C "$dir" fetch -q origin "$ref" 2>/dev/null || no_answer
+  to=$(git -C "$dir" rev-parse FETCH_HEAD); at=$(git -C "$dir" rev-parse HEAD)
+  if source_has "$at" "$to"; then
+    git -C "$dir" merge -q --ff-only "$to" >/dev/null 2>&1 || at=""
+  elif source_has "$to" "$at" && [[ -n "$(git -C "$dir" branch -r --contains "$at" 2>/dev/null)" ]]; then
+    # Ahead, by commits the repository has too: taken while following the newest. The tested version is what goes in,
+    # unless the system in use is at it or past it already.
+    if source_has "$to" "$installed"; then echo "same $installed"; exit 4; fi
+    git -C "$dir" reset -q --keep "$to" >/dev/null 2>&1 || at=""
+  else at=""; fi
+  if [[ -z "$at" || "$(git -C "$dir" rev-parse HEAD)" != "$to" ]]; then
     echo "your copy of Takumi in $dir has gone its own way from $ref; it is left as it is" >&2; exit 3
   fi
 else
@@ -45,7 +65,7 @@ else
   parent=$(dirname "$dir"); mkdir -p "$parent"
   new=$(mktemp -d "$parent/.takumi-new.XXXXXX")
   if ! GIT_TERMINAL_PROMPT=0 git clone -q --filter=blob:none --branch "$ref" "$(source_repo)" "$new" 2>/dev/null; then
-    rm -rf "${new:?}"; echo "the repository did not answer: $(source_repo)" >&2; exit 1
+    rm -rf "${new:?}"; no_answer
   fi
   if [[ -e "$dir" ]]; then
     kept="$HOME/.local/state/takumi/source-before-$(date -u +%Y%m%d-%H%M%S)"
@@ -54,5 +74,5 @@ else
   mv "$new" "$dir"
 fi
 head=$(git -C "$dir" rev-parse HEAD)
-if [[ "$head" == "$installed" ]]; then echo "same $head"; exit 4; fi
+if source_has "$head" "$installed"; then echo "same $installed"; exit 4; fi
 echo "new $head"

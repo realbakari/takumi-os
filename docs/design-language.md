@@ -37,11 +37,19 @@ shell says, it says from the same place, in the same shape.
 
 The emblem is 匠 (takumi, the artisan) in the surface colour on a tile of the
 accent, one shape at every size (`shell/Parts/Emblem.qml`). It appears at the
-moments that matter: in the Core, in the field, on the lock screen, on the
-login screen as the boot splash's tile rises onto it, and at the end of an
-install. In the Core it is also a face: still at rest, it opens into a
+moments that matter: in the Core, in its field, on the start and restart
+screen, and at the end of an install. The Lock and the login screen are about
+you, so your picture stands there instead. In the Core it is also a face: still at rest, it opens into a
 wave that follows a voice when you talk to Takumi, and answers with small
 moods ([voice.md](voice.md)). It never leaves the capsule.
+
+## One line
+
+The start screen, the restart screen, the login screen and the Lock are one
+design: a line, one word on it, and nothing drawn as a box around either. In
+quiet ink with a light running along it, the computer is working. In the
+accent, it waits for your password. Red, the last one was wrong. It keeps its
+length from one screen to the next, and grows with the screen it is on.
 
 ## App icons
 

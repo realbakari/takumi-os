@@ -116,7 +116,17 @@
     "Fix what is safe": "New, by Claude: not yet read by a native speaker.",
     "What the last check found and Takumi can mend; it checks again after": "New, by Claude: not yet read by a native speaker.",
     "Nothing wrong was found, but {n} checks could not run": "New, by Claude: not yet read by a native speaker.",
-    "{n} hidden by you: takumi doctor ignore lists them": "New, by Claude: not yet read by a native speaker."
+    "{n} hidden by you: takumi doctor ignore lists them": "New, by Claude: not yet read by a native speaker.",
+    "A new one reaches this computer at once, tested or not": "New, by Claude: not yet read by a native speaker.",
+    "A new one reaches this computer once its tests have finished": "New, by Claude: not yet read by a native speaker.",
+    "Now a new version comes once it has passed every test": "New, by Claude: not yet read by a native speaker.",
+    "Now every new version comes at once, tested or not": "New, by Claude: not yet read by a native speaker.",
+    "Only versions of Takumi that passed every test": "New, by Claude: not yet read by a native speaker.",
+    "Take only tested versions of Takumi": "New, by Claude: not yet read by a native speaker.",
+    "Take the newest versions of Takumi at once": "New, by Claude: not yet read by a native speaker.",
+    "Takumi’s own updates come as soon as they are written, tested or not": "New, by Claude: not yet read by a native speaker.",
+    "Takumi’s own updates come once they have passed every test": "New, by Claude: not yet read by a native speaker.",
+    "Which versions of Takumi updates bring": "New, by Claude: not yet read by a native speaker."
   },
   "Too many wrong tries: wait a few minutes": "尝试次数过多：请等几分钟",
   "Wrong password. Try again": "密码错误，请重试",
@@ -7358,5 +7368,15 @@
   },
   "{n} hidden by you: takumi doctor ignore lists them": {
     "other": "你隐藏了 {n} 项：takumi doctor ignore 可列出"
-  }
+  },
+  "A new one reaches this computer at once, tested or not": "新版本会立即到达这台电脑，无论是否经过测试",
+  "A new one reaches this computer once its tests have finished": "新版本在测试完成后才会到达这台电脑",
+  "Now a new version comes once it has passed every test": "目前，新版本通过全部测试后才会到来",
+  "Now every new version comes at once, tested or not": "目前，每个新版本都会立即到来，无论是否经过测试",
+  "Only versions of Takumi that passed every test": "仅限通过全部测试的 Takumi 版本",
+  "Take only tested versions of Takumi": "只接收经过测试的 Takumi 版本",
+  "Take the newest versions of Takumi at once": "立即接收最新的 Takumi 版本",
+  "Takumi’s own updates come as soon as they are written, tested or not": "Takumi 自身的更新一写好就会到来，无论是否经过测试",
+  "Takumi’s own updates come once they have passed every test": "Takumi 自身的更新通过全部测试后才会到来",
+  "Which versions of Takumi updates bring": "更新带来哪些 Takumi 版本"
 }

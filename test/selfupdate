@@ -18,8 +18,19 @@ git init -q "$t/work"; mkdir -p "$t/work/install/steps"; echo 0.1.0 > "$t/work/v
 git -C "$t/work" add -A; git -C "$t/work" commit -qm one
 git clone -q --bare "$t/work" "$TAKUMI_REPO"
 first=$(git -C "$t/work" rev-parse HEAD)
-next() { echo "$1" > "$t/work/install/steps/20-system.sh"; git -C "$t/work" commit -qam "$1"; git -C "$t/work" push -q "$TAKUMI_REPO" main; git -C "$t/work" rev-parse HEAD; }
+# write: a commit on main that has not passed its tests; pass: stable moves, as GitHub moves it; next: both.
+write() { echo "$1" > "$t/work/install/steps/20-system.sh"; git -C "$t/work" commit -qam "$1"; git -C "$t/work" push -q "$TAKUMI_REPO" main; git -C "$t/work" rev-parse HEAD; }
+git -C "$t/work" remote add origin "$TAKUMI_REPO"
+pass() { (cd "$t/work" && "$repo/.github/stable.sh" "$1") 2>&1; }
+next() { local c; c=$(write "$1"); pass "$c" >/dev/null; echo "$c"; }
 fetch() { rc=0; out=$(takumi update fetch "$@" 2>&1) || rc=$?; }
+
+# Nothing has passed its tests yet: the system in use stays, and a computer without one is told why.
+echo "$first" > "$TAKUMI_COMMIT_FILE"; fetch --check
+check "no tested version yet: nothing newer, exit 4 ($rc: $out)" '(( rc == 4 )) && [[ "$(tail -n 1 <<< "$out")" == "same $first" && "$out" == *"has passed its tests yet"* ]]'
+rm -f "$TAKUMI_COMMIT_FILE"; fetch
+check "no tested version, and none in use: exit 1, nothing fetched ($rc)" '(( rc == 1 )) && [[ ! -e "$TAKUMI_SOURCE" ]]'
+out=$(pass "$first"); check "the first commit to pass makes stable ($out)" '[[ "$out" == "stable: ${first:0:7}" && "$(git -C "$TAKUMI_REPO" rev-parse stable)" == "$first" ]]'
 
 # A copy as the setup disc leaves it: files, no checkout. It is replaced by a checkout, and kept.
 mkdir -p "$TAKUMI_SOURCE"; echo disc > "$TAKUMI_SOURCE/version"
@@ -55,6 +66,42 @@ git -C "$TAKUMI_SOURCE" commit -q --allow-empty -m "my own"
 fetch
 check "a copy that has gone its own way is left as it is, exit 3 ($rc)" '(( rc == 3 )) && [[ "$out" == *"gone its own way"* ]]'
 git -C "$TAKUMI_SOURCE" reset -q --hard "$second"
+
+# Tested or newest (takumi update follow). The third commit has passed; two more have not.
+on() { git -C "$TAKUMI_SOURCE" rev-parse HEAD; }
+fourth=$(write four); fifth=$(write five)
+fetch --check
+check "a commit that has not passed is not offered ($rc: $out)" '(( rc == 0 )) && [[ "$out" == "new $third" ]]'
+fetch
+check "nor fetched into the copy ($rc: $out)" '(( rc == 0 )) && [[ "$out" == "new $third" && "$(on)" == "$third" ]]'
+echo "$third" > "$TAKUMI_COMMIT_FILE"
+out=$(takumi update follow); check "tested, until you choose ($out)" '[[ "$out" == *"passed every test"* && ! -e "$HOME/.config/takumi/updates" ]]'
+printf '{"count":1,"checked":99,"source":"%s"}\n' "$third" > "$t/u.json"; mkdir -p "$HOME/.local/state/takumi"; cp "$t/u.json" "$HOME/.local/state/takumi/updates.json"
+out=$(TAKUMI_UNDO_FILE=$t/undo takumi update follow newest)
+check "newest: kept, said, with its way back, and looked for again soon ($out)" '[[ "$out" == *"tested or not"* && "$(cat "$HOME/.config/takumi/updates")" == newest && "$(head -n 1 "$t/undo")" == "takumi update follow tested" && "$(jq -r .checked "$HOME/.local/state/takumi/updates.json")" == 0 ]]'
+fetch --check; check "newest: the commit that has not passed is offered ($rc: $out)" '(( rc == 0 )) && [[ "$out" == "new $fifth" ]]'
+fetch; check "newest: and fetched ($rc: $out)" '(( rc == 0 )) && [[ "$(on)" == "$fifth" ]]'
+takumi update follow tested >/dev/null
+fetch --check; check "back to tested, not installed meanwhile: nothing newer ($rc: $out)" '(( rc == 4 )) && [[ "$out" == "same $third" ]]'
+pass "$fourth" >/dev/null; fetch
+check "the copy, ahead of what passed, goes back to it: the untested one is not installed ($rc: $out)" '(( rc == 0 )) && [[ "$out" == "new $fourth" && "$(on)" == "$fourth" ]] && grep -qx four "$TAKUMI_SOURCE/install/steps/20-system.sh"'
+takumi update follow newest >/dev/null; fetch; takumi update follow tested >/dev/null; echo "$fifth" > "$TAKUMI_COMMIT_FILE"
+fetch --check; check "a system ahead of what passed is not offered an older one ($rc: $out)" '(( rc == 4 )) && [[ "$out" == "same $fifth" ]]'
+fetch; check "nor taken back to it ($rc: $out)" '(( rc == 4 )) && [[ "$out" == "same $fifth" && "$(on)" == "$fifth" ]]'
+git -C "$TAKUMI_SOURCE" commit -q --allow-empty -m "mine, ahead"; fetch
+check "a commit of your own, ahead of what passed, is still yours: exit 3 ($rc)" '(( rc == 3 )) && [[ "$(git -C "$TAKUMI_SOURCE" log -1 --format=%s)" == "mine, ahead" ]]'
+git -C "$TAKUMI_SOURCE" reset -q --hard "$fifth"
+rc=0; out=$(takumi update follow sometimes 2>&1) || rc=$?; check "another word: 2, and nothing changes" '(( rc == 2 )) && [[ "$(cat "$HOME/.config/takumi/updates")" == tested ]]'
+. test/goes-back.sh; goes_back update follow newest
+# Moving stable: only forward, only along main.
+out=$(pass "$third"); check "an older run that ends later leaves stable where it is ($out)" '[[ "$out" == *"has ${third:0:7} already" && "$(git -C "$TAKUMI_REPO" rev-parse stable)" == "$fourth" ]]'
+git -C "$t/work" checkout -q -b side; side=$(git -C "$t/work" commit -q --allow-empty -m side && git -C "$t/work" rev-parse HEAD); git -C "$t/work" checkout -q main
+rc=0; out=$(pass "$side") || rc=$?; check "a commit that is not on main never becomes stable ($out)" '(( rc == 1 )) && [[ "$(git -C "$TAKUMI_REPO" rev-parse stable)" == "$fourth" ]]'
+printf '#!/bin/sh\nexit 1\n' > "$TAKUMI_REPO/hooks/pre-receive"; chmod +x "$TAKUMI_REPO/hooks/pre-receive"
+rc=0; out=$(pass "$fifth") || rc=$?; rm "$TAKUMI_REPO/hooks/pre-receive"
+check "a repository that refuses: 1, with the line to do it by hand" '(( rc == 1 )) && [[ "$out" == *"git push origin $fifth:refs/heads/stable"* ]]'
+check "GitHub moves stable only after every other job, on main" 'w=.github/workflows/test.yml; jobs=$(sed -n "s/^  \([a-z]*\):\$/\1/p" $w | grep -v -e stable -e contents | paste -sd, - | sed "s/,/, /g"); [[ -n "$jobs" ]] && grep -qF "needs: [$jobs]" $w && grep -qF "github.ref == '"'refs/heads/main'"'" $w'
+pass "$fifth" >/dev/null; third=$fifth; rm -f "$HOME/.local/state/takumi/updates.json" "$HOME/.config/takumi/updates"; echo "$second" > "$TAKUMI_COMMIT_FILE"
 
 # No answer from the repository.
 TAKUMI_REPO=$t/nowhere.git; rm -rf "${TAKUMI_SOURCE:?}/.git"

@@ -8,28 +8,32 @@ From the power button to the login screen, and from Shut Down to off.
 2. No menu: systemd-boot starts the default room at once. Hold Space while
    the computer starts to choose another room
    ([systemd-boot's keys](https://www.freedesktop.org/software/systemd/man/latest/systemd-boot.html#Key%20bindings)).
-3. The splash, the horizon: the 匠 tile on the night, and lower down a
-   hairline horizon across the whole screen, a faint glow of the accent
-   rising from under it, and a light that runs along it every three seconds
-   while the computer works. An encrypted disk asks for its password in a
-   field between the tile and the horizon, with one word under the field,
-   "Password" in the computer's language, and the keyboard it will be typed
-   on when that is not US English; Caps Lock, when it is on, says so there
-   instead, in amber. systemd's own sentence ("Please enter passphrase for
-   disk takumi") is not shown. Firmware that installs while the
-   computer restarts shows "Putting the update in place" and how far it is.
+3. The splash: a mark, one word, one line. The 匠 mark stands on the night,
+   and under it a short line fades out at both ends, with a light running
+   along it every three seconds while the computer works and a faint glow of
+   the accent about it. There is no field: when an encrypted disk asks for
+   its password, the same line lights up in the accent, "Password" stands on
+   it in the computer's language, and what you type appears there as dots.
+   While the disk opens it says "Checking…". After a wrong password the line
+   is red until you type again, and "Wrong password. Try again" stands under it. Under it, too, are Caps
+   Lock, when it is on, in amber, and the keyboard you type on when that is
+   not US English. systemd's own sentence ("Please enter passphrase for disk
+   takumi") is not shown. Firmware that installs while the computer restarts
+   shows "Putting the update in place", and the line fills as it goes. All of
+   it is drawn larger on a larger screen: one and a half times from 1000
+   lines, twice from 1400.
 4. The login screen arrives. The first one since the computer started opens
-   on the splash's picture; the horizon goes out, the tile rises onto its place
-   above the clock as the sky comes up behind it, settling into the login
-   screen's quiet glass emblem, and the time, the date and the field follow.
-   After a logout the login screen only fades in.
-5. Shutting down and restarting show the splash with the word for it under
-   the horizon ("Restarting", "Shutting down"), and never wait long on a
+   on the splash's picture; the mark goes out, the sky comes up, and the line
+   travels down to its place on the login screen, where it is the line you
+   type your password on. The time, the date and your name follow. After a
+   logout the login screen only fades in.
+5. Shutting down and restarting show the splash with the word for it on
+   the line ("Restarting", "Shutting down"), and never wait long on a
    service that will not stop. From the login screen, Restart and Shut down
-   first bring the splash's picture back over it (the night, the tile, the
-   horizon and the word, faded in and held a moment), so the splash that
+   first bring the splash's picture back over it (the night, the mark, the
+   line and the word, faded in and held a moment), so the splash that
    follows is the same picture; with reduced motion that is a fade too, and
-   the light rests in the middle of the horizon. From the desktop,
+   the light rests in the middle of the line. From the desktop,
    Restart, Shut down and Log out ("Logging out") do the same once your apps have closed:
    the picture fades over every screen, holds about a second, and then
    logind is asked. If logind says no, the picture lifts and the Core says
@@ -43,10 +47,10 @@ Press Esc during the splash to see the messages behind it.
 | Piece | Where |
 |---|---|
 | Install step | `install/steps/30-boot.sh`, safe to run again |
-| The splash | `default/plymouth/takumi/`: `takumi.script` for plymouth's [script module](https://www.freedesktop.org/wiki/Software/Plymouth/Scripts/), installed to `/usr/share/plymouth/themes/takumi`. It places the tile, the horizon, its glow and light, the word and the field again when the screen changes size while the computer starts |
+| The splash | `default/plymouth/takumi/`: `takumi.script` for plymouth's [script module](https://www.freedesktop.org/wiki/Software/Plymouth/Scripts/), installed to `/usr/share/plymouth/themes/takumi`. It places everything again, and picks its pictures' size again, when the screen changes size while the computer starts. Asked for the same password a second time after an answer, it knows the answer was wrong |
 | Its words | the install step writes them into the installed `takumi.script` from `default/words`, in the language in `/etc/locale.conf`. The initramfs carries one font, Inter (`Font=` in `takumi.plymouth`, which Arch's plymouth hook copies), so Japanese and Chinese stay English there. A later language change reaches this screen when the boot step runs again |
-| Seeing it | `test/splash` draws it with plymouth's X11 renderer in a virtual screen, in CI: the splash, the field, typed dots and the German word, kept as pictures with the run. Caps Lock cannot be sent to that window |
-| Its images | drawn by `install/plymouth/render.qml` the way the shell draws the emblem: the tile, the horizon (`horizon.png`, stretched across the screen), its light (`light.png`) and glow (`glow.png`, also `shell/Parts/boot-glow.png` for the login screen's copy), and the password field's pieces |
+| Seeing it | `test/splash` draws it with plymouth's X11 renderer in a virtual screen, in CI: the splash, the line asking, typed dots, checking, a wrong password and the German word, kept as pictures with the run. Caps Lock cannot be sent to that window |
+| Its images | drawn by `install/plymouth/render.qml` the way the shell draws the emblem: the mark, the line, the line lit and the line red (`line`, `lit`, `wrong`), its light and a dot. The glow is `install/plymouth/glow.py`'s, dithered so that no rings show (also `shell/Parts/boot-glow-*.png` for the login screen's copy). Each is there at three sizes (`-1`, `-15`, `-2`) and none is ever scaled |
 | Initramfs | `etc/mkinitcpio.conf.d/takumi-plymouth.conf` puts plymouth right after `systemd` (or `udev`) |
 | No menu | `timeout 0` in `<esp>/loader/loader.conf` |
 | Quiet start | options in `/etc/kernel/cmdline`, copied into each room's boot entry, or into its signed image with Secure Boot ([security.md](security.md#secure-boot)) |
@@ -91,7 +95,7 @@ plymouth lets go of it. So the moment is made short and quiet instead:
   trying seatd first;
 - left idle for five minutes, the login screen fades to true black (`shell/greeter.qml`) to protect OLED panels; any key or pointer movement lifts it, and the key that wakes it is not typed into the password;
 - the login screen's first picture is the splash's, drawn at the size and
-  place plymouth draws it, twice as large on a screen at least 1200 pixels
+  place plymouth draws it, in the same three sizes, and twice as large again on a screen at least 1200 pixels
   tall and denser than 192 dpi, as plymouth does;
 - the sky is painted behind that picture, not before the first frame, and the
   rise waits for it (two seconds at most);
@@ -113,8 +117,10 @@ that sets its own `TimeoutStopSec=` keeps it.
 ## Changing it
 
 - Redraw the splash's images after changing the emblem: in a Takumi session,
-  `OUT=/tmp/takumi-plymouth qs -p install/plymouth/render.qml`, then copy
-  the folder into `default/plymouth/takumi/` and run the install step again.
+  `OUT=/tmp/takumi-plymouth qs -p install/plymouth/render.qml` and
+  `python3 install/plymouth/glow.py /tmp/takumi-plymouth`, then copy the
+  folder into `default/plymouth/takumi/`, its three glows into
+  `shell/Parts/` as `boot-glow-*.png`, and run the install step again.
   `test/boot` checks that the login screen's copy of the splash still matches.
 - Plymouth not installed: the step says so, and the computer starts with text.
 
@@ -122,14 +128,15 @@ that sets its own `TimeoutStopSec=` keeps it.
 
 - A real graphics driver failing: `test/boot` proves the switch to drawing on
   the CPU against a fake niri with no screens, not on real hardware.
-- A real computer's firmware logo and its own screen density (the VM's screen
-  is 1280 by 832 and never draws the splash twice as large).
+- A real computer's firmware logo and its own screen density. The VM's screen
+  shows the middle of the three sizes; the largest was looked at only as the
+  login screen's copy draws it.
 - Kernels that hand the console over late (`CONFIG_FRAMEBUFFER_CONSOLE_DEFERRED_TAKEOVER`):
   there the console may never be drawn, and the moment is plain black.
-- The password field on a real computer: the old splash's field was seen on a
-  Pentium N4200 laptop installed from the disc; this one, in plymouth's script
-  module, only in `test/splash`'s window so far. Caps Lock in the field is
-  unproved: the window cannot be sent it.
+- The password line on a real computer with an encrypted disk: it was seen
+  with plymouth itself on the VM's screen, asking, typed on, checking and red,
+  but not in front of a disk. Caps Lock there is unproved: `test/splash`'s
+  window cannot be sent it.
 - `systemd.tty.term.console=dumb` guards against a wait that needs the splash
   on the same console as systemd; the VM's console is its serial port.
 

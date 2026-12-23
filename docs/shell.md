@@ -63,10 +63,11 @@ Core/                 Core.qml, Work.qml (your work, over niri's overview), Rest
                       CameraBubble.qml (your camera while recording, and recording yourself, docs/capture.md),
                       SignaturePad.qml (where a signature is drawn for a PDF, docs/documents.md),
                       Farewell.qml (the splash's picture over every screen before Restart, Shut down or Log out, docs/boot.md)
-Parts/LockFace.qml    the emblem, time, date and field the Lock and the login screen share
+Parts/LockFace.qml    the time, the date, who you are and the line you type your password on, shared by the Lock and the login screen
+Parts/FadedLine.qml   that line: its colour, fading out at both ends
 Parts/WorldMap.qml    the world with places on it, lines from here to each, and night: Connections and People draw on it (land in Look/Land.js, the sun in Look/Sun.js, names placed by Look/Pins.js)
 Parts/Roll.qml        a figure that changes one digit at a time and keeps its width: Connections' counts, the times in People's map; never one that changes every second
-Parts/Arrival.qml     the login screen's first moment: the boot splash's picture, then the tile rising onto the emblem
+Parts/Arrival.qml     the login screen's first moment: the boot splash's picture, then its line travelling to the login screen's own
 Lock/Lock.qml         session lock and PAM
 lock.qml              isolated standalone session Lock process (launched by `takumi lock`)
 greeter.qml           the login screen (greetd, through commands/greeter/main in cage)
@@ -527,16 +528,16 @@ because anyone can read that folder before you log in. The installer turns greet
 manager is enabled.
 
 The first login screen since the computer started opens on the boot splash's
-picture, drawn where plymouth draws it, and the tile rises onto the emblem as
-the sky comes up, taking the quiet colours of the emblem it lands on; the
-time, the date and the field follow (`Parts/Arrival.qml`, [boot.md](boot.md)).
+picture, drawn where plymouth draws it. The mark goes out, the sky comes up,
+and the line, the one thing that moves, travels to its place on the login
+screen; the time, the date and the name follow (`Parts/Arrival.qml`, [boot.md](boot.md)).
 After a logout it only fades in. Restart and Shut down go the other way: the
-splash's night fades over the screen with its tile and line, holds a moment,
+splash's night fades over the screen with its mark and line, holds a moment,
 and then logind is asked, so the splash that shutting down shows is the same
-picture. If logind says no, the night lifts and the field says "This computer
+picture. If logind says no, the night lifts and under the line it says "This computer
 could not restart" (or shut down). The desktop leaves the same way: Restart,
 Shut down and Log out, from the Palette or Quick settings, close the apps and
-then call `core farewell <restart|off|logout>`, and `Core/Farewell.qml` brings the same picture, with "Restarting", "Shutting down" or "Logging out" under its horizon,
+then call `core farewell <restart|off|logout>`, and `Core/Farewell.qml` brings the same picture, with "Restarting", "Shutting down" or "Logging out" on its line,
 over every screen; `core stay` lifts it and the Core says what logind said.
 The sky is painted
 behind that first picture, so it comes as soon as the window does, and the
@@ -553,38 +554,38 @@ first start (see [atomic-rooms.md](atomic-rooms.md)).
 can never strand `ext-session-lock`), falling back to the running shell's IPC
 lock and then `swaylock`. It returns once the Lock is up on every screen, and
 a second lock while one is up does nothing. Untouched for a minute, the Lock
-turns the screens off (docs/power.md). The Lock face (`Parts/LockFace.qml`) shows the emblem (quiet here: a glass tile,
-the glyph in dim ink and a hairline, so the time is the one thing that speaks), the time at up to 150 px,
+turns the screens off (docs/power.md). The Lock face (`Parts/LockFace.qml`) shows the time at up to 150 px,
 the date, a 68 px circular profile picture (from `~/.config/takumi/avatar`,
 `~/.face`, `/var/lib/AccountsService/icons/<user>`, or `/var/lib/takumi/greeter/avatar-<user>` on the login screen,
 falling back to a frosted-glass initial monogram when none is set via
-`takumi settings avatar`), the name the account gives (its login when it gives none), and one password field. While
-you type, the field's outline brightens in ink and the round Go button is the one mark in the accent; a wrong try
-reddens the outline alone. Tab goes from the password to the buttons (Restart and Shut down on the login screen, the
+`takumi settings avatar`), the name the account gives (its login when it gives none), and one line to type your password on. There is no box: the line is in the accent while it waits for you, with
+"Password" standing on it until you type, and while the password is checked a light runs along it. A wrong try
+reddens the line alone. Tab goes from the password to the buttons (Restart and Shut down on the login screen, the
 keyboard layout, play) and back, each ringed while it has the focus. The face keeps off the painted sky's
-lines: the emblem, time and date sit centred in the sky above the ridges, and
-the picture, the name and the field stand on the ground just under the horizon
-(`SkyCanvas.horizonY` and `ridgeTop`), never across it. A theme's picture has
-no known horizon, so over a picture, and on a screen too short for the split,
-they sit as one centred column. Over a photo the theme background fades out
-from behind the clock and sign-in field to keep the text legible. A screen smaller than 480 by 600 (a VM's
+lines: the time and date sit centred in the sky above the ridges, and
+the picture, the name and the line stand on the ground just under the horizon
+(`SkyCanvas.groundY` and `ridgeTop`), never across it. A theme's own picture
+has its horizon where its `theme.toml` says; the login screen knows it from
+one of yours by the mark `own` beside its copy. A picture of yours has none
+that is known, so over it, and on a screen too short for the split,
+they sit as one centred column. The whole face is drawn one and a half times as large on a screen of 1000
+lines, and twice from 1400, in the start screen's own steps, so the line keeps its length. Over a photo the theme background fades out
+from behind the clock and the line to keep the text legible, and the connection and the battery stand on glass. A screen smaller than 480 by 600 (a VM's
 window before it is made full screen) gets the whole face drawn smaller
-(`LockFace.fit`), never one part over another. Once something is typed the field
+(`LockFace.fit`), never one part over another. Once something is typed the line
 shows an arrow at its end, which does what Enter does. Left of where the arrow
 comes, an eye shows the password in letters, and hides it again (a press, or
 "Show password" to a screen reader); it never moves, and the letters go back to
-dots after each try and on Esc. As it appears, a thin mark
-draws out from each corner of the screen; inside the top left one, how the
+dots after each try and on Esc. At the top left is how the
 computer is connected (Wi-Fi, Wired or Offline, "no internet", the VPN; the dot is grey, amber when
 something waits on you). Typing
-goes straight to the field.
-When what you type comes out in capitals without Shift, "Caps Lock is on" takes the user name's place, in amber: it waits on you. Along
+goes straight to the line.
+When what you type comes out in capitals without Shift, "Caps Lock is on" stands under the line, in amber: it waits on you. Along
 the bottom has play and pause without media titles or artists. The VPN name stays private. At the right is the keyboard layout (when there is more
 than one; a press goes to the next, so the password goes in the layout it was made in) and the battery ("82% · charging").
 PAM checks it through `/etc/pam.d/takumi-lock` (the `login` stack). A wrong
-password shakes the field and outlines it in red, the one red on the screen (the
-picture's ring and the light under the field stay quiet), and the reason ("Wrong
-password. Try again") is brighter than the hint. With reduced motion nothing
+password shakes the line and turns it red, the one red on the screen, and the reason ("Wrong
+password. Try again") stands under it in ink. With reduced motion nothing
 shakes. Each typed character adds a dot at once, with no animation.
 
 The login screen adds **Restart** and **Shut down** at the bottom left
@@ -593,7 +594,7 @@ logind lets the person at the screen stop the computer without a password.
 
 If the shell dies while locked, niri keeps the session locked. Switch to a
 TTY, run `systemctl --user restart takumi-shell`, then lock again from the
-session to get the field back. `takumi lock` falls back to `swaylock` when the
+session to get the line back. `takumi lock` falls back to `swaylock` when the
 shell is not answering.
 
 ## Scale
@@ -819,12 +820,12 @@ A few moments are allowed to be a show, each short and played once: the
 Core's light running along its top edge as it opens (a line of the accent,
 0.6 s) and the Sky opening
 along its horizon when you choose a theme
-(1.15 s). The Lock comes up at once, its corner marks drawing out in the time anything
+(1.15 s). The Lock comes up at once, in the time anything
 arrives (167 ms): it happens many times a day.
 
 Rows arrive with the surface they are in, together: the Palette opens many
 times a day, so its rows are not staggered (`stagger` is 0). Typing into the
-lock's field adds a dot at once, with no animation: a keystroke never animates.
+Lock's line adds a dot at once, with no animation: a keystroke never animates.
 
 `reduce_motion = true` in `shell.toml` removes movement, scaling, pulses and
 loops: every movement takes no time and a press no longer scales. Changes of

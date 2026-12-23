@@ -17,6 +17,7 @@ if ! command -v plymouth >/dev/null; then
 fi
 theme=/usr/share/plymouth/themes/takumi
 sudo install -d "$theme"
+sudo rm -f "$theme"/{watermark,entry,bullet,lock,horizon,light,glow}.png                      # the pictures of the splash before this one
 sudo install -m644 "$TAKUMI_PATH"/default/plymouth/takumi/* "$theme/"                      # /usr/share/plymouth/themes/takumi/*
 printf '[Daemon]\nTheme=takumi\nShowDelay=0\nDeviceTimeout=8\n' | sudo tee /etc/plymouth/plymouthd.conf >/dev/null   # /etc/plymouth/plymouthd.conf
 # The password field's words, in the computer's language (default/words): the language setup chose, from
@@ -26,7 +27,7 @@ case "${lang%%_*}" in ja|zh) lang=en_US ;; esac
 export TAKUMI_LANGUAGE=${lang:-en_US}
 . "$TAKUMI_PATH/lib/words.sh"
 script=$(cat "$theme/takumi.script")
-for pair in "password|Password" "caps|Caps Lock is on" "updating|Putting the update in place" "keep_on|Keep the computer on" "restarting|Restarting" "shutting_down|Shutting down"; do
+for pair in "password|Password" "checking|Checking…" "wrong|Wrong password. Try again" "caps|Caps Lock is on" "updating|Putting the update in place" "keep_on|Keep the computer on" "restarting|Restarting" "shutting_down|Shutting down"; do
   w=$(words "${pair#*|}"); w=${w//\\/}; w=${w//\"/}
   script=$(printf '%s\n' "$script" | awk -v k="words.${pair%%|*} = " -v v="$w" 'index($0, k) == 1 { print k "\"" v "\";"; next } { print }')
 done

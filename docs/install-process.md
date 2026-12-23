@@ -10,7 +10,9 @@ What `curl -fsSL https://www.bakarimustafa.com/takumi/install.sh | bash` fetches
 
 1. refuses to run as root and refuses a non-Arch host
 2. installs `git` if missing
-3. clones this repo to `~/.local/share/takumi` (or `TAKUMI_REPO`/`TAKUMI_REF`)
+3. clones this repo to `~/.local/share/takumi` (or
+   `TAKUMI_REPO`/`TAKUMI_REF`): the version that passed every test, the branch
+   `stable`, or `main` when no version has yet, which it says
 4. execs `install/run.sh`
 
 ## `install/run.sh`
