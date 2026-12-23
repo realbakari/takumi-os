@@ -348,6 +348,13 @@ r5=$(newroom 20261114-090000); mkdir -p "$r5/usr/lib/modules/6.15.2-arch1-1"; : 
 mkdir -p "$r5/usr/lib/modules/6.10.1-old"   # a folder a removed kernel left: not a kernel
 out=$(takumi hardware apply --root "$r5" --data "$v" 2>&1) && rc=0 || rc=$?
 check "apply reads the room's kernel and firmware: a retired fix is not set up, and is said ($rc)" '[[ $rc -eq 0 ]] && grep -qx "options snd_hda_intel test_new=1" "$r5/etc/modprobe.d/takumi-hardware.conf" && ! grep -q "test_old\|test_fw" "$r5/etc/modprobe.d/takumi-hardware.conf" && grep -q "Test old graphics fix: no longer needed with Linux 6.15.2-arch1-1; not set up" <<< "$out" && grep -q "Test firmware-bound fix: no longer needed with linux-firmware 20250901-1; not set up" <<< "$out"'
+# A computer left on for a day has a kernel log of megabytes (the firewall alone writes a thousand lines), and Linux takes
+# no argument over 128 KB: a log passed as one ended the whole step, and the room had no record of its fixes. Takumi's own
+# fixes are what read the log (one looks for a line in it), so these are the ones used here.
+awk 'BEGIN { for (i = 0; i < 12000; i++) print "[UFW BLOCK] IN=wlp1s0 OUT= SRC=0.0.0.0 DST=224.0.0.1 LEN=36 TTL=1 ID=" i " PROTO=2" }' > "$t/long.log"
+long=$(TAKUMI_HW_KERNEL_LOG=$t/long.log takumi hardware apply --root "$r5" 2>&1) && rc=0 || rc=$?
+check "a kernel log of a megabyte changes nothing: set up, said and recorded ($rc: $(tail -n 1 <<< "$long" | cut -c1-200))" '[[ $rc -eq 0 && "$long" == *"recorded for"* && "$(lib hw_fact_words "$fixes")" == *log* ]]'
+check "nor what is read of this computer for its rows" 'TAKUMI_HW_KERNEL_LOG=$t/long.log takumi hardware >/dev/null 2>"$t/long.err" && [[ ! -s "$t/long.err" ]]'
 rm -f "$FAKE/fwver"
 
 # --- Never reload udev inside a chroot: hw_in_chroot compares / with the first process's root (a fake stat says

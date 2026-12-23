@@ -433,7 +433,8 @@ services on and off, the initramfs, the record, the setup disc's offline
 packages, pacman failing, multilib); what the doctor hears (speaker amplifiers' firmware too); every
 file's status and that it matches what the file does; status in words in the rows and the doctor;
 `kernel_below` leaving a fix out on a newer kernel, `kernel_at_least` taking one in, `firmware_below`, and
-`apply` reading a room's own kernel and linux-firmware; no udevadm call when the chroot helper says yes (a
+`apply` reading a room's own kernel and linux-firmware; a kernel log of a megabyte, as a
+computer left on for a day has; no udevadm call when the chroot helper says yes (a
 fake `stat` and `udevadm`); and that both hooks are in place. `test/system` checks `takumi hardware dock` against a
 fake boltd, boltctl and udevadm.
 
