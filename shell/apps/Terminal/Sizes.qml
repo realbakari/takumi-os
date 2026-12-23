@@ -17,7 +17,9 @@ Singleton {
     readonly property int splitGap:     Style.stepGroup      // between panes
     readonly property int header:       Style.space(28)      // a pane's own line: folder, branch, what it can reach
     readonly property int chip:         Style.space(24)      // Copy output, Copy command, Run again
-    readonly property int tabMax:       Style.space(180)     // a tab's words, elided in the middle beyond this
+    readonly property int tabMax:       Style.space(180)     // a tab's words, elided beyond this
+    readonly property int tabLeast:     Style.space(72)      //   and never shorter than this: more tabs scroll
+    readonly property int touched:      5000                 // what a tap on a command offers stays this long (ms)
     readonly property int menuWidth:    Style.space(340)
     readonly property int pasteWidth:   Style.space(560)
     readonly property int pasteTall:    Style.space(220)     // the pasted text shown, scrolled beyond this

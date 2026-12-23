@@ -26,10 +26,27 @@ static QByteArray tildeKey(int n, Qt::KeyboardModifiers m) {
     return "\033[" + QByteArray::number(n) + '~';
 }
 
-QByteArray encodeKey(int key, Qt::KeyboardModifiers mods, const QString &text, bool appCursorKeys, bool appKeypad) {
+QByteArray encodeKey(int key, Qt::KeyboardModifiers mods, const QString &text, bool appCursorKeys, bool appKeypad, bool full) {
     Q_UNUSED(appKeypad);
     const bool ctrl = mods & Qt::ControlModifier, alt = mods & Qt::AltModifier, shift = mods & Qt::ShiftModifier;
     const QByteArray altPrefix = alt ? QByteArray("\033") : QByteArray();
+    if (full) {
+        int code = 0;
+        switch (key) {
+        case Qt::Key_Escape: code = 27; break;
+        case Qt::Key_Return: case Qt::Key_Enter: if (shift || ctrl || alt) code = 13; break;
+        case Qt::Key_Tab: case Qt::Key_Backtab: if (shift || ctrl || alt) code = 9; break;
+        case Qt::Key_Backspace: if (shift || ctrl || alt) code = 127; break;
+        case Qt::Key_Space: if (ctrl || alt) code = 32; break;
+        default:
+            // The key without its Shift: letters are said small, the rest as the key gives them.
+            if ((ctrl || alt) && key > 0x20 && key < 0x7f) code = key >= Qt::Key_A && key <= Qt::Key_Z ? key + 32 : key;
+        }
+        if (code) {
+            const int c = key == Qt::Key_Backtab ? modCode(mods | Qt::ShiftModifier) : modCode(mods);
+            return "\033[" + QByteArray::number(code) + (c > 1 ? ';' + QByteArray::number(c) : QByteArray()) + 'u';
+        }
+    }
     switch (key) {
     // Shift+Enter is ESC CR: a coding agent's prompt (Claude Code, Codex) takes it as a new line, not "send".
     case Qt::Key_Return: case Qt::Key_Enter: return (shift && !ctrl && !alt) ? QByteArray("\033\r") : altPrefix + "\r";

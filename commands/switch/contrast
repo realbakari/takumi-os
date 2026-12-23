@@ -50,17 +50,19 @@ if [[ $want == on ]]; then
     pick=kuro; [[ "$(mode_of "${cur:-ion}")" == light ]] && pick=shiro
     mkdir -p "${saved%/*}"
     printf '%s\n' "${cur:-ion}" > "$saved"
-    takumi theme set "$pick" >/dev/null
+    # The words come with the change on the screen; every app is told after that.
+    TAKUMI_THEME_SAYS="High contrast on" TAKUMI_THEME_DETAIL="Super+U to turn it off" takumi theme set "$pick" >/dev/null
+  else
+    takumi notice sun "High contrast on" "Super+U to turn it off" >/dev/null 2>&1 || true
   fi
   apps true
-  takumi notice sun "High contrast on" "Super+U to turn it off" >/dev/null 2>&1 || true
   echo "High contrast on"
 else
   back=$(head -n 1 "$saved" 2>/dev/null || true)
   if [[ -z "$back" ]] || high "$back" || [[ -z "$(theme_file "$back")" ]]; then back=ion; fi
-  high "$cur" && takumi theme set "$back" >/dev/null
+  if high "$cur"; then TAKUMI_THEME_SAYS="High contrast off" takumi theme set "$back" >/dev/null
+  else takumi notice sun "High contrast off" >/dev/null 2>&1 || true; fi
   rm -f "$saved"
   apps false
-  takumi notice sun "High contrast off" >/dev/null 2>&1 || true
   echo "High contrast off"
 fi

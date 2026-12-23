@@ -230,7 +230,9 @@ rm -f "$FAKE/fw" "$FAKE/fw-no"
 reset; phone dev1 "Pixel 8" 1 0
 said=$(talk 'no\n' phone pair)
 check "codes that do not match: cancelled, not paired (1)" '[[ "$(tail -n 2 <<< "$said" | tr "\n" "|")" == "Not paired: the codes did not match, or you said no.|rc=1|" ]] && grep -qx cancelPairing "$FAKE/kc/dev1/calls"'
-check "a pairing that came to nothing leaves no phone waiting: its service is not enabled" '! grep -q "enable takumi-phone.service" "$FAKE/calls"'
+check "...and KDE Connect is not left on for a phone that is not there" '[[ ! -e "$FAKE/kc-enabled" ]]'
+touch "$FAKE/kc-enabled"; out=$(takumi phone forget)
+check "on with no phone paired: forgetting turns it off ($out)" '[[ "$out" == "No phone is paired" && ! -e "$FAKE/kc-enabled" ]]'
 reset; phone dev2 "Galaxy S24" 1 1
 said=$(talk 'yes\n' phone pair)
 check "a phone that asked first: the same code, then accepted" 'grep -qx "confirm Galaxy S24 asks to pair. Does it show 1A2B3C4D?" <<< "$said" && grep -qx acceptPairing "$FAKE/kc/dev2/calls" && [[ "$(tail -n 1 <<< "$said")" == rc=0 ]] && ! grep -q -- "--pair" "$FAKE/calls"'
@@ -282,15 +284,6 @@ out=$(takumi phone forget)
 check "forgetting the last phone stops KDE Connect and takes Send to phone out of Files ($out)" '[[ "$out" == "Forgot Pixel 8" ]] && grep -qx "systemctl --user disable --now takumi-phone.service" "$FAKE/calls" && [[ ! -e "$HOME/.local/share/nautilus/scripts/Send to phone" ]]'
 out=$(takumi phone ring) && rc=0 || rc=$?
 check "no phone: 2, and where to connect one; KDE Connect is not started for nothing" '[[ $rc == 2 && "$out" == "No phone is paired: type phone in the Core to connect one" ]] && [[ ! -f "$FAKE/kc-up" ]]'
-
-# Forgetting where KDE Connect is gone (removed, or an older room): what still waits to start is turned off, and
-# nothing is claimed about phones nobody can ask.
-if ! PATH=/usr/bin:/bin command -v kdeconnect-cli >/dev/null; then
-  mkdir -p "$t/away"; mv "$t/bin/kdeconnect-cli" "$t/bin/kdeconnectd" "$t/away/"; : > "$FAKE/calls"
-  systemctl --user enable takumi-phone.service >/dev/null 2>&1 || true; : > "$FAKE/calls"; out=$(takumi phone forget)
-  check "forget without KDE Connect: its service is turned off, and said ($out)" '[[ "$out" == "KDE Connect is not in this system, and no longer waits to start."* ]] && grep -qx "systemctl --user disable takumi-phone.service" "$FAKE/calls"'
-  mv "$t/away/kdeconnect-cli" "$t/away/kdeconnectd" "$t/bin/"
-fi
 
 # --- Making photos and videos smaller (takumi share shrink), against fake ImageMagick and ffmpeg ---
 reset

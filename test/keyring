@@ -18,6 +18,30 @@ done
 check "the Core takes a password in the asker's words and a yes or no" 'grep -q "function askWith(fifo: string, title: string, detail: string, hint: string, failed: string, name: string)" shell/shell.qml && grep -q "function confirm(fifo: string, title: string, detail: string, yes: string)" shell/shell.qml && grep -q "function confirmed(yes)" shell/Sources/Approvals.qml && grep -q "face.approvals.hint" shell/Core/Approval.qml'
 check "python-cryptography is installed with the desktop" 'grep -qE "^python-cryptography( |$)" install/packages/desktop.txt'
 
+# The keyring opened with the disk's password (default/keyring/from-disk), against stand-ins for the kernel's keyring,
+# the account's password and the daemon. The password is never in a program's arguments.
+check "the disk's password part is installed as a program, before the PAM lines that name it" '[[ -x default/keyring/from-disk ]] && grep -q "default/keyring/from-disk" install/steps/27-security.sh && grep -q "^security_keyring_from_disk=/usr/share/takumi/keyring/from-disk" lib/security.sh'
+d=$(mktemp -d "${TMPDIR:-/tmp}/takumi-keyring.XXXXXX"); trap 'rm -rf "${d:?}"' EXIT
+mkdir -p "$d/bin" "$d/run/user/1234"
+sed "s|/run/user/|$d/run/user/|g" default/keyring/from-disk > "$d/from-disk"
+put() { printf '#!/bin/bash\nprintf "%%s %%s\\n" "${0##*/}" "$*" >> "%s/calls"\n%s\n' "$d" "$2" > "$d/bin/$1"; chmod +x "$d/bin/$1"; }
+put getent 'echo "$2:x:1234:1234::/home/$2:/bin/bash"'
+put keyctl 'case "$1" in search) [[ -e "'"$d"'/kernel" ]] && echo 77 ;; pipe) cat "'"$d"'/kernel" ;; esac'
+put unix_chkpwd 'IFS= read -r -d "" p; [[ "$1" == ana && "$p" == "the right one" ]]'
+put timeout 'shift; exec "$@"'
+put setpriv 'while [[ "$1" != env ]]; do shift; done; exec "$@"'
+put gnome-keyring-daemon '[[ "$1" == --unlock ]] && cat > "'"$d"'/unlocked"'
+from_disk() { rm -f "$d/unlocked" "$d/calls"; PATH="$d/bin:$PATH" PAM_TYPE=${2:-open_session} PAM_USER=$1 bash "$d/from-disk"; }
+printf 'mistyped\0the right one\0' > "$d/kernel"
+check "the last password typed for the disk opens the keyring" 'from_disk ana && [[ "$(cat "$d/unlocked")" == "the right one" ]]'
+check "...and no program was given it as an argument" '! grep -q "right one\|mistyped" "$d/calls"'
+check "the greeter, root and the end of a session: nothing asked" 'for who in greeter root; do from_disk "$who" && [[ ! -e "$d/calls" ]] || exit 1; done; from_disk ana close_session && [[ ! -e "$d/calls" ]]'
+printf 'a recovery code' > "$d/kernel"
+check "a disk opened with something else: the keyring is left alone, and the sign-in goes on" 'from_disk ana && [[ ! -e "$d/unlocked" ]]'
+rm -f "$d/kernel"
+check "no password kept (a computer whose disk is not encrypted): the sign-in goes on" 'from_disk ana && [[ ! -e "$d/unlocked" ]]'
+rm -rf "${d:?}"; trap - EXIT
+
 if ! python3 -c 'import gi; from gi.repository import Gio, GLib' 2>/dev/null; then
   echo "   (PyGObject not here: the prompter's own checks skipped)"
   echo "   $n keyring checks"; exit $status

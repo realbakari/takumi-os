@@ -29,5 +29,5 @@ fi
 display_set_text "$to"
 font_apply
 words -v said "Text size {size}" size="$to"
-takumi notice edit "$said" "the Core and apps now, the terminal from its next window" >/dev/null 2>&1 || true
+takumi notice edit "$said" "the Core, apps and the terminal" >/dev/null 2>&1 || true
 echo "$said"

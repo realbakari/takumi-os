@@ -161,10 +161,6 @@ libsecret, fuse2, udisks2 for a disk, rclone for a cloud.
   iCloud Drive is not offered.
 - **rclone's own sign-in** stays in `~/.config/rclone/rclone.conf`, which only
   you can read, not in the keyring.
-- **The keyring after a one-password start.** After an encrypted disk was
-  opened at boot, the login keyring is still locked
-  ([encryption.md](encryption.md)), so the first backup after a start makes
-  the keyring ask for your password once.
 - **One place at a time**, and backing up on battery only when you ask.
 
 ## Testing

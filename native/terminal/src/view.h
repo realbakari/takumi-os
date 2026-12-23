@@ -93,6 +93,8 @@ signals:
     void selectionChanged();
     void searchChanged();
     void openLink(const QString &url);       // Ctrl+click on a link
+    void menuAsked(qreal x, qreal y);        // a right click no program took, the Menu key, a finger's selection made
+    void tapped(qreal x, qreal y);           // a finger's tap that no program took
     void copied(const QString &text);
     void pasteAsked(const QString &text);    // with checksPastes: QML looks at it, then calls session.paste
 
@@ -107,6 +109,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent *e) override;
     void mouseDoubleClickEvent(QMouseEvent *e) override;
     void wheelEvent(QWheelEvent *e) override;
+    void touchEvent(QTouchEvent *e) override;
     void hoverMoveEvent(QHoverEvent *e) override;
     void focusInEvent(QFocusEvent *e) override;
     void focusOutEvent(QFocusEvent *e) override;
@@ -121,6 +124,10 @@ private:
     void setBack(int back);
     QColor colourOf(const Color &c, bool fg, quint16 attr) const;
     Pos cellAt(qreal x, qreal y) const;                      // the absolute line and the column under a point
+    Pos cellUnder(qreal x, qreal y) const;                   // the same, on the character itself
+    void selectTo(QPointF to);
+    void dragBy(qreal pixels);
+    void wheelLines(int lines, QPointF at, Qt::KeyboardModifiers mods);
     bool inSelection(int line, int col) const;
     QString selectedText() const;
     bool sendMouse(QMouseEvent *e, int button, bool press, bool motion);
@@ -151,6 +158,15 @@ private:
     int m_clicks = 0;
     QString m_hoverLink;
     bool m_checksPastes = false;
+    bool m_settling = false;       // a resize is being taken in: its lines are not new output
+    QPoint m_caret{-1, -1};
+    Pos m_told{-1, -1};
+    QTimer m_searchSoon, m_edge, m_glide, m_hold;
+    int m_edgeStep = 0;
+    QPointF m_pointer, m_touchStart;
+    enum { TouchNone, TouchDown, TouchScroll, TouchSelect } m_touch = TouchNone;
+    qreal m_dragged = 0, m_speed = 0;   // lines not yet whole; pixels a millisecond
+    quint64 m_touchMs = 0;
     void pasteText(const QString &t);
 };
 

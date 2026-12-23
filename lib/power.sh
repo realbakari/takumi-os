@@ -117,9 +117,37 @@ power_save() {
   mv "$power_config.tmp" "$power_config"
 }
 
+# The power profiles, asked of the daemon itself: powerprofilesctl starts Python for each question, half a second and
+# more on a small computer, and a panel asks at every read. It stays the way in where busctl or the name is missing.
+# https://upower.pages.freedesktop.org/power-profiles-daemon/gdbus-org.freedesktop.UPower.PowerProfiles.html
+power_bus() {   # <get-property|set-property> <what...>
+  local verb=$1; shift
+  command -v busctl >/dev/null || return 1
+  busctl --system --timeout=5 "$verb" org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles \
+    org.freedesktop.UPower.PowerProfiles "$@" 2>/dev/null
+}
 # power_profiles: the profiles this computer offers, one per line, the one in use marked with "*".
-power_profiles() { powerprofilesctl list 2>/dev/null | sed -n 's/^\(\*\{0,1\}\) *\([a-z-]*\):$/\1\2/p'; }
-power_profile_now() { powerprofilesctl get 2>/dev/null || true; }
+power_profiles() {
+  local said now word was=""
+  if said=$(power_bus get-property ActiveProfile Profiles) && [[ "$said" == 's "'*$'\n'* ]]; then
+    now=${said#s \"}; now=${now%%\"*}
+    for word in ${said#*$'\n'}; do   # … "Profile" s "balanced" …
+      if [[ "$was" == '"Profile" s' ]]; then
+        word=${word//\"/}
+        if [[ "$word" == "$now" ]]; then printf '*%s\n' "$word"; else printf '%s\n' "$word"; fi
+      fi
+      if [[ "$word" == s && "$was" == '"Profile"' ]]; then was='"Profile" s'; else was=$word; fi
+    done
+    return 0
+  fi
+  powerprofilesctl list 2>/dev/null | sed -n 's/^\(\*\{0,1\}\) *\([a-z-]*\):$/\1\2/p'
+}
+power_profile_now() {
+  local said
+  if said=$(power_bus get-property ActiveProfile) && [[ "$said" == 's "'*'"' ]]; then said=${said#s \"}; printf '%s\n' "${said%\"}"; return 0; fi
+  powerprofilesctl get 2>/dev/null || true
+}
+power_profile_set() { power_bus set-property ActiveProfile s "$1" >/dev/null || powerprofilesctl set "$1"; }
 power_profile_name() {
   case "$1" in power-saver) words "Power saver" ;; balanced) words "Balanced" ;; performance) words "Performance" ;; *) echo "$1" ;; esac
 }

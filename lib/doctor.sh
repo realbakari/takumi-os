@@ -204,8 +204,8 @@ doctor_after() {
 # removed). KDE Connect's own list says whether one is paired; its service only says that pairing was once begun.
 doc_phone() {
   systemctl --user is-enabled --quiet takumi-phone.service 2>/dev/null && ! command -v kdeconnectd >/dev/null || return 0
-  grep -q '^\[' "$HOME/.config/kdeconnect/trusted_devices" 2>/dev/null || return 0
-  doc_say phone needs 'Your phone is paired, but KDE Connect is not in this system: "takumi phone pair" puts it back, "takumi phone forget" lets it go' "" gone
+  grep -q '^\[' "${XDG_CONFIG_HOME:-$HOME/.config}/kdeconnect/trusted_devices" 2>/dev/null || return 0
+  doc_say phone needs 'Your phone is paired, but KDE Connect is not in this system: "takumi phone pair" puts it back, "takumi phone forget" stops using it' "" gone
 }
 
 doc_clock() {
@@ -250,13 +250,16 @@ doc_battery() {
   done
 }
 
-# New versions of settings files this computer changed, which pacman leaves beside them (pacman(8), .pacnew). Yours are
-# the ones in use. doctor_leftover lists them; a folder only root may read is passed over.
-doctor_leftover() { (find "${TAKUMI_ETC:-/etc}" -maxdepth 6 -name '*.pacnew' 2>/dev/null || true) | LC_ALL=C sort; }
+# Other versions of settings files, which pacman leaves beside the ones in use (pacman(8), .pacnew and .pacsave).
+# doctor_leftover lists them; a folder only root may read is passed over.
+doctor_leftover() { (find "${TAKUMI_ETC:-/etc}" -maxdepth 6 \( -name '*.pacnew' -o -name '*.pacsave' \) 2>/dev/null || true) | LC_ALL=C sort; }
 doc_settings_files() {
-  local files n said; files=$(doctor_leftover); [[ -n "$files" ]] || return 0
+  local files n first said; files=$(doctor_leftover); [[ -n "$files" ]] || return 0
   n=$(wc -l <<< "$files" | tr -d ' ')
-  words_n -v said "$n" "{n} new settings file waits for a decision: yours is still the one in use" "{n} new settings files wait for a decision: yours are still the ones in use"
+  first=$(head -n 1 <<< "$files"); first=${first%.pac*}
+  words_n -v said "$n" "An update left another version beside {file}: pacdiff shows the two and asks which to keep" \
+    "Updates left another version beside {n} settings files, {file} first: pacdiff shows each pair and asks which to keep" file="$first"
+  doc_private=$first
   doc_say settings-files needs "$said" "" "$(while IFS= read -r f; do printf '%s ' "$f"; cksum < "$f" 2>/dev/null || echo; done <<< "$files" | doc_sum)" "files=$n"
 }
 

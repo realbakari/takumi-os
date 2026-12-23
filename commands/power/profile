@@ -17,7 +17,7 @@ name=$(power_profile_name "$want")
 [[ "$(power_profiles | tr -d '*')" == *"$want"* ]] || { words "This computer does not offer {name}" name="$name"; exit 3; }
 was=$(power_profile_now)
 [[ -z "$was" || "$was" == "$want" ]] || undo_note power profile "$was"   # the way back (lib/undo.sh)
-powerprofilesctl set "$want" || { words "The power mode did not change"; exit 1; }
+power_profile_set "$want" || { words "The power mode did not change"; exit 1; }
 src=$(power_source); power_save "profile.$src" "$want"
 if [[ $src == battery ]]; then words -v when "used on battery from now on"; else words -v when "used when plugged in from now on"; fi
 takumi notice "$([[ $want == power-saver ]] && echo leaf || echo bolt)" "$name" "$when" >/dev/null 2>&1 || true

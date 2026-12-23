@@ -37,13 +37,16 @@ drawing() {
     $3 ~ /(^|\/)(qs|quickshell)$/ && $4 == "-c" && $5 == "takumi" { say("The shell") }
     END { if (!seen) print "unknown" }'
 }
-# Lines with a password, a token, a key, an Authorization header or a Wi-Fi passphrase are replaced whole. niri names a
-# monitor with its serial number as it finds it: the port is enough.
+# Lines with a password, a token, a key, an Authorization header or a Wi-Fi passphrase are replaced whole, written
+# with = or with : and as JSON; a name and password inside an address go from it. niri names a monitor with its serial
+# number as it finds it: the port is enough.
 scrub() {
   awk '/(new connector|connector changed): [^ ]+ "/ { sub(/ "[^"]*".*/, "") }
        { l = tolower($0)
-         if (l ~ /(password|passwd|passphrase|secret|token|key|psk)[ \t]*=/ || l ~ /authorization:/) print "(a line with a password, token or key was left out)"
-         else print }'
+         if (l ~ /(password|passwd|passphrase|secret|token|key|psk)[ \t]*=/ || l ~ /(password|passwd|passphrase|secret|token|psk|pin)["\047]?:[ \t]*[^ \t]/ ||
+             l ~ /(api|access|private|secret|session)[ _-]?key["\047]?[ \t]*:/ || l ~ /"[a-z_-]*key"[ \t]*:/ || l ~ /authorization["\047]?:/ ||
+             l ~ /bearer +[a-z0-9._~+\/=-][a-z0-9._~+\/=-][a-z0-9._~+\/=-][a-z0-9._~+\/=-][a-z0-9._~+\/=-][a-z0-9._~+\/=-][a-z0-9._~+\/=-][a-z0-9._~+\/=-]/) print "(a line with a password, token or key was left out)"
+         else { gsub(/:\/\/[^\/ @"\047]*:[^\/ @"\047]*@/, "://(name and password)@"); print } }'
 }
 
 # The kernel's log, without the lines that are not about the computer: the firewall's and the audit trail's.

@@ -6,5 +6,6 @@ TerminalPage 1.0 TerminalPage.qml
 TermTabs 1.0 TermTabs.qml
 MenuRow 1.0 MenuRow.qml
 NewMenu 1.0 NewMenu.qml
+TermMenu 1.0 TermMenu.qml
 PasteCheck 1.0 PasteCheck.qml
 TermBar 1.0 TermBar.qml

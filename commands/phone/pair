@@ -36,13 +36,13 @@ fi
 # KDE Connect starts only as takumi-phone.service: its own start at login is turned off for this account.
 mkdir -p "$HOME/.config/autostart"
 printf '[Desktop Entry]\nType=Application\nName=KDE Connect\nHidden=true\n' > "$HOME/.config/autostart/org.kde.kdeconnect.daemon.desktop"
-# The service starts at login only once a phone is paired (phone_keep): enabled is how the rest of Takumi knows there is
-# one. A pairing that comes to nothing leaves it as it was, and KDE Connect not running.
-phone_keep() { systemctl --user enable "$phone_unit" >/dev/null 2>&1 || true; }
-phone_leave() { systemctl --user is-enabled --quiet "$phone_unit" 2>/dev/null || systemctl --user stop "$phone_unit" >/dev/null 2>&1 || true; }
-phone_up || trap phone_leave EXIT
+# It stays on only once a phone is paired: a pairing that ends without one leaves things as they were.
+if ! systemctl --user is-enabled --quiet "$phone_unit" 2>/dev/null; then
+  trap '[[ -n "$(phone_devices 2>/dev/null | awk -F"\t" "\$3 == 1")" ]] || systemctl --user disable --now "$phone_unit" >/dev/null 2>&1 || true' EXIT
+  systemctl --user enable "$phone_unit" >/dev/null 2>&1 || true
+fi
 core_note "Starting KDE Connect…"
-phone_start --new || core_fail 1 "$(words "KDE Connect did not start. What happened: journalctl --user -u {unit}" unit="$phone_unit")"
+phone_start || core_fail 1 "$(words "KDE Connect did not start. What happened: journalctl --user -u {unit}" unit="$phone_unit")"
 # The phone and this computer find and reach each other on ports 1714 to 1764 (KDE Connect's own ufw profile,
 # KDEConnect): with the firewall on, takumi firewall allow asks to let it in.
 if core_in_core || core_at_tty; then
@@ -59,7 +59,7 @@ while [[ -z "$line" ]]; do
   devs=$(phone_devices)
   if [[ -n "$want" ]]; then
     line=$(awk -F'\t' -v w="$want" '($1 == w || tolower($2) == tolower(w)) && ($3 == 1 || $4 == 1 || $5 == 1) { print; exit }' <<< "$devs")
-    if [[ -n "$line" && "$(cut -f3 <<< "$line")" == 1 ]]; then phone_keep; core_done "$(words "Already paired with {name}." name="$(cut -f2 <<< "$line")")"; exit 0; fi
+    if [[ -n "$line" && "$(cut -f3 <<< "$line")" == 1 ]]; then core_done "$(words "Already paired with {name}." name="$(cut -f2 <<< "$line")")"; exit 0; fi
   else
     asking=$(awk -F'\t' '$3 == 0 && $5 == 1' <<< "$devs")
     nearby=$(awk -F'\t' '$3 == 0 && $4 == 1' <<< "$devs")
@@ -72,7 +72,6 @@ while [[ -z "$line" ]]; do
       [[ -n "$line" ]] || again "That is not one of them"
       continue
     elif (( $(date +%s) - start >= 10 )) && paired=$(awk -F'\t' '$3 == 1 { print $2; exit }' <<< "$devs") && [[ -n "$paired" ]]; then
-      phone_keep
       core_done "$(words "Already paired with {name}. To add another phone, open KDE Connect on it and try again." name="$paired")"
       exit 0
     fi
@@ -109,6 +108,5 @@ if [[ "$(phone_prop "$id" isPaired)" != true ]]; then
   call cancelPairing || true
   core_fail 1 "$(words "{name} did not accept in time. Try again, and tap Accept on the phone." name="$name")"
 fi
-phone_keep
 share_script "Send to phone" takumi phone send
 core_done "$(words "Paired with {name}. Its notifications show here; type phone in the Core for the rest." name="$name")"

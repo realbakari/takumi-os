@@ -35,7 +35,7 @@ Look/Arc.js           where a minute of the day sits on Today's arc, checked the
 Look/Work.js          your work over niri's overview: where each workspace is drawn, what it is about, what is said first; checked the same way
 Look/Faces.qml        an app's name and icon, wherever one is shown: its own entry's, Takumi's own drawing, or none
 Look/Dates.js         a long date without its year, and a day as someone types it in their own language; checked by test/look
-Look/Strip.js         the strip's marks in the Core at rest, which ones fit, and where a window can move; checked the same way
+Look/Strip.js         the strip's marks in the Core at rest, which ones fit, how the words beside them share what room is left, and where a window can move; checked the same way
 Look/Messages.js      Everything today's list: today's messages from this session and the history file, by app, and which three differ enough to show first; checked the same way
 Look/Hold.js          whether a press of Super+Space is a tap or the key held to talk, checked by test/companion
 Look/Place.js         where a screen dropped on the Display deck's map rests, the rule takumi display arrange at applies, checked by test/display

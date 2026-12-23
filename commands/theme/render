@@ -84,9 +84,9 @@ font_size=$size
 font_pt=$(font_points "$size")"
 expr=$(theme_sed_tokens <<< "$tokens")
 
-# A file is replaced only when it changes, so apps that watch one (fontconfig, starship) are not woken
-# for nothing at every phase.
-rendered=" "
+# Every template in one pass: the desktop changes only when all this is done, and on a small computer a process
+# for each file was most of the wait. The first folder that has a name wins, so yours comes before Takumi's.
+rendered=" "; templates=()
 for d in "$HOME/.config/takumi/app-colours" /usr/share/takumi/app-colours "$here/../../default/app-colours"; do
   [[ -d "$d" ]] || continue
   for t in "$d"/*; do
@@ -94,9 +94,18 @@ for d in "$HOME/.config/takumi/app-colours" /usr/share/takumi/app-colours "$here
     b=${t##*/}
     case "$b" in README*|palette.toml|sky) continue ;; esac
     [[ "$rendered" == *" $b "* ]] && continue
-    rendered+="$b "; sed "$expr" "$t" > "$work/$b"
+    rendered+="$b "; templates+=("$t")
   done
 done
+if (( ${#templates[@]} )); then
+  mkdir "$work/made"
+  cp "${templates[@]}" "$work/made/"
+  chmod -R u+w "$work/made"
+  sed -i.was "$expr" "$work/made"/*   # -i with a suffix is the form every sed takes
+  rm -f "$work/made"/*.was
+  mv -f "$work/made"/* "$work/"
+  rmdir "$work/made"
+fi
 
 # GTK 3 (Firefox, and older apps) reads gtk-3.css: gtk.css without the rules only GTK 4 can read (libadwaita's
 # :root properties, :focus-visible, :focus-within). GTK 3 stops at the first rule it cannot read and says
@@ -110,10 +119,21 @@ if [[ -f "$work/gtk.css" ]]; then
     { print }' "$work/gtk.css" > "$work/gtk-3.css"
 fi
 
+# A file is replaced only when it changes, so apps that watch one (fontconfig, starship) are not woken
+# for nothing at every phase. Read here rather than by cmp: thirty files, and no process for any.
+same() {   # <file> <file>: the same text
+  local a="" b=""
+  [[ -f "$2" ]] || return 1
+  IFS= read -r -d '' a < "$1" || true
+  IFS= read -r -d '' b < "$2" || true
+  [[ "$a" == "$b" ]]
+}
+changed=()
 for file in "$work"/*; do
-  target="$out/${file##*/}"
-  if ! cmp -s "$file" "$target"; then mv -f "$file" "$target"; fi
+  [[ -f "$file" ]] || continue
+  same "$file" "$out/${file##*/}" || changed+=("$file")
 done
+if (( ${#changed[@]} )); then mv -f "${changed[@]}" "$out/"; fi
 
 # The sky's picture: the one you chose (takumi theme sky), else the phase's, else the theme's default.
 bg=$(theme_sky "$name" "$theme_dir" "$phase")

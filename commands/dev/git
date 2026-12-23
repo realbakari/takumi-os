@@ -57,8 +57,8 @@ if ! command -v gh >/dev/null; then
 fi
 # Where gh keeps the sign-in. On an encrypted disk, in its own file in your home (~/.config/gh/hosts.yml, yours
 # alone), like the SSH key without a passphrase (takumi dev ssh): the disk opens only with your password. The
-# login keyring is no better there and can be worse: after the one-password start it stays locked until the Lock
-# is first unlocked (docs/encryption.md), and gh, saving into a locked keyring, waits on a password request
+# login keyring is no better there and can be worse: after a start with a recovery code it stays locked until the Lock
+# is first unlocked (docs/security.md), and gh, saving into a locked keyring, waits on a password request
 # nothing shows, with nothing saved. Elsewhere the keyring, gh's own choice.
 store=()
 encrypted() {

@@ -684,6 +684,8 @@ printf '%s\n' "MAC=01:00:5e:00:00:01:3c:78:95:94:8e:0e:08:00 SRC=0.0.0.0" "hci0/
   'dev-disk-by\x2duuid-0f94966b\x2d59b4\x2d4941\x2d92cd\x2d60b42b8fa861.device' "SRC=2a03:2880:f12f::25 DST=fe80::3e78:95ff:fe94:8e0e LEN=36" "at 13:34:09, pci 0000:00:1f.1 [8086:5a85] room 20261222-033025" \
   "usb 1-2: SerialNumber: 4C530001" "usb 1-2: New USB device strings: Mfr=1, Product=2, SerialNumber=3" "input: Ana's buds (AVRCP) as /devices/virtual/input/input9" \
   "hid-generic 0005:046D:B33B: input,hidraw1: BLUETOOTH HID v0.15 Keyboard [Ana's keys] on 01" "input: AT Keyboard as /devices/platform/i8042" > "$HOME/ids"
+mkdir -p "$HOME/.config"; echo 'XDG_DOWNLOAD_DIR="$HOME/Téléchargements"' > "$HOME/.config/user-dirs.dirs"
+printf '#!/bin/sh\necho "802-11-wireless:Fake Home"; echo "802-3-ethernet:Wired"; echo "802-11-wireless:a\\:b net"\n' > "$t/bin/nmcli"; chmod +x "$t/bin/nmcli"
 chmod +x "$t/commands/debug/main" "$t/bin/gh"; : > "$FAKE/calls"
 out=$(commands/debug/share < /dev/null 2>&1) && rc=0 || rc=$?
 check "share: not signed in to GitHub, nothing goes and it says where the report is ($out)" '[[ $rc == 3 && "$out" == *"takumi dev git"* ]] && ! grep -q "gh gist" "$FAKE/calls"'
@@ -697,7 +699,24 @@ check "share: hardware and internet addresses and disk ids are out, times, parts
   '[[ "$(tail -n +2 "$FAKE/gist")" == "$(printf "%s\n" "MAC=(address) SRC=0.0.0.0" "hci0/dev_(address) up" "rd.luks.name=(id)=cryptdisk" "dev-disk-by\\x2duuid-(id).device" "SRC=(address) DST=(address) LEN=36" "at 13:34:09, pci 0000:00:1f.1 [8086:5a85] room 20261222-033025" \
   "usb 1-2: SerialNumber: (serial)" "usb 1-2: New USB device strings: Mfr=1, Product=2, SerialNumber=3" "input: (name) as /devices/virtual/input/input9" \
   "hid-generic 0005:046D:B33B: input,hidraw1: BLUETOOTH HID v0.15 Keyboard [(name)] on 01" "input: AT Keyboard as /devices/platform/i8042")" ]]'
-rm -f "$t/commands/debug/main" "$t/bin/gh" "$HOME/ids"
+# What another computer's journal could hold, with made-up values: each kind goes, and what looks like one stays.
+me=$(id -un); q="'"
+printf '%s\n' "mail for fake.person@example.com, user@1000.service" "wlan0: Trying to associate (SSID='FakeNet' freq=2437)" "joined Fake Home on a:b net, FakeHomes" "SRC=203.0.113.44 DST=192.168.1.7 via 10.0.0.1, 6.12.1, 5.10.300.1" \
+  "opened '/home/$me/Documents/Fake Medical Letter.pdf' twice" "could not read /home/$me/Téléchargements/a b.pdf" "read /home/$me/.config/niri/config.kdl" > "$HOME/ids"
+printf 'yes\n' | commands/debug/share > "$t/said" 2>&1 || true
+check "share: email, networks, the internet address and the names of your files are out, services, home addresses and versions kept ($(tail -n +2 "$FAKE/gist" | tr '\n' '|'))" \
+  '[[ "$(tail -n +2 "$FAKE/gist")" == "$(printf "%s\n" "mail for (email), user@1000.service" "wlan0: Trying to associate (SSID=(network) freq=2437)" "joined (network) on (network), FakeHomes" "SRC=(address) DST=192.168.1.7 via 10.0.0.1, 6.12.1, 5.10.300.1" \
+  "opened ${q}/home/you/Documents/(file)${q} twice" "could not read /home/you/Téléchargements/(file)" "read /home/you/.config/niri/config.kdl")" ]]'
+check "share: the copy to read first is named before the question" 'grep -q "^What would go, to read first: .*/takumi-debug-" "$t/said"'
+scrub() { bash -c "$(sed -n '/^scrub() {/,/^}/p' commands/debug/main); scrub"; }
+for k in 'password: FAKEVALUE' '{"token":"FAKEVALUE"}' "{'client_secret': 'FAKEVALUE'}" 'got Bearer FAKEVALUE' 'api_key: FAKEVALUE' '"access-key" : "FAKEVALUE"' 'TOKEN=FAKEVALUE' '{"Authorization": "x FAKEVALUE"}'; do
+  check "the report leaves out: ${k//FAKEVALUE/…}" '[[ "$(scrub <<< "$k")" == "(a line with a password, token or key was left out)" ]]'
+done
+check "a name and password in an address go, the address stays" '[[ "$(scrub <<< "GET https://me:FAKEVALUE@example.com/x")" == "GET https://(name and password)@example.com/x" ]]'
+for k in 'Key type dns_resolver registered' 'gkr-pam: the password on the login keyring was invalid' 'keyboard: key 3 pressed' 'modem: bearer up' 'https://example.com:8080/a@b'; do
+  check "the report keeps: $k" '[[ "$(scrub <<< "$k")" == "$k" ]]'
+done
+rm -f "$t/commands/debug/main" "$t/bin/gh" "$t/bin/nmcli" "$HOME/ids" "$HOME/.config/user-dirs.dirs"
 
 # A failure reads as one (shell/Core/Notice.qml): the warn mark in the danger ink, a red hairline round the Core,
 # and words, never a log's path (commands/video/photo).

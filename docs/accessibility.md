@@ -115,7 +115,9 @@ On a touchscreen one finger scrolls every page and list, and a finger held
 still on something opens the menu the right button opens. What shows only under
 a pointer, such as the cross that takes a song or a code out, shows for a
 finger once its row is tapped ([laptop-keys.md](laptop-keys.md) turns the
-touchscreen off).
+touchscreen off). In the terminal one finger scrolls the history, a tap on a
+command shows its actions, and a finger held still selects the word and opens
+the menu ([terminal.md](terminal.md#keys)).
 
 ## Zoom
 

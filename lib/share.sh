@@ -167,13 +167,12 @@ phone_pick() {
   return 0
 }
 
-# phone_start [--new]: KDE Connect running, as this user's service, once a phone was paired (takumi phone pair enables
-# the service then; forgetting the last phone disables it). --new starts it with none paired yet, to pair the first.
-# Waits up to ten seconds for it to answer.
+# phone_start: KDE Connect running, as this user's service, once a phone was paired (takumi phone pair enables the
+# service; forgetting the last phone disables it). Waits up to ten seconds for it to answer.
 phone_start() {
   local _
   phone_up && return 0
-  [[ "${1:-}" == --new ]] || systemctl --user is-enabled --quiet "$phone_unit" 2>/dev/null || return 1
+  systemctl --user is-enabled --quiet "$phone_unit" 2>/dev/null || return 1
   systemctl --user start "$phone_unit" >/dev/null 2>&1 || return 1
   for _ in 1 2 3 4 5 6 7 8 9 10; do phone_up && return 0; sleep 1; done
   return 1

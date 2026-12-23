@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <fcntl.h>
 #include <pty.h>
+#include <thread>
 #include <pwd.h>
 #include <sys/ioctl.h>
 #include <sys/syscall.h>
@@ -59,11 +60,14 @@ Session::~Session() {
     hangUp();
     m_childN.reset();
     if (m_fd >= 0) { ::close(m_fd); m_fd = -1; }
-    // Reaped here, so a pane closed leaves no zombie behind: a shell ends on its hang-up within moments; one that
-    // does not is killed after a tenth of a second, and then reaped.
-    if (m_pid > 0 && !m_reaped) {
-        for (int i = 0; i < 20 && !reapNow(false); i++) ::usleep(5000);
-        if (!m_reaped) { ::kill(pid_t(m_pid), SIGKILL); reapNow(true); }
+    // A shell ends on its hang-up within moments, and an editor writes down what was not saved first. Each is given
+    // five seconds, apart from the windows, which never wait for it; one still there then is ended. Reaped either way.
+    if (m_pid > 0 && !m_reaped && !reapNow(false)) {
+        std::thread([pid = pid_t(m_pid)]() {
+            for (int i = 0; i < 100; i++) { ::usleep(50000); if (::waitpid(pid, nullptr, WNOHANG) != 0) return; }
+            ::kill(pid, SIGKILL);
+            ::waitpid(pid, nullptr, 0);
+        }).detach();
     }
     if (m_pidfd >= 0) ::close(m_pidfd);
 }
@@ -71,6 +75,7 @@ Session::~Session() {
 bool Session::start() {
     if (m_pid > 0) return true;
     QString prog = m_program;
+    m_isProgram = !prog.isEmpty();
     if (prog.isEmpty()) {
         prog = QString::fromLocal8Bit(qgetenv("SHELL"));
         if (prog.isEmpty()) { struct passwd *pw = getpwuid(getuid()); if (pw && pw->pw_shell) prog = QString::fromLocal8Bit(pw->pw_shell); }
@@ -235,7 +240,7 @@ void Session::paste(const QString &text) {
 }
 
 bool Session::key(int key, int modifiers, const QString &text) {
-    QByteArray b = encodeKey(key, Qt::KeyboardModifiers(modifiers), text, m_screen.appCursorKeys, m_screen.appKeypad);
+    QByteArray b = encodeKey(key, Qt::KeyboardModifiers(modifiers), text, m_screen.appCursorKeys, m_screen.appKeypad, m_screen.keyFlags() & Screen::KeysDisambiguate);
     if (b.isEmpty()) return false;
     write(b);
     return true;
@@ -251,7 +256,8 @@ void Session::resize(int cols, int rows) {
         ::ioctl(m_fd, TIOCSWINSZ, &ws);
     }
     emit sizeChanged();
-    emit contentChanged();
+    // Said a moment later: this is called from the window's layout, and what it holds is laid out from these.
+    QMetaObject::invokeMethod(this, [this]() { emit contentChanged(); if (!m_screen.blocks.isEmpty()) emit blocksChanged(); }, Qt::QueuedConnection);
 }
 
 void Session::hangUp() {
@@ -260,6 +266,13 @@ void Session::hangUp() {
 
 bool Session::hasChildren() const {
     if (m_fd < 0 || m_pid <= 0) return false;
+    if (m_isProgram) {
+        // A script that has done its work and waits for a key ("press Enter to close") has nothing left to stop.
+        QFile comm(QStringLiteral("/proc/%1/comm").arg(m_pid)), kids(QStringLiteral("/proc/%1/task/%1/children").arg(m_pid));
+        if (!comm.open(QIODevice::ReadOnly) || !kids.open(QIODevice::ReadOnly)) return true;
+        const QByteArray name = comm.readAll().trimmed();
+        return !(name == "bash" || name == "sh" || name == "zsh" || name == "fish" || name == "dash") || !kids.readAll().trimmed().isEmpty();
+    }
     // The terminal's foreground process group is the shell's own when nothing else runs in it.
     pid_t fg = ::tcgetpgrp(m_fd);
     return fg > 0 && fg != pid_t(m_pid);

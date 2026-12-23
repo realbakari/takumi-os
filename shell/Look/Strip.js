@@ -80,12 +80,47 @@ function destinations(workspaces, output, currentId) {
     }));
 }
 
+// How wide each part of the Core at rest may be, so that together they never pass the screen. parts, the most
+// important first: { key, want, least }, in pixels: want is all of it, least what it is worth showing at (its own
+// want when it is all or nothing). Every part gets its least while there is room, or nothing; what is left then
+// goes round again in the same order, up to what each wants.
+function share(room, parts) {
+    const out = {};
+    let left = Math.max(0, room);
+    for (const p of parts) {
+        const least = Math.min(p.least, p.want);
+        out[p.key] = p.want > 0 && least <= left ? least : 0;
+        left -= out[p.key];
+    }
+    for (const p of parts) {
+        if (out[p.key] <= 0) continue;
+        const more = Math.min(left, p.want - out[p.key]);
+        out[p.key] += more;
+        left -= more;
+    }
+    return out;
+}
+
+// How many marks of a size go in a width, at most `most`: all of them when they fit, else as many as leave room for
+// the count at each end.
+function marksIn(width, count, size, ends, most) {
+    const all = Math.min(count, most);
+    if (count <= most && count * size <= width) return count;
+    return Math.max(1, Math.min(all, Math.floor((width - ends) / size)));
+}
+
 // With nothing open, the apps the Core at rest offers: the ones you open most from the Palette (counts by the
 // Palette's ids, "app:firefox"), then the everyday ones in their order, only apps this computer has
-// (known(id) says), at most `room`.
-function favourites(counts, everyday, known, room) {
-    const seen = {}, out = [];
-    const used = Object.keys(counts || {}).filter(k => /^app:/.test(k) && counts[k] > 0)
+// (known(id) says), at most `room`. `now` says what took an app's place: what you opened as that one counts for its
+// successor ({ foot: "takumi-terminal" }).
+function favourites(counts, everyday, known, room, now) {
+    const seen = {}, out = [], tally = {};
+    for (const k of Object.keys(counts || {})) {
+        const to = (now || {})[k.slice(4)], key = /^app:/.test(k) && to && known(to) ? "app:" + to : k;
+        tally[key] = (tally[key] || 0) + counts[k];
+    }
+    counts = tally;
+    const used = Object.keys(counts).filter(k => /^app:/.test(k) && counts[k] > 0)
         .sort((a, b) => (counts[b] - counts[a]) || (a < b ? -1 : a > b ? 1 : 0)).map(k => k.slice(4));
     for (const id of used.concat(everyday || [])) {
         if (out.length >= room) break;
@@ -109,4 +144,4 @@ function spaceWords(ws, count, W) {
     return name + " · " + (count > 0 ? W.n(count, "{n} window", "{n} windows") : W.tr("nothing open"));
 }
 
-if (typeof module !== "undefined") module.exports = { vicinity: vicinity, marks: marks, neighbours: neighbours, span: span, destinations: destinations, held: held, spaceWords: spaceWords, favourites: favourites };
+if (typeof module !== "undefined") module.exports = { share: share, marksIn: marksIn, vicinity: vicinity, marks: marks, neighbours: neighbours, span: span, destinations: destinations, held: held, spaceWords: spaceWords, favourites: favourites };

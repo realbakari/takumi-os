@@ -28,7 +28,7 @@ fake timeout 'shift; exec "$@"'   # not on a Mac
 mkdir -p "$t/commands/backup"; printf '#!/bin/sh\ncat "$FAKE/backup"\n' > "$t/commands/backup/status"; chmod +x "$t/commands/backup/status"
 printf '#!/bin/sh\nexit 0\n' > "$t/commands/notice/main"; chmod +x "$t/commands/notice/main"
 reset() { echo full > "$FAKE/conn"; echo enabled > "$FAKE/radio"; echo "Volume: 0.40" > "$FAKE/vol"; echo 52428800 > "$FAKE/free"; : > "$FAKE/failed"; : > "$FAKE/calls"
-  rm -f "$FAKE"/{nosink,sound-stays,no-systemd,no-clock,ntp-stays,space-stays,qt,journal,units,restarts,dummy,phone-paired} "$t"/etc/*.pacnew "$t/.config/takumi/doctor-ignored"
+  rm -f "$FAKE"/{nosink,sound-stays,no-systemd,no-clock,ntp-stays,space-stays,qt,journal,units,restarts,dummy,phone-paired} "$t"/etc/*.pac* "$t/.config/takumi/doctor-ignored"
   printf 'NTP=yes\nNTPSynchronized=yes\n' > "$FAKE/clock"; echo '{"setup":true,"state":"ok","when":'"$(date +%s)"'}' > "$FAKE/backup"
   echo "write_io_errs 0" > "$t/btrfs/x/devinfo/1/error_stats"; printf 'MemTotal: 1000 kB\nMemAvailable: 500 kB\n' > "$t/proc/meminfo"; echo "some avg10=0.00 avg60=0.00 avg300=0.00 total=0" > "$t/proc/pressure/memory"
   printf '[%s] [PACMAN] starting full system upgrade\n' "$(date -v-3d +%Y-%m-%dT%H:%M:%S%z 2>/dev/null || date -d '3 days ago' +%Y-%m-%dT%H:%M:%S%z)" > "$TAKUMI_PACMAN_LOG"; }
@@ -69,7 +69,7 @@ check "one that failed does not hide one that keeps starting again" 'grep -q "^n
 reset; : > "$FAKE/units"; touch "$FAKE/phone-paired"; out=$(run)
 check "pairing once begun, no phone ever paired: nothing said" '! grep -qi phone <<< "$out"'
 mkdir -p "$HOME/.config/kdeconnect"; echo "[abc123]" > "$HOME/.config/kdeconnect/trusted_devices"; out=$(run); rm -rf "${HOME:?}/.config/kdeconnect"
-check "a paired phone in a system without KDE Connect: told how to put it back" 'grep -q "^note Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back, " <<< "$out"'
+check "a paired phone in a system without KDE Connect: told how to put it back" 'grep -q "^note Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back, \"takumi phone forget\" stops using it$" <<< "$out"'
 rm -f "$FAKE/phone-paired" "$FAKE/restarts"
 
 # --- What could not be looked at is never told as fine.
@@ -131,6 +131,8 @@ takumi doctor explain nothing-such >/dev/null && rc=0 || rc=$?; check "explain: 
 
 # --- Hidden by you, until it changes.
 reset; echo a > "$t/etc/pacman.conf.pacnew"; run > /dev/null
+check "one file: which" 'grep -qF "note An update left another version beside $t/etc/pacman.conf: pacdiff" <<< "$(run)"'
+check "--json has no file's name" 'grep -q "beside …" <<< "$(takumi doctor --json)" && ! grep -q pacman.conf "$HOME/.local/state/takumi/doctor.json"'
 check "a model is not given the files' names" 'grep -q pacman.conf <<< "$(takumi doctor explain settings-files)" && ! grep -q pacman.conf <<< "$(TAKUMI_READER=model takumi doctor explain settings-files)"'
 for who in TAKUMI_AGENT=claude TAKUMI_READER=model TAKUMI_ROUTINE=x; do env "$who" takumi doctor ignore settings-files >/dev/null && rc=0 || rc=$?; check "only you hide one ($who: $rc)" '[[ $rc == 3 && ! -e "$HOME/.config/takumi/doctor-ignored" ]]'; done
 check "no model is offered it" '! takumi --manifest | jq -e "any(.[]; .group == \"doctor\" and .name == \"ignore\")" >/dev/null'
@@ -138,7 +140,7 @@ check "no model is offered it" '! takumi --manifest | jq -e "any(.[]; .group == 
 goes_back doctor ignore settings-files
 takumi doctor ignore settings-files > /dev/null; out=$(run)
 check "hidden: not counted, and that something is hidden is said" '[[ "$(last)" == "done All fine: "* ]] && grep -q "^note 1 hidden by you" <<< "$out"'
-echo b > "$t/etc/ssh.pacnew"; out=$(run); check "another file: told again" '[[ "$(last)" == *"2 new settings files wait"* ]]'
+echo b > "$t/etc/ssh.pacnew"; out=$(run); check "another file: told again" '[[ "$(last)" == *"another version beside 2 settings files, $t/etc/pacman.conf first"* ]]'
 reset; echo 1048576 > "$FAKE/free"; run > /dev/null; mkdir -p "$HOME/.config/takumi"; printf 'storage\tlow\t1\n' > "$HOME/.config/takumi/doctor-ignored"; out=$(run)
 takumi doctor ignore storage > /dev/null && rc=0 || rc=$?
 check "too little space is never hidden, whatever the file says" '[[ $rc == 3 && "$(last)" == *"Only 1 GB free"* ]]'

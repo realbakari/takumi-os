@@ -464,7 +464,7 @@ PanelWindow {
         opacity: shown ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { id: peekFade; NumberAnimation { duration: peekFade.targetValue > 0 ? Style.enter : Style.exit } }
-        width: peekLabel.implicitWidth + Style.space(22)
+        width: Math.min(peekLabel.implicitWidth, Style.peekWidth, win.width - Style.gap * 2 - Style.space(22)) + Style.space(22)   // a page's whole title can be a paragraph
         height: Style.peekHeight
         radius: height / 2
         color: Theme.withAlpha(win.skyTone, Style.coreFill)
@@ -473,7 +473,7 @@ PanelWindow {
         x: Math.max(Style.gap, Math.min(win.width - width - Style.gap, capsule.x + rest.x + rest.peekX - width / 2))
         y: win.atTop ? capsule.y + capsule.height + Style.space(8) : capsule.y - height - Style.space(8)
         Behavior on x { enabled: peek.shown; NumberAnimation { duration: Style.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove } }
-        Label { id: peekLabel; anchors.centerIn: parent; text: rest.peekText; font.pixelSize: Style.caption }
+        Label { id: peekLabel; anchors.centerIn: parent; width: parent.width - Style.space(22); text: rest.peekText; font.pixelSize: Style.caption }
     }
 
     // The right button on one of the strip's marks: that window's menu, above its mark (below it at the top). Anything else taking

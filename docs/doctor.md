@@ -29,11 +29,11 @@ as fine: "Nothing wrong was found, but 1 check could not run".
 | Updates (`updates`) | more than 30 days ago | | |
 | A restart (`restart`) | the running kernel's modules are gone | | |
 | Services (`service:<system or user>:<name>`) | each one that failed, and each that restarted ten times or more and has not held for ten minutes since | | |
-| Phone (`phone`) | paired, but KDE Connect is not in this system | | |
+| Phone (`phone`) | paired, but KDE Connect is not in this system (a room older than the pairing, or KDE Connect removed) | | |
 | Clock (`clock`) | not set to follow the internet | follows it, and has not heard from it yet | sets it to (password) |
 | Battery (`battery:<name>`) | under 70% of new | | |
 | Memory (`memory`) | under a tenth left and programs waiting for it | | |
-| Settings files (`settings-files`) | new versions an update left beside yours (`.pacnew`) | | |
+| Settings files (`settings-files`) | an update left another version beside one (`.pacnew`, `.pacsave`): the first by name, and `pacdiff` to compare. pam's `faillock.conf`, which Takumi changes itself, is merged for you ([security.md](security.md)) | | |
 | The desktop (`desktop`) | | its engine was made for another version of Qt | |
 | Backups (`backups`) | the last one failed, or is over a week old | off, or none yet | |
 | This computer (`hardware`) | fixes this room lacks, missing firmware ([hardware.md](hardware.md)) | a known problem with no fix yet | |

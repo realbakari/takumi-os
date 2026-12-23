@@ -29,6 +29,14 @@ case "$1" in
 esac
 FAKE
 chmod +x "$t/bin/powerprofilesctl"
+# The daemon on the bus, asked before powerprofilesctl: not there until $FAKE/bus is, so a real one is never asked.
+fake busctl '[ -e "$FAKE/bus" ] || exit 1
+for a; do last=$a; done
+case "$*" in
+  *set-property*) [ -e "$FAKE/bus-refuses" ] && exit 1; echo "$last" > "$FAKE/profile"; echo "busctl set $last" >> "$FAKE/calls" ;;
+  *"ActiveProfile Profiles") printf "s \"%s\"\naa{sv} 3 3 \"CpuDriver\" s \"intel_pstate\" \"Driver\" s \"multiple\" \"Profile\" s \"power-saver\" 2 \"Driver\" s \"multiple\" \"Profile\" s \"balanced\" 2 \"Driver\" s \"multiple\" \"Profile\" s \"performance\"\n" "$(cat "$FAKE/profile")" ;;
+  *ActiveProfile) printf "s \"%s\"\n" "$(cat "$FAKE/profile")" ;;
+esac'
 fake systemctl 'if [ "$1" = --version ]; then cat "$FAKE/systemd-version" 2>/dev/null || echo "systemd 258 (258.2-1-arch)"; exit 0; fi; printf "systemctl %s\n" "$*" >> "$FAKE/calls"'
 fake systemd-inhibit 'printf "systemd-inhibit %s\n" "$*" >> "$FAKE/calls"; exec sleep 30'
 # The disk: findmnt and mountpoint answer for a Btrfs system disk with rooms; mount, umount, swapon, swapoff and btrfs
@@ -154,6 +162,14 @@ check "under three letters, nothing" '[[ -z "$(commands/palette/power ba)" ]]'
 reset
 out=$(commands/power/profile power-saver || true)
 check "choosing a mode on battery keeps it for battery ($out)" '[[ "$out" == "Power saver · used on battery from now on" ]] && grep -qx "powerprofilesctl set power-saver" "$FAKE/calls" && grep -q "^battery = \"power-saver\"" "$HOME/.config/takumi/power.toml"'
+# The same with the daemon on the bus: no Python is started to ask or to change it.
+was=$(cat "$FAKE/profile"); echo balanced > "$FAKE/profile"; touch "$FAKE/bus"
+check "the bus says what is offered and what is in use" '[[ "$(. lib/power.sh; power_profiles | tr "\n" " ")" == "power-saver *balanced performance " && "$(. lib/power.sh; power_profile_now)" == balanced ]]'
+(. lib/power.sh; power_profile_set performance)
+check "and changes it" '[[ "$(cat "$FAKE/profile")" == performance ]] && grep -qx "busctl set performance" "$FAKE/calls"'
+touch "$FAKE/bus-refuses"; (. lib/power.sh; power_profile_set balanced)
+check "refused there, powerprofilesctl is asked" '[[ "$(cat "$FAKE/profile")" == balanced ]] && grep -qx "powerprofilesctl set balanced" "$FAKE/calls"'
+rm -f "$FAKE/bus" "$FAKE/bus-refuses"; echo "$was" > "$FAKE/profile"
 rc=0; out=$(commands/power/profile performance) || rc=$?
 check "a mode this computer does not have: 3 ($out)" '[[ $rc -eq 3 && "$out" == "This computer does not offer Performance" ]]'
 
@@ -622,7 +638,7 @@ check "shut down and log out say goodbye the same way" \
 # OsIndicationsSupported has bit 0; a computer that cannot is told so and nothing restarts.
 efi=$t/efivars; mkdir -p "$efi"; export TAKUMI_EFIVARS=$efi
 osi="$efi/OsIndicationsSupported-8be4df61-93ca-11d2-aa0d-00e098032b8c"
-fake busctl 'printf "busctl %s\n" "$*" >> "$FAKE/calls"; [ -e "$FAKE/logind-fw" ] && printf "s \"%s\"\n" "$(cat "$FAKE/logind-fw")"; exit 0'
+fake busctl 'case "$*" in *login1*) ;; *) exit 1 ;; esac; printf "busctl %s\n" "$*" >> "$FAKE/calls"; [ -e "$FAKE/logind-fw" ] && printf "s \"%s\"\n" "$(cat "$FAKE/logind-fw")"; exit 0'
 rc=0; takumi power restart --can-firmware || rc=$?
 check "no answer and no firmware variable: not offered" '[[ $rc == 1 ]]'
 printf '\007\000\000\000\001\000\000\000\000\000\000\000' > "$osi"

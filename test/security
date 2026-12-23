@@ -285,8 +285,8 @@ greetd_pam=$(printf '%s\n' '#%PAM-1.0' '' 'auth       required     pam_securetty
 reset; printf '%s\n' "$greetd_pam" > "$T/pam.d/greetd"
 out=$(. lib/security.sh; security_keyring_pam on)
 check "greetd's file: Takumi's lines at its end, the rest as it was" \
-  '[[ "$(head -n 7 "$T/pam.d/greetd")" == "$greetd_pam" && "$(sed -n 8p "$T/pam.d/greetd")" == "# takumi-keyring: begin"* && "$(sed -n 9p "$T/pam.d/greetd")" == "auth"*"optional"*"pam_gnome_keyring.so" && "$(sed -n 11p "$T/pam.d/greetd")" == "session"*"optional"*"pam_gnome_keyring.so auto_start" && "$(sed -n 12p "$T/pam.d/greetd")" == "# takumi-keyring: end" && "$out" == *"in $T/pam.d/greetd" ]]'
-check "the greeter's own account starts no keyring" '[[ "$(sed -n 10p "$T/pam.d/greetd")" == "session"*"pam_succeed_if.so quiet user = greeter" ]]'
+  '[[ "$(head -n 7 "$T/pam.d/greetd")" == "$greetd_pam" && "$(sed -n 8p "$T/pam.d/greetd")" == "# takumi-keyring: begin"* && "$(sed -n 9p "$T/pam.d/greetd")" == "auth"*"optional"*"pam_gnome_keyring.so" && "$(sed -n 11p "$T/pam.d/greetd")" == "session"*"optional"*"pam_exec.so quiet /usr/share/takumi/keyring/from-disk" && "$(sed -n 12p "$T/pam.d/greetd")" == "session"*"optional"*"pam_gnome_keyring.so auto_start" && "$(sed -n 13p "$T/pam.d/greetd")" == "# takumi-keyring: end" && "$out" == *"in $T/pam.d/greetd" ]]'
+check "the greeter's own account starts no keyring: both lines after it are passed over" '[[ "$(sed -n 10p "$T/pam.d/greetd")" == "session"*"[success=2 default=ignore]"*"pam_succeed_if.so quiet user = greeter" ]]'
 before=$(cat "$T/pam.d/greetd"); out=$(. lib/security.sh; security_keyring_pam on)
 check "on twice: one set of lines, nothing written" '[[ "$(cat "$T/pam.d/greetd")" == "$before" && -z "$out" ]]'
 check "it knows when it is on" '(. lib/security.sh; security_keyring_pam_is_on)'
@@ -309,6 +309,15 @@ check "faillock again: nothing changes, nothing said" '[[ -z "$out" && $(grep -c
 printf '%s\n' 'deny = 5' 'silent' > "$t/faillock.conf"
 TAKUMI_FAILLOCK_CONF=$t/faillock.conf bash -c '. lib/security.sh; security_faillock etc/security/faillock.conf' >/dev/null
 check "faillock set by hand: Takumi's values replace them, a missing one is added, flags stay" '[[ "$(cat "$t/faillock.conf")" == "$(printf "%s\n" "deny = 10" "silent" "unlock_time = 120")" ]]'
+check "an installed computer has Takumi's lines where an update looks for them" 'grep -q "etc/security/faillock.conf\" /usr/share/takumi/etc/security/faillock.conf" install/steps/27-security.sh && grep -q "for l in .*\.\./\.\.\" /usr/share/takumi; do" commands/room/upgrade && grep -qF "\$l/etc/security/faillock.conf" commands/room/upgrade'
+new_conf() { TAKUMI_FAILLOCK_CONF=/faillock.conf bash -c '. lib/security.sh; security_faillock_new etc/security/faillock.conf "$1"' _ "$t"; }
+printf '%s\n' '# old words' 'deny = 10' 'unlock_time = 120' > "$t/faillock.conf"; printf '%s\n' '# new words' '# deny = 3' '# unlock_time = 600' '# fresh' > "$t/faillock.conf.pacnew"
+out=$(new_conf)
+check "pam's new version of the file takes Takumi's lines and its place ($out)" '[[ "$(cat "$t/faillock.conf")" == "$(printf "%s\n" "# new words" "deny = 10" "unlock_time = 120" "# fresh")" && ! -e "$t/faillock.conf.pacnew" && "$out" == *"with Takumi"* ]]'
+check "none left beside it: nothing changes, nothing said" '[[ -z "$(new_conf)" ]]'
+printf '%s\n' 'deny = 10' 'silent' > "$t/faillock.conf"; echo '# newer' > "$t/faillock.conf.pacnew"
+check "a setting of the person's own in it: both files stay for them" '[[ -z "$(new_conf)" && "$(cat "$t/faillock.conf")" == "$(printf "%s\n" "deny = 10" silent)" && -e "$t/faillock.conf.pacnew" ]]'
+rm -f "$t/faillock.conf.pacnew"
 rm -f "$t/faillock.conf"
 TAKUMI_FAILLOCK_CONF=$t/faillock.conf bash -c '. lib/security.sh; security_faillock etc/security/faillock.conf' >/dev/null
 check "no faillock.conf at all: Takumi's file" '[[ "$(cat "$t/faillock.conf")" == "$(cat etc/security/faillock.conf)" ]]'

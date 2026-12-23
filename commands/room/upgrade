@@ -92,3 +92,10 @@ if [[ -n "$orphans" ]]; then
   else echo "the packages nothing needs could not be removed; they stay" >&2; fi
 fi
 takumi hardware apply --root "$r" || echo "hardware: not every fix this computer needs was set up in room $name; takumi doctor says which (docs/hardware.md)" >&2
+# pam's settings file, which Takumi changes: a new version left beside it takes Takumi's lines and its place.
+for l in "$(dirname "$(readlink -f "$0")")/../.." /usr/share/takumi; do
+  [[ -f "$l/lib/security.sh" && -f "$l/etc/security/faillock.conf" ]] || continue
+  # shellcheck source=/dev/null
+  . "$l/lib/security.sh"; security_faillock_new "$l/etc/security/faillock.conf" "$r" || echo "pam's new settings file stays beside the old one in room $name" >&2
+  break
+done

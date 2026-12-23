@@ -10,9 +10,9 @@ glyph: send
 ABOUT
 set -euo pipefail
 # takumi debug makes the report, with lines that look like a password, token or key already left out. The copy
-# that is shared also has your user name, the computer's name, hardware and internet addresses and disk ids taken
-# out. It goes to GitHub as a secret gist under your own account (gh, signed in by takumi dev git): only people with
-# the link see it, and you can delete it at gist.github.com. Takumi uses no anonymous paste site, because what is put there cannot be taken
+# that is shared also has your user name, the computer's name, hardware and internet addresses, disk ids, the names of
+# your Wi-Fi networks, email addresses and the names of files in your own folders taken out. It goes to
+# GitHub as a secret gist under your own account (gh, signed in by takumi dev git): only people with the link see it, and you can delete it at gist.github.com. Takumi uses no anonymous paste site, because what is put there cannot be taken
 # back. Nothing leaves without a yes, and at a terminal only a typed yes counts. Exit status: 0 shared · 1 the
 # report or the upload failed · 3 not shared (no, or not signed in to GitHub).
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
@@ -32,16 +32,52 @@ file="$copy/takumi-debug-$(date +%Y%m%d-%H%M%S).txt"
 # What tells this computer from every other: hardware addresses (aa:bb:cc:dd:ee:ff, or with _ as Bluetooth's paths
 # have them), its own internet address (IPv6, whose first part is 2xxx, 3xxx, fdxx or fe80), and disk and partition
 # ids, also as systemd writes them in a unit's name (\x2d for each -); and from the kernel's log, serial numbers and
-# what you named your Bluetooth things ("Ana's headphones").
+# what you named your Bluetooth things ("Ana's headphones"). An SSID goes wherever a program names one, and so does
+# what follows one of your own folders in a path: a file's name can say as much as the file.
 addresses_out() {
   sed -E -e 's/([0-9A-Fa-f]{2}[:_]){5,}[0-9A-Fa-f]{2}/(address)/g' \
     -e 's/(^|[^0-9A-Za-z:])([23][0-9a-f]{3}|fd[0-9a-f]{2}|fe80):[0-9a-f:]{6,}/\1(address)/g' \
     -e 's/[0-9A-Fa-f]{8}((-|\\x2d)[0-9A-Fa-f]{4}){3}(-|\\x2d)[0-9A-Fa-f]{12}/(id)/g' \
     -e 's/(SerialNumber|Serial Number|serial number): *[^ ,;]+/\1: (serial)/g' \
-    -e 's/(BLUETOOTH HID [^[]*)\[.*\]/\1[(name)]/' -e 's/input: .* as (\/devices\/virtual\/)/input: (name) as \1/'
+    -e 's/(BLUETOOTH HID [^[]*)\[.*\]/\1[(name)]/' -e 's/input: .* as (\/devices\/virtual\/)/input: (name) as \1/' \
+    -e "s/((^|[^A-Za-z])[Ss][Ss][Ii][Dd][ =:]*)(\"[^\"]*\"|'[^']*')/\\1(network)/g" \
+    -e "s#((/home/you|~)/($folders)/)[^'\"<>|]*#\\1(file)#g"
 }
+# Email addresses, but not the name of a service (user@1000.service); and this network's address on the internet (IPv4),
+# but not those every home has (192.168…), this computer's own (127…) and the ones for everyone (224…).
+people_out() {
+  awk '
+    function mails(s,   out, m) {
+      out = ""
+      while (match(s, /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+/)) {
+        m = substr(s, RSTART, RLENGTH)
+        out = out substr(s, 1, RSTART - 1) (m ~ /\.(service|socket|timer|scope|slice|target|mount|automount|device|path|swap|desktop)$/ ? m : "(email)")
+        s = substr(s, RSTART + RLENGTH)
+      }
+      return out s
+    }
+    function nets(s,   out, m, p, b, a, i, ok) {
+      out = ""
+      while (match(s, /[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/)) {
+        m = substr(s, RSTART, RLENGTH); b = RSTART > 1 ? substr(s, RSTART - 1, 1) : ""; a = substr(s, RSTART + RLENGTH, 1)
+        split(m, p, "."); ok = b !~ /[A-Za-z0-9._-]/ && a !~ /[A-Za-z0-9_-]/
+        for (i = 1; i <= 4; i++) if (p[i] > 255 || length(p[i]) > 3) ok = 0
+        if (p[1] == 0 || p[1] == 10 || p[1] == 127 || p[1] >= 224 || (p[1] == 192 && p[2] == 168) || (p[1] == 169 && p[2] == 254) || (p[1] == 172 && p[2] >= 16 && p[2] <= 31)) ok = 0
+        out = out substr(s, 1, RSTART - 1) (ok ? "(address)" : m)
+        s = substr(s, RSTART + RLENGTH)
+      }
+      return out s
+    }
+    { print nets(mails($0)) }'
+}
+# Your own folders, as this account names them (~/.config/user-dirs.dirs), for a sed expression.
+folders=$( { printf '%s\n' Desktop Documents Downloads Music Pictures Public Templates Videos
+  sed -n 's#^XDG_[A-Z]*_DIR="$HOME/\([^"]*[^"/]\)/*"$#\1#p' "${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs" 2>/dev/null || true; } |
+  sed 's/[][\.*^$+?(){}|#&]/\\&/g' | LC_ALL=C sort -u | paste -sd '|' -)
+# The networks this computer keeps, by name: programs also say one without the word SSID.
+networks=$( (nmcli -t -f TYPE,NAME connection show 2>/dev/null || true) | sed -n 's/^802-11-wireless://p' | sed 's/\\\(.\)/\1/g')
 # Whole words only, as written: a short name is never taken out of the middle of another word.
-NAME=$name HOST=$host awk '
+NAME=$name HOST=$host NETS=$networks awk '
   function word(c) { return c ~ /[A-Za-z0-9_]/ }
   function swap(s, w, by,   out, i, b, a) {
     out = ""
@@ -52,10 +88,13 @@ NAME=$name HOST=$host awk '
     }
     return out s
   }
-  { if (ENVIRON["HOST"] != "") $0 = swap($0, ENVIRON["HOST"], "the-computer")
-    if (ENVIRON["NAME"] != "") $0 = swap($0, ENVIRON["NAME"], "you"); print }' "$report" | addresses_out > "$file"
+  BEGIN { nets = split(ENVIRON["NETS"], net, "\n") }
+  { for (k = 1; k <= nets; k++) if (length(net[k]) > 2) $0 = swap($0, net[k], "(network)")
+    if (ENVIRON["HOST"] != "") $0 = swap($0, ENVIRON["HOST"], "the-computer")
+    if (ENVIRON["NAME"] != "") $0 = swap($0, ENVIRON["NAME"], "you"); print }' "$report" | addresses_out | people_out > "$file"
 
-q="Put the report on GitHub as a secret gist? Only people with the link can read it, and you can delete it. Your user name, the computer's name, its addresses, its disks' ids and its parts' serial numbers are taken out."
+core_note "$(words "What would go, to read first: {path}" path="$file")"
+q="Put the report on GitHub as a secret gist? Only people with the link can read it, and you can delete it. Names, addresses, networks, disk ids and serial numbers are taken out, but a message from an app can still hold something private."
 if core_in_core; then
   core_confirm "$q" || core_fail 3 "$(words "Not shared. The report is in {path}" path="$shown")"
 else

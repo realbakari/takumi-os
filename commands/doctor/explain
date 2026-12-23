@@ -26,7 +26,7 @@ case "$1" in
   settings-files)
     # The files' names say what is installed, so a model is not given them.
     core_overread || doctor_leftover
-    words "An update brought new versions of settings that were changed on this computer. The new ones are saved beside yours, their names ending in .pacnew."
+    words "An update brought new versions of settings that were changed on this computer. The other versions are saved beside them: .pacnew is the update's, .pacsave is yours from before."
     words 'To compare them: "sudo pacdiff". Read both before replacing one: some of these files decide how you sign in.' ;;
   service:*)
     u=${1##*:}; s=${1#service:}; s=${s%%:*}
