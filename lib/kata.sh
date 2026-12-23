@@ -37,7 +37,7 @@ kata_words='[
   {"w":"open","v":"app","run":["app","open","--focus"],"ex":"open music"},
   {"w":"close","v":"app","run":["app","close"],"ex":"close browser"},
   {"w":"empty trash","v":"","run":["files","empty","--yes"],"ex":"empty trash"},
-  {"v":"line","w":"takumi","run":[],"ex":"takumi font size 15"}
+  {"v":"line","ex":"takumi font size 15","run":[],"w":"takumi"}
 ]'
 kata_areas="display power wifi bluetooth sound focus theme apps files"
 kata_apps="browser mail terminal editor pdf images video music files"
