@@ -4,6 +4,7 @@ summary: High contrast: the clearest theme, white on black or black on white, an
 usage: [on|off]
 example: takumi switch contrast
 risk: 0
+touches: theme
 undo: said
 says: first
 title: High contrast

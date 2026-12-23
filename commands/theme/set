@@ -4,6 +4,7 @@ summary: Switch to a theme by name and re-render the current phase
 usage: <name>
 example: takumi theme set ember
 risk: 0
+touches: theme
 thing: Theme
 undo: said
 says: first

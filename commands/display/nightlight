@@ -4,6 +4,7 @@ summary: Warm the screen: on, off, or from dusk to dawn on the clock
 usage: <on|off|schedule|--restore>
 example: takumi display nightlight schedule
 risk: 0
+touches: display
 thing: Night light
 undo: --restore: nothing
 undo: said

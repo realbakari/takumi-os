@@ -4,6 +4,7 @@ summary: Hold notices until you are ready
 usage: [on|off]
 example: takumi switch dnd on
 risk: 0
+touches: focus
 undo: said
 says: first
 title: Do not disturb

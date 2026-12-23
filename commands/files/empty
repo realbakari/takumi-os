@@ -4,6 +4,7 @@ summary: Empty the Trash for good: what is in it is deleted and cannot be put ba
 usage: --yes
 example: takumi files empty --yes
 risk: 2
+touches: files
 undo: never · What was in the Trash is gone
 ABOUT
 set -euo pipefail

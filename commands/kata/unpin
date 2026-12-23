@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Take a kata out of the Palette; its file stays
+usage: <name>
+risk: 0
+undo: kata pin {1}
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/kata.sh" ]] && { . "$l/core.sh"; . "$l/kata.sh"; break; }; done
+declare -F kata_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# See docs/kata.md. Exit status: 0 · 2 usage.
+id=$(kata_slug "${1:-}") && [[ $# == 1 ]] || { echo "usage: takumi kata unpin <name>" >&2; exit 2; }
+to="$HOME/.local/share/applications/takumi-kata-$id.desktop"
+if [[ -f "$to" ]]; then rm -f "$to"; else undo_nothing; fi
+words "{name} is not in the Palette" name="$id"

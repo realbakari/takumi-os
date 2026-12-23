@@ -5,6 +5,7 @@ usage: <ui|mono> <family>
 example: takumi font set ui "IBM Plex Sans"
 example: takumi font set mono "Fira Code"
 risk: 0
+touches: theme
 thing: Font
 undo: said
 says: first

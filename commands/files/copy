@@ -4,6 +4,7 @@ summary: Copy files and folders into a folder, never over what is there, saying 
 usage: [--json] <file…> <folder>
 example: takumi files copy ~/Pictures/trip ~/Backup
 risk: 0
+touches: files
 thing: Copied
 undo: said
 ABOUT

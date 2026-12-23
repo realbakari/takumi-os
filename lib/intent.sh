@@ -186,7 +186,7 @@ intent_limit() {  # <seconds> <command...>
 # the person. Letting stopped agents go on, or ending them, is yours too. A program you downloaded becomes an app only after your yes: files open --with could then run it.
 intent_manifest() {
   takumi --manifest | jq -c '[.[] | select(.group != "intent" and .group != "mcp" and .group != "ask" and .group != "routine" and .group != "model"
-    and .secret != true and ([.group, .name] | IN(["agent", "go"], ["agent", "end"]) | not)) | if [.group, .name] == ["app", "add"] then .risk = 1 else . end]'
+    and .secret != true and ([.group, .name] | IN(["agent", "go"], ["agent", "end"], ["kata", "run"], ["kata", "undo"]) | not)) | if [.group, .name] == ["app", "add"] then .risk = 1 else . end]'
 }
 
 # jq helpers: a command's line, an argument quoted for show, its tool name, and what a model reads about it.

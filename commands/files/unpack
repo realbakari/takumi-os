@@ -4,6 +4,7 @@ summary: Take out what an archive holds (zip, 7z, rar, tar, a disk image), besid
 usage: <archive…>
 example: takumi files unpack ~/Downloads/photos.zip
 risk: 0
+touches: files
 thing: Archive unpacked
 undo: said
 ABOUT

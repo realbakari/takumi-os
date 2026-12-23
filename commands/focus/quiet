@@ -5,6 +5,8 @@ usage: [minutes]
 example: takumi focus quiet
 example: takumi focus quiet 30
 risk: 0
+touches: focus
+undo: said
 title: Do not disturb for an hour
 words: dnd quiet hour silence notifications mute hold messages focus
 glyph: bellOff
@@ -20,6 +22,7 @@ mins=60
 if [[ -n "${*:-}" ]]; then mins=$(focus_minutes "$*") || { words "That is not a length of time: try {hint}" hint="30, 90, 2 h" >&2; exit 2; }; fi
 rc=0; focus_start "$mins" "" "" yes || rc=$?
 (( rc == 0 )) || { echo "$focus_why"; exit "$rc"; }
+undo_note focus end --if "$f_started"   # this one, not a session begun after it (lib/undo.sh)
 words -v said "Do not disturb until {time}" time="$(clock_hm "$f_ends")"
 takumi notice bellOff "$said" "it turns back off by itself" >/dev/null 2>&1 || true
 echo "$said"

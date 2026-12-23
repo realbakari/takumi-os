@@ -1,0 +1,19 @@
+# Before you board: save the battery, go offline, keep the music.
+plan "Get ready for a flight"
+  may change power, display, wifi, bluetooth, apps
+  never files
+
+  power saver on
+  if battery below 40
+    brightness 20
+  otherwise
+    brightness 35
+  open music
+  go offline
+
+  if a step fails, undo all
+
+# A word of your own. Use it anywhere in this file.
+to go offline
+  wifi off
+  bluetooth off

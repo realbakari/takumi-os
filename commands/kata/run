@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Run a plan: its steps are shown first, and what they change goes back in one go
+usage: <name or file> [--yes]
+example: takumi kata run flight
+risk: 1
+undo: said
+interactive: yes
+title: Run a kata
+words: kata plan steps run automate
+glyph: play
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/kata.sh" ]] && { . "$l/core.sh"; . "$l/kata.sh"; break; }; done
+declare -F kata_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# See docs/kata.md. The file is read once, checked, shown and asked about, and that reading is what runs: nothing written
+# to it meanwhile gets in. A coding agent's yes is not enough: it is asked in the Core, every time (takumi agent ask).
+# For Kata's window (shell/apps/kata.qml), where the press is the yes: --yes, --sure as well for a step that cannot be
+# taken back, --item <line> for one control or button of an app, --value <0-100|on|off> for what a control was set to,
+# --seen <mark> to run only what was on the screen, --json for what happened as {ok, words, left, id}.
+# Exit status: 0 done · 1 a step did not work · 2 usage · 3 no such kata · 4 you said no · 5 it has a mistake or nothing to
+# run · 6 it changed since it was shown · 7 one is running already · 130 stopped.
+usage() { echo "usage: takumi kata run <name or file> [--yes]" >&2; exit 2; }
+what="" yes=no sure=no item="" value="" seen="" json=no
+while (( $# )); do
+  case "$1" in
+    --yes) yes=yes ;; --sure) sure=yes ;; --json) json=yes ;;
+    --item) item=${2:-}; shift; [[ "$item" =~ ^[0-9]+$ ]] || usage ;;
+    --value) value=${2:-}; shift; [[ "$value" =~ ^(on|off|[0-9]{1,3})$ ]] || usage ;;
+    --seen) seen=${2:-}; shift ;;
+    -*) usage ;;
+    *) [[ -z "$what" ]] || usage; what=$1 ;;
+  esac
+  shift || usage
+done
+[[ -n "$what" ]] || usage
+outer=${TAKUMI_UNDO_FILE:-}   # where whoever ran this reads how it goes back
+kata_begin; lock=""
+trap 'kata_end; [[ -z "$lock" ]] || rm -rf "${lock:?}"' EXIT
+end() {  # <exit status> <words> [what stays, a line each]
+  if [[ $json == yes ]]; then jq -cn --argjson ok "$([[ $1 == 0 ]] && echo true || echo false)" --arg w "$2" --arg l "${3:-}" --arg id "${id:-}" '{ok: $ok, words: $w, left: ($l | split("\n") | map(select(. != ""))), id: $id}'
+  else
+    if [[ $1 == 0 ]]; then core_done "$2"; else printf '%s\n' "$2" >&2; fi
+    [[ -z "${3:-}" ]] || while IFS= read -r l; do printf '  %s\n' "$l"; done <<< "$3"
+  fi
+  exit "$1"
+}
+file=$(kata_file "$what") || end 3 "$(words "There is no kata called {name}" name="$what")"
+kata_read "$file" || end 1 "$(words "This kata could not be read")"
+[[ -z "$seen" || "$seen" == "$kata_seen" ]] || end 6 "$(words "It changed since you looked: read it again first")"
+again=(kata run "$file")
+if [[ -n "$item" ]]; then
+  again+=(--item "$item")
+  # A control set to a value is that word with that value; the command is the one the check looked at.
+  kata_json=$(jq -c --argjson n "$item" --arg v "$value" --argjson known "$kata_words" '
+    (.steps | length) as $s | (reduce .items[] as $it ({at: $s}; if .is then . elif $it.line == $n then .is = $it | .len = ($it.steps // [] | length) else .at += ($it.steps // [] | length) end)) as $f
+    | if $f.is == null or ($f.is.kind | IN("slider", "switch", "button") | not) then .every = [] else .every = .every[$f.at:$f.at + $f.len] | .button = $f.is
+        | if $f.is.kind == "button" then . else
+            (first($known[] | select(.w == $f.is.of))) as $d
+            | (if $f.is.kind == "slider" then (if ($v | test("^[0-9]+$")) and ($v | tonumber) <= 100 then $v else null end) elif $v == "on" then ($d.on // "on") elif $v == "off" then ($d.off // "off") else null end) as $a
+            | if $a == null then .every = [] else .every[0] |= (.v = $v | .args = .args[:-1] + [$a] | .cmd = (["takumi", .group, .name] + .args | join(" "))) end end end
+    | .every |= (to_entries | map(.value + {i: .key}))' <<< "$kata_json")
+  [[ -z "$value" ]] || again+=(--value "$value")
+  if [[ "$(jq -r '.button.undo // false' <<< "$kata_json")" == true && $kata_ok == yes ]]; then
+    args=(--of "$file"); [[ $json == no ]] || args+=(--json)
+    kata_end; trap - EXIT; exec takumi kata undo "${args[@]}"
+  fi
+fi
+shown=$(jq -c '.steps = .every | .items = []' <<< "$kata_json"); kind=$(jq -r .kind <<< "$kata_json")
+kata_json=$shown; shown=$(kata_shown)
+name=$(jq -r '.name' <<< "$shown"); [[ -z "$item" ]] || { b=$(jq -r '.button.text // ""' <<< "$kata_json"); name+="${b:+ · $b}"; }
+if [[ $kata_ok == no ]]; then
+  IFS=$'\x1f' read -r n why fix < <(jq -r '.errors[0] | [(.line | tostring), .message, .fix] | join("\u001f")' <<< "$shown")
+  end 5 "$(words "Nothing ran. Line {n}: {why}. {fix}" n="$n" why="$why" fix="$fix")"
+fi
+[[ $kind == plan || -n "$item" ]] || end 5 "$(words "{name} is an app: open it with takumi kata open" name="$name")"
+steps=$(jq -c '[.steps[] | select(.runs)]' <<< "$shown"); total=$(jq length <<< "$steps")
+(( total > 0 )) || end 5 "$(words "Nothing in {name} is for now" name="$name")"
+risky=$(jq -r '[.[] | select(.how == "never")] | length' <<< "$steps")
+
+# --- Your yes ---
+agent=$(kata_agent)
+if [[ -n "$agent" ]]; then
+  # The card shows every step, a line each, so a plan too long for a card is yours to read and run.
+  line="takumi kata run $(basename "$file" .kata)"
+  (( total <= 12 )) || end 4 "$(words "This is too long to show you on one card, so nothing ran. Run it yourself: {line}" line="$line")"
+  words -v never "Cannot be taken back"
+  card=$line$'\n'$(jq -r --arg n "$never" 'to_entries[] | "\(.key + 1)  \(.value.say)\(if .value.how == "never" then " · " + $n else "" end)"' <<< "$steps")
+  rc=0; TAKUMI_AGENT=$agent takumi agent ask --once "$(( risky ? 2 : 1 ))" "kata run" "$name" "$card" </dev/null >/dev/null 2>&1 || rc=$?
+  case $rc in 0) ;; 4 | 5) end 4 "$(words "You were asked and it was not allowed, so nothing ran")" ;; *) end 4 "$(words "Nobody could be asked, so nothing ran. Run it yourself: {line}" line="$line")" ;; esac
+elif [[ $yes == yes ]]; then
+  (( ! risky )) || [[ $sure == yes ]] || end 4 "$(words "A step cannot be taken back, so it needs a yes of its own")"
+else
+  if ! core_in_core; then takumi kata show "$file" || true; fi
+  words -v q "Run {name}?" name="$name"
+  if core_in_core; then q="$(jq -r 'map(.say) | join(" · ")' <<< "$steps"). $q"; fi
+  core_confirm "$q" || end 4 "$(words "Nothing ran")"
+  if (( risky )); then core_decide "$(words "{step}: this cannot be taken back. Do it?" step="$(jq -r '[.[] | select(.how == "never") | .say] | join(" · ")' <<< "$steps")")" || end 4 "$(words "Nothing ran")"; fi
+fi
+
+# --- One at a time ---
+hold="${XDG_RUNTIME_DIR:-$kata_state}/takumi-kata.lock"; mkdir -p "${hold%/*}" "$kata_state"
+if ! mkdir "$hold" 2>/dev/null; then
+  if [[ -s "$hold/pid" ]] && ! kill -0 "$(cat "$hold/pid")" 2>/dev/null; then rm -rf "${hold:?}"; mkdir "$hold" 2>/dev/null || end 7 "$(words "A kata is running already")"
+  else end 7 "$(words "A kata is running already")"; fi
+fi
+lock=$hold; echo $$ > "$lock/pid"
+id="$(date +%s)-$$"; rec=$kata_state/$id.json
+( umask 077; jq -cn --arg id "$id" --arg f "$file" --arg n "$name" --arg w "${agent:-you}" --arg a "$(__undo_line "${again[@]}")" '{id: $id, t: ($id | split("-")[0] | tonumber), file: $f, name: $n, who: $w, again: $a, state: "running", steps: []}' > "$rec" )
+halted=no; trap 'halted=yes' INT TERM HUP
+say_step() { [[ $json == yes ]] || core_note "$1"; }
+
+# run_step <the step's words…>: status as the command's. It is answered by nobody and given two minutes; an app that was
+# opened stays, so opening one is done once its command has ended or it has stood for a few seconds.
+run_step() {
+  local rc=0 pid i start=()
+  export TAKUMI_UNDO_FILE="$kata_tmp/undo"; : > "$TAKUMI_UNDO_FILE"
+  if [[ "$1 $2" == "app open" ]]; then
+    if command -v setsid >/dev/null; then start=(setsid); fi
+    TAKUMI_CORE=0 ${start[@]+"${start[@]}"} takumi "$@" </dev/null >"$kata_tmp/out" 2>&1 & pid=$!
+    for (( i = 0; i < 40; i++ )); do kill -0 "$pid" 2>/dev/null || { wait "$pid" || rc=$?; break; }; sleep 0.1; done
+  elif command -v timeout >/dev/null; then TAKUMI_CORE=0 timeout 120 takumi "$@" </dev/null >"$kata_tmp/out" 2>&1 || rc=$?
+  else TAKUMI_CORE=0 takumi "$@" </dev/null >"$kata_tmp/out" 2>&1 || rc=$?; fi
+  unset TAKUMI_UNDO_FILE
+  return "$rc"
+}
+failed="" why="" i=0
+while (( i < total )); do
+  [[ $halted == no ]] || break
+  s=$(jq -c --argjson i "$i" '.[$i]' <<< "$steps"); i=$((i + 1))
+  argv=(); while IFS= read -r a; do argv+=("$a"); done < <(jq -r '.group, .name, .args[]' <<< "$s")
+  say=$(jq -r .say <<< "$s"); say_step "$i/$total  $say"
+  rc=0; run_step "${argv[@]}" || rc=$?
+  # What it said of its way back counts, whether it worked or not: it says it before it changes anything.
+  about=$(changes_find "${argv[0]}" "${argv[1]}")
+  undo_read "$(changes_call "$(changes_label "$about")" "${argv[@]:2}")" "$kata_tmp/undo"; after="" state="done"
+  if (( rc != 0 )); then state=failed; [[ -s "$kata_tmp/undo" ]] || { undo_is=nothing undo_stays=""; }; fi
+  if [[ "$undo_is" == "takumi "* ]]; then after=$(changes_stands "$(changes_same "$undo_is")" "$(changes_same "$(__undo_line "${argv[@]}")")") || after=""; fi
+  if [[ "${argv[0]} ${argv[1]}" == "app open" ]]; then undo_stays=$(jq -r .stays <<< "$s"); (( rc == 0 )) || undo_stays=""; fi
+  kata_write "$rec" '.steps += [{say: $s, cmd: $c, undo: $u, stays: $k, after: $a, state: $st}]' --arg s "$say" --arg c "$(jq -r .cmd <<< "$s")" --arg u "$undo_is" --arg k "$undo_stays" --arg a "$after" --arg st "$state"
+  if (( rc != 0 )); then
+    failed=$say; why=$(sed '/^[[:space:]]*$/d' "$kata_tmp/out" | tail -n 1 | tr -d '\000-\037')
+    if (( rc == 124 )); then words -v why "it did not finish within two minutes"; fi
+    break
+  fi
+done
+kata_prune
+can=$(jq -r '[.steps[] | select(.state == "done" or .state == "failed") | select(.undo | startswith("takumi "))] | length' "$rec")
+
+# --- How it ended ---
+if [[ -n "$failed" || $halted == yes ]]; then
+  [[ -z "$failed" ]] || say_step "$failed: $why"
+  if [[ "$(jq -r .all <<< "$shown")" == true ]]; then
+    trap '' INT TERM HUP                                # nothing cuts the putting back short
+    kata_put_back "$rec"
+    if [[ -z "$failed" ]]; then
+      if [[ -z "$kata_left" ]]; then end 130 "$(words "Stopped, and everything is back as it was")"; else end 130 "$(words "Stopped. What could go back is back; this stays:")" "$kata_left"; fi
+    elif [[ -z "$kata_left" ]]; then end 1 "$(words "{step} did not work: {why}. Everything is back as it was" step="$failed" why="$why")"
+    else end 1 "$(words "{step} did not work: {why}. What could go back is back; this stays:" step="$failed" why="$why")" "$kata_left"; fi
+  fi
+  kata_write "$rec" '.state = $s' --arg s "$([[ -n "$failed" ]] && echo failed || echo stopped)"
+  if [[ -z "$failed" ]]; then words -v said "Stopped after {n} of {total} steps" n="$(( i > 0 && total > 0 ? $(jq '.steps | length' "$rec") : 0 ))" total="$total"
+  else words -v said "{step} did not work: {why}. The steps after it did not run" step="$failed" why="$why"; fi
+  (( can == 0 )) || said+=". $(words "takumi kata undo puts back what was done")"
+  end "$([[ -n "$failed" ]] && echo 1 || echo 130)" "$said"
+fi
+kata_write "$rec" '.state = "done"'
+stays=$(jq -r '.steps[] | select(.stays != "") | .stays' "$rec" | sort -u | head -n 1)
+hold=$(jq -r 'if any(.steps[]; .undo == "never") then "never" elif any(.steps[]; .undo == "hand") then "hand" else "" end' "$rec")
+export TAKUMI_UNDO_FILE=$outer
+if (( can > 0 )); then if [[ -n "$stays" ]]; then undo_part "$stays" kata undo "$id"; else undo_note kata undo "$id"; fi
+elif [[ $hold == never ]]; then undo_never "$stays"; elif [[ $hold == hand ]]; then undo_hand "$stays"; else undo_nothing; fi
+words -v said "{name} is done" name="$name"
+if (( can > 0 )); then said+=". $(words "takumi kata undo puts it back")"; fi
+end 0 "$said"

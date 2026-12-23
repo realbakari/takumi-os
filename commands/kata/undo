@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Put back what a kata changed, its last step first
+usage: [run]
+example: takumi kata undo
+risk: 1
+undo: said
+title: Undo a kata
+words: kata plan undo put back
+glyph: history
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/kata.sh" ]] && { . "$l/core.sh"; . "$l/kata.sh"; break; }; done
+declare -F kata_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# See docs/kata.md. Without a word, the newest run with something to put back; --of <file>, that kata's newest. A step
+# somebody has changed since is left as it is, and one that cannot go back does not stop the others: what stays is said.
+# Exit status: 0 all of it is back · 1 nothing to put back · 2 usage · 4 it was not this agent's · 5 some of it stays.
+usage() { echo "usage: takumi kata undo [run]" >&2; exit 2; }
+id="" of="" json=no
+while (( $# )); do
+  case "$1" in --of) of=${2:-}; shift ;; --json) json=yes ;; -*) usage ;; *) [[ -z "$id" && "$1" =~ ^[0-9]+-[0-9]+$ ]] || usage; id=$1 ;; esac
+  shift || usage
+done
+kata_begin; trap kata_end EXIT
+end() {
+  if [[ $json == yes ]]; then jq -cn --argjson ok "$([[ $1 == 0 ]] && echo true || echo false)" --arg w "$2" --arg l "${3:-}" '{ok: $ok, words: $w, left: ($l | split("\n") | map(select(. != "")))}'
+  else
+    if [[ $1 == 0 || $1 == 5 ]]; then core_done "$2"; else printf '%s\n' "$2" >&2; fi
+    [[ -z "${3:-}" ]] || while IFS= read -r l; do printf '  %s\n' "$l"; done <<< "$3"
+  fi
+  exit "$1"
+}
+if [[ -n "$id" ]]; then rec=$kata_state/$id.json; [[ -f "$rec" ]] || end 1 "$(words "That run is not kept any more")"
+else rec=$(kata_last "$of") || end 1 "$(words "No kata has anything to put back")"; fi
+agent=$(kata_agent)
+[[ -z "$agent" || "$(jq -r .who "$rec")" == "$agent" ]] || end 4 "$(words "An agent can put back only what it ran itself")"
+name=$(jq -r .name "$rec")
+if [[ "$(jq -r .state "$rec")" == undone ]]; then undo_nothing; end 0 "$(words "{name} is back already" name="$name")"; fi
+again=(); while IFS= read -r -d '' w; do again+=("$w"); done < <(undo_words "$(jq -r '.again | ltrimstr("takumi ")' "$rec")")
+undo_note "${again[@]}"
+trap '' INT TERM HUP
+kata_put_back "$rec"
+if [[ -z "$kata_left" ]]; then end 0 "$(words "{name} is put back" name="$name")"; fi
+end 5 "$(words "{name}: what could go back is back; this stays:" name="$name")" "$kata_left"

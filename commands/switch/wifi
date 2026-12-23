@@ -4,6 +4,7 @@ summary: Turn Wi-Fi on or off
 usage: [on|off]
 example: takumi switch wifi off
 risk: 0
+touches: wifi
 undo: said
 says: first
 title: Wi-Fi

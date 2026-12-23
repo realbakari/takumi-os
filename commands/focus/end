@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: End the focus session now: do not disturb and the look go back, and Focus asks what you got done
+usage: [--if <session>]
 risk: 0
+touches: focus
+undo: hand · Start it again
 title: End focus
 words: focus stop finish done end session deep work quiet
 glyph: check
@@ -11,7 +14,13 @@ here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/focus.sh" ]] && { . "$l/clock.sh"; . "$l/apps.sh"; . "$l/core.sh"; . "$l/focus.sh"; break; }; done
 declare -F focus_load >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # The minutes focused so far are kept in focus.tsv; the window asks "What did you get done?" (takumi focus note).
-# Exit status: 0 ended · 4 no session is on.
+# --if ends it only while it is the one that began then (its start, in seconds): what puts a quiet hour back never ends
+# a session begun after it. Exit status: 0 ended, or that one is over already · 2 usage · 4 no session is on.
+only=""
+case "${1:-}" in "") ;; --if) only=${2:-}; [[ "$only" =~ ^[0-9]+$ && $# == 2 ]] || { echo "usage: takumi focus end [--if <session>]" >&2; exit 2; } ;; *) echo "usage: takumi focus end [--if <session>]" >&2; exit 2 ;; esac
+if [[ -n "$only" ]] && { ! focus_load || [[ "$f_started" != "$only" || ( "$f_state" != running && "$f_state" != paused ) ]]; }; then
+  undo_nothing; words "That one is over already"; exit 0
+fi
 if ! focus_load || [[ "$f_state" != running && "$f_state" != paused ]]; then words "No focus session is on"; exit 4; fi
 quiet=$f_quiet
 said=$(focus_finish early)

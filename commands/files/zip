@@ -4,6 +4,7 @@ summary: Put files and folders in one zip beside them, to send or keep
 usage: <file…>
 example: takumi files zip ~/Pictures/trip
 risk: 0
+touches: files
 thing: Zip made
 undo: said
 ABOUT

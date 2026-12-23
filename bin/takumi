@@ -31,7 +31,7 @@ IFS=: read -r -a COMMAND_DIRS <<< "$dirs"
 SCAN_LIMIT=40
 
 KEYS=(); BINARY=(); SUMMARY=(); USAGE=(); RISK=(); SUDO=(); HIDDEN=(); EXAMPLES=()
-TITLE=(); WORDS=(); INTERACTIVE=(); GLYPH=(); CONVERSE=(); UNDO=(); SECRET=()
+TITLE=(); WORDS=(); INTERACTIVE=(); GLYPH=(); CONVERSE=(); UNDO=(); SECRET=(); TOUCHES=()
 ALIAS_FROM=(); ALIAS_TO=()
 LOADED="|"   # every key read so far, to ask without a process
 
@@ -68,7 +68,7 @@ idx_of() {
 load_command() {
   local file=$1 group=$2 name=$3 line n=0 inside=0 key value done=0
   local summary="" usage="" risk="" sudo="no" hidden="no" examples="" aliases="" title="" words=""
-  local interactive="no" glyph="" converse="no" undo="" secret="no"
+  local interactive="no" glyph="" converse="no" undo="" secret="no" touches=""
   [[ "$LOADED" == *"|$group $name|"* ]] && return 0   # an earlier command dir has it
   while IFS= read -r line || [[ -n "$line" ]]; do
     n=$((n + 1)); (( n > SCAN_LIMIT )) && break
@@ -90,6 +90,7 @@ load_command() {
       converse) converse=$value ;;        # yes: talks in the Core (lib/core.sh), so the Palette runs it there
       undo) undo+="${undo:+$'\n'}$value" ;;  # how it goes back (lib/undo.sh), one line, or one for each word it depends on
       secret) secret=$value ;;            # yes: it prints a password, key or code meant for you alone (lib/intent.sh)
+      touches) touches=$value ;;          # what it changes, by area: a kata runs nothing that does not say (lib/kata.sh)
     esac
   done < "$file"
   (( done )) && [[ -n "$summary" && -n "$risk" ]] || return 1
@@ -97,7 +98,7 @@ load_command() {
   LOADED+="$key|"
   KEYS+=("$key"); BINARY+=("$file"); SUMMARY+=("$summary"); USAGE+=("$usage"); RISK+=("$risk")
   SUDO+=("$sudo"); HIDDEN+=("$hidden"); EXAMPLES+=("$examples")
-  TITLE+=("$title"); WORDS+=("$words"); INTERACTIVE+=("$interactive"); GLYPH+=("$glyph"); CONVERSE+=("$converse"); UNDO+=("$undo"); SECRET+=("$secret")
+  TITLE+=("$title"); WORDS+=("$words"); INTERACTIVE+=("$interactive"); GLYPH+=("$glyph"); CONVERSE+=("$converse"); UNDO+=("$undo"); SECRET+=("$secret"); TOUCHES+=("$touches")
   local a
   while IFS= read -r a; do [[ -n "$a" ]] && { ALIAS_FROM+=("$a"); ALIAS_TO+=("$key"); }; done <<< "$aliases"
   return 0
@@ -154,16 +155,16 @@ print_manifest() {
     [[ "${HIDDEN[$i]}" == "yes" ]] && continue
     (( first )) || printf ','
     first=0
-    local key=${KEYS[$i]} sudo_json=false inter_json=false conv_json=false secret_json=false s u t w g o e
+    local key=${KEYS[$i]} sudo_json=false inter_json=false conv_json=false secret_json=false s u t w g o e a
     json_escape s "${SUMMARY[$i]}"; json_escape u "${USAGE[$i]}"; json_escape t "${TITLE[$i]}"
-    json_escape w "${WORDS[$i]}"; json_escape g "${GLYPH[$i]}"; json_escape o "${UNDO[$i]}"; o=${o//$'\n'/\\n}
+    json_escape w "${WORDS[$i]}"; json_escape g "${GLYPH[$i]}"; json_escape o "${UNDO[$i]}"; o=${o//$'\n'/\\n}; json_escape a "${TOUCHES[$i]}"; a=${a// /\",\"}
     [[ "${SUDO[$i]}" == yes ]] && sudo_json=true
     [[ "${INTERACTIVE[$i]}" == yes ]] && inter_json=true
     [[ "${CONVERSE[$i]}" == yes ]] && conv_json=true
     [[ "${SECRET[$i]}" == yes ]] && secret_json=true
-    printf '{"group":"%s","name":"%s","summary":"%s","usage":"%s","risk":%s,"sudo":%s,"interactive":%s,"converse":%s,"title":"%s","words":"%s","glyph":"%s","undo":"%s","secret":%s,"examples":[' \
+    printf '{"group":"%s","name":"%s","summary":"%s","usage":"%s","risk":%s,"sudo":%s,"interactive":%s,"converse":%s,"title":"%s","words":"%s","glyph":"%s","undo":"%s","secret":%s,"touches":[%s],"examples":[' \
       "${key%% *}" "${key#* }" "$s" "$u" \
-      "${RISK[$i]}" "$sudo_json" "$inter_json" "$conv_json" "$t" "$w" "$g" "$o" "$secret_json"
+      "${RISK[$i]}" "$sudo_json" "$inter_json" "$conv_json" "$t" "$w" "$g" "$o" "$secret_json" "${a:+\"$a\"}"
     local ex efirst=1
     while IFS= read -r ex; do
       [[ -n "$ex" ]] || continue
@@ -249,7 +250,17 @@ changes_kept() {
 main() {
   case "${1:-}" in
     "" | -h | --help) load_all; print_groups; exit 0 ;;
-    --manifest) load_all; print_manifest | manifest_words; exit 0 ;;
+    --manifest)   # every command, or only the ones named: takumi --manifest switch/wifi display/brightness
+      shift
+      if (( $# == 0 )); then load_all
+      else
+        local c f
+        for c in "$@"; do
+          word_ok "${c%%/*}" && word_ok "${c#*/}" || continue
+          f=$(find_command "${c%%/*}" "${c#*/}"); [[ -z "$f" ]] || load_command "$f" "${c%%/*}" "${c#*/}" || true
+        done
+      fi
+      print_manifest | manifest_words; exit 0 ;;
     --complete) shift; complete_words "$@"; exit 0 ;;
     --version | -v) version_string; exit 0 ;;
   esac

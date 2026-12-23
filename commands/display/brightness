@@ -6,15 +6,26 @@ example: takumi display brightness 30
 example: takumi display brightness up --fine
 example: takumi display brightness 60 --screen DP-1
 risk: 0
+touches: display
+undo: get: nothing
+undo: said
+says: first
+record: no
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/display.sh" ]] && { . "$l/display.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/display.sh" ]] && { . "$l/display.sh"; . "$l/undo.sh"; break; }; done
 declare -F display_ddc_for >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # The brightness keys run this, Alt with them for --fine (docs/display.md). The Display deck reads and sets one
 # screen by itself: get <name> prints its percent (nothing when it cannot say), --screen <name> sets only it.
 want=${1:-}; how=${2:-}
 usage() { echo "usage: takumi display brightness <0-100|up|down> [--fine] | <0-100> --screen <name> | get <name>" >&2; exit 2; }
 backlight() { compgen -G "${TAKUMI_BACKLIGHT:-/sys/class/backlight}/*" >/dev/null && command -v brightnessctl >/dev/null; }
+# The way back (lib/undo.sh), asked only when somebody will keep it: a monitor takes a while to say its value, and a
+# held brightness key keeps none.
+note() {  # <what it is now> [--screen <name>]
+  local was=$1; shift
+  if [[ -n "${TAKUMI_UNDO_FILE:-}" && "$was" =~ ^[0-9]+$ && "$was" != "$want" ]]; then undo_note display brightness "$was" "$@"; fi
+}
 if [[ "$want" == get ]]; then
   [[ -n "$how" && -z "${3:-}" ]] || usage
   if display_is_builtin "$how"; then
@@ -30,10 +41,12 @@ if [[ "$how" == --screen ]]; then
   (( want <= 100 )) || want=100
   if display_is_builtin "$name"; then
     backlight || { echo "This screen's brightness cannot be changed here" >&2; exit 1; }
+    note "$(( $(brightnessctl get) * 100 / $(brightnessctl max) ))" --screen "$name"
     brightnessctl -q set "$want%"
   else
     d=$(display_ddc_for "$name")
     [[ -n "$d" ]] || { echo "$name does not take brightness over DDC/CI" >&2; exit 1; }
+    [[ -z "${TAKUMI_UNDO_FILE:-}" ]] || note "$(display_ddc_get "$d")" --screen "$name"
     ddcutil --display "$d" --noverify setvcp 10 "$want" >/dev/null 2>&1 || { echo "$name did not take the brightness" >&2; exit 1; }
   fi
   exit 0
@@ -44,12 +57,14 @@ case "$how" in '') step=5 ;; --fine) [[ "$want" == up || "$want" == down ]] || u
 [[ "$want" =~ ^[0-9]+$ ]] && (( want > 100 )) && want=100
 pct=""
 if backlight; then
+  note "$(( $(brightnessctl get) * 100 / $(brightnessctl max) ))"
   case "$want" in up) brightnessctl -q set "$step%+" ;; down) brightnessctl -q set "$step%-" ;; *) brightnessctl -q set "$want%" ;; esac
   pct=$(( $(brightnessctl get) * 100 / $(brightnessctl max) ))
 fi
 # External monitors (docs/display.md): with a built-in screen they follow it, in the background; without
 # one, the first monitor's own value is the one shown. One change at a time: a held key does not pile up.
 if [[ -n "$(display_ddc_displays)" ]]; then
+  [[ -n "$pct" || -z "${TAKUMI_UNDO_FILE:-}" ]] || note "$(display_ddc_get)"
   lock="$display_run/ddc.lock"
   if mkdir "$lock" 2>/dev/null; then
     if [[ -n "$pct" ]]; then
