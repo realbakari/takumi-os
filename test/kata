@@ -201,6 +201,13 @@ check "a no runs nothing" '! out=$(takumi kata run trip <<< no 2>&1) && [[ "$(no
 check "silence is a no" '! takumi kata run trip </dev/null >/dev/null 2>&1 && [[ "$(now)" == "$before" ]]'
 check "a yes runs it all, after showing it" 'out=$(takumi kata run trip <<< yes 2>&1) && [[ "$out" == *"May change: Display, Focus, Sound, Wi-Fi"* && "$out" == *"4/4  Turn Wi-Fi off"* && "$(now)" == "disabled 35 10 0 quiet" ]]'
 check "and one undo puts it all back" 'takumi kata undo >/dev/null && [[ "$(now)" == "$before" ]]'
+# Two runs within one second, the first with a number as high as they come: Undo still takes the later one.
+reset; fake date '[[ "$*" != +%s ]] || { echo 1796800000; exit; }; exec /bin/date "$@"'
+takumi kata run trip --yes >/dev/null; mv "$HOME"/.local/state/takumi/kata/1796800000-*.json "$HOME/.local/state/takumi/kata/1796800000-99999.json"
+echo 70 > "$FAKE/bright"; between=$(now); takumi kata run trip --yes >/dev/null
+check "of two runs in one second, Undo takes the later" 'takumi kata undo >/dev/null && [[ "$(now)" == "$between" ]]'
+rm -f "$t/bin/date"; reset
+takumi kata run trip --yes >/dev/null; takumi kata undo >/dev/null
 check "undone once, there is nothing more to put back" '! out=$(takumi kata undo 2>&1) && [[ "$out" == "No kata has anything to put back" ]]'
 
 # --- A step that fails ---
