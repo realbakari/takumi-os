@@ -108,6 +108,9 @@ check "an unchanged program still receives the request" 'takumi pulse quit 1202 
 : > "$t/killed"
 check "quit asks every process of the program" '[[ "$(takumi pulse quit 1100)" == "Asked firefox to quit (3 processes)" && "$(sort "$t/killed" | tr "\n" " ")" == "-TERM 1100 -TERM 1101 -TERM 1102 " ]]'
 : > "$t/killed"
+check "a process inside a program is no program (1); --only asks it and what it started, no more" 'rc=0; takumi pulse quit 1101 >/dev/null 2>&1 || rc=$?; (( rc == 1 )) && [[ ! -s "$t/killed" ]] && takumi pulse quit 1200 --only --start-ticks=3000 >/dev/null && [[ "$(sort "$t/killed" | tr "\n" " ")" == "-TERM 1200 -TERM 1201 -TERM 1202 " ]] && : > "$t/killed" && takumi pulse quit 1101 --only >/dev/null && [[ "$(cat "$t/killed")" == "-TERM 1101" ]]'
+check "--only leaves the desktop and other people alone (1)" ': > "$t/killed"; rc=0; takumi pulse quit 1000 --only >/dev/null 2>&1 || rc=$?; rd=0; takumi pulse quit 500 --only >/dev/null 2>&1 || rd=$?; (( rc == 1 && rd == 1 )) && [[ ! -s "$t/killed" ]]'
+: > "$t/killed"
 check "quit --force ends it" '[[ "$(takumi pulse quit 1202 --force)" == "Ended vim (1 process)" && "$(cat "$t/killed")" == "-KILL 1202" ]]'
 : > "$t/killed"
 check "the desktop is not ended (1)" 'rc=0; takumi pulse quit 1000 >/dev/null 2>&1 || rc=$?; rd=0; takumi pulse quit 1300 >/dev/null 2>&1 || rd=$?; (( rc == 1 && rd == 1 )) && [[ ! -s "$t/killed" ]]'

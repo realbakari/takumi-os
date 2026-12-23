@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Ask a program to quit, every process of it; --force ends it without asking
-usage: <id> [--force] [--start-ticks=N]
+usage: <id> [--only] [--force] [--start-ticks=N]
 example: takumi pulse quit 4127
 risk: 0
 ABOUT
@@ -9,19 +9,21 @@ set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/pulse.sh" ]] && { . "$l/pulse.sh"; . "$l/words.sh"; break; }; done
 declare -F pulse_read >/dev/null && declare -F words_n >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # The id is the one `takumi pulse --json` gives a program. Asking is SIGTERM: the program may save and close.
+# --only is for a process inside a larger program, such as a server an agent started: it and what it started, no more.
 # --force is SIGKILL: it ends now and what it had not saved is lost. Only this person's programs, and never
 # the desktop itself. Exit status: 0 asked · 1 no such program of yours, or it is the desktop · 2 usage.
-id="" sig=TERM expected=""
+id="" sig=TERM expected="" only=""
 for a in "$@"; do
   case "$a" in
     --force) sig=KILL ;;
+    --only) only=yes ;;
     --start-ticks=*)
       [[ -z "$expected" && "${a#*=}" =~ ^[0-9]+$ ]] || exit 2
       expected=${a#*=} ;;
-    *) [[ "$a" =~ ^[0-9]+$ && -z "$id" ]] || { echo "usage: takumi pulse quit <id> [--force] [--start-ticks=N]" >&2; exit 2; }; id=$a ;;
+    *) [[ "$a" =~ ^[0-9]+$ && -z "$id" ]] || { echo "usage: takumi pulse quit <id> [--only] [--force] [--start-ticks=N]" >&2; exit 2; }; id=$a ;;
   esac
 done
-[[ -n "$id" ]] || { echo "usage: takumi pulse quit <id> [--force] [--start-ticks=N]" >&2; exit 2; }
+[[ -n "$id" ]] || { echo "usage: takumi pulse quit <id> [--only] [--force] [--start-ticks=N]" >&2; exit 2; }
 proc=$(pulse_proc)
 name=$(cat "$proc/$id/comm" 2>/dev/null || true)
 whole=$(pulse_whole "$proc" "$id") || whole=$name
@@ -32,7 +34,7 @@ case "$name" in
       words "{name} is part of the desktop; ending it would end your session" name="$name" >&2; exit 1
     fi ;;
 esac
-pids=$(pulse_members "$id" "$expected") || pids=""
+pids=$(pulse_members "$id" "$expected" "$only") || pids=""
 [[ -n "$pids" ]] || { words "No program of yours has the id {id}" id="$id" >&2; exit 1; }
 n=0
 while read -r p ticks; do

@@ -102,6 +102,8 @@ takumi	Clock	takumi-clock	takumi-clock	Clock: a precision horological dial with 
 takumi	Vault	takumi-vault	takumi-vault	Vault: a bold shield-lock silhouette with a centred keyhole in the spark
 takumi	People	takumi-people	takumi-people	People: one person in front and a second, fainter, behind their shoulder
 takumi	Notes	takumi-notes	takumi-notes	Notes: a sheet with its corner turned down, its first line in the spark: the title, and two lines under it
+takumi	Grid	takumi-grid	takumi-grid	Grid: a ruled sheet, and the last of its cells in the spark, lifted off the corner: the answer
+takumi	Workshop	takumi-workshop	takumi-workshop	Workshop: a project as a small world with a path round it, and in the spark the place on it being worked on
 takumi	Calendar	takumi-calendar	takumi-calendar	Calendar: a leaf of a wall calendar, its band along the top, two rings, and one day in the spark
 takumi	Connections	takumi-connections	takumi-connections	Connections: here in the spark, and two lines rising from it over a horizon to two far points
 desktop	geoip,geoip-database	none		the table Connections reads to say which country an address is in

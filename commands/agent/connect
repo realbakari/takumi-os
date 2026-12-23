@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Let the Workshop see the agents you start yourself: a few lines in the agent's own settings, taken out again by disconnect
+usage: [claude|codex|gemini] | --list
+example: takumi agent connect claude
+risk: 1
+undo: agent disconnect {1}
+converse: yes
+title: Connect an agent to the Workshop
+words: agent workshop connect see watch hook claude codex gemini live
+glyph: term
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/core.sh"; break; }; done
+declare -F core_confirm >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# An agent opened by Takumi reports by itself (takumi agent run). One you start yourself (claude, typed at a terminal,
+# in an editor or in its own app) reports once its own settings hold Takumi's line (takumi agent hook), which this adds,
+# after asking: ~/.claude/settings.json, ~/.codex/hooks.json, ~/.gemini/settings.json. The rest of the file stays as it
+# is, and takumi agent disconnect takes the line out. OpenCode has no such settings: the Workshop watches its folder.
+# Without an agent, the ones on this computer in turn. --list: agent <TAB> name <TAB> on|off|unread, for the window.
+# Exit status: 0 · 2 not an agent · 3 no · 4 its settings cannot be read, and were left alone · 1 anything else.
+tool() { python3 -I "$l/workshop/connect.py" "$@"; }
+here() { command -v "$1" >/dev/null || [[ -x "$HOME/.local/bin/$1" || -d "$HOME/.$1" ]]; }
+if [[ "${1:-}" == --list ]]; then
+  for a in claude codex gemini; do
+    here "$a" || continue
+    printf '%s\t%s\t%s\n' "$a" "$(agents_label "$a")" "$(tool state "$a" 2>/dev/null | grep -xE 'on|off' || echo unread)"
+  done
+  exit 0
+fi
+list=${1:-}
+case "$list" in claude | codex | gemini) ;; "") for a in claude codex gemini; do ! here "$a" || list+=" $a"; done ;; *) core_fail 2 "usage: takumi agent connect <claude|codex|gemini>" ;; esac
+[[ -n "$list" ]] || core_fail 1 "No agent of these is on this computer: Claude Code, Codex, Gemini CLI"
+done_=0
+for a in $list; do
+  name=$(agents_label "$a"); rc=0; now=$(tool state "$a") || rc=$?
+  [[ $rc == 0 ]] || core_fail 4 "$(words "{file} cannot be read as settings, so it was left alone" file="$(agents_where "$now")")"
+  if [[ "$now" == on ]]; then core_note "$(words "{name} is connected already" name="$name")"; done_=1; continue; fi
+  core_confirm "$(words "Let the Workshop see {name}? A few lines go into its settings, so it says what it changes and runs. It stays on this computer, and you can take it out again." name="$name")" || { [[ -n "${1:-}" ]] && core_fail 3 "Nothing changed"; continue; }
+  tool on "$a" || core_fail 1 "$(words "The settings of {name} could not be written" name="$name")"
+  done_=1
+  # Codex runs no hook you have not looked at (https://learn.chatgpt.com/docs/hooks).
+  if [[ "$a" == codex ]]; then core_done "$(words "Codex is connected. It asks you once to trust the line: type /hooks in Codex")"
+  else core_done "$(words "{name} is connected: open it again to see it work" name="$name")"; fi
+done
+(( done_ )) || core_fail 3 "Nothing changed"

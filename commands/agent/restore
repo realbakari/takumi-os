@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: A setting in your home as it was before the agent that changed it began
+usage: <file> [kept copy]
+example: takumi agent restore ~/.npmrc
+risk: 1
+undo: said
+title: Put a setting back that an agent changed
+words: agent setting home restore put back npmrc gitconfig bashrc
+glyph: history
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/words.sh"; . "$l/undo.sh"; break; }; done
+declare -F agents_note >/dev/null && declare -F undo_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# The Workshop keeps the settings that reach past a project (lib/workshop/outside.py, WATCHED) as they were when each
+# agent began, in memory, until you sign out. What the file holds now is kept too, so this goes back.
+# Exit status: 0 · 1 nothing kept, or it is as it was · 2 usage · 4 not one of those files.
+[[ -n "${1:-}" ]] || { echo "usage: takumi agent restore <file>" >&2; exit 2; }
+f=$1; [[ "$f" == /* ]] || f="$PWD/$f"; from=${2:-}; rc=0
+tool() { python3 -I "$l/workshop/clear.py" "$@"; }
+[[ -n "$from" ]] || from=$(tool setting "$f") || rc=$?
+case $rc in 0) ;; 4) words "{file} is not a setting the Workshop keeps" file="$(agents_where "$f")" >&2; exit 4 ;; *) words "{file} is as it was: there is nothing to put back" file="$(agents_where "$f")" >&2; exit 1 ;; esac
+[[ "$from" == none || -f "$from" ]] || { words "What it was is no longer kept" >&2; exit 1; }
+now=none
+if [[ -f "$f" ]]; then mkdir -p "$agents_state/settings"; chmod 700 "$agents_state/settings"; now="$agents_state/settings/$(agents_now)-$$"; (umask 077; cp "$f" "$now"); fi
+undo_note agent restore "$f" "$now"
+tool put "$f" "$from" || { words "{file} could not be written" file="$(agents_where "$f")" >&2; exit 1; }
+agents_note takumi "$PWD" back "$(agents_where "$f") as it was" "$(if [[ "$from" == none ]]; then echo "it was not there"; else echo "put back"; fi)"
+words "{file} is as it was" file="$(agents_where "$f")"

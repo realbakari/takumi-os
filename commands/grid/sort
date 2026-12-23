@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Order the rows of a table in Grid by one of its columns, up or down
+usage: <table> <column> [up|down]
+example: takumi grid sort Budget Price down
+risk: 1
+undo: said
+thing: The order of a table
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/grid.sh" ]] && { . "$l/words.sh"; . "$l/grid.sh"; break; }; done
+declare -F grid_run >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# The headings stay, and so does a total under the rows. Exit status: 0 · 1 it cannot be written · 2 no such column ·
+# 4 no such table.
+grid_usage='<table> <column> [up|down]'
+grid_run sort "$@"

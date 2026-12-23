@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Say whether the first row of a table in Grid names its columns: then it stays in sight, is not sorted, and formulas can say the names
+usage: <table> <on|off>
+risk: 1
+undo: said
+thing: The headings of a table
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/grid.sh" ]] && { . "$l/words.sh"; . "$l/grid.sh"; break; }; done
+declare -F grid_run >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Exit status: 0 · 1 it cannot be written · 2 usage · 4 no such table.
+grid_usage='<table> <on|off>'
+grid_run headings "$@"

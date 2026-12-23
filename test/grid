@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Grid (docs/grid.md): the engine on its own (test/grid-engine.py), the window's own logic under node (Grid/Moves.js),
+# and the commands in a home of their own, against fake gio, qs and xdg-user-dir: a table made, read, written, sorted
+# and dressed, each change put back by the line it said (test/goes-back.sh), two changes at once, a change someone
+# made over since, names that try to leave the folder, a file that is no table, values in and out, another folder in
+# grid.toml, the Palette's rows, and what the window's files may and may not do.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null && command -v python3 >/dev/null || { echo "   (jq or python3 not installed; grid checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+node=$(command -v node || true)
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-grid.XXXXXX"); trap 'chmod -R u+rwx "${t:?}" 2>/dev/null; rm -rf "${t:?}"' EXIT
+t=$(cd "$t" && pwd -P)
+export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run TZ=UTC LC_ALL=C TAKUMI_LANGUAGE=en
+unset LANG TAKUMI_CORE XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME WAYLAND_DISPLAY DISPLAY TAKUMI_UNDO_FILE
+mkdir -p "$t/bin" "$FAKE/trash" "$HOME" "$XDG_RUNTIME_DIR"
+export PATH="$t/bin:$repo/bin:$PATH"
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
+fake gio '[[ "$1" == trash && "$2" == -- ]] || exit 1; mv "$3" "$FAKE/trash/"'
+fake pgrep 'exit 1'
+fake qs 'printf "%s\n" "$TAKUMI_GRID_TABLE" >> "$FAKE/args"'
+fake xdg-user-dir '[[ -n "${FAKE_DOCUMENTS:-}" ]] && echo "$FAKE_DOCUMENTS" || echo "$HOME"'
+
+# --- The engine, and the window's own logic ---
+python3 -I test/grid-engine.py 2>/dev/null || status=1
+if [[ -n "$node" ]]; then
+  sed '/^\.pragma/d' shell/apps/Grid/Moves.js > "$t/moves.js"
+  cat >> "$t/moves.js" <<'JS'
+const bad = []; let seen = 0;
+const is = (what, got, want) => { seen++; if (JSON.stringify(got) !== JSON.stringify(want)) bad.push("   FAIL: " + what + ": " + JSON.stringify(got) + ", not " + JSON.stringify(want)); };
+is("columns by letter", [0, 25, 26, 701].map(letters), ["A", "Z", "AA", "ZZ"]);
+is("areas by name", [[1, 1, 1, 1], [1, 1, 3, 2], [0, 2, ROWS - 1, 2], [4, 0, 5, COLS - 1]].map(areaName), ["B2", "B2:C4", "C:C", "5:6"]);
+is("an area from two corners either way round", areaOf(5, 3, 1, 4), [1, 3, 5, 4]);
+const full = new Set(["1,1", "2,1", "3,1", "7,1"]), filled = (r, c) => full.has(r + "," + c), last = [9, 3];
+is("Ctrl and down: the end of a run, the next filled one, the end of the table", [jump(filled, 1, 1, 1, 0, last), jump(filled, 3, 1, 1, 0, last), jump(filled, 7, 1, 1, 0, last)], [[3, 1], [7, 1], [9, 1]]);
+is("Ctrl and up, and at the edge already", [jump(filled, 7, 1, -1, 0, last), jump(filled, 0, 1, -1, 0, last)], [[3, 1], [0, 1]]);
+is("a cell pressed goes into a formula after =, an operator, a bracket or a comma, never in words",
+   [["=", 1], ["=A1+", 4], ["=SUM(", 5], ["=IF(A1,", 7], ["=A1", 3], ["A1+", 3], ["=\"a+", 4]].map(x => canPoint(x[0], x[1])), [true, true, true, true, false, false, false]);
+let p = { text: "=A1*2", caret: 3 }; const round = [];
+for (let i = 0; i < 4; i++) { p = pin(p.text, p.caret); round.push(p.text); }
+is("F4 goes round the four ways to hold a reference", round, ["=$A$1*2", "=A$1*2", "=$A1*2", "=A1*2"]);
+is("F4 on no reference: nothing", [pin("=SUM(3)", 6), pin("A1", 1)], [null, null]);
+const xs = starts({ 1: 200 }, 4, 100, 1);
+is("where columns start, and which a place is in", [xs, columnAt(xs, 0), columnAt(xs, 299), columnAt(xs, 300), columnAt(xs, 9999)], [[0, 100, 300, 400, 500], 0, 1, 2, 3]);
+is("the corner carries a choice one way only", [carried([1, 1, 2, 1], 6, 2), carried([1, 1, 2, 1], 2, 4), carried([3, 1, 4, 1], 1, 1), carried([1, 1, 2, 1], 2, 1)], [[1, 1, 6, 1], [1, 1, 2, 4], [1, 1, 4, 1], [1, 1, 2, 1]]);
+if (bad.length) { console.log(bad.join("\n")); process.exit(1); }
+console.log("   " + seen + " of the window's own rules");
+JS
+  "$node" "$t/moves.js" || status=1
+else echo "   (node not installed; the window's own logic not run)"; fi
+
+# --- The commands ---
+T=$HOME/Documents/Tables
+g() { takumi grid "$@"; }
+shows() { takumi grid show "$@"; }
+at() { takumi grid show --json "$1" "$2" | jq -r '.cells[].shows // ""'; }   # <table> <cell>: what it shows
+no() { local want=$1 rc=0; shift; "$@" > "$t/out" 2>&1 || rc=$?; [[ $rc == "$want" ]]; }
+check "nothing yet: an empty list, and the folder is not made for asking" '[[ "$(g list --json | jq -c .tables)" == "[]" && ! -e "$T" ]]'
+said=$(g new Trip "What | Price | Count | Cost" "Train | 40 | 2 | =Price * Count" "Bed | 95 | 3 | =Price * Count" "Total | | | =SUM(Cost)")
+check "a table from rows, its answers said back ($(head -1 <<< "$said"))" '[[ "$(head -1 <<< "$said")" == "Trip is made" && "$(at Trip D4)" == 365 && -f "$T/Trip.grid" ]]'
+check "its file is plain JSON, a cell a line, as it was typed" 'jq -e . "$T/Trip.grid" >/dev/null && grep -q "=Price \* Count" "$T/Trip.grid"'
+check "nothing is left beside the tables" '[[ "$(ls -A "$T")" == Trip.grid ]]'
+check "a table by the start of its name, by a name without capitals" '[[ "$(at trip D4)" == 365 ]]'
+check "a name that leaves the folder is no table (4)" 'no 4 takumi grid show ../Trip && no 4 takumi grid show /etc/hosts'
+check "no such table: the ones there are (4)" 'no 4 takumi grid show Budget && grep -q "There are: Trip" "$t/out"'
+check "cells that are none (2), a look that is none (2), too few words (2)" 'no 2 takumi grid clear Trip "B 2 x" && no 2 takumi grid style Trip B2 shiny && no 2 takumi grid set Trip && grep -q "^usage: takumi grid set" "$t/out"'
+g new "House budget" "What | Price" "Rent | 800" > /dev/null
+
+. test/goes-back.sh
+kept='/\.local/state/takumi/grid/'   # what a change was, kept so it can go back
+goes_back --but "$kept" grid set Trip B2 "45 | 4" "100"
+goes_back --but "$kept" grid clear Trip B2:C3
+goes_back --but "$kept" grid insert Trip 3 2
+goes_back --but "$kept" grid delete Trip Count
+goes_back --but "$kept" grid sort Trip Price down
+goes_back --but "$kept" grid style Trip Price bold form=money:€
+goes_back --but "$kept" grid headings Trip off
+goes_back --but "$kept" grid rename Trip Journey
+way=$t/way; : > "$way"; TAKUMI_UNDO_FILE=$way takumi grid set Trip B2 50 >/dev/null
+step=$(sed -n '1s/^takumi grid back //p' "$way")
+goes_back --but "$kept" grid back "$step"
+check "the way back it says is a line of its own ($step)" '[[ "$step" =~ ^[0-9a-f]{10}$ && "$(at Trip B2)" == 50 ]]'
+takumi grid set Trip B2 60 >/dev/null
+check "changed again since: left as it is (5)" 'no 5 takumi grid back "$step" && [[ "$(at Trip B2)" == 60 ]]'
+check "a change that is not kept (4), and no change (2)" 'no 4 takumi grid back 0123456789 && no 2 takumi grid back "../x"'
+check "a heading by another name keeps its formulas" 'g set Trip B1 "Each" >/dev/null; [[ "$(shows Trip D2)" == *"=Each * Count"* ]]'
+check "a cell with no answer says why" 'g set Trip F1 "=1/0" >/dev/null; [[ "$(shows Trip F1)" == *"Nothing divides by zero"* ]]; g clear Trip F1 >/dev/null'
+check "it stands that way already: nothing written" 'before=$(cksum < "$T/Trip.grid"); [[ "$(g style Trip A1 plain)" == "It stands that way already" && "$(cksum < "$T/Trip.grid")" == "$before" ]]'
+for i in 1 2 3 4 5 6 7 8; do takumi grid set Trip "H$i" "$i" >/dev/null & done; wait
+check "eight changes at once: none is lost" '[[ "$(for i in 1 2 3 4 5 6 7 8; do at Trip "H$i"; done | tr -d "\n")" == 12345678 ]]'
+
+# --- Values in and out ---
+printf 'Name;Sum\n007;1,5\n"a;b";2\n' > "$t/bank.csv"
+check "a file of values: its own separator, codes kept as words, the file left as it is" 'b=$(cksum < "$t/bank.csv"); g import "$t/bank.csv" >/dev/null; [[ "$(at bank A2)|$(at bank A3)" == "007|a;b" && "$(cksum < "$t/bank.csv")" == "$b" ]]'
+printf 'a\0b' > "$t/not.csv"
+check "a file that is no values (6), none at all (4)" 'no 6 takumi grid import "$t/not.csv" && no 4 takumi grid import "$t/none.csv"'
+check "out as values, and never over a file (5)" 'g export Trip "$t/out.csv" >/dev/null && head -1 "$t/out.csv" | tr -d "\r" > "$t/first"; grep -q "^What,Each,Count,Cost" "$t/first" && no 5 takumi grid export Trip "$t/out.csv"'
+check "out as a spreadsheet, a real one" 'g export Trip "$t/out.ods" >/dev/null && python3 -I -c "import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None and b\"spreadsheet\" in z.read(\"mimetype\")" "$t/out.ods"'
+check "out into no folder (4), as a kind it is not (2)" 'no 4 takumi grid export Trip "$t/none/x.csv" && no 2 takumi grid export Trip "$t/x.pdf"'
+echo '{"some": "json"}' > "$T/Odd.grid"
+check "a file that is no table is in the list with its trouble, and is left as it is (6)" 'g list --json | jq -e "any(.tables[]; .id == \"Odd.grid\" and .problem != null)" >/dev/null && no 6 takumi grid set Odd A1 x && [[ "$(cat "$T/Odd.grid")" == "{\"some\": \"json\"}" ]]'
+rm "$T/Odd.grid"
+check "into the Trash through gio" 'g remove bank >/dev/null; [[ -f "$FAKE/trash/bank.grid" && ! -e "$T/bank.grid" ]]'
+check "a language's own sentence" '[[ "$(TAKUMI_LANGUAGE=de g style Trip A1 plain)" == "Es ist schon so" ]] && no 2 env TAKUMI_LANGUAGE=de takumi grid clear Trip "B 2 x" && grep -q "nennt keine Zellen" "$t/out"'
+check "how a function is written, its words said too" '[[ "$(bash -c ". lib/words.sh; . lib/grid.sh; TAKUMI_LANGUAGE=de; grid_how \"how=value, [places], …\"")" == "how=Wert, [Stellen], …" ]]'
+
+# --- The Palette, the window's way in, another folder ---
+row() { takumi palette grid "$1" | jq -r .title | tr '\n' '|'; }
+check "the Palette: a table by the start of a word in its name, nothing under three letters" '[[ "$(row bud)" == "House budget|" && "$(row tri)" == "Trip|" && -z "$(row bu)" && -z "$(row ouse)" ]]'
+check "its row opens it" '[[ "$(takumi palette grid trip | jq -c .run)" == "[\"takumi\",\"grid\",\"open\",\"Trip\"]" ]]'
+check "opening at a table that is not there (4)" 'no 4 takumi grid open Nowhere && no 4 takumi grid open "$t/none.csv"'
+mkdir -p "$HOME/.config/takumi" "$HOME/Sync"; echo 'folder = "~/Sync/T"' > "$HOME/.config/takumi/grid.toml"
+check "another folder, from grid.toml" 'g new Here "a" >/dev/null; [[ -f "$HOME/Sync/T/Here.grid" ]]'
+rm "$HOME/.config/takumi/grid.toml"
+
+# --- The window's files ---
+w="shell/apps/grid.qml shell/apps/Grid"
+check "the window's title is its entry's name, and its entry opens it" 'grep -qx "Name=Grid" default/applications/takumi-grid.desktop && grep -q "title: \"Grid\"" shell/apps/grid.qml && grep -qx "Exec=takumi grid open %f" default/applications/takumi-grid.desktop'
+check "its kind of file is the one its entry opens, and is installed" 'k=$(sed -n "s/.*mime-type type=\"\([^\"]*\)\".*/\1/p" default/mime/takumi.xml); grep -q "^MimeType=$k;" default/applications/takumi-grid.desktop && grep -q "default/mime/takumi.xml" packaging/PKGBUILD && grep -q "default/mime/takumi.xml" install/steps/40-session.sh'
+check "a table starts the way its kind of file is known by" '[[ "$(head -c 19 "$T/Trip.grid")" == "{\"takumi\": \"table\"," ]]'
+check "its face is listed once" '[[ $(grep -c "takumi-grid" default/app-faces/apps.tsv) -eq 1 && -f default/app-faces/takumi-grid.svg ]]'
+check "the window asks only takumi" '! grep -rqE "\"sh\"|\"bash\"|\"gio\"|python|xdg-open" $w && ! grep -rh "execDetached\|command: *\[" $w | grep -qvE "\[\"takumi\", |\[\"env\", \"wl-copy\"\]"'
+check "every takumi command it runs is there" 'for c in $(grep -rhoE "\"takumi\", \"grid\", \"[a-z-]+\"" $w | sed -E "s/.*\"([a-z-]+)\"$/\1/" | sort -u); do [[ -x commands/grid/$c ]] || exit 1; done'
+echo "   $n grid checks"
+exit $status

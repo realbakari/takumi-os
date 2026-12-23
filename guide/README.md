@@ -109,6 +109,15 @@ morning, a message, the app you had open.
 - [Focus](focus.md): a work session in one press, messages kept away while
   it lasts, kinds of focus that open your apps, and your week.
 
+## Grid
+
+- [Grid](apps.md#grid): tables and sums that say your own headings, in files
+  that are yours.
+
+## Workshop
+
+- [Workshop](apps.md#workshop): see what your coding agents are doing, live.
+
 ## Sketch
 
 - [Sketch](apps.md#sketch): a quick note, a diagram or your signature, drawn

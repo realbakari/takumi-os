@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Empty cells of a table in Grid; how they look stays
+usage: <table> <cells>
+example: takumi grid clear Budget B2:B9
+risk: 1
+undo: said
+thing: Cells of a table
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/grid.sh" ]] && { . "$l/words.sh"; . "$l/grid.sh"; break; }; done
+declare -F grid_run >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# The cells are said as for takumi grid show. Exit status: 0 · 1 it cannot be written · 2 no such cells · 4 no such table.
+grid_usage='<table> <cells>'
+grid_run clear "$@"

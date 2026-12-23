@@ -4,6 +4,8 @@ sudo install -Dm644 "$TAKUMI_PATH/default/wayland-sessions/takumi.desktop" /usr/
 sudo install -Dm755 "$TAKUMI_PATH/default/takumi-session"                 /usr/bin/takumi-session
 for u in "$TAKUMI_PATH"/default/systemd/user/*; do sudo install -Dm644 "$u" "/usr/lib/systemd/user/$(basename "$u")"; done
 for a in "$TAKUMI_PATH"/default/applications/*.desktop; do [[ -f "$a" ]] && sudo install -Dm644 "$a" "/usr/share/applications/$(basename "$a")"; done   # /usr/share/applications/takumi-*.desktop: Takumi's own apps
+sudo install -Dm644 "$TAKUMI_PATH/default/mime/takumi.xml" /usr/share/mime/packages/takumi.xml   # a table of Grid's is a kind of file
+if command -v update-mime-database >/dev/null; then sudo update-mime-database /usr/share/mime; fi   # /usr/share/mime/globs2 and the rest it makes from the packages
 # /usr/share/applications/mimeinfo.cache, including new handlers on existing installations.
 if command -v update-desktop-database >/dev/null; then sudo update-desktop-database /usr/share/applications; fi
 # /usr/local/share takes precedence without replacing another file manager's packaged activator.

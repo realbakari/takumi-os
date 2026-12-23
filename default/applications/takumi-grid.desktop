@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Grid
+GenericName=Tables that work themselves out
+Comment=Tables and sums, in plain files that are yours
+Exec=takumi grid open %f
+Icon=takumi-grid
+Terminal=false
+Categories=Office;Spreadsheet;
+Keywords=grid;table;tables;spreadsheet;sheet;excel;numbers;csv;budget;sum;cells;formula;
+MimeType=application/vnd.takumi.grid+json;text/csv;text/tab-separated-values;
+StartupNotify=false

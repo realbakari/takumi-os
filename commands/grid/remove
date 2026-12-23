@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Take a table out of Grid: its file goes to the Trash, where Files can put it back
+usage: <table>
+risk: 1
+undo: hand · Put it back from the Trash in Files
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/grid.sh" ]] && { . "$l/words.sh"; . "$l/grid.sh"; break; }; done
+declare -F grid_run >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Hidden, so that it is no tool of the assistant's or an agent's: only a person takes a table out. Never past the Trash.
+# Exit status: 0 in the Trash · 1 it could not be moved · 2 usage · 4 no such table.
+grid_usage='<table>'
+grid_run remove "$@"

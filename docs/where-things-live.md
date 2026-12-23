@@ -363,6 +363,38 @@ lib/notes.sh                                /usr/share/takumi/lib/          the 
 
 See [notes.md](notes.md).
 
+<!-- Grid -->
+## Grid
+
+```
+shell/apps/grid.qml, shell/apps/Grid/       /usr/share/takumi/shell/apps/   the window, run by takumi grid open (qs -p)
+default/applications/takumi-grid.desktop    /usr/share/applications/        its app entry: the Palette row "Grid"
+default/app-faces/takumi-grid.svg           /usr/share/takumi/app-faces/    its icon
+default/mime/takumi.xml                     /usr/share/mime/packages/       the kind of file a table is
+lib/grid.sh, lib/grid/                      /usr/share/takumi/lib/          the folder; the engine: formulas, tables, files, spreadsheets out
+~/Documents/Tables/<name>.grid              a table: one plain JSON file, a cell a line, yours
+~/.config/takumi/grid.toml                  folder = "…" names another folder; not there unless you write it
+~/.local/state/takumi/grid/                 the lock, and what the last sixty changes were, for Undo
+```
+
+See [grid.md](grid.md).
+
+<!-- Workshop -->
+## Workshop
+
+```
+shell/apps/workshop.qml, shell/apps/Workshop/   /usr/share/takumi/shell/apps/   the window, run by takumi workshop open (qs -p)
+default/applications/takumi-workshop.desktop    /usr/share/applications/        its app entry: the Palette row "Workshop"
+default/app-faces/takumi-workshop.svg           /usr/share/takumi/app-faces/    its icon
+lib/workshop/                                   /usr/share/takumi/lib/          what agents say read and recorded, what they leave outside, the lines in their settings
+native/terminal/src/world.cpp                   in the terminal's module        the worlds, drawn
+$XDG_RUNTIME_DIR/takumi/agents/<session>.events what an agent did, in memory; past/ the last forty that ended; home/<session>/ your settings as they were when it began
+~/.local/state/takumi/agents/cleared/           temporary files cleared, for a day
+~/.local/state/takumi/agents/connect/           an agent's settings as they were before Takumi's lines went in
+```
+
+See [workshop.md](workshop.md).
+
 <!-- Connections -->
 ## Connections
 

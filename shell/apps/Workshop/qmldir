@@ -1,0 +1,15 @@
+singleton Sizes 1.0 Sizes.qml
+WorkshopModel 1.0 WorkshopModel.qml
+WorkshopPage 1.0 WorkshopPage.qml
+Worlds 1.0 Worlds.qml
+WorldFace 1.0 WorldFace.qml
+Globe 1.0 Globe.qml
+AgentCard 1.0 AgentCard.qml
+Thing 1.0 Thing.qml
+TimeBar 1.0 TimeBar.qml
+Pages 1.0 Pages.qml
+Pile 1.0 Pile.qml
+Paper 1.0 Paper.qml
+Details 1.0 Details.qml
+Quiet 1.0 Quiet.qml
+Hear 1.0 Hear.qml

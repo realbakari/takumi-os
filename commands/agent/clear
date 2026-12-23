@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Take away temporary files coding agents left; they are kept for a day, so this can be undone
+usage: [path…] | --back <name>
+example: takumi agent clear
+risk: 1
+undo: said
+title: Clear what agents left in temporary folders
+words: agent temporary temp tmp files clear clean remove left workshop
+glyph: bin
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/words.sh"; . "$l/undo.sh"; break; }; done
+declare -F agents_note >/dev/null && declare -F undo_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Without a path: every one the Workshop knows an agent made (surely or most likely) that nothing has open. A path is
+# one it shows. Only what lies in a temporary folder and is yours is touched; what a program has open stays. It goes to
+# ~/.local/state/takumi/agents/cleared for a day (lib/workshop/clear.py), then it is gone; --back puts it where it was.
+# Exit status: 0 cleared, or nothing to clear · 1 none could be · 2 usage · 4 --back: nothing kept by that name.
+tool() { python3 -I "$l/workshop/clear.py" "$@"; }
+human() { awk -v b="$1" 'BEGIN { if (b >= 1073741824) printf "%.1f GB", b / 1073741824; else if (b >= 1048576) printf "%d MB", b / 1048576 + 0.5; else printf "%d KB", b / 1024 + 0.5 }'; }
+if [[ "${1:-}" == --back ]]; then
+  [[ "${2:-}" =~ ^[0-9]+$ ]] || { echo "usage: takumi agent clear --back <name>" >&2; exit 2; }
+  paths=(); while IFS=$'\t' read -r p _; do [[ -z "$p" ]] || paths+=("$p"); done < <(python3 -I -c 'import json, sys
+try: [print(p) for _, p in json.load(open(sys.argv[1]))]
+except (OSError, ValueError): pass' "$agents_state/cleared/$2/list.json")
+  (( ${#paths[@]} )) || { words "They are gone for good: cleared files are kept for a day" >&2; exit 4; }
+  undo_note agent clear "${paths[@]}"
+  out=$(tool back "$2") || { words "They could not be put back" >&2; exit 1; }
+  n=$(grep -c $'\tmoved\t' <<< "$out" || true); kept=$(grep -c $'\ttaken\t' <<< "$out" || true)
+  words_n "$n" "{n} temporary file is back" "{n} temporary files are back"
+  [[ "$kept" == 0 ]] || words_n "$kept" "{n} stayed away: something else has its place now" "{n} stayed away: something else has their place now"
+  exit 0
+fi
+paths=("$@")
+if (( ! $# )); then
+  while IFS= read -r p; do [[ -z "$p" ]] || paths+=("$p"); done < <(python3 -I "$l/workshop/watch.py" --once | jq -r 'select(.k == "out") | .list[] | select(.kind == "temp" and .how != "unknown" and (.used | not)) | .path')
+  (( ${#paths[@]} )) || { words "No agent left a temporary file"; exit 0; }
+fi
+out=$(tool away "${paths[@]}")
+name=$(head -n 1 <<< "$out"); rows=$(sed 1d <<< "$out")
+[[ "$name" == - ]] || undo_note agent clear --back "$name"
+n=$(grep -c $'\tmoved\t' <<< "$rows" || true); used=$(grep -c $'\tused\t' <<< "$rows" || true); room=$(grep -c $'\troom\t' <<< "$rows" || true)
+if (( n )); then
+  bytes=$(awk -F '\t' '$2 == "moved" { b += $3 } END { printf "%d", b }' <<< "$rows")
+  words_n "$n" "{n} temporary file cleared, {size}. It is kept until tomorrow" "{n} temporary files cleared, {size}. They are kept until tomorrow" size="$(human "$bytes")"
+  agents_note takumi "$PWD" takumi "takumi agent clear" "$n files" "takumi agent clear --back $name"
+fi
+[[ "$used" == 0 ]] || words_n "$used" "{n} stays: a program has it open" "{n} stay: a program has them open"
+[[ "$room" == 0 ]] || words "The disk has no room to keep them for a day, so they were left" >&2
+(( n || used )) || { [[ "$room" != 0 ]] || words "Nothing was cleared: it is gone already, or it is not an agent's to clear" >&2; exit 1; }

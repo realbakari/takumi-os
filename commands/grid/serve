@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The Grid window's engine: a request a line on standard input, an answer a line on standard output
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/grid.sh" ]] && { . "$l/words.sh"; . "$l/grid.sh"; break; }; done
+declare -F grid_run >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Kept running while the window is open (shell/apps/Grid/GridModel.qml); it ends when its input does.
+command -v python3 >/dev/null || { echo "Grid needs python3" >&2; exit 1; }
+grid_exec=yes
+grid_engine serve

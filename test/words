@@ -154,6 +154,7 @@ marked() (  # a block that finds none is no failure
     # short messages given whole, which takumi notice says in the language (test/said.py reads both)
     python3 -I test/said.py rows
     python3 -I test/said.py whole
+    python3 -I test/said.py grid
     sed -n '/def known: {/,/};/p' commands/update/changes | grep -oE ': "[A-Za-z][^"]* [^"]*"' | sed -E 's/^: "//; s/"$//'
     sed -n '/^important() {/,/^}/p' commands/update/check | grep -oE 'echo "[^"]* [^"]*"' | sed 's/^echo "//; s/"$//'
     cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' | grep -ohE "words_n( -v [a-z_]+)? [^ ]+ $str $str" | sed -E "s/^.* $str $str\$/\\3/"

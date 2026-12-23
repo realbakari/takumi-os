@@ -200,12 +200,13 @@ pulse_read() {
   return $rc
 }
 
-# The pids of one program and their start ticks: $1 the program's id, $2 its start ticks when selected.
+# The pids of one program and their start ticks: $1 the program's id, $2 its start ticks when selected. $3 only: that
+# process and what it started, though it is part of a larger program (a server a tool such as uv or timeout runs).
 # Nothing for the kernel, another person's program, or an id that is no longer there.
 pulse_members() {
   local look
   look=$(pulse_look) || return 1
-  awk -v want="$1" -v expected="${2:-}" -v me="${TAKUMI_UID:-$(id -u)}" '
+  awk -v want="$1" -v expected="${2:-}" -v only="${3:-}" -v me="${TAKUMI_UID:-$(id -u)}" '
     BEGIN {
       n = split("systemd init niri greetd sshd login sddm gdm qs quickshell kthreadd tmux: server", r, " "); for (i = 1; i <= n; i++) root[r[i]] = 1
       n = split("bash zsh sh fish dash nu ksh tmux", r, " "); for (i = 1; i <= n; i++) shell[r[i]] = 1
@@ -219,7 +220,8 @@ pulse_members() {
       for (p in comm) {
         if (p == 2 || ppid[p] == 2 || uid[p] != me) continue
         g = p
-        while (1) { up = ppid[g]; if (up <= 2 || !(up in comm) || (comm[up] in root) || (comm[up] in shell)) break; g = up }
+        if (only != "") { hops = 0; g += 0; while (g != want && (g in comm) && g > 2 && hops++ < 256) g = ppid[g] }
+        else while (1) { up = ppid[g]; if (up <= 2 || !(up in comm) || (comm[up] in root) || (comm[up] in shell)) break; g = up }
         if (g == want) print p, start[p]
       }
     }' <<< "$look"

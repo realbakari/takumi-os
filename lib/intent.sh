@@ -201,7 +201,7 @@ def tool: .group + "_" + .name;
 # folder to go in, where startup files are): what the model reads about it, and whether a call with these arguments
 # does. Where a file really goes, links followed, is intent_hidden below.
 def ask_when: {"terminal open": "a command to run", "app open": "a command for the terminal", "app terminal": "a command to make an app of",
-  "files copy": "a hidden file or folder", "files unpack": "a hidden file or folder", "calendar export": "a hidden file or folder",
+  "files copy": "a hidden file or folder", "files unpack": "a hidden file or folder", "calendar export": "a hidden file or folder", "grid export": "a hidden file or folder",
   "health report": "a hidden file or folder", "pulse quit": "--force",
   "hands confirm": "countdown, which lets Hands go on without a yes"}[.group + " " + .name];
 def runs($a): (.group + " " + .name) as $c
@@ -381,7 +381,7 @@ PROMPT
 intent_search_prompt() {  # for an engine that searches the tools instead of being shown them all
   cat <<'PROMPT'
 
-Takumi's commands are found by searching your tools: apps, files, sound, screens, Wi-Fi, Bluetooth, VPNs, printers, drives, power, updates and rooms, backups, themes, windows, the clock, reminders, the calendar, notes, music, radio, the phone, passwords, privacy, the firewall, coding, and the system beneath. Search before you say that no tool does something.
+Takumi's commands are found by searching your tools: apps, files, sound, screens, Wi-Fi, Bluetooth, VPNs, printers, drives, power, updates and rooms, backups, themes, windows, the clock, reminders, the calendar, notes, tables and sums, music, radio, the phone, passwords, privacy, the firewall, coding, and the system beneath. Search before you say that no tool does something.
 PROMPT
 }
 

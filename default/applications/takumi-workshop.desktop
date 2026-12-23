@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Workshop
+GenericName=What your coding agents are doing
+Comment=See every coding agent at work, and what it changes
+Exec=takumi workshop open
+Icon=takumi-workshop
+Terminal=false
+Categories=Development;
+Keywords=workshop;agents;agent;claude;codex;opencode;gemini;coding;live;changes;temporary;worlds;
+StartupNotify=false
