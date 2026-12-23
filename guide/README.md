@@ -109,6 +109,10 @@ morning, a message, the app you had open.
 - [Grid](apps.md#grid): tables and sums that say your own headings, in files
   that are yours.
 
+## Workshop
+
+- [Workshop](apps.md#workshop): see what your coding agents are doing, live.
+
 ## Sketch
 
 - [Sketch](apps.md#sketch): a quick note, a diagram or your signature, drawn

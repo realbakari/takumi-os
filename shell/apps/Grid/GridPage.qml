@@ -259,10 +259,10 @@ FocusScope {
         Row {
             visible: !page.broken && !page.bare
             spacing: Style.stepTight
-            Act { visible: page.store !== null && page.store.binned !== ""; text: Words.tr("Put it back"); onClicked: page.store.putBack() }
-            Act { visible: !page.wide && page.tableShown; text: Words.tr("All tables"); onClicked: page.look() }
-            Act { visible: page.listShown; strong: true; text: Words.tr("New table"); onClicked: page.fresh() }
-            Act { visible: page.tableShown; icon: "more"; text: Words.tr("More"); onClicked: { over.anchor = this; over.show(activeFocus); } }
+            TextAct { visible: page.store !== null && page.store.binned !== ""; text: Words.tr("Put it back"); onClicked: page.store.putBack() }
+            TextAct { visible: !page.wide && page.tableShown; text: Words.tr("All tables"); onClicked: page.look() }
+            TextAct { visible: page.listShown; strong: true; text: Words.tr("New table"); onClicked: page.fresh() }
+            TextAct { visible: page.tableShown; icon: "more"; text: Words.tr("More"); onClicked: { over.anchor = this; over.show(activeFocus); } }
         }
     }
 
@@ -290,9 +290,9 @@ FocusScope {
         Flow {
             width: parent.width
             spacing: Style.stepItem
-            Act { strong: true; text: Words.tr("New table"); onClicked: page.fresh() }
-            Act { text: Words.tr("Start from a budget"); onClicked: page.budget() }
-            Act { text: Words.tr("Make a table from a file"); onClicked: bringing.running = true }
+            TextAct { strong: true; text: Words.tr("New table"); onClicked: page.fresh() }
+            TextAct { text: Words.tr("Start from a budget"); onClicked: page.budget() }
+            TextAct { text: Words.tr("Make a table from a file"); onClicked: bringing.running = true }
         }
     }
 
@@ -436,7 +436,7 @@ FocusScope {
                 onAccepted: page.name()
                 Keys.onEscapePressed: page.rest()
             }
-            Act {
+            TextAct {
                 id: done
                 visible: page.asking !== ""
                 anchors { right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
@@ -444,7 +444,7 @@ FocusScope {
                 text: page.asking === "name" ? Words.tr("Keep the name") : Words.tr("Done")
                 onClicked: if (page.asking === "name") page.name(); else page.rest()
             }
-            Act {
+            TextAct {
                 id: lookAct
                 visible: page.asking === ""
                 anchors { right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }

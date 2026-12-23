@@ -299,7 +299,7 @@ icon theme after a rebuild, then asks the shell to reload.
 
 Two kinds of app share one grid. **Takumi's own apps** (Ask, Earlier, Capture
 Studio, Move in, Phone, Computer Health, Focus, Sketch, Windows, Notes,
-Grid, Calendar, Clock, Calculator, People, Vault, Connections, Audio Deck, Pulse,
+Grid, Workshop, Calendar, Clock, Calculator, People, Vault, Connections, Audio Deck, Pulse,
 Drop, Radio and Files) wear icons
 Takumi drew for them. **Every other app** (Firefox, Steam, Spotify,
 VS Code, LibreOffice, anything from the Shelf, Flathub or the web) keeps its
@@ -338,6 +338,7 @@ left.
 | Windows | an app's window in front, minimise, maximise and close on its title bar, another behind it: your Windows apps, here; one pane each, never anyone's logo; indigo (its own tile, between the theme blue and magenta) |
 | Notes | one sheet with its corner turned down, its first line in the spark, as a note's first line is its title, and two lines of writing under it; blue |
 | Grid | a ruled sheet, and the last of its cells in the spark, lifted off the corner on an edge of its own: the answer; green |
+| Workshop | a project as a small world, its land on it, and one at work coming round it with the spark at its middle; indigo |
 | Calendar | one leaf of a wall calendar, its band along the top held by two rings, six days under it and one of them in the spark: the day with something on it; red |
 | Connections | two routes above a curved horizon connecting three points on slate |
 | Audio Deck | three faders side by side, each a track and a handle at its own height, the highest handle in the spark; magenta |

@@ -123,8 +123,10 @@ in a form the computer can read.
 
 An agent opened here runs through `takumi agent run`, which notes the
 session in `$XDG_RUNTIME_DIR/takumi/agents/` and hands the agent hooks that
-call `takumi agent report` as it works. None of the agent's own settings
-are changed, and nothing leaves the computer.
+call `takumi agent hook` as it works. None of the agent's own settings
+are changed, and nothing leaves the computer. Agents you start yourself, what
+each one changes and what it leaves behind are in the
+[Workshop](workshop.md).
 
 | Agent | How it reports | States |
 |---|---|---|
@@ -267,7 +269,7 @@ asks the agent, its model or the network. The slice is inside `app.slice`, so
 the memory limits of your apps still hold ([tuning.md](tuning.md)).
 
 **Ones you started yourself** (`claude` typed at a terminal) are found by name,
-`claude`, `codex` and `opencode`, and moved into the slice as you stop. What
+`claude`, `codex`, `opencode` and `gemini`, and moved into the slice as you stop. What
 Claude Code or Codex started and let go, such as a server left running, is found
 by what they put in the environment of each command they run, and moved too. One
 that systemd will not move is stopped by a signal instead.

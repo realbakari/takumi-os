@@ -4,6 +4,7 @@
 import QtQuick
 import "../Look"
 import "../Parts"
+import "../Shared"
 
 FocusScope {
     id: menu
@@ -79,7 +80,7 @@ FocusScope {
                 Repeater {
                     id: first
                     model: [{ form: "", words: Words.tr("As typed") }, { form: "money", words: Words.tr("Money") }, { form: "percent", words: Words.tr("Percent") }, { form: "date", words: Words.tr("Date") }]
-                    Act {
+                    TextAct {
                         required property var modelData
                         width: implicitWidth + forms.spare
                         inset: Style.stepTight
@@ -93,8 +94,8 @@ FocusScope {
                 width: parent.width
                 height: Sizes.act
                 Label { anchors { left: parent.left; right: fewer.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter } text: Words.tr("Decimals") }
-                Act { id: fewer; anchors.right: extra.left; anchors.rightMargin: Style.stepTight; icon: "minus"; text: Words.tr("Fewer decimals"); onClicked: menu.dressed({ more: -1 }) }
-                Act { id: extra; anchors.right: parent.right; icon: "plus"; text: Words.tr("More decimals"); onClicked: menu.dressed({ more: 1 }) }
+                TextAct { id: fewer; anchors.right: extra.left; anchors.rightMargin: Style.stepTight; icon: "minus"; text: Words.tr("Fewer decimals"); onClicked: menu.dressed({ more: -1 }) }
+                TextAct { id: extra; anchors.right: parent.right; icon: "plus"; text: Words.tr("More decimals"); onClicked: menu.dressed({ more: 1 }) }
             }
             Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
             Row {
@@ -102,7 +103,7 @@ FocusScope {
                 spacing: Style.stepTight
                 Repeater {
                     model: [{ key: "bold", words: Words.tr("Bold") }, { key: "italic", words: Words.tr("Italic") }]
-                    Act {
+                    TextAct {
                         required property var modelData
                         width: (body.width - Style.stepTight) / 2
                         text: modelData.words
@@ -116,7 +117,7 @@ FocusScope {
                 spacing: Style.stepTight
                 Repeater {
                     model: [{ side: "left", words: Words.tr("Left") }, { side: "middle", words: Words.tr("Middle") }, { side: "right", words: Words.tr("Right") }]
-                    Act {
+                    TextAct {
                         required property var modelData
                         width: (body.width - Style.stepTight * 2) / 3
                         text: modelData.words
@@ -130,7 +131,7 @@ FocusScope {
             Swatches { width: parent.width; key: "fill"; named: Words.tr("Behind") }
             Label { micro: true; text: Words.tr("Letters") }
             Swatches { width: parent.width; key: "ink"; named: Words.tr("Letters") }
-            Act { text: Words.tr("Plain again"); x: -inset; onClicked: menu.plain() }
+            TextAct { text: Words.tr("Plain again"); x: -inset; onClicked: menu.plain() }
         }
     }
 }

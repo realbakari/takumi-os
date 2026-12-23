@@ -13,7 +13,8 @@ declare -F agents_write >/dev/null && declare -F apps_agent_bin >/dev/null || { 
 # What runs in the agent's terminal (takumi agent open). It notes the session, then becomes the agent, so the
 # session's process is the agent's own: when it ends, the session ends. The agent is told to call
 # takumi agent report as it works, each its own way, and none of its own settings are touched:
-#   Claude Code   --settings with hooks (https://code.claude.com/docs/en/hooks): a prompt sent is working,
+#   Claude Code   --settings with hooks (https://code.claude.com/docs/en/hooks), the very ones takumi agent connect
+#                 puts in its own settings, so with both each still runs once: a prompt sent is working,
 #                 Notification is waiting, but only for one that asks you something: Claude Code also sends one a
 #                 minute after it finished, which is no question. Stop is idle. Its list of steps is asked for
 #                 (CLAUDE_CODE_ENABLE_TODO_TOOLS, https://code.claude.com/docs/en/tools-reference), so the desktop
@@ -55,12 +56,8 @@ case "$a" in
   claude)
     export CLAUDE_CODE_ENABLE_TODO_TOOLS="${CLAUDE_CODE_ENABLE_TODO_TOOLS:-1}"
     settings="$agents_dir/claude-hooks.json"
-    jq -n '{hooks: {
-      UserPromptSubmit: [{hooks: [{type: "command", command: "takumi agent report working"}]}],
-      Notification: [{matcher: "permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input", hooks: [{type: "command", command: "takumi agent report waiting"}]}],
-      Stop: [{hooks: [{type: "command", command: "takumi agent report idle"}]}],
-      PostToolUse: [{matcher: "Bash|Write|Edit|MultiEdit|NotebookEdit|TodoWrite|TaskCreate|TaskUpdate", hooks: [{type: "command", command: "takumi agent report tool"}]}]}}' > "$settings"
-    hooks=(--settings "$settings")
+    # Without its hooks it still opens: it only says less.
+    ! agents_hooks claude > "$settings" || hooks=(--settings "$settings")
     if [[ "${TAKUMI_AGENT_TOOLS:-on}" != off ]]; then
       printf '%s\n' '{"mcpServers": {"takumi": {"args": ["mcp", "serve"], "command": "takumi"}}}' > "$agents_dir/claude-mcp.json"
       hooks+=(--mcp-config "$agents_dir/claude-mcp.json")
@@ -69,6 +66,9 @@ case "$a" in
     hooks=(-c 'notify=["takumi","agent","report","idle"]')
     [[ "${TAKUMI_AGENT_TOOLS:-on}" == off ]] || hooks+=(-c 'mcp_servers.takumi.command="takumi"' -c 'mcp_servers.takumi.args=["mcp","serve"]') ;;
 esac
+# A temporary folder of its own, so what it leaves there is surely its own and can be cleared (the Workshop, docs/workshop.md).
+# In the Pen all of /tmp is its own already, and goes with it. Left empty, it goes when the agent has ended.
+if [[ -z "$pen" ]] && own=$(agents_own "$session") && mkdir -m 700 "$own" 2>/dev/null; then export TMPDIR=$own; fi
 if [[ -n "$pen" ]]; then
   pargs=(); while IFS= read -r x; do pargs+=("$x"); done < <(agents_pen_args "$a" "$PWD")
   exec bwrap "${pargs[@]}" -- "$bin" ${hooks[@]+"${hooks[@]}"} "$@"

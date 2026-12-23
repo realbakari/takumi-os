@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# The Workshop (docs/workshop.md): the window's own sums under node (test/workshop.js); what an agent's tools say read
+# into files, lines and test counts, secrets left out; the line put into each agent's settings and taken out byte for
+# byte; a session recorded from its hooks, the same one after it ended; what is in the temporary folders and whose it
+# most likely is, and what nobody knows; cleared, put back and kept a day; a setting put back; a folder as it was at a
+# time; no part of it writing over settings it cannot read; and, where Qt's qmake6 is, the world built and its own
+# checks run. Everything in a home and temporary folders of its own. What needs /proc (an open file, a port) is checked on Linux.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null && command -v python3 >/dev/null && command -v git >/dev/null || { echo "   (jq, python3 or git not installed; workshop checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0; pids=()
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-workshop.XXXXXX"); trap 'for p in ${pids[@]+"${pids[@]}"}; do kill "$p" 2>/dev/null || true; done; rm -rf "${t:?}"' EXIT
+t=$(cd "$t" && pwd -P)
+export HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_TEMPS=$t/temp TZ=UTC LC_ALL=C TAKUMI_LANGUAGE=en FAKE=$t/fake GIT_CONFIG_GLOBAL=/dev/null TAKUMI_CHANGES_WAIT=1   # a change is written down before the next step
+unset LANG TAKUMI_CORE XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME WAYLAND_DISPLAY DISPLAY NIRI_SOCKET TAKUMI_UNDO_FILE TAKUMI_AGENT_SESSION TAKUMI_NOW TAKUMI_AGENT_STATE CLAUDE_CONFIG_DIR CODEX_HOME CLAUDECODE
+mkdir -p "$HOME/Work/p/src" "$XDG_RUNTIME_DIR/takumi/agents" "$TAKUMI_TEMPS" "$FAKE" "$t/bin"
+export PATH="$t/bin:$repo/bin:$PATH"
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+. test/goes-back.sh
+agents=$XDG_RUNTIME_DIR/takumi/agents; w=$HOME/Work/p
+
+if command -v node >/dev/null; then
+  js=$(node test/workshop.js 2>&1) || { echo "$js"; status=1; js=0; }
+  n=$((n + ${js##*$'\n'}))
+fi
+
+# --- What a tool says it did, read into files (lib/workshop/changes.py) ---
+py=$(python3 -I - "$repo/lib/workshop" <<'PY' 2>&1
+import sys; sys.path.insert(0, sys.argv[1])
+from changes import files, result
+n, bad = 0, []
+def is_(what, got, want):
+    global n; n += 1
+    if got != want: bad.append(f"   FAIL: {what}: {got}, not {want}")
+short = lambda es: [(e["path"], e["how"], e["add"], e["del"]) for e in es]
+is_("an edit, its lines counted", short(files("Edit", {"file_path": "/p/a.py", "old_string": "x = 1\ny", "new_string": "x = 2\ny\nz"}, {}, "/p")), [("/p/a.py", "edit", 2, 1)])
+is_("several edits in one", short(files("MultiEdit", {"file_path": "a", "edits": [{"old_string": "a", "new_string": "b"}, {"old_string": "c", "new_string": ""}]}, {}, "/p")), [("/p/a", "edit", 1, 2)])
+is_("a new file", short(files("Write", {"file_path": "/p/n", "content": "1\n2\n"}, {}, "/p")), [("/p/n", "new", 2, 0)])
+is_("one written over, with nobody saying what it held", short(files("Write", {"file_path": "/p/n", "content": "1"}, {"type": "update"}, "/p")), [("/p/n", "rewritten", None, None)])
+is_("Codex's patch: changed, new, gone, moved", short(files("apply_patch", {"command": "*** Begin Patch\n*** Update File: a.py\n@@\n-old\n+new\n+two\n*** Add File: b.md\n+hi\n*** Delete File: c\n*** Update File: d\n*** Move to: e\n-x\n*** End Patch"}, {}, "/p")),
+    [("/p/a.py", "edit", 2, 1), ("/p/b.md", "new", 1, 0), ("/p/c", "gone", 0, 0), ("/p/e", "edit", 0, 1)])
+e = files("Write", {"file_path": "/p/.env", "content": "TOKEN=abc"}, {}, "/p")[0]
+is_("a secret file: that it changed, never what it holds", (e.get("secret"), "code" in e), (True, False))
+is_("a tool that names no file", files("Bash", {"command": "ls"}, {}, "/p"), [])
+is_("tests counted", {k: result("== 3 failed, 41 passed in 2.1s ==", False).get(k) for k in ("state", "passed", "failed")}, {"state": "bad", "passed": 41, "failed": 3})
+is_("a command that says nothing about tests", (result("done", False)["state"], "passed" in result("done", False)), ("ok", False))
+print("\n".join(bad) if bad else n); sys.exit(bool(bad))
+PY
+) || { echo "$py"; status=1; py=0; }
+n=$((n + py))
+
+# --- The line in each agent's own settings, asked for first, out again byte for byte ---
+mkdir -p "$HOME/.claude" "$HOME/.codex" "$HOME/.gemini"
+printf '{\n\t"theme": "dark",\n\t"hooks": { "Stop": [ { "hooks": [ { "type": "command", "command": "mine" } ] } ] }\n}' > "$HOME/.claude/settings.json"; cp "$HOME/.claude/settings.json" "$t/claude.was"
+out=$(echo no | takumi agent connect claude 2>&1) && rc=0 || rc=$?
+check "connect: no is no, and nothing is written ($rc)" '[[ $rc == 3 ]] && cmp -s "$HOME/.claude/settings.json" "$t/claude.was"'
+echo yes | takumi agent connect claude >/dev/null 2>&1 || status=1
+check "connect: Takumi's line beside your own hook and settings" '[[ "$(jq -r ".theme + (.hooks.Stop | map(.hooks[0].command) | join(\",\"))" "$HOME/.claude/settings.json")" == "darkmine,takumi agent hook claude" ]]'
+check "connect --list: on for that one, off for the others here" '[[ "$(takumi agent connect --list | cut -f 1,3 | tr "\t\n" "= ")" == "claude=on codex=off gemini=off " ]]'
+takumi agent disconnect claude >/dev/null
+check "disconnect: the file is byte for byte what it was" 'cmp -s "$HOME/.claude/settings.json" "$t/claude.was"'
+echo yes | takumi agent connect claude >/dev/null 2>&1; jq '.theme = "light"' "$HOME/.claude/settings.json" > "$t/x" && cp "$t/x" "$HOME/.claude/settings.json"; takumi agent disconnect claude >/dev/null
+check "disconnect: what you changed in between stays" '[[ "$(jq -c . "$HOME/.claude/settings.json")" == "{\"theme\":\"light\",\"hooks\":{\"Stop\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"mine\"}]}]}}" ]]'
+echo '{ not json' > "$HOME/.gemini/settings.json"
+out=$(echo yes | takumi agent connect gemini 2>&1) && rc=0 || rc=$?
+check "connect: settings that cannot be read are left alone ($rc)" '[[ $rc == 4 && "$(cat "$HOME/.gemini/settings.json")" == "{ not json" ]]'
+rm -f "$HOME/.gemini/settings.json"
+goes_back --but '/agents/(connect|ledger|undo)' agent connect claude
+goes_back --but '/agents/(connect|ledger|undo)|/.codex/hooks.json' agent connect codex
+echo yes | takumi agent connect claude >/dev/null 2>&1
+goes_back --but '/agents/(connect|ledger|undo)' agent disconnect claude
+takumi agent disconnect claude >/dev/null
+
+# --- A session, from its hooks to what the window reads ---
+(cd "$w" && git init -q && echo one > a.txt && echo b > src/b.py && git add . && git -c user.name=t -c user.email=t@t commit -qm first)
+printf 'k=1\n' > "$HOME/.npmrc"
+sleep 60 & head=$!; pids+=("$head"); s=claude-1-1; since=$(($(date +%s) - 1))
+printf '{"session":"%s","agent":"claude","name":"Claude Code","pid":%s,"dir":"%s","since":%s,"state":"working","changed":%s,"window":null}\n' "$s" "$head" "$w" "$since" "$since" > "$agents/$s.json"
+hook() { TAKUMI_AGENT_SESSION=$s takumi agent hook claude; }
+printf '{"hook_event_name":"UserPromptSubmit","cwd":"%s","prompt":"Fix the total"}' "$w" | hook
+check "the first word of an agent keeps your settings as they are" '[[ "$(cat "$agents/home/$s/.npmrc")" == "k=1" ]]'
+printf '{"hook_event_name":"PostToolUse","cwd":"%s","tool_name":"Edit","tool_input":{"file_path":"%s/a.txt","old_string":"one","new_string":"two"},"tool_response":{}}' "$w" "$w" | hook; echo two > "$w/a.txt"
+printf '{"hook_event_name":"PreToolUse","cwd":"%s","tool_name":"Bash","tool_use_id":"b","tool_input":{"command":"TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789 make > %s/named.log"}}' "$w" "$TAKUMI_TEMPS" | hook
+check "a key in a command is never written down" '! grep -q ghp_abcdefghij "$agents/$s.events"'
+sleep 0.3; echo hi > "$TAKUMI_TEMPS/named.log"; mkdir "$TAKUMI_TEMPS/loose" "$TAKUMI_TEMPS/takumi-agent-$s"; echo 1 > "$TAKUMI_TEMPS/loose/x"; echo 2 > "$TAKUMI_TEMPS/takumi-agent-$s/own"; printf 'k=2\n' > "$HOME/.npmrc"
+takumi workshop watch --once > "$t/watch"
+out() { jq -r 'select(.k == "out") | .list[] | select(.kind == "temp") | .name + " " + .how' "$t/watch" | sort | tr '\n' ';'; }
+check "it says who is there, on what and why" '[[ "$(jq -r "select(.k == \"agents\") | .list[0] | [.s, .state, .goal, .root] | join(\"|\")" "$t/watch")" == "$s|working|Fix the total|$w" ]]'
+check "a file it edited, as part of its project" '[[ "$(jq -r "select(.k == \"ev\" and .s == \"$s\") | .e[] | select(.k == \"file\") | .rel + \" \" + .how" "$t/watch")" == *"a.txt edit"* ]]'
+check "temporary files: named by a command is sure, made meanwhile is likely ($(out))" '[[ "$(out)" == "loose likely;named.log sure;own sure;" ]]'
+check "a setting changed since it began is said, and can be put back" '[[ "$(jq -r "select(.k == \"out\") | .list[] | select(.kind == \"home\") | .name + \" \" + (.back | tostring)" "$t/watch")" == "~/.npmrc true" ]]'
+goes_back --but '/agents/(settings|ledger|undo)' agent restore "$HOME/.npmrc"
+out=$(takumi agent restore /etc/hosts 2>&1) && rc=0 || rc=$?
+check "restore: only the settings it keeps ($rc)" '[[ $rc == 4 ]]'
+out=$(takumi agent clear /etc/hosts "$HOME/.npmrc" 2>&1) && rc=0 || rc=$?
+check "clear: nothing outside the temporary folders ($rc)" '[[ $rc == 1 && -f "$HOME/.npmrc" ]]'
+goes_back --but '/agents/(cleared|ledger|undo)' agent clear
+check "clear says how much, and that it is kept ($goes_say)" '[[ "$goes_say" == "3 temporary files cleared, "*" They are kept until tomorrow" ]]'
+
+# A folder as it was at a time, by the snapshots Takumi keeps.
+. lib/agents.sh
+echo early > "$w/a.txt"; agents_snapshot "$w" claude "turn started" >/dev/null; sleep 1.1; at=$(date +%s); sleep 1.1; echo late > "$w/a.txt"; echo more > "$w/new.txt"; agents_snapshot "$w" claude "turn ended" >/dev/null
+look=$(takumi agent back --at "$at" --look "$w" | cut -f 3)
+check "back --look: how many files would change, and nothing does ($look)" '[[ "$look" == 2 && "$(cat "$w/a.txt")" == late && -f "$w/new.txt" ]]'
+goes_back --but '/agents/|/\.git/|/takumi/turns/' agent back --at "$at" "$w"
+echo yes | takumi agent back --at "$at" "$w" >/dev/null 2>&1
+check "back --at: as it was then" '[[ "$(cat "$w/a.txt")" == early && ! -e "$w/new.txt" ]]'
+out=$(echo yes | takumi agent back --at 5 "$w" 2>&1) && rc=0 || rc=$?
+check "back --at: before anything was kept there is nothing to go to ($rc)" '[[ $rc == 1 ]]'
+
+# It ends: what it did and left is still there to see and to clear.
+kill "$head"; wait "$head" 2>/dev/null || true; takumi agent list >/dev/null; . lib/agents.sh; agents_sum
+takumi workshop watch --once > "$t/watch"
+check "ended: its record is kept, under another name" '[[ "$(jq -r "select(.k == \"agents\") | .list[] | (.over | tostring) + \" \" + .goal" "$t/watch")" == "true Fix the total" ]]'
+check "ended: what it left is still its own ($(out))" '[[ "$(out)" == *"named.log sure;"* && "$(out)" == *"takumi-agent-$s "* || "$(out)" == *"own sure;"* ]]'
+
+sleep 2.1; echo later > "$TAKUMI_TEMPS/later"; takumi workshop watch --once > "$t/watch"
+check "a file made after it ended is not its, whatever command it never said the end of ($(out))" '[[ "$(out)" != *later* ]]'
+
+# What only Linux can say: a file it holds open, a port something of its listens on, and one nobody can place.
+if [[ -d /proc/self/fd ]]; then
+  cat > "$t/bin/claude" <<'PY'
+#!/usr/bin/env python3
+import os, socket, subprocess, sys, time
+f = open(os.environ["TAKUMI_TEMPS"] + "/held.log", "w"); f.write("x"); f.flush()
+subprocess.Popen([sys.executable, "-c", "import socket, time; s = socket.create_server(('127.0.0.1', 0)); time.sleep(60)"]); time.sleep(60)
+PY
+  chmod +x "$t/bin/claude"; (cd "$w" && exec claude) & p=$!; pids+=("$p"); sleep 1; echo z > "$TAKUMI_TEMPS/mine"
+  now=$(($(date +%s) - 1)); printf '{"session":"claude-2-2","agent":"claude","name":"Claude Code","pid":%s,"dir":"%s","since":%s,"state":"working","changed":%s,"window":null}\n' "$p" "$w" "$now" "$now" > "$agents/claude-2-2.json"
+  takumi workshop watch --once > "$t/watch"; pids+=($(pgrep -P "$p" || true))
+  check "a file it holds open is its own ($(out))" '[[ "$(jq -r "select(.k == \"out\") | .list[] | select(.name == \"held.log\") | .s + \" \" + .how + \" \" + (.used | tostring)" "$t/watch")" == "claude-2-2 sure true" ]]'
+  check "a program of its with a port is said" '[[ "$(jq -r "select(.k == \"out\") | .list[] | select(.kind == \"app\") | select(.port) | .s" "$t/watch")" == claude-2-2 ]]'
+  check "a file nobody's work explains is nobody's" '[[ "$(jq -r "select(.k == \"out\") | .list[] | select(.name == \"mine\") | .how" "$t/watch")" == unknown ]]'
+  check "clear leaves what is open, and what is not an agent's" 'takumi agent clear >/dev/null 2>&1; [[ -f "$TAKUMI_TEMPS/held.log" && -f "$TAKUMI_TEMPS/mine" ]]'
+fi
+
+# --- The folder of its own that takumi agent run gives an agent ---
+# The stand-in comes first in PATH: never a real one that is on this computer.
+printf '#!/bin/sh\nprintf "%%s" "$TMPDIR" > "$FAKE/own"\n[ -z "${LEAVES:-}" ] || echo x > "$TMPDIR/left"\n[ -z "${KEEPS:-}" ] || { sleep 20 >/dev/null 2>&1 & echo "$!" > "$FAKE/kept"; }\n' > "$t/bin/claude"; chmod +x "$t/bin/claude"
+ran() { rm -f "$FAKE/own"; (cd "$w" && env TMPDIR="$TAKUMI_TEMPS" "$@" takumi agent run claude) </dev/null >/dev/null 2>&1 || true; own=$(cat "$FAKE/own" 2>/dev/null || true); there=no; [[ ! -d "$own" ]] || there=yes; TMPDIR=$TAKUMI_TEMPS takumi agent list >/dev/null 2>&1 || true; TMPDIR=$TAKUMI_TEMPS bash -c '. lib/core.sh; . lib/agents.sh; agents_sum' >/dev/null 2>&1 || true; }
+ran env
+check "an agent has a temporary folder of its own; left empty, it goes when the agent has ended ($own)" '[[ "$own" == "$TAKUMI_TEMPS"/takumi-agent-claude-* && $there == yes && ! -e "$own" ]]'
+ran LEAVES=1
+check "with something in it, it stays to be seen and cleared" '[[ -f "$own/left" ]]'
+rm -rf "${own:?}"
+ran TMPDIR="$TAKUMI_TEMPS/takumi-agent-claude-1-1"
+check "opened by another agent: beside its folder, not in it ($own)" '[[ "$(dirname "$own")" == "$TAKUMI_TEMPS" ]]'
+if [[ -d /proc/self ]]; then
+  ran KEEPS=1; pids+=("$(cat "$FAKE/kept")")
+  check "a server it left running still uses it: it stays" '[[ -d "$own" ]]'
+fi
+
+# --- The world it is drawn on (native/terminal/src/world.cpp) ---
+qmake=""; for q in qmake6 /usr/lib/qt6/bin/qmake6; do command -v "$q" >/dev/null 2>&1 && { qmake=$q; break; }; done
+if [[ -n "$qmake" ]] && command -v make >/dev/null && command -v c++ >/dev/null; then
+  cp -a native/terminal "$t/world"; rm -rf "${t:?}/world/test/world-obj"
+  check "the world builds, and its own checks pass" '(cd "$t/world/test" && "$qmake" -o Makefile.world world_test.pro >/dev/null && make -f Makefile.world -j4 >/dev/null 2>&1 && QT_QPA_PLATFORM=offscreen ./world_test >/dev/null)'
+else echo "   (qmake6 not installed; the world is not built here)"; fi
+
+echo "   $n workshop checks: what agents say, the line in their settings, their files, temporary files and settings, all put back"
+exit $status

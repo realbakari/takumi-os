@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Take Takumi's line out of an agent's own settings: the Workshop no longer sees the ones you start yourself
+usage: <claude|codex|gemini>
+risk: 1
+undo: agent connect {1}
+title: Disconnect an agent from the Workshop
+words: agent workshop disconnect stop watching hook claude codex gemini
+glyph: term
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/words.sh"; break; }; done
+declare -F agents_label >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Only the line takumi agent connect added goes. Exit status: 0 out, or it was not there · 2 not an agent · 4 its
+# settings cannot be read, and were left alone.
+a=${1:-}
+case "$a" in claude | codex | gemini) ;; *) echo "usage: takumi agent disconnect <claude|codex|gemini>" >&2; exit 2 ;; esac
+rc=0; out=$(python3 -I "$l/workshop/connect.py" off "$a") || rc=$?
+case $rc in
+  0) words "{name} is disconnected" name="$(agents_label "$a")" ;;
+  5) words "{name} was not connected" name="$(agents_label "$a")" ;;
+  4) words "{file} cannot be read as settings, so it was left alone" file="$(agents_where "$out")" >&2; exit 4 ;;
+  *) exit 1 ;;
+esac

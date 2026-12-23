@@ -12,6 +12,7 @@ takumi pulse                    a sentence, then a line for each program doing s
 takumi pulse --json             one reading, as the window reads them
 takumi pulse quit <id>          ask a program to quit, every process of it
 takumi pulse quit <id> --force  end it now; what it had not saved is lost
+takumi pulse quit <id> --only   that process and what it started, though it is part of a larger program
 takumi pulse open               the window (hidden: its way in is the Palette row "Pulse")
 takumi pulse watch              a reading every two seconds, a line of JSON each (hidden)
 ```

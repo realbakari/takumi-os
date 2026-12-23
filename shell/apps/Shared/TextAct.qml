@@ -1,4 +1,4 @@
-// A word you press ("New table", "Look"). strong: the one thing this place is for. on: what it says is so. icon: drawn
+// A word you press ("New table", "Look"), in an app's bar or on its page. strong: the one thing this place is for. on: what it says is so. icon: drawn
 // instead of the word, which a screen reader still says.
 import QtQuick
 import "../Look"
@@ -12,7 +12,7 @@ Pressable {
     property string icon: ""
     property int inset: Style.stepGroup
     implicitWidth: icon !== "" ? implicitHeight : word.implicitWidth + inset * 2
-    implicitHeight: Sizes.act
+    implicitHeight: Style.space(34)
     accessibleName: text
     keyboard: true
     selected: on
