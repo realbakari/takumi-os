@@ -4,6 +4,9 @@ summary: Add a city to your clocks, in Clock and in Today (its first three), wit
 usage: [city]
 example: takumi clock add Tokyo
 risk: 0
+thing: City added to your clocks
+undo: said
+says: first
 converse: yes
 ABOUT
 set -euo pipefail
@@ -26,6 +29,8 @@ done
 IFS=$'\t' read -r zone city _ <<< "$found"
 now=$(clock_now)
 said="$city · $(clock_hm "$now" "$zone") · $(clock_diff $(( $(clock_offset "$zone") - $(clock_offset) )))"
+name=$(clock_city_name "$city")
+[[ -n "$(clock_cities | awk -F '|' -v c="$name" '$1 == c')" ]] || undo_note clock remove "$name"   # the way back (lib/undo.sh)
 # Into your one list of cities (lib/clock.sh, clock_world): the Clock window shows it at once, Today shows the first three.
 rc=0; clock_city_add "$city" "$zone" || rc=$?
 case $rc in

@@ -4,6 +4,9 @@ summary: Pause a routine's schedule; it still runs when you run it yourself
 usage: <name>
 example: takumi routine pause morning
 risk: 0
+thing: Routine paused
+undo: said
+says: first
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/routine.sh" ]] && { . "$l/intent.sh"; . "$l/core.sh"; . "$l/routine.sh"; break; }; done
@@ -15,6 +18,7 @@ declare -F routine_write >/dev/null || { echo "takumi: the Takumi libraries are 
 command -v jq >/dev/null || core_fail 1 "Routines need jq."
 file=$(routine_file "$*") || core_fail 3 "$routine_why"
 r=$(routine_read "$file")
+[[ "$(jq -r '.paused // false' <<< "$r")" == true ]] || undo_note routine resume "$(basename "$file" .toml)"   # the way back (lib/undo.sh)
 routine_write "$file" "$(jq -c '.paused = true' <<< "$r")"
 routine_units_pause "$(basename "$file" .toml)" true
 core_done "$(jq -r .name <<< "$r") is paused. It runs only when you run it."

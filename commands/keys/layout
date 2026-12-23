@@ -7,10 +7,12 @@ example: takumi keys layout add fr azerty
 example: takumi keys layout remove de
 example: takumi keys layout next
 risk: 1
+thing: Keyboards
 undo: next: hand · Switch keyboards again
 undo: add: said
 undo: remove: part said · It comes back as the last of your keyboards
 undo: nothing
+says: first
 sudo: yes
 converse: yes
 ABOUT

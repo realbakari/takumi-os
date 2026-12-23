@@ -5,6 +5,7 @@ usage: [default|fastest]
 example: takumi hands pace fastest
 risk: 0
 undo: said
+says: first
 title: Hands' pace
 words: hands pace fast fastest quick quicker model think thinking speed default
 glyph: bolt

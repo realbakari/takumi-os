@@ -5,6 +5,7 @@ usage: <time>
 risk: 1
 hidden: yes
 undo: said
+record: no
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; break; }; done
@@ -23,5 +24,5 @@ for f in "$hands_state"/*.jsonl; do
   [[ -z "$act" ]] || { file=$f; break; }
 done
 [[ -n "$act" ]] || { echo "Hands has nothing to put back from then" >&2; exit 1; }
-undo_run "$(jq -r .undo <<< "$act")"
+TAKUMI_UNDO_OF=hands TAKUMI_UNDO_HOW=back undo_run "$(jq -r .undo <<< "$act")" "$1"
 jq -cn --arg t "$1" --argjson now "$(date +%s)" '{t: $now, undone: $t}' >> "$file"

@@ -498,5 +498,13 @@ check "muted: it says so and plays nothing (5) ($out)" '[[ $rc == 5 && "$out" ==
 cp "$t/dump.orig" "$FAKE/dump.json"
 check "a side it does not know is usage (2)" 'rc=0; commands/audio/test middle >/dev/null 2>&1 || rc=$?; [[ $rc == 2 ]]'
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+# What wpctl sets, the graph shows from then on.
+printf '#!/bin/sh\n[ "$1" = set-default ] || exit 0\njq --argjson id "$2" '"'"'(.[] | select(.id == $id) | .info.props) as $p | (.[] | select(.id == 40) | .metadata[] | select(.key == (if $p["media.class"] == "Audio/Sink" then "default.audio.sink" else "default.audio.source" end)) | .value.name) = $p["node.name"]'"'"' "$FAKE/dump.json" > "$FAKE/d" && mv "$FAKE/d" "$FAKE/dump.json"\n' > "$t/bin/wpctl"
+jq . "$t/dump.orig" > "$FAKE/dump.json"; goes_back audio output hdmi
+jq '. + [(.[] | select(.id == 64) | .id = 65 | .info.props["node.name"] = "usb_mic" | .info.props["node.description"] = "USB Microphone" | .info.props["object.serial"] = 165 | del(.info.props["device.id"]))]' "$t/dump.orig" > "$FAKE/dump.json"
+goes_back audio input "USB Microphone"
+
 echo "   $(grep -c '^ *check ' "$0") sound checks against a fake PipeWire, playerctl and systemd"
 exit $status

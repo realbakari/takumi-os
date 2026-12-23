@@ -5,6 +5,7 @@ usage: [slow|normal|fast]
 example: takumi hands speed slow
 risk: 0
 undo: said
+says: first
 title: Hands' pointer speed
 words: hands pointer speed slow fast travel follow
 glyph: pointer

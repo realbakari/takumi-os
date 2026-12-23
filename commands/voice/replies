@@ -10,7 +10,9 @@ title: Spoken replies
 words: spoken replies voice speak aloud answer read out talk back tts text to speech rhvoice assistant
 glyph: vol
 converse: yes
+thing: Spoken replies
 undo: said
+says: first
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/voice.sh" ]] && { . "$l/voice.sh"; . "$l/core.sh"; . "$l/undo.sh"; break; }; done

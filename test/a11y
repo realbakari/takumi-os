@@ -196,6 +196,10 @@ check "on twice is on; a wrong word: 2 ($res)" '[[ "$res" == "0|Animations on" &
 . test/goes-back.sh
 goes_back --settle switch sticky on
 goes_back --settle switch motion off
+mkdir -p "$HOME/.config/takumi"; echo ion > "$HOME/.config/takumi/theme"
+goes_back --settle switch contrast on
+goes_back --settle switch pointer bigger
+goes_back --settle switch reader on
 
 echo "   $(grep -c '^check ' "$0") accessibility checks against fake Orca, speech, gsettings, sudo and keyd"
 exit $status

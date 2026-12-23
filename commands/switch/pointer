@@ -4,11 +4,14 @@ summary: Make the pointer bigger, or back to its normal size
 usage: [bigger|normal]
 example: takumi switch pointer bigger
 risk: 0
+undo: said
+says: first
 title: Pointer size
 words: accessibility a11y pointer cursor mouse arrow bigger larger size see
 glyph: display
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/undo.sh" ]] && { . "$l/undo.sh"; break; }; done
 # One size everywhere: niri's own pointer (its cursor line in ~/.config/niri/takumi/accessibility.kdl, which also
 # sets XCURSOR_SIZE for what niri starts), GTK apps (gsettings cursor-size), and Qt and everything else started
 # with the session (XCURSOR_SIZE in ~/.config/environment.d, read at login). Apps that let niri draw their
@@ -36,6 +39,8 @@ case "${1:-}" in
   *) echo "usage: takumi switch pointer [bigger|normal]" >&2; exit 2 ;;
 esac
 
+if (( ${now:-$normal} > normal )); then was=bigger; else was=normal; fi
+(( size == ${now:-$normal} )) || undo_note switch pointer "$was"   # the way back (lib/undo.sh)
 if (( size == normal )); then
   set_line '^cursor '
   rm -f "$envfile"

@@ -856,6 +856,7 @@ files_unpack() {
     out="$dir/$(files_free_name "$dir" "$stem")"
     mv -- "$tmp" "$out"; chmod 755 "$out"
   fi
+  files_went copy "" "$out"
   files_json_line from="$a" into="$out" count:="${n:-0}"
 }
 
@@ -876,6 +877,7 @@ files_zip() {
   else name="Archive"; fi
   out="$dir/$(files_free_name "$dir" "$name.zip")"
   bsdtar -a -cf "$out" -C "$dir" -- "${names[@]}" 2>/dev/null || { rm -f -- "$out"; echo "The zip could not be made" >&2; return 3; }
+  files_went copy "" "$out"
   files_json_line made="$out" count:="${#names[@]}"
 }
 
@@ -938,6 +940,7 @@ files_new_folder() {
   files_name_ok "$name" || { echo "\"$name\" cannot be a name" >&2; return 2; }
   name=$(files_free_name "$dir" "$name")
   mkdir -- "$dir/$name" || return 3
+  files_went copy "" "$(files_abs "$dir/$name")"
   files_json_line path="$(files_abs "$dir/$name")"
 }
 
@@ -1151,6 +1154,9 @@ files_keep() {
     dir=$(cd -- "$dir" && pwd -P)
   fi
   u="file://$(files_uri_path "$dir")"
+  if awk -v u="$u" '{ split($0, a, " ") } a[1] == u { found = 1 } END { exit !found }' "$f" 2>/dev/null; then
+    [[ "$how" != --remove ]] || undo_note files keep "$dir"
+  elif [[ "$how" != --remove ]]; then undo_note files keep --remove "$dir"; fi
   mkdir -p "$(dirname "$f")"; touch "$f"
   if [[ "$how" == --remove ]]; then
     awk -v u="$u" '{ split($0, a, " ") } a[1] != u' "$f" > "$f.takumi" && mv -f "$f.takumi" "$f"

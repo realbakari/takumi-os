@@ -4,11 +4,14 @@ summary: Turn the screen reader on or off: Orca speaks what is on the screen
 usage: [on|off]
 example: takumi switch reader
 risk: 0
+undo: said
+says: first
 title: Screen reader
 words: accessibility a11y screen reader orca speech speak voice blind narrator voiceover
 glyph: vol
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/undo.sh" ]] && { . "$l/undo.sh"; break; }; done
 # Orca reads apps and the Core through AT-SPI and speaks through speech-dispatcher with espeak-ng's voices.
 # On, it starts now and at every login (niri starts it from ~/.config/niri/takumi/accessibility.kdl, which
 # defaults.kdl includes); off, it stops and stays off. Super+Ctrl+Enter and Super+F5 switch it, at the lock
@@ -40,6 +43,7 @@ if [[ $want == on ]]; then
     echo "The screen reader (Orca) is not installed: update Takumi to add it" >&2
     exit 3
   fi
+  running || undo_note switch reader off   # the way back (lib/undo.sh)
   set_line '^spawn-at-startup "orca"' 'spawn-at-startup "orca"'
   if command -v gsettings >/dev/null; then gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled true 2>/dev/null || true; fi
   if ! running; then
@@ -48,6 +52,7 @@ if [[ $want == on ]]; then
   takumi notice vol "Screen reader on" "Super+Ctrl+Enter turns it off" >/dev/null 2>&1 || true
   echo "Screen reader on"
 else
+  ! running || undo_note switch reader on
   set_line '^spawn-at-startup "orca"'
   if command -v gsettings >/dev/null; then gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled false 2>/dev/null || true; fi
   pkill -x orca 2>/dev/null || true

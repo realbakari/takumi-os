@@ -4,6 +4,9 @@ summary: Choose the screen corners that open the overview when the pointer reach
 usage: [off|top-left|top-right|bottom-left|bottom-right]...
 example: takumi window corner top-right
 risk: 0
+undo: -: nothing
+undo: said
+says: first
 title: Hot corners
 words: hot corner corners overview mission control expose pointer mouse edge top left right bottom off
 glyph: pointer
@@ -12,7 +15,7 @@ set -euo pipefail
 # niri's hot corners (its wiki, Gestures): the pointer at the very corner opens the overview, during a drag
 # too. niri's own choice is the top-left corner, which is what a home has until you choose; corners.kdl
 # (lib/window.sh) holds yours. Without a word it says which corners are on. Exit status: 0 done · 2 usage.
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/window.sh" ]] && { . "$l/window.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/window.sh" ]] && { . "$l/window.sh"; . "$l/undo.sh"; break; }; done
 if (( $# == 0 )); then
   now=$(window_corners_now)
   if [[ $now == off ]]; then echo "No hot corner"; else echo "Hot corners: $now"; fi
@@ -24,6 +27,9 @@ for c in "$@"; do
   [[ $c == off ]] && { want=off; break; }
   case " $want " in *" $c "*) ;; *) want+="${want:+ }$c" ;; esac
 done
+was=$(window_corners_now)
+# shellcheck disable=SC2086 # one word a corner
+[[ "$want" == "$was" ]] || undo_note window corner $was   # the way back (lib/undo.sh)
 {
   printf 'gestures {\n    hot-corners {\n'
   for c in $want; do printf '        %s\n' "$c"; done

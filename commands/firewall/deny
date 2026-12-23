@@ -4,6 +4,7 @@ summary: Block an app at the firewall again, so other devices cannot reach it
 usage: <app>
 example: takumi firewall deny LocalSend
 risk: 1
+thing: Blocked at the firewall
 undo: said
 sudo: yes
 converse: yes

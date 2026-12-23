@@ -87,6 +87,11 @@ background and the lock screen start again. Your apps stay open.
 If the capsule does not answer at all, press `Super+L` to lock the screen,
 then unlock it. If that does not help, see the last section on this page.
 
+## You changed something and want it back
+
+Type `undo` in the Palette and press Enter on the change. More in
+[Finding things](finding-things.md#put-back-something-you-changed).
+
 ## Everything is too small or too big
 
 Type `bigger` or `smaller` in the Palette. A change to the screen goes back

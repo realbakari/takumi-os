@@ -284,7 +284,7 @@ intent_argv() {  # <call>: the router's words for it, one per line: group, name,
 intent_run_quiet() {
   local a out rc=0 words=()
   while IFS= read -r a; do words+=("$a"); done < <(intent_argv "$1")
-  out=$(intent_limit 120 env TAKUMI_CORE=0 TAKUMI_READER=model takumi "${words[@]}" </dev/null 2>&1) || rc=$?
+  out=$(intent_limit 120 env TAKUMI_CORE=0 TAKUMI_READER=model TAKUMI_WHO="${TAKUMI_WHO:-ask}" takumi "${words[@]}" </dev/null 2>&1) || rc=$?
   printf '%s' "$out" | intent_clean | head -c 4000
   return "$rc"
 }
@@ -319,9 +319,9 @@ intent_run_now() {
   while IFS= read -r a; do words+=("$a"); done < <(intent_argv "$1")
   : > "$intent_tmp/said"
   if core_in_core; then
-    intent_limit 600 env TAKUMI_READER=model takumi "${words[@]}" 2>&1 | intent_relay "$intent_tmp/said" || rc=$?
+    intent_limit 600 env TAKUMI_READER=model TAKUMI_WHO="${TAKUMI_WHO:-ask}" takumi "${words[@]}" 2>&1 | intent_relay "$intent_tmp/said" || rc=$?
   else
-    intent_limit 120 env TAKUMI_CORE=0 TAKUMI_READER=model takumi "${words[@]}" </dev/null > "$intent_tmp/said" 2>&1 || rc=$?
+    intent_limit 120 env TAKUMI_CORE=0 TAKUMI_READER=model TAKUMI_WHO="${TAKUMI_WHO:-ask}" takumi "${words[@]}" </dev/null > "$intent_tmp/said" 2>&1 || rc=$?
   fi
   intent_clean < "$intent_tmp/said" | head -c 4000 > "$intent_tmp/out"
   return "$rc"
@@ -348,7 +348,7 @@ intent_run_for_person() {
     return "$rc"
   fi
   : > "$intent_tmp/said"
-  env TAKUMI_READER=model takumi "${words[@]}" 2>&1 | intent_relay "$intent_tmp/said" || rc=$?
+  env TAKUMI_READER=model TAKUMI_WHO="${TAKUMI_WHO:-ask}" takumi "${words[@]}" 2>&1 | intent_relay "$intent_tmp/said" || rc=$?
   intent_said=$(intent_clean < "$intent_tmp/said" | sed '/^[[:space:]]*$/d' | tail -n 1)
   return "$rc"
 }

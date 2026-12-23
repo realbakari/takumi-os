@@ -5,6 +5,7 @@ usage: [always|countdown]
 example: takumi hands confirm countdown
 risk: 0
 undo: said
+says: first
 title: When Hands waits for your yes
 words: hands confirm ask first always yes wait countdown send pay delete
 glyph: shield

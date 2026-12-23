@@ -468,6 +468,10 @@ goes_back --settle keys fn fkeys
 export TAKUMI_KEYD_CONF=$t/keyd/default.conf TAKUMI_KEYD_SOURCE=$repo/default/keyd/default.conf; mkdir -p "$t/keyd"
 goes_back --settle keys harmony off
 goes_back keys harmony swap on
+goes_back --settle keys pointer natural off
+goes_back --settle keys pointer tap off
+goes_back --settle keys pointer speed faster
+goes_back --settle keys pointer repeat slower
 reset; goes_back --part "Its software stays installed" --but "/installed |/fcitx5/|/autostart/org.fcitx" keys input add pinyin
 
 echo "   $(grep -c '^check ' "$0") keyboard checks against a fake localed, sudo, niri and fcitx5"

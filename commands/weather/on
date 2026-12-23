@@ -4,7 +4,9 @@ summary: Show the weather in Today; it asks Open-Meteo for it at most every 30 m
 usage: [place]
 example: takumi weather on
 risk: 1
+thing: Weather in Today turned on
 undo: said
+says: first
 converse: yes
 ABOUT
 set -euo pipefail

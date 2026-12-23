@@ -5,8 +5,10 @@ usage: <on|off|now>
 example: takumi power hibernate on
 example: takumi power hibernate now
 risk: 2
+thing: Hibernation
 undo: now: nothing
 undo: part said · What the lid and a long sleep did with it, you choose again
+says: first
 sudo: yes
 converse: yes
 ABOUT

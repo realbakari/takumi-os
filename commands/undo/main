@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Put back what was changed today, by you, Ask, Hands or an agent: the list, or one of them by its number
+usage: [number|last|change] [--again] [--json]
+example: takumi undo
+example: takumi undo last
+risk: 1
+undo: said
+record: no
+title: Undo
+words: undo put back revert reverse take back mistake wrong setting changed history
+glyph: history
+converse: yes
+ABOUT
+set -euo pipefail
+# One list of the day's changes, whoever made them (lib/changes.sh, lib/earlier.sh; docs/undo.md). Without a word: the
+# list, newest first; those Undo can put back have a number. last is the newest of them. A change of yours has a name of
+# its own too (the moment it began), which Earlier and the Palette use: a number moves as more is changed, a name does not.
+# It goes back only while nobody has changed it since. --again makes a change that was put back once more.
+# Exit status: 0 · 1 nothing to put back by that · 2 usage · 5 it was changed again since, and is left as it is · otherwise
+# that of the command that puts it back.
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do
+  [[ -f "$l/changes.sh" ]] && { . "$l/core.sh"; . "$l/changes.sh"; . "$l/agents.sh"; . "$l/clock.sh"; . "$l/earlier.sh"; break; }
+done
+declare -F changes_moments >/dev/null && declare -F earlier_changed >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "takumi: undo needs jq" >&2; exit 1; }
+usage() { echo "usage: takumi undo [number|last|change] [--again] [--json]" >&2; exit 2; }
+pick="" json=no again=no
+for a in "$@"; do
+  case "$a" in
+    --json) json=yes ;;
+    --again) again=yes ;;
+    -*) usage ;;
+    *) [[ -z "$pick" ]] || usage; pick=$a ;;
+  esac
+done
+[[ -z "$pick" || "$pick" == last || "$pick" =~ ^[1-9][0-9]{0,3}$ || "$pick" =~ ^[0-9]{9,}\.[0-9]+$ ]] || usage
+[[ $again == no || "$pick" == *.* ]] || usage
+
+if [[ "$pick" != *.* ]]; then
+  now=$(earlier_now); from=$(earlier_epoch "$(earlier_ymd "$now")")
+  # Newest first; a number for each that can be put back.
+  all=$(earlier_changed "$from" $(( now + 60 )) | jq -sc 'to_entries | sort_by([-.value.t, -.key]) | map(.value)
+    | . as $m | reduce range(0; length) as $i ({n: 0, out: []};
+        (any($m[$i].actions[]?; .run | index("--again") | not)) as $can
+        | if $can then .n += 1 else . end | .out += [$m[$i] + (if $can then {number: .n} else {} end)]) | .out')
+fi
+if [[ -z "$pick" ]]; then
+  if [[ $json == yes ]]; then printf '%s\n' "$all"; exit 0; fi
+  [[ "$all" != "[]" ]] || { core_done "Nothing was changed today"; exit 0; }
+  if core_in_core; then core_note "$(words "Type undo to choose what goes back")"; fi
+  clock_fmt=$(clock_format)
+  jq -r '.[] | [(.number // "" | tostring), (.t | tostring), .title, .detail] | join("\u001f")' <<< "$all" |
+    while IFS=$'\x1f' read -r n t title detail; do printf '%2s  %s  %s\n%*s%s\n' "$n" "$(clock_col "$t")" "$title" "$(( ${#t} > 0 ? 6 : 0 ))" "" "$detail"; done
+  exit 0
+fi
+if [[ "$pick" != *.* ]]; then
+  [[ "$pick" != last ]] || pick=1
+  run=$(jq -c --argjson n "$pick" 'first(.[] | select(.number == $n)) | .actions[0].run // empty' <<< "$all")
+  [[ -n "$run" ]] || { words "Nothing to put back by that number" >&2; exit 1; }
+  argv=(); while IFS= read -r a; do argv+=("$a"); done < <(jq -r --arg j "$json" '.[1:][] | select($j == "yes" or . != "--json")' <<< "$run")
+  # Ask's, Hands' and the agents' go back by their own command, which writes it in their own record.
+  [[ "${argv[0]}" == undo ]] || exec takumi "${argv[@]}"
+  pick=${argv[${#argv[@]}-1]}
+fi
+
+c=$(changes_list | jq -c --arg id "$pick" 'first(.[] | select(.id == $id)) // empty')
+[[ -n "$c" ]] || { words "That change is not in the list any more" >&2; exit 1; }
+{ IFS= read -r state; IFS= read -r undo; IFS= read -r redo; IFS= read -r after; IFS= read -r stays; } < <(jq -r '.state, .undo, .again, .after, .stays' <<< "$c")
+if [[ $again == yes ]]; then
+  [[ $state == undone && -n "$redo" ]] || { words "There is nothing to do again there" >&2; exit 1; }
+  line=$redo how=again stays=""
+else
+  case "$state" in
+    left) ;;
+    undone) words "That is put back already" >&2; exit 1 ;;
+    later) words "It was changed again since: put that back first" >&2; exit 5 ;;
+    never) words -v why "Cannot be taken back"; words_as_is stays "$stays"; echo "$why${stays:+ · $stays}" >&2; exit 1 ;;
+    *) words -v why "Undo cannot put it back"; words_as_is stays "$stays"; echo "$why${stays:+ · $stays}" >&2; exit 1 ;;
+  esac
+  line=$undo how=back
+fi
+title=$(changes_moments 0 99999999999 | jq -r --arg id "$pick" 'select(.id == $id) | .title')
+export TAKUMI_UNDO_OF=$pick TAKUMI_UNDO_HOW=$how
+rc=0
+# As it was already, by another hand: nothing runs, and the list says so.
+stood=0; changes_since "$line" "$after" || stood=$?
+if (( stood == 2 )); then
+  changes_stood "$pick" "$how" "$line" "$after"
+  words -v said "It stands that way already: {what}" what="$title"
+  if [[ $json == yes ]]; then jq -cn --arg w "$said" '{words: $w, again: true}'; else core_done "$said"; fi
+  exit 0
+elif (( stood == 1 )); then words "It was changed again since, so it is left as it is" >&2; exit 5; fi
+if [[ $json == yes ]]; then
+  # For Earlier: what it prints is kept, its last line the reason when it fails.
+  out=$(TAKUMI_CORE="" undo_run "$line" </dev/null 2>&1) || rc=$?
+  (( rc == 0 )) || { sed '/^[[:space:]]*$/d' <<< "$out" | tail -n 1 | tr -d '\000-\037' >&2; echo >&2; }
+else undo_run "$line" || rc=$?; fi
+(( rc == 0 )) || exit "$rc"
+if [[ $how == again ]]; then words -v said "Done again: {what}" what="$title"; else words -v said "Put back: {what}" what="$title"; fi
+if [[ -n "$stays" ]]; then words_as_is stays "$stays"; said+=" · $stays"; fi
+if [[ $json == yes ]]; then jq -cn --arg w "$said" '{words: $w, again: true}'; else core_done "$said"; fi

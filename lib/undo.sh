@@ -16,6 +16,9 @@
 __undo_write() {  # <takumi line, hand or never> [what stays, what you do or what is gone]
   [[ -n "${TAKUMI_UNDO_FILE:-}" ]] || return 0
   { printf '%s\n%s\n' "$1" "${2:-}" > "$TAKUMI_UNDO_FILE"; } 2>/dev/null || true
+  # Only asked how it would go back (changes_ask, lib/changes.sh): stopped here, before it changes anything, with
+  # everything it started. A shell inside a shell included, so nothing after this line runs.
+  if [[ -n "${TAKUMI_UNDO_ASK:-}" ]]; then kill -KILL -- "-$TAKUMI_UNDO_ASK" 2>/dev/null || kill -KILL "$TAKUMI_UNDO_ASK" "$$" 2>/dev/null; exit 137; fi
   export -n TAKUMI_UNDO_FILE
 }
 __undo_line() { printf 'takumi'; printf ' %q' "$@"; }
@@ -75,17 +78,28 @@ undo_read() {
 # undo_resolve <call JSON> [said file]: undo_is, printed.
 undo_resolve() { undo_read "$@"; [[ -z "$undo_is" ]] || printf '%s\n' "$undo_is"; }
 
-# undo_run <takumi line>: puts a change back. The words are read by undo_words, so nothing in the line is run by a
+# undo_run <takumi line> [time|how it stood after]: puts a change back. The words are read by undo_words, so nothing in the line is run by a
 # shell. At a terminal, or in the Core, the command asks what it asks. Anywhere else (Undo pressed in a window) nobody
 # can type an answer: the press is the yes to its one yes or no, a second gets none, a line to type or a question that
 # destroys something is refused (lib/core.sh), and a password is asked by the Core, on its card.
+# With the time of the change, it goes back only while nobody has changed it since (lib/changes.sh): 5 when somebody has.
 undo_run() {
-  local __words=() __w
+  local __words=() __w __rc=0
+  if [[ -n "${2:-}" ]] && { declare -F changes_since >/dev/null || . "${BASH_SOURCE[0]%/*}/changes.sh"; }; then
+    changes_since "$1" "$(if [[ "$2" == takumi\ * ]]; then printf '%s' "$2"; else changes_after "$1" "$2"; fi)" || __rc=$?
+    case $__rc in
+      1) __undo_tell "It was changed again since, so it is left as it is" >&2; return 5 ;;
+      2) __undo_tell "It stands that way already"; return 0 ;;
+    esac
+  fi
   while IFS= read -r -d '' __w; do __words+=("$__w"); done < <(undo_words "${1#takumi }" || true)
   (( ${#__words[@]} )) || { echo "its way back could not be read" >&2; return 1; }
-  if [[ "${TAKUMI_CORE:-}" == 1 || -t 0 ]]; then takumi "${__words[@]}"; return; fi
-  TAKUMI_UNDOING=1 SUDO_ASKPASS=${SUDO_ASKPASS:-/usr/lib/takumi/commands/approve/askpass} takumi "${__words[@]}" <<< yes
+  # Written down before we answer, so what lists the changes next has it (changes_run, lib/changes.sh).
+  if [[ "${TAKUMI_CORE:-}" == 1 || -t 0 ]]; then TAKUMI_CHANGES_WAIT=1 takumi "${__words[@]}"; return; fi
+  TAKUMI_CHANGES_WAIT=1 TAKUMI_UNDOING=1 SUDO_ASKPASS=${SUDO_ASKPASS:-/usr/lib/takumi/commands/approve/askpass} takumi "${__words[@]}" <<< yes
 }
+
+__undo_tell() { if declare -F words >/dev/null; then words "$1"; else printf '%s\n' "$1"; fi; }
 
 # undo_words <takumi line>: its words, each ended by a NUL, read the way a shell reads '…', "…" and \x, without
 # running anything (no $, no `, no globs). Returns 1 for a line left open (a quote not closed).

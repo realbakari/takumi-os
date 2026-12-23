@@ -4,6 +4,7 @@ summary: Make a web app: a site in its own window, with its own icon, found in t
 usage: <address> [name]
 example: takumi app web https://web.whatsapp.com WhatsApp
 risk: 0
+thing: Web app made
 undo: said
 converse: yes
 words: web app website site pwa window

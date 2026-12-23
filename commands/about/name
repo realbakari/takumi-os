@@ -5,8 +5,10 @@ usage: [new name]
 example: takumi about name
 example: takumi about name "Ada's laptop"
 risk: 1
+thing: Name of this computer
 undo: -: nothing
 undo: said
+says: first
 converse: yes
 title: Rename this computer
 words: rename computer name hostname device name network name call this computer laptop name

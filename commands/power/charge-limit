@@ -6,7 +6,9 @@ example: takumi power charge-limit 80
 example: takumi power charge-limit 60
 example: takumi power charge-limit once
 risk: 1
+thing: Charge limit
 undo: said
+says: first
 sudo: yes
 converse: yes
 ABOUT

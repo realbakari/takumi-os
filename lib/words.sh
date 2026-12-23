@@ -266,3 +266,6 @@ words_spoken() {
 
 # English needs no catalogue: with none loaded, a lookup finds nothing.
 declare -F __words_find >/dev/null || __words_find() { return 1; }
+
+# words_file: the catalogue in use, for a jq that reads it whole; /dev/null in English.
+words_file() { words_language >/dev/null; printf '%s\n' "${__words_file:-/dev/null}"; }

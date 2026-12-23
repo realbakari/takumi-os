@@ -4,6 +4,7 @@ summary: Remove an app: one from Flathub, a web app, one you added from a downlo
 usage: <app id, package or name>
 example: takumi app remove com.spotify.Client
 risk: 1
+thing: App removed
 undo: windows|Windows|takumi-windows: never · Windows and everything saved inside it are gone
 undo: part said · An app from Flathub, a web app and a package come back; one you added yourself, you add again
 converse: yes

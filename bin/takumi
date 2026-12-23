@@ -215,6 +215,20 @@ complete_words() {
   fi
 }
 
+# Whether what <file> changes is written down, for Earlier and Undo (lib/changes.sh, docs/undo.md): it says how it goes
+# back, and it is not run by another command (that one's line holds it), by Takumi on its own (TAKUMI_WHO=takumi), by
+# root, or only to ask how it would go back.
+changes_kept() {
+  local line n=0 say=no
+  [[ $EUID -ne 0 && "${TAKUMI_WHO:-}" != takumi && -z "${TAKUMI_UNDO_ASK:-}" ]] || return 1
+  if [[ "${TAKUMI_CHANGE:-}" =~ ^[0-9]+$ ]] && kill -0 "$TAKUMI_CHANGE" 2>/dev/null; then return 1; fi
+  while IFS= read -r line; do
+    n=$((n + 1)); (( n <= SCAN_LIMIT )) || break
+    case "$line" in ABOUT) break ;; "record: no") return 1 ;; "undo: nothing"*) ;; "undo: "*) say=yes ;; esac
+  done < "$1"
+  [[ $say == yes ]]
+}
+
 main() {
   case "${1:-}" in
     "" | -h | --help) load_all; print_groups; exit 0 ;;
@@ -242,6 +256,11 @@ main() {
       local lib=/usr/share/takumi/lib/setup.sh
       [[ -d "$TAKUMI_BIN_DIR/../commands" && -f "$TAKUMI_BIN_DIR/../lib/setup.sh" ]] && lib=$TAKUMI_BIN_DIR/../lib/setup.sh
       if [[ -f "$lib" ]]; then . "$lib"; if setup_live_refuse "$group" "$name" "$@"; then exit 0; fi; fi
+    fi
+    if changes_kept "$file"; then
+      local lib=/usr/share/takumi/lib/changes.sh
+      [[ -f "$TAKUMI_BIN_DIR/../lib/changes.sh" ]] && lib=$TAKUMI_BIN_DIR/../lib/changes.sh
+      if [[ -f "$lib" ]]; then . "$lib"; changes_run "$file" "$group" "$name" "$@"; fi
     fi
     exec "$file" "$@"
   fi

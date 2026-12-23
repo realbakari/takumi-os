@@ -8,6 +8,7 @@ After=graphical-session.target
 # folder is ready and unmounts it when stopped; files not sent yet wait in ~/.cache/takumi/cloud/%i for the next start.
 Type=notify
 NotifyAccess=all
+Environment=TAKUMI_WHO=takumi
 ExecStart=/usr/bin/takumi drive cloud serve %i
 Restart=on-failure
 RestartSec=30

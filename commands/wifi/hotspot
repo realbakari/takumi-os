@@ -5,8 +5,10 @@ usage: [on|off] [--card]
 example: takumi wifi hotspot on
 example: takumi wifi hotspot off
 risk: 1
+thing: Hotspot
 undo: on|off: said
 undo: nothing
+says: first
 converse: yes
 title: Wi-Fi hotspot
 words: hotspot tether tethering share internet access point wifi wi-fi network for phone personal hotspot

@@ -6,7 +6,7 @@
 // this shows the day and asks them to act. See docs/earlier.md.
 //
 //   TAKUMI_EARLIER_AT       an epoch to open at (takumi earlier open "yesterday 3pm")
-//   TAKUMI_EARLIER_FILTER   all or files
+//   TAKUMI_EARLIER_FILTER   all, files or changes
 //   qs -p <this file> ipc call earlier go <epoch> <filter>   the open window goes there and comes forward
 import QtQuick
 import Quickshell
@@ -26,7 +26,7 @@ ShellRoot {
         target: "earlier"
         function go(at: string, filter: string): void {
             win.visible = true;
-            earlierModel.goTo(Number(at) || 0, filter === "files" || filter === "all" ? filter : "");
+            earlierModel.goTo(Number(at) || 0, ["files", "changes", "all"].includes(filter) ? filter : "");
         }
     }
 
@@ -54,7 +54,7 @@ ShellRoot {
     Component.onCompleted: {
         const at = Number(Quickshell.env("TAKUMI_EARLIER_AT") || 0);
         const filter = Quickshell.env("TAKUMI_EARLIER_FILTER") || "all";
-        earlierModel.goTo(at, filter === "files" ? "files" : "");
+        earlierModel.goTo(at, ["files", "changes"].includes(filter) ? filter : "");
         earlierModel.index();
         page.forceActiveFocus();
     }

@@ -345,5 +345,13 @@ check "compact previews install once and preserve the eight bindings" '! cmp -s 
 sed 's/max-height 180/max-height 222/' "$stock" > "$switch_file"
 check "personal switcher sizes stay personal" 'upgrade_switcher && grep -q "max-height 222" "$switch_file"'
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+reset; goes_back --settle window gaps off
+goes_back --settle window corner bottom-right
+goes_back --settle window see-through org.gnome.Nautilus on
+goes_back --settle switch screensaver off
+goes_back --settle switch touchscreen off
+
 echo "   $n window checks against a fake niri, udev and screen shares"
 exit $status

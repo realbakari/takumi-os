@@ -5,6 +5,7 @@ usage: [free|held]
 example: takumi hands listen free
 risk: 0
 undo: said
+says: first
 title: How Hands listens
 words: hands listen talk freely free hold held voice microphone speak say hear
 glyph: mic

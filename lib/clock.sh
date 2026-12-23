@@ -526,7 +526,7 @@ clock_city_name() { printf '%s' "$1" | tr -d '"|\\#' | tr '\t' ' ' | sed 's/^ */
 clock_city_add() {  # <city> <zone>: 1 when it is already there, 2 when the list cannot be changed
   clock_world_edit add "$(clock_city_name "$1")" "$2" >/dev/null
 }
-clock_city_remove() {  # <city or zone>: 1 when no such clock is there, 2 when the list cannot be changed
+clock_city_which() {  # <city or zone>: the city of yours it names; 1 when there is none
   local q c found=""
   q=$(clock_fold "$1")
   while IFS= read -r c; do
@@ -534,6 +534,10 @@ clock_city_remove() {  # <city or zone>: 1 when no such clock is there, 2 when t
     if [[ "$(clock_fold "${c%%|*}")" == "$q" || "$(clock_fold "${c#*|}")" == "$q" ]]; then found=${c%%|*}; break; fi
   done <<< "$(clock_cities)"
   [[ -n "$found" ]] || return 1
+  printf '%s\n' "$found"
+}
+clock_city_remove() {  # <city or zone>: 1 when no such clock is there, 2 when the list cannot be changed
+  local found; found=$(clock_city_which "$1") || return 1
   clock_world_edit remove "$found" "" >/dev/null
 }
 

@@ -4,6 +4,9 @@ summary: Make everything on a screen bigger or smaller; it goes back unless you 
 usage: <bigger|smaller|100|125|150|200> [screen]
 example: takumi display scale bigger
 risk: 0
+thing: Size of things on a screen
+undo: said
+says: first
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/display.sh" ]] && { . "$l/display.sh"; . "$l/core.sh"; break; }; done
@@ -23,6 +26,7 @@ if [[ -z "$to" ]]; then
   core_done "$(words "Everything on {name} is as small as it goes" name="$label")"; exit 0
 fi
 [[ "$to" == "$pct" ]] && { core_done "$(words "{name} is already at {percent}%" name="$label" percent="$to")"; exit 0; }
+undo_note display scale "$pct" "$name"   # the way back (lib/undo.sh)
 apply() { niri msg output "$name" scale "$(display_factor "$to")"; }
 undo()  { niri msg output "$name" scale "$(display_factor "$pct")"; }
 display_change "$(words "Everything on {name} at {percent}%" name="$label" percent="$to")" apply undo

@@ -82,7 +82,7 @@ call_tool() {  # <request>
     # What puts it back (lib/undo.sh): from the command's ABOUT block, or said by the command as it ran.
     local said undo="" stays=""
     said=$(mktemp "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/takumi-undo.XXXXXX")
-    out=$(TAKUMI_UNDO_FILE=$said intent_run_quiet "$call") || rc=$?
+    out=$(TAKUMI_WHO=${TAKUMI_AGENT:-mcp} TAKUMI_UNDO_FILE=$said intent_run_quiet "$call") || rc=$?
     [[ "$rc" != 0 ]] || { undo_read "$call" "$said"; undo=$undo_is stays=$undo_stays; }
     rm -f "$said"
     event "$(jq -cn --arg l "$line" --argjson s "$rc" --arg u "$undo" --arg st "$stays" '{ran: $l, status: $s}

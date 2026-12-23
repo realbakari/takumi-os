@@ -4,6 +4,7 @@ summary: Let other devices reach an app through the firewall, such as LocalSend;
 usage: <app>
 example: takumi firewall allow LocalSend
 risk: 1
+thing: Let through the firewall
 undo: said
 sudo: yes
 converse: yes

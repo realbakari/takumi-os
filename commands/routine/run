@@ -35,6 +35,7 @@ command -v jq >/dev/null || core_fail 1 "Routines need jq."
 file=$(routine_file "$name") || core_fail 3 "$routine_why"
 slug=$(basename "$file" .toml)
 r=$(routine_read "$file")
+export TAKUMI_ROUTINE=$$   # while it runs, what its steps change is a routine's (lib/changes.sh)
 title=$(jq -r --arg s "$slug" 'if .name == "" then $s else .name end' <<< "$r")
 
 # What its path unit saw: the charger come, or a drive opened. Anything else (the battery's every-two-minutes

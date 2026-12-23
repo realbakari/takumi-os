@@ -5,6 +5,7 @@ usage: [on|off]
 example: takumi switch motion off
 risk: 0
 undo: said
+says: first
 title: Animations
 words: accessibility a11y animations animation motion reduce movement effects still fast slow graphics
 glyph: pulse

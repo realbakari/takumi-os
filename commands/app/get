@@ -4,6 +4,7 @@ summary: Get an app from the Shelf: from Flathub, just for you, or a site as a w
 usage: <flathub id or web address> [name]
 example: takumi app get org.videolan.VLC VLC
 risk: 1
+thing: App added
 undo: part said · What the app saves in your home stays
 glyph: down
 ABOUT

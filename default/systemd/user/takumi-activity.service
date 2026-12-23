@@ -6,6 +6,7 @@ After=graphical-session.target
 ConditionPathExists=!%h/.config/takumi/app-history-off
 
 [Service]
+Environment=TAKUMI_WHO=takumi
 ExecStart=/usr/bin/takumi earlier record
 Restart=on-failure
 RestartSec=10

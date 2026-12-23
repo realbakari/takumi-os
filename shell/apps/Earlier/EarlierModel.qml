@@ -15,7 +15,7 @@ Scope {
     property bool loaded: false              // the first day has been read: only then can it be empty
     property bool readFailed: false          // the first reading failed: the page says so, with Try again
     property string readWhy: ""              // the reason the command gave, its first line
-    property string filter: "all"            // all, files, copies, messages, apps
+    property string filter: "all"            // all, changes, files, copies, messages, apps
     property string query: ""
     property var shown: []                   // the moments the filter and the search leave, each with its hour heading
     property int selected: -1                // an index into shown
@@ -29,6 +29,7 @@ Scope {
     readonly property var current: selected >= 0 && selected < shown.length ? shown[selected] : null
     readonly property var filters: [
         { id: "all",      label: "Everything", kinds: [] },  // words: said through Words where it is shown
+        { id: "changes",  label: "Changes",    kinds: ["you", "change", "hands", "agent"] },  // words: said through Words where it is shown
         { id: "files",    label: "Files",      kinds: ["version", "file"] },  // words: said through Words where it is shown
         { id: "copies",   label: "Copied",     kinds: ["copy"] },  // words: said through Words where it is shown
         { id: "messages", label: "Messages",   kinds: ["notice"] },  // words: said through Words where it is shown

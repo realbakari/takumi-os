@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print Palette rows for what was changed today and can be put back, as JSON lines
+usage: [query]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# "undo", "put back", "take back" or "revert", in English or your language: the newest changes that can go back, whoever
+# made them, each saying what stays; then the whole day in Earlier. More words narrow them ("undo text"). See docs/undo.md.
+command -v jq >/dev/null || exit 0
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/words.sh" ]] && { . "$l/words.sh"; break; }; done
+low() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+q=$(low "${1:-}"); q=${q#"${q%%[! ]*}"}; q=${q%"${q##*[! ]}"}
+words -v undo "Undo"
+hit=no rest=""
+for w in undo "put back" "take back" revert mistake "$(low "$undo")"; do
+  if [[ "$q" == "$w" ]] || { (( ${#q} >= 3 )) && [[ "$w" == "$q"* ]]; }; then hit=yes; rest=""; break; fi
+  if [[ "$q" == "$w "* ]]; then hit=yes; rest=${q#"$w "}; break; fi
+done
+[[ $hit == yes ]] || exit 0
+rows=$(takumi undo --json 2>/dev/null || echo '[]')
+jq -c --arg q "$rest" --arg t "$(words "Undo: {what}")" --arg all "$(words "Everything changed today")" --arg allsub "$(words "In Earlier, in order, whoever changed it")" \
+  --arg none "$(words "Nothing changed today can be put back")" --arg forget "$(words "Forget what you changed")" --arg forgetsub "$(words "Deletes the list; what you changed stays")" '
+  (map(select(.number != null and ($q == "" or ((.title + " " + .detail) | ascii_downcase | contains($q)))))[0:8]) as $can
+  | ($can | to_entries[] | .key as $i | .value
+      | {id: ("undo:" + (.id // (.t | tostring) + .title)), title: ($t | gsub("\\{what\\}"; "\u0001")), what: .title, subtitle: .detail, glyph: "history", kind: "Undo", steady: true,
+         keywords: "undo put back take back revert mistake", converse: true, run: (.actions[0].run | map(select(. != "--json"))), score: (0.99 - $i * 0.01)}
+      | .title = (.what as $w | .title | split("\u0001") | join($w)) | del(.what)),
+    (if ($can | length) == 0 then {id: "undo:none", title: $none, subtitle: $allsub, glyph: "history", kind: "Undo", steady: true, keywords: "undo put back", run: ["takumi", "earlier", "open", "--changes"], score: 0.9}
+     else {id: "undo:all", title: $all, subtitle: $allsub, glyph: "history", kind: "Undo", steady: true, keywords: "undo put back take back changes", run: ["takumi", "earlier", "open", "--changes"], score: 0.5} end),
+    (if $q == "" then {id: "undo:forget", title: $forget, subtitle: $forgetsub, glyph: "cross", kind: "Undo", steady: true, keywords: "undo forget changes", risk: 1, run: ["takumi", "undo", "forget"], score: 0.2} else empty end)' <<< "$rows"

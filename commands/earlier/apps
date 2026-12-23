@@ -5,9 +5,11 @@ usage: <on|off|forget|status>
 example: takumi earlier apps off
 example: takumi earlier apps forget
 risk: 1
+thing: App history
 undo: forget: never · What it noted is gone
 undo: -|status: nothing
 undo: said
+says: first
 ABOUT
 set -euo pipefail
 # App history is on until you turn it off: ~/.config/takumi/app-history-off stops takumi-activity.service, which

@@ -5,6 +5,7 @@ usage: [on|off]
 example: takumi switch glass on
 risk: 0
 undo: said
+says: first
 title: Glass windows
 words: glass blur blurred transparent transparency translucent see through frosted acrylic vibrancy opacity solid look
 glyph: drop

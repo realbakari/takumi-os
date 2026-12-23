@@ -26,6 +26,7 @@ plus two answered inside the shell:
 | `shelf` | apps you can get by name from Flathub ("Get Spotify"), web apps ("Get Outlook") and what you can remove: `takumi app shelf` | 0.7 |
 | `wifi` | nearby networks and what to do with them, see [wifi.md](wifi.md) | 0.9 |
 | `themes` | switch theme (shown on the shell while selected), pin a phase | 0.7 |
+| `undo` | "undo", "put back", "take back" or "revert": what was changed today and can go back, newest first, whoever changed it, eight at most; the day in Earlier; **Forget what you changed** ([undo.md](undo.md#one-list-for-the-day)) | 1.0 |
 | `clipboard` | what you copied, newest nearest the field, only for "clipboard", "paste", "copied" or "history" | 0.95 |
 | `emoji` | emoji and symbols by name: all of them after ":" or "emoji", the three best under any other search | 0.9 |
 | `calc` | arithmetic through `qalc`; Enter copies the answer | 1.1 |

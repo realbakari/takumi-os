@@ -4,8 +4,10 @@ summary: Choose what the keyboard's top row does first: F1 to F12, or brightness
 usage: [fkeys|media|show]
 example: takumi keys fn fkeys
 risk: 1
+thing: Top row of keys
 undo: show: nothing
 undo: said
+says: first
 sudo: yes
 converse: yes
 ABOUT

@@ -4,6 +4,8 @@ summary: Make an app's windows see-through, so the sky or what is behind shows t
 usage: [app-id] [on|off]
 example: takumi window see-through foot on
 risk: 0
+undo: said
+says: first
 title: See-through window
 words: transparent transparency opacity see through translucent clear glass window solid opaque
 glyph: contrast
@@ -13,7 +15,7 @@ set -euo pipefail
 # lib/window.sh): niri gives an app's windows their rules by app id, so the choice is the app's and is there
 # after a restart. Without an app it is the app of the window you are in; without on or off it switches over.
 # Exit status: 0 done · 1 niri did not answer · 2 usage · 3 no window in use · 4 not an app id.
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/window.sh" ]] && { . "$l/window.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/window.sh" ]] && { . "$l/window.sh"; . "$l/undo.sh"; break; }; done
 declare -F window_render_clear >/dev/null || { echo "takumi: the window library is missing" >&2; exit 1; }
 app="" want=""
 for a; do
@@ -31,6 +33,8 @@ if [[ -z "$app" ]]; then
 fi
 window_app_ok "$app" || { echo "$app is not an app id a rule can name"; exit 4; }
 if [[ -z "$want" ]]; then if window_is_clear "$app"; then want=off; else want=on; fi; fi
+if window_is_clear "$app"; then was=on; else was=off; fi
+[[ $want == "$was" ]] || undo_note window see-through "$app" "$was"   # the way back (lib/undo.sh)
 if [[ $want == on ]]; then
   { window_clear_apps | grep -vxF "$app" || true; printf '%s\n' "$app"; } | window_render_clear
   words -v said "{name} is see-through" name="$app"

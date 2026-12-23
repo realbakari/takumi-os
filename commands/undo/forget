@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Forget what you changed: the list Undo and Earlier keep of your own changes is deleted
+risk: 1
+undo: never · What you changed stays, and can no longer be put back from the list
+record: no
+title: Forget what you changed
+words: undo forget clear changes history privacy list
+glyph: cross
+ABOUT
+set -euo pipefail
+# The list is $changes_file (lib/changes.sh), 14 days of it, on this computer only. What Ask, Hands and the agents did is
+# in their own records (docs/undo.md). Exit status: 0.
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/changes.sh" ]] && { . "$l/changes.sh"; break; }; done
+declare -F changes_list >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+rm -f "$changes_file" "$changes_file.new"
+words -v said "What you changed is forgotten"
+takumi notice check "$said" >/dev/null 2>&1 || true
+echo "$said"

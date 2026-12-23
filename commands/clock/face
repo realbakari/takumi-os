@@ -4,12 +4,17 @@ summary: Choose the clock lettering on your lock screen
 usage: <light|bold|digital>
 example: takumi clock face digital
 risk: 0
+thing: Clock on the lock screen
+undo: said
+says: first
 hidden: yes
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/undo.sh"; break; }; done
 declare -F clock_save >/dev/null || { echo "takumi: the clock library is missing" >&2; exit 1; }
 if (( $# != 1 )) || [[ ! "$1" =~ ^(light|bold|digital)$ ]]; then
   echo "usage: takumi clock face <light|bold|digital>" >&2; exit 2
 fi
+was=$(clock_setting face); case "$was" in light | bold | digital) ;; *) was=light ;; esac
+[[ "$1" == "$was" ]] || undo_note clock face "$was"   # the way back (lib/undo.sh)
 clock_save "$(clock_setting format)" "$(clock_auto_word)" "$(clock_cities)" "$1"

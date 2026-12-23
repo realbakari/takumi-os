@@ -5,6 +5,7 @@ usage: [on|off]
 example: takumi switch work off
 risk: 0
 undo: said
+says: first
 title: Your work in the overview
 words: work overview workspaces mission control expose names agents under way plain super o
 glyph: apps

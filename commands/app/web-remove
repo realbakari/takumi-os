@@ -4,6 +4,7 @@ summary: Remove a web app made with takumi app web
 usage: <name>
 example: takumi app web-remove whatsapp
 risk: 1
+thing: Web app removed
 undo: said
 ABOUT
 set -euo pipefail

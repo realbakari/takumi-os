@@ -4,6 +4,7 @@ summary: Move files and folders into a folder, never over what is there; to anot
 usage: [--json] [--as <name>] <file…> <folder> | --back <where it is> <where it was>…
 example: takumi files move ~/Downloads/report.pdf ~/Documents
 risk: 1
+thing: Moved
 undo: said
 ABOUT
 set -euo pipefail

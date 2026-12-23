@@ -5,6 +5,7 @@ usage: [on|off]
 example: takumi switch sticky
 risk: 1
 undo: said
+says: first
 sudo: yes
 title: Sticky keys
 words: accessibility a11y sticky keys one hand modifier shift ctrl control alt super latch hold

@@ -5,7 +5,9 @@ usage: <hours|never>
 example: takumi power hibernate-after 2
 example: takumi power hibernate-after never
 risk: 1
+thing: Hours asleep before hibernation
 undo: said
+says: first
 sudo: yes
 converse: yes
 ABOUT

@@ -4,12 +4,19 @@ summary: Take a city out of your clocks, in Clock and in Today
 usage: <city>
 example: takumi clock remove Tokyo
 risk: 0
+thing: City taken out of your clocks
+undo: part said · It comes back last in the list
+says: first
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/undo.sh"; break; }; done
 declare -F clock_city_remove >/dev/null || { echo "takumi: the clock library is missing" >&2; exit 1; }
 place="$*"
 [[ -n "$place" ]] || { echo "usage: takumi clock remove <city>" >&2; exit 2; }
+# The way back (lib/undo.sh): the last of the list comes back where it was.
+if was=$(clock_city_which "$place"); then
+  if [[ "$(clock_cities | tail -n 1)" == "$was|"* ]]; then undo_note clock add "$was"; else undo_part "It comes back last in the list" clock add "$was"; fi
+fi
 rc=0; clock_city_remove "$place" || rc=$?
 (( rc != 1 )) || { words "No clock for {place}" place="$place"; exit 4; }
 (( rc == 0 )) || { words "Could not read or save the city list" >&2; exit 1; }

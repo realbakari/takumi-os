@@ -7,6 +7,7 @@ StartLimitIntervalSec=60
 StartLimitBurst=3
 
 [Service]
+Environment=TAKUMI_WHO=takumi
 ExecStart=/usr/bin/takumi audio tuning run
 Restart=on-failure
 RestartSec=5

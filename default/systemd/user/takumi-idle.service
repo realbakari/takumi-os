@@ -4,6 +4,7 @@ PartOf=graphical-session.target
 After=graphical-session.target
 
 [Service]
+Environment=TAKUMI_WHO=takumi
 ExecStart=/usr/bin/takumi power idle
 Restart=on-failure
 RestartSec=2

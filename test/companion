@@ -281,7 +281,7 @@ check "docs/intent.md and the guide say exactly what is sent when you talk" \
 
 # What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
 . test/goes-back.sh
-reset; speaks; goes_back --settle --but "/takumi-say-" voice replies on   # what is being said just then
+reset; speaks; goes_back --settle --but "/takumi-say-|/spoken" voice replies on   # what is being said just then
 
 echo "   $n checks of talking to Takumi against a fake recorder, model, voice and shell"
 exit $status

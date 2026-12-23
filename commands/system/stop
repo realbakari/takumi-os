@@ -7,7 +7,9 @@ risk: 1
 sudo: yes
 converse: yes
 title: Stop a service
+thing: Service stopped
 undo: said
+says: first
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/system.sh" ]] && { . "$l/system.sh"; . "$l/core.sh"; . "$l/undo.sh"; break; }; done

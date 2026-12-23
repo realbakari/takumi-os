@@ -4,6 +4,9 @@ summary: Resume a paused routine's schedule
 usage: <name>
 example: takumi routine resume morning
 risk: 0
+thing: Routine resumed
+undo: said
+says: first
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/routine.sh" ]] && { . "$l/intent.sh"; . "$l/core.sh"; . "$l/routine.sh"; break; }; done
@@ -16,6 +19,7 @@ command -v jq >/dev/null || core_fail 1 "Routines need jq."
 file=$(routine_file "$*") || core_fail 3 "$routine_why"
 slug=$(basename "$file" .toml)
 r=$(routine_read "$file")
+[[ "$(jq -r '.paused // false' <<< "$r")" != true ]] || undo_note routine pause "$slug"   # the way back (lib/undo.sh)
 routine_write "$file" "$(jq -c '.paused = false' <<< "$r")"
 # Units another computer's copy of the file never had are written now.
 routine_units_write "$slug" "$(jq -r .schedule <<< "$r")" false || core_fail 1 "$routine_why"

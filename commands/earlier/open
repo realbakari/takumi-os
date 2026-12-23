@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Open Earlier, your day as a timeline: get back a file's earlier version, a copy, a message or an app
-usage: [<when>] [--files]
+usage: [<when>] [--files|--changes]
 example: takumi earlier open
 example: takumi earlier open "yesterday 3pm"
 example: takumi earlier open --files
@@ -13,7 +13,7 @@ ABOUT
 set -euo pipefail
 # The window is shell/apps/earlier.qml, one Quickshell process of its own (the checkout's first, then the installed
 # one). When it is open already, it goes to the moment asked for instead. <when> is words: "yesterday 3pm", "monday
-# morning", "15:00" (lib/earlier.sh, earlier_when); --files shows the files alone. See docs/earlier.md.
+# morning", "15:00" (lib/earlier.sh, earlier_when); --files shows the files alone, --changes what was changed, by you or for you. See docs/earlier.md.
 here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; break; }; done
 declare -F earlier_when >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
@@ -21,7 +21,8 @@ filter=all; words=()
 for a in "$@"; do
   case "$a" in
     --files) filter=files ;;
-    -*) echo "usage: takumi earlier open [<when>] [--files]" >&2; exit 2 ;;
+    --changes) filter=changes ;;
+    -*) echo "usage: takumi earlier open [<when>] [--files|--changes]" >&2; exit 2 ;;
     *) words+=("$a") ;;
   esac
 done

@@ -4,9 +4,11 @@ summary: Run a database for your projects in a container: PostgreSQL, MySQL, Mar
 usage: [postgres|mysql|mariadb|redis|mongo] [stop|start|remove]
 example: takumi dev database postgres
 risk: 1
+thing: Database
 undo: -: nothing
 undo: stop|restart|remove: said
 undo: part said · Its data stays, for the next time you start it
+says: first
 title: A database for development
 words: database postgres postgresql mysql mariadb redis valkey mongo mongodb sql container developer local server
 glyph: chip

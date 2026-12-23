@@ -4,13 +4,21 @@ summary: Pin a phase, or auto to follow the clock
 usage: <dawn|day|dusk|night|auto>
 example: takumi phase set night
 risk: 0
+thing: Time of day on the sky
+undo: said
+says: first
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/undo.sh" ]] && { . "$l/undo.sh"; break; }; done
 p=${1:?phase}
 case "$p" in dawn|day|dusk|night|auto) ;; *) echo "phase must be dawn, day, dusk, night or auto" >&2; exit 2 ;; esac
 cfg="$HOME/.config/takumi/phase.toml"; mkdir -p "$(dirname "$cfg")"; touch "$cfg"
+was=$(sed -n 's/^phase *= *"\([a-z]*\)".*/\1/p' "$cfg" | head -n 1); was=${was:-auto}
+[[ "$p" == "$was" ]] || ! declare -F undo_note >/dev/null || undo_note phase set "$was"   # the way back (lib/undo.sh)
 grep -q '^\[override\]' "$cfg" || printf '\n[override]\n' >> "$cfg"
-if grep -q '^phase *=' "$cfg"; then sed -i "s/^phase *=.*/phase = \"$p\"/" "$cfg"; else sed -i "/^\[override\]/a phase = \"$p\"" "$cfg"; fi
+if grep -q '^phase *=' "$cfg"; then awk -v p="$p" '/^phase *=/ { print "phase = \"" p "\""; next } { print }' "$cfg" > "$cfg.new"
+else awk -v p="$p" '{ print } /^\[override\]/ { print "phase = \"" p "\"" }' "$cfg" > "$cfg.new"; fi
+mv -f "$cfg.new" "$cfg"
 takumi phase tick --force
 if [[ $p == auto ]]; then why="the sky follows the clock"; else why="the sky follows your choice"; fi
-takumi notice sun "${p^}" "$why"
+takumi notice sun "$(printf '%s' "${p:0:1}" | tr '[:lower:]' '[:upper:]')${p:1}" "$why"

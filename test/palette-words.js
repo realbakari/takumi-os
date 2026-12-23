@@ -28,6 +28,7 @@ function hasAny(l, list) {
     const words = l.split(/\s+/);
     return list.some(k => l.includes(k) || words.some(w => w.length >= 2 && k.startsWith(w)));
 }
+const undoWord = "undo";   // Words.tr("Undo") in English
 const builtin = eval("[" + cut(providersQml, "readonly property var builtin: [", "\n    ]"));
 const bigChangeFits = eval("(function " + cut(providersQml, "function bigChangeFits", "\n    }") + ")");
 const galleryWords = eval(cut(openQml, "readonly property var galleryWords: ", "]"));

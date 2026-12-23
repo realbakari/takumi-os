@@ -4,8 +4,10 @@ summary: Prepare updates on the charger: the next system is built in the backgro
 usage: <on|off|status>
 example: takumi update prepare on
 risk: 1
+thing: Updates get ready by themselves
 undo: on|off: said
 undo: nothing
+says: first
 converse: yes
 ABOUT
 set -euo pipefail

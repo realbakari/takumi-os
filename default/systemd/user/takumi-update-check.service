@@ -3,6 +3,7 @@ Description=Takumi: look for updates once a day, on a network that is not metere
 
 [Service]
 Type=oneshot
+Environment=TAKUMI_WHO=takumi
 ExecStart=/usr/bin/takumi update check --auto
 Nice=10
 IOSchedulingClass=idle

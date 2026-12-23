@@ -4,14 +4,19 @@ summary: Choose power saver, balanced or performance; remembered for battery and
 usage: <power-saver|balanced|performance>
 example: takumi power profile power-saver
 risk: 0
+thing: Power mode
+undo: said
+says: first
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; . "$l/undo.sh"; break; }; done
 declare -F power_profiles >/dev/null || { echo "takumi: the power library is missing" >&2; exit 1; }
 want=${1:-}
 case "$want" in power-saver|balanced|performance) ;; *) echo "usage: takumi power profile <power-saver|balanced|performance>" >&2; exit 2 ;; esac
 name=$(power_profile_name "$want")
 [[ "$(power_profiles | tr -d '*')" == *"$want"* ]] || { words "This computer does not offer {name}" name="$name"; exit 3; }
+was=$(power_profile_now)
+[[ -z "$was" || "$was" == "$want" ]] || undo_note power profile "$was"   # the way back (lib/undo.sh)
 powerprofilesctl set "$want" || { words "The power mode did not change"; exit 1; }
 src=$(power_source); power_save "profile.$src" "$want"
 if [[ $src == battery ]]; then words -v when "used on battery from now on"; else words -v when "used when plugged in from now on"; fi

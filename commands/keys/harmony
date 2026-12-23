@@ -5,8 +5,10 @@ usage: <on|off|show|swap [on|off]>
 example: takumi keys harmony off
 example: takumi keys harmony swap on
 risk: 1
+thing: Command key
 undo: -|show: nothing
 undo: said
+says: first
 sudo: yes
 converse: yes
 ABOUT

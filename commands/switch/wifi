@@ -5,6 +5,7 @@ usage: [on|off]
 example: takumi switch wifi off
 risk: 0
 undo: said
+says: first
 title: Wi-Fi
 words: wifi wireless internet network
 glyph: wifi

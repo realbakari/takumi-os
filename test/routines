@@ -407,5 +407,12 @@ check "history keeps the same paragraphs" '[[ $(tail -n 1 "$state/transcript.jso
 out=$(TAKUMI_CORE=1 "$repo/commands/intent/ask" "explain")
 check "the Core still has a single short answer" '[[ "$(said "$out")" == "done "* && ${#out} -lt 420 ]] && ! grep -qE "^(card|decide|step) " <<< "$out"'
 
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+goes_skip+='|/fake/'
+takumi routine resume evening >/dev/null 2>&1 || true
+goes_back routine pause evening
+takumi routine pause evening >/dev/null; goes_back routine resume evening
+
 echo "   $(grep -c '^ *check ' "$0") routine checks against fake systemctl, notify-send, qs and the Anthropic API"
 exit $status

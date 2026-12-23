@@ -8,6 +8,7 @@ undo: said
 title: Undo what an agent changed
 words: agent undo put back revert reverse take back claude codex opencode changed setting
 glyph: history
+record: no
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/clock.sh"; . "$l/undo.sh"; break; }; done
@@ -53,7 +54,9 @@ if (( ${#n} >= 9 )); then row=$(awk -F '\t' -v t="$n" '$1 == t { print; exit }' 
 IFS=$'\t' read -r t a w u s <<< "$row"
 # Putting it back can itself be put back: by what the agent ran.
 if words=(); while IFS= read -r -d '' x; do words+=("$x"); done < <(undo_words "${w#takumi }" || true); (( ${#words[@]} )); then undo_note "${words[@]}"; fi
-rc=0; undo_run "$u" || rc=$?
+rc=0; TAKUMI_UNDO_OF=$a TAKUMI_UNDO_HOW=back undo_run "$u" "$t" || rc=$?
 agents_note takumi "$PWD" undone "$w" "$([[ $rc == 0 ]] && echo "put back" || echo "not put back, exit $rc")" "$t|$w"
-[[ $rc == 0 ]] && echo "Put back: $w${s:+ · in part: $s}"
+# What you let it do without asking since then was given on the strength of that change: it asks again.
+lapsed=""; [[ $rc != 0 ]] || ! agents_ungrant_since "$a" "$t" || lapsed=" · $(agents_label "$a") asks again before a change"
+[[ $rc == 0 ]] && echo "Put back: $w${s:+ · in part: $s}$lapsed"
 exit "$rc"

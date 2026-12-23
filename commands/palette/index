@@ -133,9 +133,9 @@ case "$provider" in
     takumi --manifest | jq -c '{"about main": "about this mac pc", "update clean": "manage storage"} as $theirs
       | .[]
       | select((.usage | contains("<")) | not)
-      | select((.group | IN("clipboard","doctor","intent","migrate","notice","palette","security","wifi","clock","remind","timer","weather","backup","phone","share","firewall","vpn","drive","printer","scan") | not)
+      | select((.group | IN("clipboard","doctor","intent","migrate","notice","palette","security","wifi","clock","remind","timer","weather","backup","phone","share","firewall","vpn","drive","printer","scan","undo") | not)
                or ((.group + " " + .name) | IN("phone texts", "intent preview")))
-      | select((.group + " " + .name) | IN("switch wifi","switch nightlight","update main","update check","update prepare","update open") | not)
+      | select((.group + " " + .name) | IN("switch wifi","switch nightlight","update main","update check","update prepare","update open","agent undo") | not)
       | {id:("cmd:"+.group+" "+.name),
          title:(if .title != "" then .title else "takumi "+.group+(if .name=="main" then "" else " "+.name end) end),
          subtitle:(if .title != "" then .summary+" \u00b7 takumi "+.group+(if .name=="main" then "" else " "+.name end) else .summary end),

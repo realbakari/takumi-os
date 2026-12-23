@@ -5,6 +5,7 @@ usage: [on|off]
 example: takumi switch horizon off
 risk: 0
 undo: said
+says: first
 title: Your day on the desktop
 words: horizon day line sky empty desktop background timeline clock today past ahead
 glyph: history

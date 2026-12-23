@@ -4,16 +4,21 @@ summary: Switch to a theme by name and re-render the current phase
 usage: <name>
 example: takumi theme set ember
 risk: 0
+thing: Theme
+undo: said
+says: first
 ABOUT
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/theme.sh" ]] && { . "$l/theme.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/theme.sh" ]] && { . "$l/theme.sh"; . "$l/undo.sh"; break; }; done
 declare -F theme_find >/dev/null || { echo "takumi: the theme library is missing" >&2; exit 1; }
 name=${1:?theme name}
 dir=$(theme_find "$name") || { echo "no theme named $name" >&2; exit 1; }
 mkdir -p "$HOME/.config/takumi"
 # Do not make a rejected theme the one used at every login.
 phase=$(takumi phase current 2>/dev/null || echo day)
+was=$(theme_current)
+[[ "$was" == "$name" ]] || ! declare -F undo_note >/dev/null || undo_note theme set "$was"   # the way back (lib/undo.sh)
 takumi theme render "$name" "$phase"
 choice=$(mktemp "$HOME/.config/takumi/.theme.XXXXXX")
 trap 'rm -f "$choice"' EXIT
@@ -24,8 +29,8 @@ title=$(theme_meta "$dir/theme.toml" title)
 # say so; the notice says when it is behind.
 detail=""
 if [[ -f "$theme_browsers_flag" ]]; then
-  was=$(theme_chromium_colour); now=$(theme_merged "$dir/theme.toml" day | sed -n 's/^accent=//p')
-  [[ -n "$was" && "$was" != "$now" ]] && detail="Chromium keeps the last colours until you colour the browsers again"
+  had=$(theme_chromium_colour); now=$(theme_merged "$dir/theme.toml" day | sed -n 's/^accent=//p')
+  [[ -n "$had" && "$had" != "$now" ]] && detail="Chromium keeps the last colours until you colour the browsers again"
 fi
 # Said now: the shell wears the theme as soon as it is rendered, and telling every app takes a few seconds on a
 # small computer.

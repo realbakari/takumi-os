@@ -357,6 +357,12 @@ goes_back files move "$HOME/go/a/it's one.txt" "$HOME/go/b/two.txt" "$HOME/go"
 goes_back files rename "$HOME/go/b/two.txt" "2 two.txt"
 goes_back files trash "$HOME/go/b/two.txt"
 takumi files trash "$HOME/go/b/two.txt" >/dev/null; goes_back --but "/info/" files restore two.txt
+echo 2 > "$HOME/go/b/two.txt"
+goes_state() { find "$HOME/go" -type d; }
+goes_back --but "/Trash/" files folder "$HOME/go" "New one"
+goes_back --but "/Trash/" files zip "$HOME/go/b/two.txt"
+takumi files zip "$HOME/go/b/two.txt" >/dev/null; goes_back --but "/Trash/" files unpack "$HOME/go/b/two.zip"
+goes_back --settle files keep "$HOME/go/a"
 export TAKUMI_CLIP=1
 
 echo "   $n files checks"

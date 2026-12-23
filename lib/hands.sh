@@ -268,7 +268,7 @@ hands_bridge() {
       call=$(cat)
       intent_begin; trap intent_end EXIT
       intent_undo_arm
-      out=$(intent_run_quiet "$call") || rc=$?
+      out=$(TAKUMI_WHO=${TAKUMI_WHO:-hands} intent_run_quiet "$call") || rc=$?
       intent_undo_read "$call" "$rc"
       if [[ "$intent_undo" == "takumi "* ]]; then
         argv=$(undo_words "$intent_undo" | jq -Rsc 'split("\u0000") | map(select(. != ""))' 2>/dev/null) || argv="[]"

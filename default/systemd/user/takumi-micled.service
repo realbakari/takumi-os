@@ -6,6 +6,7 @@ After=graphical-session.target pipewire-pulse.service wireplumber.service
 ConditionPathExistsGlob=/sys/class/leds/*::micmute
 
 [Service]
+Environment=TAKUMI_WHO=takumi
 ExecStart=/usr/bin/takumi power micled
 # The follower alone is told to stop, so it gives the light back to the kernel before the rest goes.
 KillMode=mixed

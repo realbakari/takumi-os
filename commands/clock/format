@@ -4,9 +4,12 @@ summary: Show the time on the 12-hour or the 24-hour clock in the Core, the lock
 usage: <12h|24h>
 example: takumi clock format 12h
 risk: 0
+thing: Clock format
+undo: said
+says: first
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/undo.sh"; break; }; done
 declare -F clock_save >/dev/null || { echo "takumi: the clock library is missing" >&2; exit 1; }
 # The shell reads `format` from ~/.config/takumi/clock.toml as it changes (shell/Core/Today.qml; docs/time.md).
 case "${1:-}" in
@@ -14,6 +17,8 @@ case "${1:-}" in
   24|24h|24-hour) want=24h ;;
   *) echo "usage: takumi clock format <12h|24h>" >&2; exit 2 ;;
 esac
+was=$(clock_format)
+[[ "$want" == "$was" ]] || undo_note clock format "$was"   # the way back (lib/undo.sh)
 clock_save "$want" "$(clock_auto_word)" "$(clock_cities)"
 clock_fmt=$want; t=$(clock_hm "$(clock_now)")
 if [[ $want == 12h ]]; then words -v said "The 12-hour clock"; else words -v said "The 24-hour clock"; fi

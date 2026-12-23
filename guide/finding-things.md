@@ -195,6 +195,21 @@ them.
 While a window is full screen, such as a film or a game, messages wait
 without your turning anything on, and show when you leave full screen.
 
+## Put back something you changed
+
+Type `undo` in the Palette. Everything changed today that can go back is
+there, newest first, whoever changed it: a setting, a renamed file, a theme.
+Press Enter on one and it is as it was; the rest of your work stays.
+
+- Something changed again since then is left as it is, and Undo says so.
+- **Do it again**, in Earlier, brings back what you put back.
+- Some things cannot be taken back, such as a message you sent. The list says
+  which.
+- What you do inside an app is that app's own to undo, with `Super+Z`.
+
+Takumi keeps this list for 14 days, on this computer only. **Forget what you
+changed** deletes it; your changes stay.
+
 ## Go back through your day
 
 **Earlier** puts your day on one line, midnight to midnight, and lets you get
@@ -211,6 +226,8 @@ What it shows, hour by hour:
 - **What you copied**, with **Copy again**. Paste it with `Super+V`.
 - **What apps said**, with **Copy again** and a way to open the app.
 - **The apps you used**, with how long, and **Open** to go back to them.
+- **What was changed on this computer**, by you, Ask, Hands or an agent, each
+  with **Undo**. Choose **Changes** at the top to see only those.
 - Updates and restore points, when they happened.
 
 Drag along the line at the top, or use the keys: `↑` `↓` from moment to

@@ -5,6 +5,7 @@ usage: [on|off]
 example: takumi switch bluetooth off
 risk: 0
 undo: said
+says: first
 title: Bluetooth
 words: bluetooth headphones airpods
 glyph: bt

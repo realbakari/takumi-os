@@ -5,7 +5,9 @@ usage: <sleep|hibernate|nothing> [on-charger]
 example: takumi power lid hibernate
 example: takumi power lid nothing on-charger
 risk: 1
+thing: Closing the lid
 undo: said
+says: first
 sudo: yes
 converse: yes
 ABOUT

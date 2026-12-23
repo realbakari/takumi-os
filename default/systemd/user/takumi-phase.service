@@ -3,4 +3,5 @@ Description=Re-render the theme when the phase changes
 
 [Service]
 Type=oneshot
+Environment=TAKUMI_WHO=takumi
 ExecStart=/usr/bin/takumi phase tick

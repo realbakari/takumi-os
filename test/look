@@ -572,6 +572,10 @@ check "no comment promises a solar azimuth the code does not have" '! grep -rqi 
 # What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
 . test/goes-back.sh
 reset; goes_back --settle switch capsule top
+goes_back --settle theme set kiln
+goes_back --settle theme sky next
+goes_back --settle font set ui "noto sans"
+goes_back --settle font size 17
 
 echo "   $checks look checks against fake tools"
 exit $status

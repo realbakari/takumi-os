@@ -175,6 +175,7 @@ default/applications/takumi-earlier.desktop      /usr/share/applications/       
 default/app-faces/takumi-earlier.svg             /usr/share/takumi/app-faces/     its icon
 default/systemd/user/takumi-activity.service     /usr/lib/systemd/user/           app history, once a minute
 ~/.local/state/takumi/activity.tsv               app history: the app and window in front each minute, 14 days, yours alone, never backed up
+~/.local/state/takumi/changes.jsonl              what you changed, a line a change, for takumi undo and Earlier; 14 days, yours alone, never backed up
 ~/.local/state/takumi/desks.jsonl                how the windows stood, when it changed; kept and let go like app history
 ~/.local/state/takumi/work-today.json            today's minutes by workspace, for Super+O; started afresh each day
 ~/.local/state/takumi/clipboard-times.tsv        when each copy was kept

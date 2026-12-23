@@ -6,8 +6,10 @@ example: takumi keys compose
 example: takumi keys compose right-alt
 example: takumi keys compose off
 risk: 1
+thing: Accented letters
 undo: -: nothing
 undo: said
+says: first
 converse: yes
 title: Type accented letters
 words: compose accent accented letters dead keys umlaut tilde cedilla eszett euro em dash special characters symbols option key

@@ -6,10 +6,13 @@ example: takumi app default browser chromium
 example: takumi app default
 example: takumi app default mail gmail
 risk: 0
+thing: Default app
+undo: said
+says: first
 words: default apps browser mail terminal editor pdf images video music files open with
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; . "$l/undo.sh"; break; }; done
 declare -F apps_set_default >/dev/null || { echo "takumi: the apps library is missing" >&2; exit 1; }
 
 # Without a word: every kind and its app. With a kind: the apps that can be it, the one in use marked "*".
@@ -71,6 +74,8 @@ else
   id=$(cut -f1 <<< "$hits")
 fi
 
+# The way back (lib/undo.sh). With none chosen before, only another choice takes its place.
+if [[ -z "$cur" ]]; then undo_hand "Choose another app for it"; elif [[ "$cur" != "$id" ]]; then undo_note app default "$kind" "$cur"; fi
 rc=0; apps_set_default "$kind" "$id" || rc=$?
 case $rc in
   0) ;;

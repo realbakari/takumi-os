@@ -5,7 +5,9 @@ usage: [<code>]
 example: takumi language set de_DE.UTF-8
 example: takumi language set pt-BR
 risk: 1
+thing: Language
 undo: said
+says: first
 sudo: yes
 converse: yes
 ABOUT

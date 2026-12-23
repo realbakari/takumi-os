@@ -5,8 +5,10 @@ usage: [off | exit <node> | exit off]
 example: takumi vpn tailscale
 example: takumi vpn tailscale exit nyc-1
 risk: 1
+thing: Tailscale
 undo: exit|off: said
 undo: hand · Turn Tailscale off; this computer stays among your devices until you take it out there
+says: first
 sudo: yes
 converse: yes
 words: tailscale vpn tailnet exit node

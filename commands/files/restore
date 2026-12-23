@@ -5,6 +5,7 @@ usage: <name in the Trash…>
 example: takumi files restore "old.zip"
 title: Put back from the Trash
 risk: 1
+thing: Put back from the Trash
 undo: said
 ABOUT
 set -euo pipefail

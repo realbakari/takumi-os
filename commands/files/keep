@@ -4,6 +4,9 @@ summary: Keep a folder down the side of Files, or with --remove no longer
 usage: [--remove] <folder>
 example: takumi files keep ~/Projects
 risk: 0
+thing: Folder at the side of Files
+undo: said
+says: first
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done

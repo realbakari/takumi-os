@@ -6,6 +6,7 @@ ConditionPathExists=/sys/bus/thunderbolt/devices
 
 [Service]
 # Follows udev's Thunderbolt events and asks boltd which devices wait (takumi hardware dock, docs/hardware.md).
+Environment=TAKUMI_WHO=takumi
 ExecStart=/usr/bin/takumi hardware dock --watch
 Restart=on-failure
 RestartSec=5

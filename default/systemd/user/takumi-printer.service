@@ -6,6 +6,7 @@ After=graphical-session.target
 [Service]
 # Asks CUPS only while the print service runs (never starting it): every 3 seconds while a document of
 # yours waits or prints, else every 20 (docs/printing.md).
+Environment=TAKUMI_WHO=takumi
 ExecStart=/usr/bin/takumi printer watch
 Restart=on-failure
 RestartSec=10

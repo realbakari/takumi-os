@@ -14,6 +14,7 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do 
 # ("#5ad7ff") shows that colour. A fixed title or detail is said in the person's language when lib/words.sh
 # has it whole ("Update ready"); one with a name in it is put in words by the command that sends it.
 command -v qs >/dev/null || exit 0
+[[ -z "${TAKUMI_UNDO_ASK:-}" ]] || exit 0   # a command only asked how it would go back changes nothing and says nothing
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/words.sh" ]] && { . "$l/words.sh"; break; }; done
 said() { if declare -F words_as_is >/dev/null; then words_as_is "$1" "$2"; else printf -v "$1" '%s' "$2"; fi; }
 open=""

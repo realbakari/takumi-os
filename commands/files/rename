@@ -4,6 +4,7 @@ summary: Rename a file or folder in its own folder, never over another
 usage: <file> <new name>
 example: takumi files rename ~/Documents/draft.txt "letter.txt"
 risk: 1
+thing: Renamed
 undo: said
 ABOUT
 set -euo pipefail

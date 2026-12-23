@@ -2,6 +2,7 @@
 # Started by niri at login. Starts the shell and runs the phase tick. Migrations
 # ran before niri, in takumi session start.
 set -euo pipefail
+export TAKUMI_WHO=takumi   # what it sets at login is not a change of yours (lib/changes.sh); the shell is started apart
 # What niri gives the apps it starts, for the shell and the apps it opens too. XMODIFIERS and QT_IM_MODULES lead
 # X11 and Qt apps to an input method (takumi keys input, docs/harmony-keys.md).
 systemctl --user import-environment WAYLAND_DISPLAY NIRI_SOCKET XDG_CURRENT_DESKTOP SUDO_ASKPASS TAKUMI_DRAWING XMODIFIERS QT_IM_MODULES 2>/dev/null || true

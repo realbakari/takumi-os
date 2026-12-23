@@ -49,6 +49,9 @@ file's place in `commands/`, so they are never written down twice.
 | `interactive` | no | `yes` when it asks questions or needs a password, so the Palette runs it in a terminal |
 | `converse` | no | `yes` when it talks through `lib/core.sh`, so the Palette runs it as a conversation in the Core |
 | `undo` | for risk 1 and 2, repeatable | how it goes back: the line that puts it back (`firewall deny {1}`), `said` (as it runs), `part … · what stays`, `hand · what you do`, `never · what is gone`, or `nothing`; a line can be for some arguments only (`off: never · …`). A promise to go back needs its proof ([undo.md](undo.md)) |
+| `says` | no | `first`: a `said` command that says its way back before it changes anything, so it can be asked what would put a thing back without doing it ([undo.md](undo.md#only-while-it-still-stands)) |
+| `thing` | no | what a change of it is called in the list of the day's changes: `thing: Text size`; the title when left out |
+| `record` | no | `no` keeps its runs out of that list: the commands that put things back |
 | `secret` | no | `yes` when it prints a password, a key or a code meant for you alone (`vault key`, `wifi share`): it is never a tool for the assistant, Hands or an agent |
 
 A file without an ABOUT block, a `summary` or a `risk` is not a command, nor is

@@ -366,6 +366,11 @@ check "the shell fits the screens when they change and when it starts" 'grep -q 
 # What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
 . test/goes-back.sh
 goes_back --settle switch nightlight
+goes_back --settle display nightlight on
+reset "$two"; goes_back --settle display text bigger
+goes_back --settle display scale 150 eDP-1
+goes_back --settle display rotate eDP-1 90
+reset "$laptop"; goes_back --settle display mode 1920x1200@60 eDP-1
 
 echo "   $(grep -c '^check ' "$0") display checks against a fake niri"
 exit $status

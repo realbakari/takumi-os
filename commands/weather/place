@@ -5,7 +5,9 @@ usage: [place | here]
 example: takumi weather place Porto
 example: takumi weather place here
 risk: 0
+thing: Place for the weather
 undo: said
+says: first
 converse: yes
 ABOUT
 set -euo pipefail

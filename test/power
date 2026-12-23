@@ -781,6 +781,7 @@ echo 100 > "$TAKUMI_POWER_SUPPLY/BAT0/charge_control_end_threshold"; echo 96 > "
 goes_back --settle power charge-limit 80
 mkdir -p "$HOME/.config/niri/takumi"; echo 'include "takumi/touchpad.kdl"' > "$HOME/.config/niri/config.kdl"
 goes_back --settle switch touchpad off
+echo balanced > "$FAKE/profile"; goes_back --settle power profile power-saver
 
 echo "   $(grep -c '^check ' "$0") power checks against a fake laptop"
 exit $status

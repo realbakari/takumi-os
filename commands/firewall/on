@@ -2,7 +2,9 @@
 : <<'ABOUT'
 summary: Turn the firewall on: other devices cannot connect to this computer unless you allow an app
 risk: 1
+thing: Firewall turned on
 undo: said
+says: first
 sudo: yes
 converse: yes
 ABOUT

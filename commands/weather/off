@@ -2,7 +2,9 @@
 : <<'ABOUT'
 summary: Stop showing the weather in Today; Open-Meteo is not asked again
 risk: 0
+thing: Weather in Today turned off
 undo: said
+says: first
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/weather.sh"; . "$l/undo.sh"; break; }; done

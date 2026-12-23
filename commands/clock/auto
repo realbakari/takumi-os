@@ -4,8 +4,10 @@ summary: Let the time zone follow you: on, off, or look once now (asks ipinfo.io
 usage: <on|off|check>
 example: takumi clock auto on
 risk: 1
+thing: Time zone follows you
 undo: check: said
 undo: said
+says: first
 converse: yes
 ABOUT
 set -euo pipefail

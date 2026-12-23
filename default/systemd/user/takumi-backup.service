@@ -5,6 +5,7 @@ Description=Takumi: back up the home folder (where and what in ~/.config/takumi/
 # Started by takumi-backup.timer, by plugging in the backup disk, and by takumi backup now. The command decides:
 # on the charger, at most once an hour, unless a person asked. A long first backup may take hours.
 Type=oneshot
+Environment=TAKUMI_WHO=takumi
 ExecStart=/usr/bin/takumi backup now --auto
 TimeoutStartSec=infinity
 Nice=10

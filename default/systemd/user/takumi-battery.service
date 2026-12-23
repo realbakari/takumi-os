@@ -3,4 +3,5 @@ Description=Takumi: follow the battery (low warnings, mode when plugged in or ou
 
 [Service]
 Type=oneshot
+Environment=TAKUMI_WHO=takumi
 ExecStart=/usr/bin/takumi power battery

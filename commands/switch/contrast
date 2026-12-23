@@ -4,6 +4,8 @@ summary: High contrast: the clearest theme, white on black or black on white, an
 usage: [on|off]
 example: takumi switch contrast
 risk: 0
+undo: said
+says: first
 title: High contrast
 words: accessibility a11y high contrast clearer readable vision see kuro shiro
 glyph: sun
@@ -14,6 +16,7 @@ set -euo pipefail
 # GTK 4 and libadwaita take their own high-contrast look too (gsettings high-contrast) (docs/accessibility.md).
 saved="$HOME/.local/state/takumi/contrast"
 here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/undo.sh" ]] && { . "$l/undo.sh"; break; }; done
 cur=$(head -n 1 "$HOME/.config/takumi/theme" 2>/dev/null || true)
 theme_file() {
   local d
@@ -40,6 +43,8 @@ case "$want" in
   *) echo "usage: takumi switch contrast [on|off]" >&2; exit 2 ;;
 esac
 
+if high "$cur"; then was=on; else was=off; fi
+[[ $want == "$was" ]] || undo_note switch contrast "$was"   # the way back (lib/undo.sh)
 if [[ $want == on ]]; then
   if ! high "$cur"; then
     pick=kuro; [[ "$(mode_of "${cur:-ion}")" == light ]] && pick=shiro

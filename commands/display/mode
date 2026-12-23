@@ -5,6 +5,9 @@ usage: <native|smoother|WxH|WxH@Hz> [screen]
 example: takumi display mode smoother
 example: takumi display mode 1920x1080
 risk: 0
+thing: Resolution and refresh rate
+undo: said
+says: first
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/display.sh" ]] && { . "$l/display.sh"; . "$l/core.sh"; break; }; done
@@ -31,6 +34,7 @@ if [[ -z "$pick" ]]; then
 fi
 [[ "$pick" == "$cur" ]] && { core_done "$(cap "$label") already shows that"; exit 0; }
 size=${pick%$'\t'*}; hz=${pick#*$'\t'}; csize=${cur%$'\t'*}; chz=${cur#*$'\t'}
+[[ -z "$cur" ]] || undo_note display mode "${csize}@$(awk -v h="$chz" 'BEGIN { printf "%.3f", (h > 1000 ? h / 1000 : h) }')" "$name"   # the way back (lib/undo.sh)
 apply() { niri msg output "$name" mode "$(display_mode_arg "$size" "$hz")"; }
 undo()  { niri msg output "$name" mode "$(display_mode_arg "$csize" "$chz")"; }
 said=$(cap "$label at ${size/x/ × }, $(display_hz "$hz")")

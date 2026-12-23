@@ -4,7 +4,9 @@ summary: Starship's prompt in the theme's colours, or the plain prompt again
 usage: [on|off]
 example: takumi theme prompt on
 risk: 1
+thing: Terminal prompt
 undo: said
+says: first
 sudo: yes
 title: Terminal prompt in the theme's colours
 words: prompt terminal shell starship bash zsh fish colours colors theme

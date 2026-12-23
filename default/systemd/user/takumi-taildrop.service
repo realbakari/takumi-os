@@ -6,6 +6,7 @@ After=graphical-session.target
 [Service]
 # Started at login by takumi-session when Tailscale is installed (docs/vpn.md). It waits in tailscale file get
 # --wait; while Tailscale is off it tries again every half minute.
+Environment=TAKUMI_WHO=takumi
 ExecStart=/usr/bin/takumi vpn receive --watch
 Restart=on-failure
 RestartSec=30

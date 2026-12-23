@@ -4,6 +4,8 @@ summary: Make a new folder, "New folder" or the name you give, numbered when the
 usage: <in folder> [name]
 example: takumi files folder ~/Documents "Taxes 2026"
 risk: 0
+thing: Folder made
+undo: said
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done

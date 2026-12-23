@@ -6,8 +6,10 @@ example: takumi dns
 example: takumi dns quad9
 example: takumi dns network
 risk: 1
+thing: DNS
 undo: -: nothing
 undo: said
+says: first
 converse: yes
 title: Choose DNS
 words: dns name server nameserver resolver cloudflare 1.1.1.1 quad9 9.9.9.9 adguard google 8.8.8.8 block ads malware privacy

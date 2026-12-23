@@ -212,6 +212,15 @@ agents_ungrant() {
   agents_sum_if_live
 }
 
+# agents_ungrant_since <agent> <time>: what you let it do without asking from then on ends. 1 when there was nothing.
+agents_ungrant_since() {
+  [[ -f "$agents_grants" ]] && awk -F '\t' -v a="$1" -v t="$2" '$1 == a && $4 + 0 >= t + 0 { f = 1 } END { exit !f }' "$agents_grants" || return 1
+  awk -F '\t' -v a="$1" -v t="$2" '!($1 == a && $4 + 0 >= t + 0)' "$agents_grants" > "$agents_grants.tmp" || true
+  mv -f "$agents_grants.tmp" "$agents_grants"
+  [[ -s "$agents_grants" ]] || rm -f "$agents_grants"
+  agents_sum_if_live
+}
+
 # --- Turns: snapshots of the folder an agent works in -------------------------------------------------------
 # Each folder gets a private git store under agents_state/turns, its work tree the folder itself, so your own
 # repository, its index and its branches are never touched, and a folder that is no repository is kept too. A

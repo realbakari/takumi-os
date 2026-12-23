@@ -4,7 +4,9 @@ summary: How dates, numbers, money and paper are written, apart from the languag
 usage: [<code>]
 example: takumi language formats de_DE.UTF-8
 risk: 1
+thing: Dates and numbers
 undo: said
+says: first
 sudo: yes
 converse: yes
 ABOUT

@@ -172,6 +172,10 @@ audio_fail() {
 audio_move() {
   local dir=$1 dev=$2 dump=$3 id serial plain s
   IFS=$'\t' read -r id serial plain <<< "$(jq -r '[.id, .serial, .plain] | @tsv' <<< "$dev")"
+  if declare -F undo_note >/dev/null; then   # the way back: the one in use now (lib/undo.sh)
+    s=$(audio_devices <<< "$dump" | jq -r --arg d "$dir" 'select(.dir == $d and .default) | .plain' | head -n 1)
+    [[ -z "$s" || "$s" == "$plain" ]] || undo_note audio "$(if [[ $dir == out ]]; then echo output; else echo input; fi)" "$s"
+  fi
   wpctl set-default "$id" >/dev/null 2>&1 || audio_fail 1 "$(words "Could not switch to {name}" name="$plain")"
   while IFS= read -r s; do
     if [[ -n "$s" ]]; then pw-metadata "$s" target.object "$serial" >/dev/null 2>&1 || true; fi

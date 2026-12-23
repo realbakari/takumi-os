@@ -5,7 +5,9 @@ usage: [city | country | Area/Zone]
 example: takumi clock zone Lisbon
 example: takumi clock zone "New York"
 risk: 1
+thing: Time zone
 undo: said
+says: first
 converse: yes
 ABOUT
 set -euo pipefail

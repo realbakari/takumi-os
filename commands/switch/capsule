@@ -5,6 +5,7 @@ usage: [top|bottom]
 example: takumi switch capsule top
 risk: 0
 undo: said
+says: first
 title: Capsule at the top
 words: core capsule top bottom place position move up down edge screen palette bar panel status above below
 glyph: display

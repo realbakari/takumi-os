@@ -185,7 +185,8 @@ back by `takumi firewall deny LocalSend`, and spoken replies turned on by
 turning them back to what they were. `takumi agent undo` lists today's,
 newest first; `takumi agent undo 1` runs the first through the router (its
 quoted words read back by `undo_words`, never by a shell) and records it as
-undone, so it is not offered again. One that cannot be taken back, such as a
+undone, so it is not offered again. What you let the agent do without asking
+since that change ends too. One that cannot be taken back, such as a
 text sent from the phone, or only by you, such as a forgotten Wi-Fi network,
 says so in `takumi agent ledger`. A coding agent's files are put back by
 `takumi agent back`, above.

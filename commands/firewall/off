@@ -2,7 +2,9 @@
 : <<'ABOUT'
 summary: Turn the firewall off, after asking: other devices could then connect to anything this computer offers
 risk: 1
+thing: Firewall turned off
 undo: said
+says: first
 sudo: yes
 converse: yes
 ABOUT

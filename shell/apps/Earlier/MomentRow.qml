@@ -19,12 +19,15 @@ Item {
     readonly property bool working: !!said && said.state === "working"
     readonly property string iconPath: Faces.find(modelData.icon)
     // Local sizes, from the shell's scale (the shared Look is for every app, so Earlier keeps its own here).
-    readonly property int timeColumn: Style.space(64)
+    // As wide as the widest hour, and clear of the rail: large text and "10:08 PM" need more than "22:08".
+    readonly property int timeColumn: Math.max(Style.space(64), Math.ceil(widest.advanceWidth) + Style.space(12))
     readonly property int headingHeight: Style.space(30)
     readonly property int saidHeight: Style.space(30)
 
     height: (modelData.heading ? headingHeight : 0) + plate.height + (said && said.words !== "" ? saidHeight : 0)
     width: ListView.view ? ListView.view.width : 0
+
+    TextMetrics { id: widest; font: when.font; text: Style.formatTime(new Date(2000, 0, 1, 22, 8)) }
 
     signal chose()
     signal acted(int i)
@@ -88,7 +91,7 @@ Item {
             Label { width: parent.width; text: row.modelData.title; font.pixelSize: Style.subtitle }
             Label { width: parent.width; visible: text !== ""; text: row.modelData.detail; font.pixelSize: Style.caption; dim: Style.textDim
                     // What was changed for you says what stays: whole, since it is read before Undo is pressed.
-                    readonly property bool whole: ["change", "hands", "agent"].includes(row.modelData.kind)
+                    readonly property bool whole: ["you", "change", "hands", "agent"].includes(row.modelData.kind)
                     wrapMode: whole ? Text.WordWrap : Text.NoWrap; maximumLineCount: whole ? 6 : 1 }
         }
         // What can be done: the chosen moment's, or the one under the pointer.

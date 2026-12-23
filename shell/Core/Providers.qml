@@ -44,6 +44,7 @@ QtObject {
     }
 
     // Dynamic providers gated by domain relevance so ordinary searches stay instant and jitter-free.
+    readonly property string undoWord: Words.tr("Undo").toLowerCase()
     readonly property var builtin: [
         { kind: "App",       weight: 1.0,  appIcons: true, cached: "apps",     cmd: q => ["takumi", "palette", "index", "apps", q] },
         { kind: "Command",   weight: 0.8,  icon: "cmd",    cached: "commands", cmd: q => ["takumi", "palette", "index", "commands", q] },
@@ -115,6 +116,9 @@ QtObject {
         // Hands (docs/hands.md): "Lend a hand" starts it; while it is on, Stop Hands and, when paused, Go on.
         { kind: "Hands",     weight: 1.0,  icon: "pointer", cmd: q => ["takumi", "palette", "hands", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["hand", "hands", "lend", "take over", "do it for me", "show me how", "stop"]) },
+        // What was changed today and can go back, whoever changed it (docs/undo.md).
+        { kind: "Undo",      weight: 1.0,  icon: "history", cmd: q => ["takumi", "palette", "undo", q],
+          accept: (q, l) => q.length >= 3 && hasAny(l, ["undo", "put back", "take back", "revert", "mistake"]) || l.startsWith(undoWord) },
         { kind: "Recording", weight: 1.0,  icon: "video",  cmd: q => ["takumi", "palette", "recording", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["stop", "record", "recording", "finish"]) },
         { kind: "Reset",     weight: 0.85, icon: "restart", cmd: q => ["takumi", "palette", "settings", q],

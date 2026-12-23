@@ -5,9 +5,12 @@ usage: <ui|mono> <family>
 example: takumi font set ui "IBM Plex Sans"
 example: takumi font set mono "Fira Code"
 risk: 0
+thing: Font
+undo: said
+says: first
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/font.sh" ]] && { . "$l/font.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/font.sh" ]] && { . "$l/font.sh"; . "$l/undo.sh"; break; }; done
 declare -F font_apply >/dev/null || { echo "takumi: the font library is missing" >&2; exit 1; }
 # The family is kept in ~/.config/takumi/shell.toml and reaches the Core, GTK (GNOME's settings), foot and
 # every app that asks fontconfig (lib/font.sh). Exit status: 0 chosen · 2 usage · 3 not on this computer.
@@ -22,6 +25,8 @@ if [[ -z "$family" ]]; then
   echo "No font called $want on this computer. takumi font list shows the ones here"; exit 3
 fi
 font_safe "$family" || { echo "$family has characters Takumi cannot hand on to apps"; exit 3; }
+if [[ $role == ui ]]; then was=$(font_ui); else was=$(font_mono); fi
+[[ "$was" == "$family" ]] || undo_note font set "$role" "$was"   # the way back (lib/undo.sh)
 if [[ $role == ui ]]; then font_save font_ui "$family"; words -v said "Interface font: {name}" name="$family"
 else font_save font_mono "$family"; words -v said "Code font: {name}" name="$family"; fi
 font_apply

@@ -8,6 +8,7 @@ undo: hand · Ask for it again
 title: Undo what Ask changed
 words: undo put back revert reverse take back ask assistant intent changed setting
 glyph: history
+record: no
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/intent.sh" ]] && { . "$l/intent.sh"; . "$l/clock.sh"; . "$l/undo.sh"; break; }; done
@@ -82,16 +83,19 @@ name_of() {  # <takumi line>
       else ($c.summary | split(": ")[0] | rtrimstr(".")) end' <<< "$manifest" 2>/dev/null || printf '%s\n' "${1#takumi }"
 }
 said_tmp=$(mktemp "${TMPDIR:-/tmp}/takumi-undo.XXXXXX"); trap 'rm -f "${said_tmp:?}"' EXIT
-done_n=0 total=$(jq '.left | length' <<< "$c") last=""
+done_n=0 kept_n=0 total=$(jq '.left | length' <<< "$c") last=""
+export TAKUMI_UNDO_OF=ask TAKUMI_UNDO_HOW=back   # what goes back is a change of yours (lib/changes.sh)
 exec 3<&0   # yours, for a command that asks: the loop below reads the list
-while IFS=$'\t' read -r ran undo; do
+while IFS=$'\t' read -r ran undo at; do
   rc=0 why=""
   # For Earlier and Ask (--json) what it printed goes to stderr, its last line kept as the reason it failed.
   if [[ -n "$json" ]]; then
-    TAKUMI_CORE="" undo_run "$undo" </dev/null > "$said_tmp" 2>&1 || rc=$?
+    TAKUMI_CORE="" undo_run "$undo" "$at" </dev/null > "$said_tmp" 2>&1 || rc=$?
     cat "$said_tmp" >&2
     why=$(sed '/^[[:space:]]*$/d' "$said_tmp" | tail -n 1 | tr -d '\000-\037')
-  else undo_run "$undo" <&3 || rc=$?; fi
+  else undo_run "$undo" "$at" <&3 || rc=$?; fi
+  # Changed again since: that one is left as it is, and the others still go back.
+  if [[ $rc == 5 ]]; then kept_n=$((kept_n + 1)); continue; fi
   intent_log "$(jq -cn --arg r "$ran" --arg u "$undo" --argjson s "$rc" '{undone: $r, with: $u, status: $s}')"
   what=$(name_of "$ran")
   if [[ $rc != 0 ]]; then
@@ -102,10 +106,12 @@ while IFS=$'\t' read -r ran undo; do
   fi
   done_n=$((done_n + 1)); last=$what
   [[ -n "$json" ]] || echo "Put back: $last"
-done < <(jq -r '.left[] | "\(.ran)\t\(.undo)"' <<< "$c")
+done < <(jq -r '.left[] | "\(.ran)\t\(.undo)\t\(.at)"' <<< "$c")
+if (( done_n == 0 )); then words "It was changed again since, so it is left as it is" >&2; exit 4; fi
 said="Put back $done_n changes"; (( done_n > 1 )) || said="Put back: $last"
 if [[ "$never" == 1 ]]; then said+=" · 1 cannot be taken back"
 elif [[ "$never" != 0 ]]; then said+=" · $never cannot be taken back"; fi
+if (( kept_n )); then said+=" · $kept_n changed again since, so left as it is"; fi
 if [[ "$hand" != 0 ]]; then said+=" · $hand to put back yourself"; fi
 stays=$(jq -r '[.left[].stays | select(. != "")] | unique | join("; ")' <<< "$c")
 [[ -z "$stays" ]] || said+=" · in part: $stays"

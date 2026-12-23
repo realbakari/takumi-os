@@ -10,7 +10,9 @@ title: Colour the browsers with the theme
 words: browser browsers firefox chromium chrome brave web theme colours colors toolbar tabs look
 glyph: globe
 converse: yes
+thing: Theme colours in the browsers
 undo: said
+says: first
 ABOUT
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")

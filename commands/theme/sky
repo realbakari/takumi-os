@@ -4,6 +4,9 @@ summary: Show the theme's next picture on the sky, or the one before, the painte
 usage: [next|previous|painted|reset|list|<picture>]
 example: takumi theme sky next
 risk: 0
+thing: Picture on the sky
+undo: said
+says: first
 title: Next picture on the sky
 words: wallpaper background sky picture next previous cycle change photo desktop image painted
 glyph: picture
@@ -16,7 +19,7 @@ set -euo pipefail
 # default). Only the sky changes: the colours stay. Exit status: 0 done · 2 usage · 3 no such picture · 4 the
 # theme has no pictures to step through.
 here=$(dirname "$(readlink -f "$0")")
-for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/theme.sh" ]] && { . "$l/theme.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/theme.sh" ]] && { . "$l/theme.sh"; . "$l/undo.sh"; break; }; done
 declare -F theme_sky >/dev/null || { echo "takumi: the theme library is missing" >&2; exit 1; }
 name=$(theme_current)
 dir=$(theme_find "$name") || { echo "no theme named $name" >&2; exit 1; }
@@ -24,7 +27,12 @@ title=$(theme_meta "$dir/theme.toml" title); title=${title:-$name}
 phase=$(takumi phase current 2>/dev/null || echo day)
 word=${1:-next}
 
+back() {   # <choice to come>: how the sky you had comes back (lib/undo.sh)
+  local was; was=$(theme_sky_chosen "$name")
+  [[ "$was" == "$1" ]] || undo_note theme sky "${was:-reset}"
+}
 show() {   # <choice>: keep it and draw it
+  back "$1"
   theme_sky_choose "$name" "$1"
   takumi theme render "$name" "$phase" >/dev/null
   theme_sync_greeter "$name" "$theme_look"
@@ -39,14 +47,16 @@ case "$word" in
     done < <(theme_skies "$name" "$dir")
     if [[ "$now" == painted ]]; then echo "* painted"; else echo "  painted"; fi
     exit 0 ;;
-  reset) theme_sky_choose "$name" ""; takumi theme render "$name" "$phase" >/dev/null; theme_sync_greeter "$name" "$theme_look"; echo "The sky is $title's own again"; exit 0 ;;
+  reset) back ""; theme_sky_choose "$name" ""; takumi theme render "$name" "$phase" >/dev/null; theme_sync_greeter "$name" "$theme_look"; echo "The sky is $title's own again"; exit 0 ;;
   painted) show painted; echo "The sky is painted from $title's colours"; exit 0 ;;
   next | previous) ;;
   -*) echo "usage: takumi theme sky [next|previous|painted|reset|list|<picture>]" >&2; exit 2 ;;
   *)
+    # One of the theme's own pictures, by its name alone.
+    if [[ "$word" != */* && ! -f "$word" ]] && [[ -n "$(theme_skies "$name" "$dir" | awk -F / -v w="$word" '$NF == w')" ]]; then show "$word"; echo "$word is on the sky"; exit 0; fi
     theme_is_picture "$word" || { echo "$word is not a picture the sky can show (PNG, JPEG, WebP or BMP)" >&2; exit 3; }
+    b=${word##*/}; back "$b"
     mkdir -p "$theme_sky_user/$name"
-    b=${word##*/}
     [[ "$(readlink -f "$word")" == "$(readlink -f "$theme_sky_user/$name/$b" 2>/dev/null || true)" ]] || cp -f "$word" "$theme_sky_user/$name/$b"
     show "$b"
     echo "$b is on the sky, kept with $title's pictures"

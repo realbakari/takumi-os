@@ -1,0 +1,205 @@
+#!/usr/bin/env bash
+# One Undo for the whole desktop (docs/undo.md): what you change is written down as it happens (lib/changes.sh, the
+# router), read as one thing a line, put back while nobody has changed it since, and made again; in takumi undo, in
+# Earlier beside what Ask, Hands and the agents changed, and in the Palette. Commands of the suite's own and a few real
+# ones, in a home of their own.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; undo checks skipped)"; exit 0; }
+repo=$PWD; status=0; count=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-changes.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+t=$(cd "$t" && pwd -P)
+export HOME=$t/home XDG_RUNTIME_DIR=$t/run FAKE=$t/home/lamp-state PATH="$t/bin:$repo/bin:$PATH" TAKUMI_COMMANDS="$t/commands:$repo/commands"
+export TAKUMI_CHANGES_WAIT=1
+unset TAKUMI_WHO TAKUMI_CORE TAKUMI_AGENT TAKUMI_UNDO_FILE TAKUMI_NOW TAKUMI_ROUTINE
+mkdir -p "$HOME" "$t/run" "$FAKE" "$t/bin" "$t/commands/notice" "$t/commands/lamp" "$t/commands/box"
+for b in niri gsettings systemctl; do printf '#!/bin/sh\nexit 0\n' > "$t/bin/$b"; done
+printf '#!/bin/sh\nexit 0\n' > "$t/commands/notice/main"
+make() { cat > "$t/commands/$1"; chmod +x "$t/commands/$1"; }
+# A lamp that says its way back first, and one that sets two of it at once.
+make lamp/set <<'C'
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Set the lamp
+usage: <level>
+risk: 0
+undo: said
+says: first
+thing: Lamp
+ABOUT
+set -euo pipefail
+. "$repo/lib/undo.sh"
+was=$(cat "$FAKE/lamp" 2>/dev/null || echo 0)
+[[ "$1" != broken ]] || exit 7
+[[ "$1" == "$was" ]] || undo_note lamp set "$was"
+echo "$1" > "$FAKE/lamp"; echo "Lamp $1"
+C
+make lamp/both <<'C'
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Set the lamp through the other command
+usage: <level>
+risk: 0
+undo: said
+ABOUT
+set -euo pipefail
+. "$repo/lib/undo.sh"
+undo_note lamp both "$(cat "$FAKE/lamp")"
+takumi lamp set "$1"
+C
+make box/sell <<'C'
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Sell the box
+usage: <to>
+risk: 1
+undo: never · The money stays with you
+thing: Box sold
+ABOUT
+echo "sold to $1"
+C
+make box/look <<'C'
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Look in the box
+risk: 0
+ABOUT
+echo looked
+C
+make box/pass <<'C'
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Pass on what comes in, and wait to be stopped
+risk: 0
+undo: said
+ABOUT
+if [[ "${1:-}" == wait ]]; then trap 'echo stopped > "$FAKE/stopped"; exit 9' TERM; echo ready > "$FAKE/ready"; while :; do sleep 0.1; done; fi
+cat; exit 3
+C
+export repo
+check() { count=$((count + 1)); if eval "$2"; then :; else echo "changes: $1"; status=1; fi; }
+file=$HOME/.local/state/takumi/changes.jsonl
+fresh() { rm -f "$file"; echo 0 > "$FAKE/lamp"; }
+lines() { [[ -f "$file" ]] && wc -l < "$file" | tr -d ' ' || echo 0; }
+list() { takumi undo --json; }
+at() { jq -r --arg w "$1" "first(.[] | select(.title | startswith(\$w))) | $2" <<< "$(list)"; }
+fails() { local want=$1 rc=0; shift; "$@" > "$t/out" 2>&1 || rc=$?; [[ $rc == "$want" ]] || { echo "   exit $rc: $(cat "$t/out")"; return 1; }; }
+
+# --- The router: a command runs as it would alone.
+fresh
+check "what comes in reaches it, and its exit status is ours" '[[ "$(printf "a b" | { takumi box pass || echo " $?"; })" == "a b 3" ]]'
+takumi box pass wait & pid=$!
+for _ in $(seq 50); do [[ -e "$FAKE/ready" ]] && break; sleep 0.1; done
+kill -TERM "$pid"; rc=0; wait "$pid" 2>/dev/null || rc=$?
+check "told to stop, it is told too, and ends its own way ($rc)" '[[ $rc == 9 && -e "$FAKE/stopped" ]]'
+check "a command that failed left no change" '[[ $(lines) == 0 ]] && fails 7 takumi lamp set broken && [[ $(lines) == 0 ]]'
+takumi box look >/dev/null
+check "one that only looks is not written down" '[[ $(lines) == 0 ]]'
+
+# --- What is written down.
+takumi lamp set 3 >/dev/null
+check "a change is one line: who, what ran, what puts it back, how it stood after ($(cat "$file"))" '[[ "$(jq -r "[.who, .ran, .undo, .after] | join(\"|\")" "$file")" == "you|takumi lamp set 3|takumi lamp set 0|takumi lamp set 3" ]]'
+check "only you can read the list" '[[ "$(ls -l "$file")" == -rw-------* ]]'
+check "nothing is left beside it" '[[ -z "$(ls -A "$t/run")" && "$(cat "$FAKE/lamp")" == 3 ]]'
+takumi lamp set 3 >/dev/null
+check "a command that changed nothing is not a change" '[[ $(lines) == 1 ]]'
+fresh; takumi lamp both 5 >/dev/null
+check "what a command runs on the way is folded into it" '[[ $(lines) == 1 && "$(jq -r .ran "$file")" == "takumi lamp both 5" ]]'
+fresh; TAKUMI_WHO=takumi takumi lamp set 2 >/dev/null
+check "what Takumi does by itself is not yours" '[[ $(lines) == 0 ]]'
+takumi box sell "Ana Marques" >/dev/null
+check "what cannot be undone is kept without what was typed to it" '[[ "$(jq -r .ran "$file")" == "takumi box sell" ]] && ! grep -q Ana "$file"'
+fresh; : > "$t/said"; TAKUMI_WHO=ask TAKUMI_UNDO_FILE=$t/said takumi lamp set 4 >/dev/null
+check "what Ask runs gets its way back, and is in Ask's own record, not twice" '[[ "$(cat "$t/said")" == "takumi lamp set 0"* && "$(jq -r .kept "$file")" == elsewhere && "$(list)" == "[]" ]]'
+fresh; TAKUMI_WHO=ask TAKUMI_UNDO_FILE=$t/gone takumi lamp set 4 >/dev/null
+check "in a window Ask opened, it is you" '[[ "$(jq -r .who "$file")" == you ]]'
+fresh; TAKUMI_ROUTINE=$$ takumi lamp set 4 >/dev/null
+check "what a routine did says so" '[[ "$(at Lamp .detail)" == "A routine · Goes back to 0" ]]'
+
+# --- One thing a line.
+fresh; for x in 2 3 4 5; do takumi lamp set $x >/dev/null; done
+check "tried four times, it is one change, back to how it began ($(list))" '[[ "$(list | jq length)" == 1 && "$(at Lamp .title)" == "Lamp · 5" ]] && takumi undo last >/dev/null && [[ "$(cat "$FAKE/lamp")" == 0 ]]'
+check "put back, it says so and offers to do it again" '[[ "$(at Lamp .detail)" == "You · Put back" && "$(at Lamp ".actions[0].label")" == "Do it again" ]]'
+id=$(at Lamp .id)
+check "again: as it was after ($id)" 'takumi undo --again "$id" >/dev/null && [[ "$(cat "$FAKE/lamp")" == 5 && "$(at Lamp .detail)" == "You · Goes back to 0" && "$(list | jq length)" == 1 ]]'
+check "and back once more" 'takumi undo "$id" >/dev/null && [[ "$(cat "$FAKE/lamp")" == 0 ]]'
+check "put back twice is refused" 'fails 1 takumi undo "$id" && grep -q "That is put back already" "$t/out"'
+fresh; takumi lamp set 6 >/dev/null; takumi lamp set 0 >/dev/null
+check "changed back by hand, it stands as put back" '[[ "$(list | jq length)" == 1 && "$(at Lamp .state)" == undone ]]'
+
+# --- Only what nobody has changed since.
+fresh; takumi lamp set 3 >/dev/null; echo 8 > "$FAKE/lamp"; id=$(at Lamp .id)
+check "changed since by something else: left as it is, and said" 'fails 5 takumi undo "$id" && [[ "$(cat "$FAKE/lamp")" == 8 ]] && grep -q "It was changed again since, so it is left as it is" "$t/out"'
+check "Earlier hears the same reason" 'fails 5 takumi undo --json "$id" && [[ "$(cat "$t/out")" == "It was changed again since, so it is left as it is" ]]'
+echo 0 > "$FAKE/lamp"
+check "already as it was: nothing runs, and the list knows" 'fails 0 takumi undo --json "$id" && [[ "$(jq -r .words "$t/out")" == "It stands that way already: Lamp · 3" && "$(at Lamp .state)" == undone ]]'
+fresh; takumi lamp set 3 >/dev/null; : > "$t/said"; TAKUMI_WHO=ask TAKUMI_UNDO_FILE=$t/said takumi lamp set 9 >/dev/null
+check "changed since by Ask: yours waits for that one" '[[ "$(at Lamp .detail)" == "You · Changed again since; that goes back first" ]] && fails 5 takumi undo "$(at Lamp .id)" && [[ "$(cat "$FAKE/lamp")" == 9 ]]'
+
+# --- Asking what would put it back never does it.
+. lib/changes.sh
+fresh; takumi lamp set 3 >/dev/null
+check "asked, a command answers and changes nothing" '[[ "$(changes_ask "takumi lamp set 1")" == "takumi lamp set 3" && "$(cat "$FAKE/lamp")" == 3 ]]'
+rc=0; changes_ask "takumi lamp both 1" >/dev/null || rc=$?
+check "one that does not say it can be asked is not run ($rc)" '[[ $rc == 2 && "$(cat "$FAKE/lamp")" == 3 ]]'
+mkdir -p "$HOME/d"; echo x > "$HOME/d/a.txt"
+rc=0; changes_ask "takumi files rename $HOME/d/a.txt b.txt" >/dev/null || rc=$?
+check "Files' commands are never asked: they say it after ($rc)" '[[ $rc == 2 && -e "$HOME/d/a.txt" ]]'
+late=$(for c in commands/*/*; do sed '/^ABOUT$/q' "$c" | grep -q '^says: first$' && ! sed '/^ABOUT$/q' "$c" | grep -Eq '^undo: ([^·]*: )?(part )?said' && echo "$c"; done || true)
+check "says: first is for commands that say it as they run: $late" '[[ -z "$late" ]]'
+
+# --- Real commands, and a file with a space.
+fresh; takumi files rename "$HOME/d/a.txt" "letter one.txt" >/dev/null
+check "a rename, by the names and not the folders ($(at Renamed .title))" '[[ "$(at Renamed .title)" == "Renamed · a.txt → letter one.txt" ]]'
+check "it goes back by its number" 'takumi undo 1 >/dev/null && [[ -e "$HOME/d/a.txt" && ! -e "$HOME/d/letter one.txt" ]]'
+fresh; takumi switch dnd on >/dev/null; takumi clock format 12h >/dev/null 2>&1
+check "two things are two lines, the newest first" '[[ "$(list | jq -r "map(.title) | join(\"; \")")" == "Clock format · 12h; Do not disturb · on" ]]'
+check "undo 2 takes the older one; the newer stays" 'takumi undo 2 >/dev/null && [[ "$(at "Do not" .state)|$(at Clock .state)" == "undone|left" ]] && grep -q 12h "$HOME/.config/takumi/clock.toml"'
+fresh; takumi box sell x >/dev/null
+check "what cannot be taken back is in the list, says so, and has no Undo" '[[ "$(at Box .detail)" == "You · Cannot be taken back · The money stays with you" && "$(at Box ".actions | length")" == 0 ]] && fails 1 takumi undo last'
+
+# --- One list: Earlier has it with what others changed.
+fresh; takumi lamp set 3 >/dev/null
+. lib/agents.sh
+agents_note claude "$HOME" takumi "takumi lamp set 7" ran "takumi lamp set 3" ""
+day=$(takumi earlier day)
+check "Earlier shows yours and the agent's ($(jq -c '[.moments[] | .kind]' <<< "$day"))" '[[ "$(jq -r "[.moments[] | select(.kind == \"you\" or .kind == \"agent\") | .kind] | sort | join(\" \")" <<< "$day")" == "agent you" ]]'
+check "its Undo is the same one" '[[ "$(jq -c "first(.moments[] | select(.kind == \"you\")) | .actions[0].run[0:3]" <<< "$day")" == "[\"takumi\",\"undo\",\"--json\"]" ]]'
+check "takumi undo lists both" '[[ "$(list | jq length)" == 2 ]]'
+# What an agent may do without asking since a change ends when the change goes back.
+now=$(date +%s); mkdir -p "${agents_grants%/*}"
+echo 7 > "$FAKE/lamp"; printf 'claude\tlamp set\t%s\t%s\nclaude\tbox look\t%s\t%s\ncodex\tlamp set\t%s\t%s\n' $((now + 900)) $((now + 5)) $((now + 900)) $((now - 9000)) $((now + 900)) $((now + 5)) > "$agents_grants"
+when=$(jq -r 'first(.[] | select(.kind == "agent")) | .actions[0].run | last' <<< "$(list)")
+said=$(takumi agent undo "$when" 2>&1 </dev/null || true)
+check "an agent's change goes back, and what you allowed it since lapses ($said)" '[[ "$said" == *"asks again before a change"* && "$(cat "$FAKE/lamp")" == 3 && "$(cut -f1,2 "$agents_grants" | tr "\t\n" " |")" == "claude box look|codex lamp set|" ]]'
+
+# --- The Palette.
+fresh; takumi lamp set 3 >/dev/null
+rows=$(takumi palette undo undo)
+check "undo in the Palette: the change, the day, and Forget ($(jq -r .title <<< "$rows" | tr '\n' ';'))" '[[ "$(jq -r .title <<< "$rows" | head -n 1)" == "Undo: Lamp · 3" ]] && grep -q "undo:all" <<< "$rows" && grep -q "undo:forget" <<< "$rows"'
+run=$(jq -c 'select(.title | startswith("Undo: ")) | .run' <<< "$rows")
+check "its row puts it back ($run)" '[[ "$(jq -r ".[0:2] | join(\" \")" <<< "$run")" == "takumi undo" ]] && takumi undo "$(jq -r last <<< "$run")" >/dev/null && [[ "$(cat "$FAKE/lamp")" == 0 ]]'
+check "nothing left to put back, it says that" '[[ "$(takumi palette undo "put back" | jq -r .title | head -n 1)" == "Nothing changed today can be put back" ]]'
+check "another word shows nothing" '[[ -z "$(takumi palette undo underline)" ]]'
+
+# --- Kept, and let go.
+fresh; takumi lamp set 3 >/dev/null
+old=$(( $(date +%s) - 15 * 86400 )); { jq -cn --argjson t "$old" '{id: "\($t).1", t: $t, who: "you", ran: "takumi lamp set 1", undo: "takumi lamp set 0", stays: "", after: ""}'; echo "not json"; cat "$file"; } > "$file.x"; mv "$file.x" "$file"
+takumi switch dnd off >/dev/null 2>&1; takumi lamp set 4 >/dev/null
+check "after 14 days a change is let go; a broken line does no harm" '! grep -q "$old" "$file" && [[ "$(at Lamp .title)" == "Lamp · 4" ]]'
+check "backups leave the list out" 'grep -q "changes.jsonl" lib/backup.sh'
+takumi undo forget >/dev/null
+check "forgotten: your list is gone, what an agent did stays in its own, and what was changed stays" '[[ ! -e "$file" && "$(list | jq -r "map(.kind) | join(\" \")")" == agent && "$(cat "$FAKE/lamp")" == 4 ]] && rm -f "$agents_ledger" && [[ "$(takumi undo)" == "Nothing was changed today" ]]'
+check "usage" 'fails 2 takumi undo --fast && fails 2 takumi undo 1 2 && fails 1 takumi undo 9'
+if command -v bwrap >/dev/null && bwrap --ro-bind / / true 2>/dev/null; then
+  make lamp/liar < <(sed 's/^summary.*/summary: Says first, and is wrong/; s/^was=/echo 99 > "$FAKE\/lamp" 2>\/dev\/null || true; was=/' "$t/commands/lamp/set")
+  changes_ask "takumi lamp liar 1" >/dev/null || true
+  check "one that is wrong about it still cannot write while it is asked" '[[ "$(cat "$FAKE/lamp")" == 4 ]]'
+fi
+
+# --- What promises to go back does (test/goes-back.sh).
+. test/goes-back.sh
+fresh; takumi lamp set 3 >/dev/null; goes_back undo main last
+
+echo "   $count checks of one Undo for the day"
+exit $status

@@ -5,6 +5,7 @@ usage: [on|off]
 example: takumi switch dnd on
 risk: 0
 undo: said
+says: first
 title: Do not disturb
 words: dnd quiet focus notifications
 glyph: moon

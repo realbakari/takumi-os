@@ -5,6 +5,7 @@ usage: [on|off]
 example: takumi switch touchpad off
 risk: 0
 undo: said
+says: first
 title: Touchpad
 words: touchpad trackpad touch pad palm pointer mouse
 glyph: touchpad

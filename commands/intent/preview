@@ -4,7 +4,9 @@ summary: Turn the assistant's preview on or off: while you type three words or m
 usage: [on|off]
 example: takumi intent preview off
 risk: 1
+thing: Assistant preview while you type
 undo: said
+says: first
 title: Assistant preview while you type
 words: assistant intent preview plan typing privacy send model ai will run
 glyph: quote

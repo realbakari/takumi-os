@@ -1,19 +1,28 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Turn a screen a quarter; it goes back unless you keep it
-usage: [screen]
+usage: [screen] [normal|90|180|270]
 example: takumi display rotate
 risk: 0
+thing: Screen turned
+undo: said
+says: first
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/display.sh" ]] && { . "$l/display.sh"; . "$l/core.sh"; break; }; done
 declare -F display_screens >/dev/null && declare -F core_ask >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
+turn=""   # a quarter on, or the turn given
+for a in "$@"; do case "$a" in normal | 90 | 180 | 270) turn=$a ;; esac; done
+[[ -z "$turn" || "${1:-}" != "$turn" ]] || shift
 screens=$(display_screens) || core_fail 1 "The screens could not be read"
 line=$(if [[ -n "${1:-}" ]]; then display_pick "$1" <<< "$screens"; else head -n 1 <<< "$screens"; fi)
 [[ -n "$line" ]] || core_fail 1 "$(words "There is no screen called {name}" name="${1:-}")"
 IFS=$'\t' read -r name label _ transform _ <<< "$line"
-to=$(display_next_turn "$transform")
+was=$(display_transform_word "$transform")
+to=${turn:-$(display_next_turn "$transform")}
+[[ "$to" != "$was" ]] || { core_done "$label stands that way already"; exit 0; }
+undo_note display rotate "$name" "$was"   # the way back (lib/undo.sh)
 apply() { niri msg output "$name" transform "$to"; }
-undo()  { niri msg output "$name" transform "$(display_transform_word "$transform")"; }
+undo()  { niri msg output "$name" transform "$was"; }
 display_change "$label is turned" apply undo

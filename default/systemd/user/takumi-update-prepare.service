@@ -3,5 +3,6 @@ Description=Takumi: build the next system with the waiting updates while on the 
 
 [Service]
 Type=oneshot
+Environment=TAKUMI_WHO=takumi
 ExecStart=/usr/bin/takumi update prepare --auto
 TimeoutStartSec=4h

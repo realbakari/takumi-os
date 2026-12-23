@@ -5,9 +5,11 @@ usage: <on|off|status>
 example: takumi screen remote on
 example: takumi screen remote off
 risk: 1
+thing: Remote help
 undo: status: nothing
 undo: off: hand · Turn it on again: it makes a new password
 undo: said
+says: first
 sudo: yes
 converse: yes
 glyph: person

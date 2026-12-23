@@ -76,6 +76,8 @@ case "$1" in
   list) cat "$FAKE/flatpaks" 2>/dev/null ;;
   install) for a in "$@"; do id=$a; done
     [ -f "$FAKE/flathub/$id.desktop" ] && cp "$FAKE/flathub/$id.desktop" "$FLAT/"; printf '%s\t%s\tuser\n' "$id" "$id" >> "$FAKE/flatpaks" ;;
+  uninstall) for a in "$@"; do id=$a; done
+    [ -e "$FAKE/uninstalls" ] && [ -f "$FAKE/flatpaks" ] && { grep -v "^$id	" "$FAKE/flatpaks" > "$FAKE/flatpaks.new"; mv "$FAKE/flatpaks.new" "$FAKE/flatpaks"; } ;;
 esac
 exit 0
 FAKE
@@ -470,7 +472,8 @@ check "the session names it as BROWSER, and a migration brings existing homes th
 reset; goes_back --settle app web https://web.whatsapp.com/ WhatsApp
 takumi app web https://chat.example.com/ Chat >/dev/null 2>&1; goes_back app web-remove Chat
 goes_back app remove Chat
-goes_back --part "What the app saves in your home stays" app get org.example.New New
+goes_back --settle app default browser chromium
+touch "$FAKE/uninstalls"; goes_back --part "What the app saves in your home stays" app get org.example.New New
 
 echo "   $(grep -c '^check ' "$0") app checks against fake xdg-mime, flatpak, pacman, podman and FreeRDP"
 exit $status

@@ -4,6 +4,8 @@ summary: Take out what an archive holds (zip, 7z, rar, tar, a disk image), besid
 usage: <archive…>
 example: takumi files unpack ~/Downloads/photos.zip
 risk: 0
+thing: Archive unpacked
+undo: said
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
