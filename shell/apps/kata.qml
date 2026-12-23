@@ -36,14 +36,20 @@ ShellRoot {
         sentence: kataModel.sentence
         sentenceFailed: kataModel.mistakes > 0
         // A plan half done is stopped with its window, and puts back what it did (takumi kata run hears the stop).
-        onVisibleChanged: if (!visible) Qt.quit()
+        onVisibleChanged: if (!visible) { kataModel.stopBuild(); Qt.quit(); }
         actions: Component {
             Row {
                 spacing: Style.stepItem
                 visible: kataModel.file !== ""
-                Verb { small: true; visible: !!kataModel.shown && !kataModel.shown.yours; text: Words.tr("Make it yours"); onClicked: kataModel.copy() }
-                Verb { small: true; visible: !!kataModel.shown && kataModel.shown.yours; text: Words.tr("Edit"); onClicked: kataModel.edit() }
-                Verb { small: true; text: Words.tr("Katas"); onClicked: kataModel.open("") }
+                enabled: kataModel.busy < 0 && !kataModel.waiting.length && !kataModel.making
+                Verb {
+                    small: true
+                    visible: !!kataModel.shown && !kataModel.mistakes && !kataModel.projectFile
+                    most: Style.space(130)
+                    text: kataModel.shown?.yours ? Words.tr("Edit") : Words.tr("Make it yours")
+                    onClicked: if (kataModel.shown.yours) kataModel.edit(); else kataModel.copy()
+                }
+                Verb { small: true; flat: true; text: Words.tr("Katas"); onClicked: kataModel.open("") }
             }
         }
 

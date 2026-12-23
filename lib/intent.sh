@@ -543,7 +543,8 @@ intent_api_turn() {
       --slurpfile tools "$intent_tmp/tools.json" --slurpfile messages "$intent_tmp/messages.json" '
       {model: $model, max_tokens: 16000,
        system: [{type: "text", text: $system, cache_control: {type: "ephemeral"}}],
-       tools: $tools[0], tool_choice: {type: "auto"}, messages: $messages[0]}
+       messages: $messages[0]}
+      + (if $tools[0] == [] then {} else {tools: $tools[0], tool_choice: {type: "auto"}} end)
       + (if $effort == "" then {} else {output_config: {effort: $effort}} end)
       + (if $fb then {fallbacks: "default"} else {} end)' > "$intent_tmp/body.json"
     intent_request "x-api-key: $key" POST https://api.anthropic.com/v1/messages "$intent_tmp/body.json" \
@@ -565,7 +566,8 @@ intent_api_turn() {
       intent_tries=1
     fi
     jq -cn --arg model "$model" --slurpfile tools "$intent_tmp/tools.json" --slurpfile messages "$intent_tmp/messages.json" \
-      '{model: $model, messages: $messages[0], tools: $tools[0], tool_choice: "auto"}' > "$intent_tmp/body.json"
+      '{model: $model, messages: $messages[0]}
+       + (if $tools[0] == [] then {} else {tools: $tools[0], tool_choice: "auto"} end)' > "$intent_tmp/body.json"
     intent_request "Authorization: Bearer $key" POST "${base%/}/chat/completions" "$intent_tmp/body.json" -H "content-type: application/json"
     [[ "$intent_status" == 200 ]] || { intent_trouble "$engine"; return $?; }
     jq -ce '.choices[0] as $c | select($c.message | type == "object")

@@ -15,7 +15,7 @@ Column {
         text: said.here ? said.store.said : ""
         color: said.here && said.store.failed ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
         font.pixelSize: Style.caption
-        wrapMode: Text.WordWrap
+        wrapMode: Text.Wrap
         elide: Text.ElideNone
         Accessible.role: Accessible.AlertMessage
         Accessible.name: text
@@ -28,7 +28,7 @@ Column {
             text: modelData
             font.pixelSize: Style.caption
             dim: Style.textDim
-            wrapMode: Text.WordWrap
+            wrapMode: Text.Wrap
             elide: Text.ElideNone
         }
     }

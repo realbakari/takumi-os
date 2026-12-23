@@ -57,7 +57,7 @@ given=$( { grep -oE '(e\(|code: ?|then |else )"[a-z]+(-[a-z]+)+"' lib/kata.sh; g
 skill_words() { echo '| Line | Does | Touches |'; echo '|---|---|---|'; takumi kata words --json | jq -r '.[] | "| `\(.write)` | \(.does) | \(if .touches == "" then "what it says" else .touches end) |"'; }
 skill_errors() {
   printf '%s\n' '<!-- Written by ./test/kata --write from lib/kata.sh. Change a message there, then run it. -->' '# What takumi kata check says' '' \
-    'With `--json`, `errors` holds `{line, code, message, fix, put}` for each; `put` is the line written right, when there is' 'only one way. The codes stay the same from one Takumi to the next.' '' '| Code | Says | What to do |' '|---|---|---|'
+    'With `--json`, `errors` holds `{line, column, endColumn, source, code, message, fix, put}` for each; `put` is the line written right, when there is' 'only one way. The codes stay the same from one Takumi to the next.' '' '| Code | Says | What to do |' '|---|---|---|'
   ( . lib/words.sh; . lib/kata.sh; for c in $given; do case "$c" in bad-value) set -- brightness "brightness 40" ;; no-quotes) set -- text 'text "Wind down"' ;; unknown-control) set -- slider "" ;; *) set -- show "brightness 40" ;; esac; kata_wrong "$c" "$([[ $c == no-quotes ]] && echo text || echo …)" "" wifi "Turn Wi-Fi off" "$@"; printf '| `%s` | %s | %s |\n' "$c" "$kata_why" "$kata_fix"; done )
 }
 skill_page() { skill_words > "$t/skill.words"; awk -v f="$t/skill.words" '/BEGIN GENERATED: words/ { print; while ((getline l < f) > 0) print l; skip = 1; next } /END GENERATED: words/ { skip = 0 } !skip' "$skill/SKILL.md"; }
@@ -393,11 +393,123 @@ for i in $(seq 1 45); do cp "$HOME/.local/state/takumi/kata/$id.json" "$HOME/.lo
 check "a day of ticks never pushes out the way back of a plan" '(( $(ls "$HOME"/.local/state/takumi/kata/*m.json | wc -l) == 40 )) && ls "$HOME"/.local/state/takumi/kata/*[0-9].json >/dev/null'
 unset TAKUMI_CORE
 
+
+# --- Saving is atomic. A failed write offers no Undo, including when a button ran it. ---
+export TAKUMI_CORE=0
+plan stored < default/kata/water.kata
+kept=$HOME/.local/share/takumi/kata/stored.json
+takumi kata keep stored glasses add 1 >/dev/null
+cp "$kept" "$t/original"
+mkdir "$kept.new"
+rc=0; TAKUMI_UNDO_FILE="$t/undo-failed" takumi kata keep stored glasses add 1 > "$t/failed" 2>&1 || rc=$?
+check "a failed write reports failure and leaves the value and Undo alone" '[[ $rc == 1 && ! -s "$t/undo-failed" ]] && cmp "$kept" "$t/original"'
+rc=0; takumi kata run stored --item 7 --yes --json > "$t/failed" || rc=$?
+check "the button returns failure and offers no Undo" '[[ $rc == 1 ]] && jq -es ".[-1].ok == false" "$t/failed" >/dev/null && [[ -z "$(takumi kata show stored --json | jq -r .last)" ]] && cmp "$kept" "$t/original"'
+rmdir "$kept.new"
+fake mv 'exit 1'
+rc=0; TAKUMI_UNDO_FILE="$t/undo-failed" takumi kata keep stored glasses add 1 >/dev/null 2>&1 || rc=$?
+rm -f "$t/bin/mv"
+check "a failed rename leaves no staged value or spurious Undo" '[[ $rc == 1 && ! -s "$t/undo-failed" && ! -e "$kept.new" ]] && cmp "$kept" "$t/original"'
+echo '{broken' > "$kept"; chmod 644 "$kept"
+check "starting values for damaged memory are identified in the window and in the terminal" 'takumi kata show stored --json | jq -e "(.recovery | length) > 0 and .memory.glasses.value == 0" >/dev/null && takumi kata show stored >/dev/null 2>"$t/warning" && [[ -s "$t/warning" ]]'
+takumi kata keep stored glasses add 2 >/dev/null
+echo '{"n":2,"values":[]}' > "$kept"; chmod 644 "$kept"
+takumi kata keep stored glasses add 3 >/dev/null
+check "both damaged files survive privately, including invalid data in valid JSON" '[[ "$(cat "$kept.broken")" == "{broken" && "$(cat "$kept.broken".*)" == "{\"n\":2,\"values\":[]}" ]] && [[ "$(ls -l "$kept.broken"* | cut -c1-10 | sort -u)" == "-rw-------" ]]'
+check "the warning clears once the change is saved" 'takumi kata show stored --json | jq -e "(.recovery | length) == 0 and .memory.glasses.value == 3" >/dev/null'
+
+# Lists at the documented limit exceed the maximum argument length on Linux.
+plan full < default/kata/to-do.kata
+kept=$HOME/.local/share/takumi/kata/full.json
+jq -cn '{v:1,n:500,values:{tasks:[range(1;501) | {id:.,text:("Z"*500),done:false}]},was:[]}' > "$kept"
+check "all 500 lines of 500 characters show in the terminal" 'takumi kata check full >/dev/null && takumi kata show full > "$t/list" && [[ "$(grep -c "^\[ \]  Z" "$t/list")" == 500 ]]'
+check "the window can read and tick the last line" 'takumi kata run full --item 7 --value tick:500 --yes --json | jq -es ".[-1].ok" >/dev/null && takumi kata show full --json | jq -e ".memory.tasks | .n == 499 and .value[499].done and (.value[499].text | length) == 500" >/dev/null'
+check "Undo restores the full list" 'takumi kata run full --item 10 --yes >/dev/null && jq -e ".values.tasks | length == 500 and all(.[]; .done == false)" "$kept" >/dev/null'
+unset TAKUMI_CORE
+
+# --- What was shown is what runs. Replay a state change between preview and press. ---
+export TAKUMI_CORE=0
+plan decision <<'K'
+APP "Tea #2" # a title can contain a comment marker
+  remember count as 0
+  show count
+  button "Choose"
+    if count is 0
+      add 1 to count
+    otherwise
+      add 10 to count
+  button "Another"
+    add 2 to count
+K
+before=$(takumi kata show decision --json)
+title=$(takumi kata list --json | jq -c '.[] | select(.id == "decision") | [.name,.kind]')
+check "the library and preview agree on uppercase titles, including quoted #" '[[ "$title" == "$(jq -c "[.name,.kind]" <<< "$before")" ]]'
+check "preview includes only the selected steps, effect and Undo" 'jq -e ".items[1].preview | (.commands | length == 1) and (.commands[0] | endswith(\"add 1\")) and .touches == [\"itself\"] and .undoable == [6]" <<< "$before" >/dev/null'
+takumi kata keep decision count set 1 >/dev/null
+for mark in .seen '.items[1].seen' '.items[2].seen'; do
+  rc=0; takumi kata run decision --yes --item 4 --seen "$(jq -r "$mark" <<< "$before")" > /dev/null 2>&1 || rc=$?
+  check "$mark refuses a changed branch or a mark for the wrong button" '[[ $rc == 6 && "$(memory .count decision)" == 1 ]]'
+done
+check "an unrelated button still works" 'takumi kata run decision --yes --item 9 --seen "$(jq -r ".items[2].seen" <<< "$before")" >/dev/null && [[ "$(memory .count decision)" == 3 ]]'
+mark=$(takumi kata show decision --json | jq -r .seen)
+check "a fresh confirmation uses the new branch" 'takumi kata run decision --yes --item 4 --seen "$mark" >/dev/null && [[ "$(memory .count decision)" == 13 ]]'
+check "Undo restores the value at confirmation" 'takumi kata undo >/dev/null && [[ "$(memory .count decision)" == 3 ]]'
+plan clocked <<'K'
+PLAN "Timed"
+  may change display
+  if time is after 12:00
+    brightness 27
+K
+mark=$(TAKUMI_KATA_TIME=12:01 takumi kata show clocked --json | jq -r .seen)
+rc=0; TAKUMI_KATA_TIME=11:59 takumi kata run clocked --yes --seen "$mark" >/dev/null 2>&1 || rc=$?
+check "a plan crossing a guard boundary requires a new preview" '[[ $rc == 6 ]]'
+check "an unchanged decision tolerates the clock advancing" 'TAKUMI_KATA_TIME=12:05 takumi kata run clocked --yes --seen "$mark" >/dev/null && [[ $(cat "$FAKE/bright") == 27 ]]'
+reset
+# Keep the last promise even if it is beyond the byte limit. Line and statement limits alone miss it.
+long=$t/oversized.kata
+{ printf 'plan "Long"\n  may change focus\n  do not disturb on\n'; awk 'BEGIN { for(i=0;i<670;i++)printf "#%0300d\n",0 }'; echo "  never focus"; } > "$long"
+rc=0; takumi kata check "$long" --json > "$t/large" || rc=$?
+check "an oversized file is refused as a whole" '[[ $rc == 5 && "$(jq -r .errors[0].code "$t/large")" == too-long ]]'
+before=$(now); rc=0; takumi kata run "$long" --yes >/dev/null 2>&1 || rc=$?
+check "no command from its prefix runs" '[[ $rc == 5 && "$(now)" == "$before" ]]'
+plan author <<'K'
+plan "Reading"
+  may change dispaly  # leave this
+  brightness 40
+K
+rc=0; takumi kata check author --editor > "$t/editor" || rc=$?
+check "editor locations have line, start column and stable code" '[[ $rc == 5 ]] && grep -q "author.kata:2:3: .*\[unknown-area\]" "$t/editor"'
+bad=$(takumi kata check author --json || true)
+check "a suggested edit leaves the comment and indentation intact" '[[ "$(jq -r ".errors[0] | [.column,.endColumn,.source,.put] | @tsv" <<< "$bad")" == "$(printf "3\t21\tmay change dispaly\tmay change display")" ]]'
+sed -i.bak 's/dispaly/display/' "$HOME/.config/takumi/kata/author.kata"
+check "the corrected file loads cleanly" 'takumi kata check author >/dev/null && [[ "$(takumi kata show author --json | jq .ok)" == true ]]'
+unset TAKUMI_CORE
+
+# --- Custom projects are programs. Opening the library and checking metadata never executes them. ---
+project=$(takumi kata project new 'Daily steps')
+check "separate source, logic and Takumi controls" '[[ -s "$project" && -s "${project%/*}/Logic.js" && -f "${project%/*}/Takumi/Shared/AppWindow.qml" ]]'
+check "the project can be inspected in the library" 'takumi kata list --json | jq -e "any(.[]; .kind == \"project\" and .name == \"Daily steps\" and .yours and (.pinned | not))" >/dev/null'
+check "repeating a name cannot overwrite a project" '! takumi kata project new "Daily steps" >/dev/null 2>&1 && cmp "$project" default/kata/project/Main.qml'
+check "names cannot escape the projects folder" '! takumi kata project show "../daily-steps" >/dev/null 2>&1 && ! takumi kata project show "$t/Main.qml" >/dev/null 2>&1'
+check "a non-Latin title opens by the same path it printed" 'p=$(takumi kata project new "天気") && [[ "$(takumi kata project show "$p" --json | jq -r .name)" == "天気" ]]'
+entry=$HOME/.local/share/applications/takumi-project-daily-steps.desktop
+check "a pin opens the review page, never runs code" 'takumi kata project pin "$project" && grep -qx "Exec=takumi kata open project:daily-steps" "$entry" && takumi kata project show daily-steps --json | jq -e .pinned >/dev/null'
+check "the shortcut can be removed without changing the source" 'takumi kata project unpin daily-steps && [[ ! -e "$entry" ]] && cmp "$project" default/kata/project/Main.qml'
+fake qs 'touch "$FAKE/started"'
+rc=0; takumi kata project run daily-steps <<< no >/dev/null 2>&1 || rc=$?
+check "a refusal never starts project code" '[[ $rc == 4 && ! -f "$FAKE/started" ]]'
+rc=0; TAKUMI_AGENT=codex takumi kata project run daily-steps --yes >/dev/null 2>&1 || rc=$?
+check "an agent cannot approve a project for the user" '[[ $rc == 4 && ! -f "$FAKE/started" ]]'
+rc=0; takumi kata project new Broken --stdin <<< "bad" >/dev/null 2>&1 || rc=$?
+check "a malformed reply never appears as a project" '[[ $rc != 0 && ! -e "$HOME/.config/takumi/kata/projects/broken" && ! -f "$FAKE/started" ]]'
+rm -f "$t/bin/qs"
+check "duplication renames uppercase app headers" 'p=$(takumi kata new "Another title" --from decision) && grep -q "^APP \"Another title\"" "$p"'
+
 # --- What a command says it touches ---
 areas=" display power wifi bluetooth sound focus theme apps files itself "    # itself: only what an app remembers
 bad=$(for c in $(grep -lE '^touches: ' commands/*/*); do
   a=$(sed -n '/^ABOUT$/q; s/^touches: //p' "$c"); for x in $a; do [[ "$areas" == *" $x "* ]] || echo "$c: $x"; done
-  sed -n '/^ABOUT$/q;p' "$c" | grep -q '^undo: ' || echo "$c: no undo"
+  grep -q '^undo: ' < <(sed -n '/^ABOUT$/q;p' "$c") || echo "$c: no undo"
 done)
 check "only the areas Kata has, and always with a way back: $bad" '[[ -z "$bad" ]]'
 bad=$(for c in $(grep -lE '^touches: ' commands/*/*); do
@@ -411,13 +523,13 @@ check "a command that runs another touches what that one touches: $bad" '[[ -z "
 # The checks themselves are checked: with its limits broken, Kata must be caught by them.
 sed 's/elif \$may | index(\[\$a\]) == null then/elif false then/' lib/kata.sh > "$t/broken.sh"
 cmp -s lib/kata.sh "$t/broken.sh" && check "the planted fault was planted" false
-cp -r lib "$t/lib"; cp "$t/broken.sh" "$t/lib/kata.sh"
+cp -R lib "$t/lib"; cp "$t/broken.sh" "$t/lib/kata.sh"
 got=$( . "$t/lib/words.sh"; . "$t/lib/kata.sh"; kata_begin; printf 'plan "A"\n  may change display\n  wifi off\n' > "$t/w.kata"; kata_read "$t/w.kata"; echo "$kata_ok"; kata_end)
 check "a Kata that forgets its limits does not pass these checks" '[[ "$got" == yes ]]'
 
 # --- The window, off screen, its real files pressed against the stand-ins ---
 if command -v qs >/dev/null; then
-  reset; takumi kata unpin my-corner >/dev/null; mkdir -p "$t/w"; cp -r shell themes default "$t/w/"
+  reset; takumi kata unpin my-corner >/dev/null; mkdir -p "$t/w"; cp -R shell themes default "$t/w/"
   plan panel <<'K'
 app "Panel"
   may change display, sound
@@ -436,8 +548,20 @@ s = open(sys.argv[1]).read(); i = s.rstrip().rfind("}")
 open(sys.argv[1], "w").write(s[:i] + """
     Timer {
         property int step: 0
+        function find(at, name) { if (at.objectName === name) return at; for (const c of at.children) { const f = find(c, name); if (f) return f; } return null; }
         readonly property var steps: [
-            [() => kataModel.shown && kataModel.now.brightness === "85", () => { console.log("T name", kataModel.name, kataModel.now.wifi); kataModel.press(4, "42", false); }],
+            [() => kataModel.shown && kataModel.now.brightness === "85", () => {
+                console.log("T name", kataModel.name, kataModel.now.wifi);
+                kataModel.target(4).seen += "stale";
+                const slide = find(win.contentItem, "slider-4");
+                slide.nudge(-5); slide.nudge(-5);
+                console.log("T preview", slide.shown);
+            }],
+            [() => kataModel.failed && !kataModel.target(4).seen.endsWith("stale"), () => {
+                const slide = find(win.contentItem, "slider-4");
+                console.log("T restored", slide.shown, slide.asked);
+                slide.commit(42);
+            }],
             [() => kataModel.now.brightness === "42", () => { console.log("T slid", kataModel.failed); kataModel.press(5, "", false); }],
             [() => kataModel.now.brightness === "5" && kataModel.shown.last !== "", () => { console.log("T pressed", kataModel.done, kataModel.said); kataModel.press(8, "", false); }],
             [() => kataModel.now.brightness === "42", () => { console.log("T back", kataModel.said); }],
@@ -455,6 +579,8 @@ PY
   wait "$pid" || true
   w=$(sed -n 's/^.*qml.*: T /T /p' "$t/window")
   check "the window reads, slides, presses, puts back, follows the file and holds a kata with a mistake: $w $(tail -n 3 "$t/window")" '[[ "$w" == "T name Panel on
+T preview 75
+T restored 85 -1
 T slid false
 T pressed 1 Panel · Low is done"*"
 T back Panel · Low is put back
@@ -470,14 +596,65 @@ open(sys.argv[1], "w").write(s[:i] + """
     Timer {
         property int step: 0
         function find(at, name) { if (at.objectName === name) return at; for (const c of at.children) { const f = find(c, name); if (f) return f; } return null; }
+        property Item second: null
+        function button(name) { return find(win.contentItem, name); }
         function tasks() { return (kataModel.memory.tasks?.value ?? []).map(t => (t.done ? "x " : "") + t.text).join(", "); }
         readonly property var steps: [
             [() => !!kataModel.shown && !!find(win.contentItem, "field-6"), () => { console.log("T field", find(win.contentItem, "field-6").hint, "[" + find(win.contentItem, "field-6").text + "]"); kataModel.keep(6, "One"); kataModel.keep(6, "Two"); kataModel.keep(6, "Three"); }],
-            [() => tasks() === "One, Two, Three", () => { console.log("T kept", kataModel.filled("{tasks} left"), "[" + kataModel.said + "]"); kataModel.keep(7, "tick:1"); }],
-            [() => tasks() === "x One, Two, Three", () => { console.log("T ticked", kataModel.filled("{tasks} left")); kataModel.press(8, "", false); }],
-            [() => tasks() === "Two, Three", () => { console.log("T cleared"); kataModel.press(10, "", false); }],
-            [() => tasks() === "x One, Two, Three", () => { console.log("T back"); kataModel.keep(6, "z".repeat(600)); }],
-            [() => kataModel.failed, () => { console.log("T refused", kataModel.said); Qt.quit(); }]
+            [() => tasks() === "One, Two, Three", () => { console.log("T kept", kataModel.filled("{tasks} left"), "[" + kataModel.said + "]"); button("tick-1").clicked(); }],
+            [() => tasks() === "x One, Two, Three", () => { console.log("T ticked", kataModel.filled("{tasks} left"));
+                second = button("tick-2");
+                second.forceActiveFocus();
+                kataModel.press(8, "", false);
+            }],
+            [() => tasks() === "Two, Three", () => {
+                console.log("T cleared", second === button("tick-2"), second.focus);
+                kataModel.press(10, "", false);
+            }],
+            [() => tasks() === "x One, Two, Three", () => {
+                console.log("T back", button("button-8").enabled, second === button("tick-2"), second.focus);
+                kataModel.keep(6, "z".repeat(600));
+                const field = find(win.contentItem, "field-6");
+                field.text = "Second"; field.accepted();
+                field.text = "Third"; field.accepted();
+                field.text = "Still typing";
+            }],
+            [() => kataModel.failed, () => {
+                console.log("T refused", kataModel.said);
+                console.log("T drafts", kataModel.unsaved.map(d => d.value.length).join(","), find(win.contentItem, "field-6").text);
+                const field = kataModel.target(6);
+                field.of = "different";
+                kataModel.retry("Wrong list");
+                console.log("T guarded", kataModel.busy, kataModel.unsaved.length);
+                field.of = "tasks";
+                const draft = find(win.contentItem, "draft");
+                draft.text = "First"; draft.edited(); draft.accepted();
+            }],
+            [() => tasks().endsWith(", First"), () => { const draft = find(win.contentItem, "draft"); console.log("T next", draft.text); draft.accepted(); }],
+            [() => tasks().endsWith(", Second"), () => { find(win.contentItem, "draft").accepted(); }],
+            [() => tasks().endsWith(", Third"), () => {
+                console.log("T recovered", tasks(), kataModel.unsaved.length, button("field-6").text);
+                button("drop-2").forceActiveFocus();
+                button("drop-2").clicked();
+            }],
+            [() => !button("tick-2"), () => {
+                console.log("T neighbour", button("tick-3").focus);
+                // Give the same delegate a long name and move it to the end, in a narrow window.
+                second = button("tick-3");
+                Style.appReduceMotion = true;
+                Style.fontBase = 17;
+                win.minimumSize = Qt.size(360, 360);
+                win.width = 360;
+                const shown = kataModel.shown, tasks = shown.memory.tasks;
+                const lines = tasks.value.filter(t => t.id !== 3).concat([{id: 3, text: "Z".repeat(500), done: false}]);
+                kataModel.shown = Object.assign({}, shown, {memory: {tasks: Object.assign({}, tasks, {value: lines})}});
+            }],
+            [() => second.height > Style.rowHeight, () => {
+                const remove = button("drop-3");
+                console.log("T reordered", second === button("tick-3"), second.focus, Style.quick === 0,
+                    second.mapToItem(win.contentItem, 0, 0).x >= 0 && remove.mapToItem(win.contentItem, remove.width, 0).x <= win.width);
+                Qt.quit();
+            }]
         ]
         interval: 50; repeat: true; running: true
         onTriggered: if (step < steps.length && kataModel.busy < 0 && kataModel.waiting.length === 0 && steps[step][0]()) steps[step++][1]();
@@ -490,11 +667,206 @@ PY
   check "a to-do list in the window: quick presses wait their turn, a tick, a clear, Undo: $w $(tail -n 3 "$t/window")" '[[ "$w" == "T field What needs doing? []
 T kept 3 left []
 T ticked 2 left
-T cleared
-T back
-T refused "*"500 letters at most"* ]]'
+T cleared true true
+T back true true true
+T refused "*"500 letters at most"*"
+T drafts 600,6,5 Still typing
+T guarded -1 3
+T next Second
+T recovered x One, Two, Three, First, Second, Third 0 Still typing
+T neighbour true
+T reordered true true true true" ]]'
   check "and nothing it loads is missing" '! grep -E "ERROR|TypeError|ReferenceError|is not a type|Unable to assign" "$t/window"'
+  # Open a real project in the real library. Only the editor and the launched project's process are doubles.
+  export REAL_QS
+  REAL_QS=$(command -v qs)
+  cmd app open $'summary: fake\nrisk: 0' 'echo "$@" >> "$FAKE/project-editor"'
+  fake qs 'if [[ ${KATA_WINDOW_TEST:-} == 1 && $2 == */Main.qml ]]; then
+    if [[ ${3:-} == log ]]; then echo "ERROR: caused by test app failed"; exit 0; fi
+    echo "$2" >> "$FAKE/project-runs"
+    [[ $(wc -l < "$FAKE/project-runs") -gt 1 ]] && exit 0
+    exit 1
+  fi
+  exec "$REAL_QS" "$@"'
+  cp shell/apps/kata.qml "$t/w/shell/apps/kata.qml"
+  python3 -I - "$t/w/shell/apps/kata.qml" <<'PY'
+import sys
+s = open(sys.argv[1]).read(); i = s.rstrip().rfind("}")
+open(sys.argv[1], "w").write(s[:i] + """
+    Timer {
+        property int step: 0
+        function find(at, name) { if (at.objectName === name) return at; for (const c of at.children) { const f = find(c, name); if (f) return f; } return null; }
+        function button(name) { return find(win.contentItem, name); }
+        readonly property var steps: [
+            [() => button("new-name")?.visible, () => { button("template").clicked(); button("new-name").text = "Window project"; button("new-project").clicked(); }],
+            [() => kataModel.shown?.kind === "project", () => {
+                console.log("T project", kataModel.name, kataModel.projectFile, kataModel.shown.pinned);
+                button("project-run").clicked();
+            }],
+            [() => button("project-confirm").visible, () => {
+                button("project-cancel").clicked(); kataModel.projectAction("confirm");
+                console.log("T cancel", kataModel.confirmingRun, kataModel.busy);
+                button("project-pin").clicked();
+            }],
+            [() => kataModel.shown?.pinned, () => { console.log("T pinned", button("project-pin").text); button("project-pin").clicked(); }],
+            [() => !kataModel.shown?.pinned, () => { console.log("T unpinned", button("project-pin").text); button("project-run").clicked(); }],
+            [() => button("project-confirm").visible, () => button("project-confirm").clicked()],
+            [() => kataModel.failed, () => { console.log("T failed", kataModel.said.includes("test app failed")); button("project-run").clicked(); }],
+            [() => button("project-confirm").visible, () => button("project-confirm").clicked()],
+            [() => !kataModel.failed && kataModel.said !== "", () => { console.log("T launched", kataModel.said); kataModel.open(kataModel.shown.folder + "/missing/Main.qml"); }],
+            [() => kataModel.readFailed, () => { console.log("T missing", !kataModel.shown); Qt.quit(); }]
+        ]
+        interval: 60; repeat: true; running: true
+        onTriggered: if (step < steps.length && kataModel.busy < 0 && !kataModel.making && steps[step][0]()) steps[step++][1]();
+    }
+}
+""")
+PY
+  KATA_WINDOW_TEST=1 TAKUMI_KATA_FILE="" QT_QPA_PLATFORM=offscreen timeout 60 "$REAL_QS" -p "$t/w/shell/apps/kata.qml" > "$t/window" 2>&1 || true
+  w=$(sed -n 's/^.*qml.*: T /T /p' "$t/window")
+  check "project creation, explicit consent, cancel, pins, failure, retry and missing file: $w $(tail -n 4 "$t/window")" '[[ "$w" == "T project Window project true false
+T cancel false -1
+T pinned Unpin
+T unpinned Pin
+T failed true
+T launched Project started
+T missing true" ]] && [[ $(wc -l < "$FAKE/project-runs") == 2 ]] && grep -q "^editor .*/Main.qml$" "$FAKE/project-editor"'
+  check "no project UI errors" '! grep -E "ERROR|TypeError|ReferenceError|is not a type|Unable to assign" "$t/window"'
+  # Exercise the real command from the description box. Only the model and optional syntax tool are doubles.
+  printf 'engine = "claude"\n' > "$HOME/.config/takumi/intent.toml"
+  fake qmlformat 'exit 0'
+  cat > "$t/bin/claude" <<'MODEL'
+#!/usr/bin/env bash
+set -euo pipefail
+request=$(cat)
+text=$(jq -r .description <<< "$request")
+case "$text" in
+  Wait) exec sleep 20 ;;
+  Broken) reply=invalid ;;
+  Refine*) printf '%s\n' "$request" > "$FAKE/refined"; reply=$'app "My clock"\n  show time\n  show battery' ;;
+  Custom) reply=$'import QtQuick\nimport Quickshell\nShellRoot { Window { visible: true } }' ;;
+  *) reply=$'app "My clock"\n  show time' ;;
+esac
+jq -cn --arg s "$reply" '{type:"result",subtype:"success",result:$s}'
+MODEL
+  chmod +x "$t/bin/claude"
+  cp shell/apps/kata.qml "$t/w/shell/apps/kata.qml"
+  python3 -I - "$t/w/shell/apps/kata.qml" <<'PY'
+import sys
+s = open(sys.argv[1]).read(); i = s.rstrip().rfind("}")
+open(sys.argv[1], "w").write(s[:i] + """
+    Timer {
+        property int step: 0
+        property string original: ""
+        function find(at, name) { if (at.objectName === name) return at; for (const c of at.children) { const f = find(c, name); if (f) return f; } return null; }
+        function button(name) { return find(win.contentItem, name); }
+        function ask(words) { button("description").text = words; button("build").clicked(); }
+        readonly property var steps: [
+            [() => button("description")?.visible, () => {
+                const blank = !button("build").enabled;
+                button("description").text = "a".repeat(4001);
+                console.log("T bounds", blank, !button("build").enabled);
+                ask("Wait");
+            }],
+            [() => button("stop-build")?.visible, () => button("stop-build").clicked()],
+            [() => !kataModel.making, () => {
+                console.log("T stopped", kataModel.said, button("description").text);
+                ask("Broken");
+            }],
+            [() => !kataModel.making && kataModel.failed, () => {
+                console.log("T failed", button("description").text, button("build").enabled);
+                button("description").text = "Show the time";
+                button("description").accepted();
+            }],
+            [() => kataModel.shown?.kind === "app", () => {
+                original = kataModel.file;
+                console.log("T generated", kataModel.name, kataModel.shown.from, kataModel.shown.items.length);
+                button("refine").clicked();
+            }],
+            [() => !!kataModel.refining && button("description").visible, () => ask("Refine with battery")],
+            [() => kataModel.shown?.items?.length === 2, () => {
+                console.log("T revision", original !== kataModel.file, kataModel.shown.items[1].of);
+                kataModel.open("");
+            }],
+            [() => button("description").visible, () => ask("Custom")],
+            [() => kataModel.shown?.kind === "project", () => {
+                console.log("T generated project", kataModel.projectFile, kataModel.confirmingRun);
+                Qt.quit();
+            }]
+        ]
+        interval: 100; repeat: true; running: true
+        onTriggered: if (step < steps.length && steps[step][0]()) steps[step++][1]();
+    }
+}
+""")
+PY
+  KATA_WINDOW_TEST=1 TAKUMI_KATA_FILE="" QT_QPA_PLATFORM=offscreen timeout 60 "$REAL_QS" -p "$t/w/shell/apps/kata.qml" > "$t/window" 2>&1 || true
+  w=$(sed -n 's/^.*qml.*: T /T /p' "$t/window")
+  check "describe, stop, failure, retry, refine and review without running: $w $(tail -n 5 "$t/window")" '[[ "$w" == "T bounds true true
+T stopped Stopped Wait
+T failed Broken true
+T generated My clock agent 1
+T revision true battery
+T generated project true false" ]] && [[ $(wc -l < "$FAKE/project-runs") == 2 ]] && grep -q "show time" "$FAKE/refined"'
+  check "no build UI errors" '! grep -E "ERROR|TypeError|ReferenceError|is not a type|Unable to assign" "$t/window"'
+  rm -f "$HOME/.config/takumi/intent.toml" "$t/bin/claude" "$t/bin/qmlformat"
 else echo "   (Quickshell not installed; Kata's window not opened here)"; fi
+
+# Kata's assistant drafts only. No engine gets tools or data from an app. Refinement uses only the selected source.
+fake claude 'printf "%s\n" "$@" > "$FAKE/model.args"; cat > "$FAKE/request"
+if [[ -f "$FAKE/wait" ]]; then touch "$FAKE/started"; exec sleep 20; fi
+jq -ncr --rawfile s "$FAKE/reply" '"'"'{type:"result",subtype:"success",result:$s}'"'"''
+fake qmlformat 'exit 0'
+model="$HOME/.config/takumi/intent.toml"
+printf 'engine = "claude"\n' > "$model"
+printf '%s\n' '```kata' 'app "Pocket"' '  remember tea as 0' '  text "{tea}"' '  button "One"' '    add 1 to tea' '```' > "$FAKE/reply"
+draft=$(printf 'Count my cups' | takumi kata build "")
+check "description creates a checked draft, marked as written by an agent" '[[ "$draft" == "$HOME/.config/takumi/kata/pocket.kata" ]] && grep -qx '"'"'app "Pocket" from agent'"'"' "$draft" && takumi kata check "$draft" >/dev/null'
+check "no tools or source sent for a new draft" 'grep -qx -- "--tools" "$FAKE/model.args" && grep -qx -- "--strict-mcp-config" "$FAKE/model.args" && jq -e '"'"'keys == ["description","name"] and .description == "Count my cups"'"'"' "$FAKE/request" >/dev/null'
+revision=$(printf 'Make a revision' | takumi kata build "" --from "$draft")
+check "refinement sends only the source and retains the original" '[[ "$revision" == */pocket-2.kata && -f "$revision" && -f "$draft" ]] && jq -e --rawfile old "$draft" '"'"'keys == ["description","name","source"] and .source == $old'"'"' "$FAKE/request" >/dev/null'
+rc=0; printf 'Keep this private' | takumi kata build Pocket >/dev/null 2>&1 || rc=$?
+check "name collisions are refused before contacting the assistant" '[[ $rc == 1 ]] && ! grep -q private "$FAKE/request"'
+printf 'app "Broken"\n  button "Never"\n    power off\n' > "$FAKE/reply"
+rc=0; printf 'Broken' | takumi kata build Broken >/dev/null 2>&1 || rc=$?
+check "invalid model output is never installed" '[[ $rc == 5 && ! -e "$HOME/.config/takumi/kata/broken.kata" ]]'
+printf '// Title: Shift planner\nimport QtQuick\nimport Quickshell\nShellRoot { Window { visible: true } }\n' > "$FAKE/reply"
+custom=$(printf 'Write a window' | takumi kata build Handmade --project)
+check "a project draft is saved as text, without opening it" '[[ "$custom" == */handmade/Main.qml ]] && cmp -s "$custom" "$FAKE/reply"'
+rc=0; printf '  ' | takumi kata build Unsent >/dev/null 2>&1 || rc=$?
+check "blank requests are rejected" '[[ $rc == 2 ]]'
+automatic=$(printf 'Write a dashboard' | takumi kata build "" --auto)
+check "automatic mode can choose a project" '[[ "$automatic" == */shift-planner/Main.qml ]] && cmp -s "$automatic" "$FAKE/reply"'
+echo private > "${automatic%/*}/progress.ini"
+revised=$(printf 'Change the dashboard' | takumi kata build "" --from "$automatic")
+check "revision sends only Main.qml and keeps the original" '[[ "$automatic" != "$revised" && -f "$revised" && -f "$automatic" ]] && jq -e --rawfile old "$automatic" '"'"'keys == ["description","name","source"] and .source == $old'"'"' "$FAKE/request" >/dev/null'
+fake secret-tool 'echo examplekey'
+fake curl 'cat >/dev/null
+while [[ $# -gt 0 ]]; do
+  case "$1" in -o) out=$2; shift ;; --data-binary) cp "${2#@}" "$FAKE/body"; shift ;; esac
+  shift
+done
+cp "$FAKE/http" "$out"; printf 200'
+printf 'engine = "openai"\n' > "$model"
+jq -cn --arg text 'app "Clock"
+  show time' '{choices:[{finish_reason:"stop", message:{content:$text}}]}' > "$FAKE/http"
+api=$(printf 'The time please' | takumi kata build "" --auto)
+check "the API receives no tools and can return a simple app" '[[ "$api" == */clock.kata ]] && jq -e '"'"'has("tools") == false and has("tool_choice") == false'"'"' "$FAKE/body" >/dev/null'
+printf 'engine = "anthropic"\n' > "$model"
+jq -cn --arg text 'app "Status"
+  show battery' '{stop_reason:"max_tokens",content:[{type:"text",text:$text}]}' > "$FAKE/http"
+rc=0; printf 'My battery' | takumi kata build Status >/dev/null 2>&1 || rc=$?
+check "even syntactically valid truncated output is refused" '[[ $rc == 5 && ! -e "$HOME/.config/takumi/kata/status.kata" ]] && jq -e '"'"'has("tools") == false and has("tool_choice") == false'"'"' "$FAKE/body" >/dev/null'
+printf 'engine = "claude"\n' > "$model"
+rm -f "$t/bin/curl" "$t/bin/secret-tool"
+touch "$FAKE/wait"
+takumi kata build Stopped <<< "Stop" > "$FAKE/result" 2>&1 & build_pid=$!
+for _ in $(seq 1 100); do [[ ! -e "$FAKE/started" ]] || break; sleep 0.05; done
+kill -TERM "$build_pid" 2>/dev/null || true
+rc=0; wait "$build_pid" || rc=$?
+check "cancelling a draft stops the assistant without saving" '[[ -e "$FAKE/started" && $rc == 143 && ! -e "$HOME/.config/takumi/kata/stopped.kata" ]]'
+rm -f "$FAKE/wait" "$model" "$t/bin/claude" "$t/bin/qmlformat"
+
 
 # --- What the shells beside this one read ---
 for pid in "${reading[@]}"; do wait "$pid" || check "a reader ended early" false; done

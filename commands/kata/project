@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Build, open or pin a custom Kata app with QML and JavaScript
+usage: new <name> [--stdin] | show <id or file> [--json] | run <id or file> [--yes] | pin <id or file> | unpin <id or file>
+risk: 2
+undo: never · A project can make changes outside Kata
+interactive: yes
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/kata.sh" ]] && { . "$l/call.sh"; . "$l/core.sh"; . "$l/kata.sh"; break; }; done
+declare -F kata_project >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# See docs/kata.md. Only run loads code. Pin and open always go through the review page.
+usage() { echo "usage: takumi kata project new|show|run|pin|unpin <name or file>" >&2; exit 2; }
+bad() { words "Kata could not open this project" >&2; exit 3; }
+[[ $# == 2 || ( $# == 3 && ( "$1:$3" == new:--stdin || "$1:$3" == show:--json || "$1:$3" == run:--yes ) ) ]] || usage
+umask 077
+kata_tmp=""
+if [[ "$1" == new ]]; then
+  name=$2
+  [[ -n "$name" && ${#name} -le 80 && ! "$name" =~ [[:cntrl:]] ]] || usage
+  id=$(kata_slug "$name") || usage
+  dir=$kata_projects/$id
+  base=$(cd "${l%/}/.." && pwd)
+  [[ -f "$base/default/kata/project/Main.qml" && -d "$base/shell/apps" ]] || bad
+  if [[ ${3:-} == --stdin ]]; then
+    # Parse before the project becomes visible. Do not instantiate a component to check it.
+    kata_begin; trap kata_end EXIT
+    source_file=$kata_tmp/Main.qml
+    head -c 200001 > "$source_file"
+    [[ -s "$source_file" && $(wc -c < "$source_file") -le 200000 ]] || bad
+    grep -Eq '^[[:space:]]*import[[:space:]]+Quickshell([[:space:]]|$)' "$source_file" || bad
+    if [[ -x /usr/lib/qt6/bin/qmlformat ]]; then /usr/lib/qt6/bin/qmlformat "$source_file" >/dev/null || bad
+    elif command -v qmlformat >/dev/null; then qmlformat "$source_file" >/dev/null || bad
+    else bad; fi
+  else source_file=$base/default/kata/project/Main.qml; fi
+  mkdir -p "$kata_projects"
+  mkdir "$dir" 2>/dev/null || { words "A project with that name already exists" >&2; exit 1; }
+  # Only files we created in this new directory are eligible for rollback.
+  trap 'kata_end; rm -f "$dir/Main.qml" "$dir/Logic.js" "$dir/Takumi" "$dir/project.json"; rmdir "$dir" || true' EXIT
+  ln -s "$base/shell/apps" "$dir/Takumi"
+  cp "$base/default/kata/project/Logic.js" "$source_file" "$dir/"
+  jq -cn --arg name "$name" --arg origin "${3:-}" '{name: $name, generated: ($origin == "--stdin")}' > "$dir/project.json"
+  kata_end; trap - EXIT
+  printf '%s\n' "$dir/Main.qml"
+  exit 0
+fi
+info=$(kata_project "$2" 2>/dev/null) || bad
+id=$(jq -r .id <<< "$info")
+name=$(jq -r .name <<< "$info")
+file=$(jq -r .file <<< "$info")
+entry=$HOME/.local/share/applications/takumi-project-$id.desktop
+case "$1" in
+  show) if [[ ${3:-} == --json ]]; then printf '%s\n' "$info"; else printf '%s\n%s\n' "$name" "$file"; fi ;;
+  pin)
+    mkdir -p "${entry%/*}"
+    [[ ! -e "$entry" && ! -L "$entry" ]] || exit 0
+    tmp=$(mktemp "${entry%/*}/.project.XXXXXX"); trap 'rm -f "$tmp"' EXIT
+    printf '[Desktop Entry]\nType=Application\nName=%s\nExec=takumi kata open project:%s\nIcon=takumi-kata\nTerminal=false\nCategories=Utility;\n' "${name//\\/\\\\}" "$id" > "$tmp"
+    ln "$tmp" "$entry" ;;
+  unpin) rm -f "$entry" ;;
+  run)
+    words -v warning "Only run projects you trust. They can access your files and run commands."
+    # A coding agent may create and open a review. Its --yes never consents for the owner.
+    if [[ -n $(kata_agent) ]]; then echo "$warning" >&2; exit 4; fi
+    if [[ ${3:-} != --yes ]]; then
+      core_confirm "$warning $(words "Run {name}?" name="$name")" || exit 4
+    fi
+    command -v qs >/dev/null || bad
+    export TAKUMI_PROJECT_NAME="$name"
+    cd "${file%/*}"
+    app_start "$file" "$name" ;;
+  *) usage ;;
+esac

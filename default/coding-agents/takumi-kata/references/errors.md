@@ -1,7 +1,7 @@
 <!-- Written by ./test/kata --write from lib/kata.sh. Change a message there, then run it. -->
 # What takumi kata check says
 
-With `--json`, `errors` holds `{line, code, message, fix, put}` for each; `put` is the line written right, when there is
+With `--json`, `errors` holds `{line, column, endColumn, source, code, message, fix, put}` for each; `put` is the line written right, when there is
 only one way. The codes stay the same from one Takumi to the next.
 
 | Code | Says | What to do |

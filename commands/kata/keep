@@ -12,27 +12,33 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do 
 declare -F kata_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # See docs/kata.md. The steps of an app that change its memory run this, and so can you. tick, untick and drop take the
 # number of a line in a list. back <number> puts one change back, and only while nobody has changed that thing since.
-# Numbers stay between 0 and 999999, words under 500 letters, a list under 500 lines.
-# Exit status: 0 · 1 it cannot be kept · 2 usage · 3 no such kata, or it remembers nothing by that name · 5 changed since.
+# Numbers stay between 0 and 999999, words up to 500 letters, a list up to 500 lines.
+# Exit status: 0 · 1 it cannot be kept · 2 usage · 3 no such kata, or it remembers nothing by that name · 5 changed since or invalid source.
 usage() { echo "usage: takumi kata keep <name or file> <what> <add|take|set|clear|clear-ticked|tick|untick|drop> [value]" >&2; exit 2; }
 (( $# >= 3 && $# <= 4 )) || usage
 name=$2 op=$3 value=${4:-}
 file=$(kata_file "$1") || { words "There is no kata called {name}" name="$1" >&2; exit 3; }
-about=$(head -c 200000 "$file" | jq -Rsc --arg n "$name" "$kata_jq_line"' split("\n") | map(bare | trim | select(test("^remember\\b"; "i")) | remembered | select(. != null and .name == $n)) | .[0] // empty')
+kata_source "$file" || { words "Keep the Kata file under 200,001 bytes" >&2; exit 5; }
+about=$(jq -Rsc --arg n "$name" "$kata_jq_line"' split("\n") | map(bare | trim | select(test("^remember\\b"; "i")) | remembered | select(. != null and .name == $n)) | .[0] // empty' <<< "$kata_src")
 [[ -n "$about" ]] || { words "This app remembers nothing called “{got}”" got="$name" >&2; exit 3; }
-kept=$(kata_kept_in "$file"); umask 077; mkdir -p "${kept%/*}"
+failed() { words "Kata could not save this change" >&2; exit 1; }
+kept=$(kata_kept_in "$file"); umask 077; mkdir -p "${kept%/*}" || failed
 # One change at a time, the window's and a terminal's: each reads, changes and writes with nobody between.
 kata_lock "$kept.lock" 100 || { words "Something else is changing it. Try again in a moment" >&2; exit 1; }
 trap 'rm -f "${kept:?}.lock"' EXIT
-if [[ -s "$kept" ]] && ! jq -e 'type == "object"' "$kept" >/dev/null 2>&1; then
-  mv "$kept" "$kept.broken"                     # never written over: what is in it may still be read by hand
+[[ ! -e "$kept" || -f "$kept" ]] || failed
+kata_saved "$kept"
+# Only this writer owns the lock. Discard a previous interrupted write and create a fresh, private file.
+if [[ -e "$kept.new" || -L "$kept.new" ]]; then
+  [[ -f "$kept.new" && ! -L "$kept.new" ]] || failed
+  rm -f "$kept.new" || failed
 fi
-now='{}'; [[ ! -s "$kept" ]] || now=$(cat "$kept")
-next=$(jq -c --argjson m "$about" --arg op "$op" --arg v "$value" '
+trap 'rm -f "${kept:?}.new" "${kept:?}.lock"' EXIT
+(set -C; jq -nc --slurpfile state "$kata_data" --argjson m "$about" --arg op "$op" --arg v "$value" '
   def whole: if test("^[0-9]{1,6}$") then tonumber else null end;
   def no($why): {why: $why};
   def line: ($v | whole) as $i | [.[] | select(.id == $i)][0];
-  (.values // {}) as $all | (.n // 0) as $n | ($v | gsub("[\u0000-\u001f\u007f]"; " ") | sub("^ +"; "") | sub(" +$"; "")) as $text
+  ($state[0] // {}) | (.values // {}) as $all | (.n // 0) as $n | ($v | gsub("[\u0000-\u001f\u007f]"; " ") | sub("^ +"; "") | sub(" +$"; "")) as $text
   | ($all[$m.name] // null) as $had
   | (if $had != null and ($had | type) == ({number: "number", text: "string", list: "array"}[$m.kind]) then $had else $m.start end) as $old
   | (if $op == "back" then (first((.was // [])[] | select(.id == ($v | whole) and .name == $m.name)) // null) as $w
@@ -46,16 +52,24 @@ next=$(jq -c --argjson m "$about" --arg op "$op" --arg v "$value" '
       elif $op == "tick" or $op == "untick" or $op == "drop" then ($old | line) as $l | if $l == null then no("gone")
         elif $op == "drop" then {new: [$old[] | select(.id != $l.id)]} else {new: [$old[] | if .id == $l.id then .done = ($op == "tick") else . end]} end
       else no("usage") end) as $r
-  | if $r.why then $r elif $r.new == $old then {same: true}
-    else {id: ($n + 1), file: {v: 1, n: ($n + 1), values: ($all + {($m.name): $r.new}), was: ((.was // []) + [{id: ($n + 1), name: $m.name, old: $old, new: $r.new}] | .[-40:])}} end' <<< "$now")
-case "$(jq -r '.why // ""' <<< "$next")" in
+  | if $r.why then $r elif $r.new == $old then no("same")
+    else {v: 1, n: ($n + 1), values: ($all + {($m.name): $r.new}), was: ((.was // []) + [{id: ($n + 1), name: $m.name, old: $old, new: $r.new}] | .[-40:])} end' > "$kept.new") || failed
+result=$(jq -er '.why // .n' "$kept.new") || failed
+case "$result" in
+  same) undo_nothing; exit 0 ;;
   usage) usage ;;
   since) words "changed again since, so left as it is" >&2; exit 5 ;;
   gone) words "That is not there any more" >&2; exit 5 ;;
   long) words "That is too long to keep: 500 letters at most" >&2; exit 1 ;;
   full) words "The list is full: 500 lines at most" >&2; exit 1 ;;
 esac
-if [[ "$(jq -r '.same // false' <<< "$next")" == true ]]; then undo_nothing; exit 0; fi
-undo_note kata keep "$file" "$name" back "$(jq -r .id <<< "$next")"
-jq -c .file <<< "$next" > "$kept.new" && mv -f "$kept.new" "$kept"
+if [[ -n "$kata_recovery" ]]; then
+  # Copy rather than move so a failed save always leaves the original in place.
+  backup=$kept.broken
+  if [[ -e "$backup" || -L "$backup" ]]; then backup=$(mktemp "$backup.XXXXXX") || failed
+  else (set -C; : > "$backup") || failed; fi
+  cat "$kept" > "$backup" || { rm -f "$backup"; failed; }
+fi
+mv -f "$kept.new" "$kept" || failed
+undo_note kata keep "$file" "$name" back "$result"
 if [[ "${TAKUMI_CORE:-}" != 0 ]]; then core_done "$(words "Kept")"; fi

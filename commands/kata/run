@@ -48,14 +48,22 @@ end() {  # <exit status> <words> [what stays, a line each]
 }
 file=$(kata_file "$what") || end 3 "$(words "There is no kata called {name}" name="$what")"
 kata_read "$file" || end 1 "$(words "This kata could not be read")"
-[[ -z "$seen" || "$seen" == "$kata_seen" ]] || end 6 "$(words "It changed since you looked: read it again first")"
+changed() { end 6 "$(words "It changed since you looked: read it again first")"; }
+[[ -z "$seen" || "$seen" == "$kata_seen@"* ]] || changed
+# A caller can present the entire app preview or just the selected control. In either case bind the
+# chosen branch to the steps we actually prepare, including when another button is conditional.
+if [[ -n "$item" && "$seen" == "$kata_seen@0:"* ]]; then
+  preview=$(kata_shown)
+  [[ "$seen" == "$(jq -r .seen <<< "$preview")" ]] || changed
+  seen=$(jq -er --argjson n "$item" '.items[] | select(.line == $n) | .seen' <<< "$preview") || changed
+fi
 again=(kata run "$file")
 if [[ -n "$item" ]]; then
   again+=(--item "$item")
   # A slider at its end never turns the screen black (least).
   # A control set to a value is that word with that value; the command is the one the check looked at.
-  if [[ "$kata_json" != *'"memory":[]'* ]]; then kata_hold "$file" "$(jq -c .memory <<< "$kata_json")"; fi
-  kata_json=$(jq -c --argjson n "$item" --arg v "$value" --argjson known "$kata_words" --argjson held "$kata_held" '
+  kata_hold "$file" "$(jq -c .memory <<< "$kata_json")"
+  kata_json=$(jq -c --argjson n "$item" --arg v "$value" --argjson known "$kata_words" --slurpfile held "$kata_tmp/held" '
     (.steps | length) as $s | (reduce .items[] as $it ({at: $s}; if .is then . elif $it.line == $n then .is = $it | .len = ($it.steps // [] | length) else .at += ($it.steps // [] | length) end)) as $f
     | if $f.is == null or ($f.is.kind | IN("slider", "switch", "button", "field", "list") | not) then .every = [] else .every = .every[$f.at:$f.at + $f.len] | .button = $f.is
         | def keep($w; $say; $args): .every[0] |= (.w = $w | .v = ($say + "\u001e" + $f.is.of) | .args = .args[:2] + $args | .cmd = (["takumi", .group, .name] + (.args | map(@json)) | join(" ")));
@@ -64,7 +72,7 @@ if [[ -n "$item" ]]; then
             | if ($t == "" and $f.is.holds != "text") or ($f.is.holds == "number" and ($t | test("^[0-9]{1,6}$") | not)) then .every = []
               else (if $f.is.holds == "list" then "add" else "set" end) as $op | keep("keep " + $op + " " + $f.is.holds; $t; [$op, $t]) end
           elif $f.is.kind == "list" then ($v | capture("^(?<op>tick|untick|drop):(?<id>[0-9]{1,6})$") // null) as $d
-            | ([$held[$f.is.of].value[] | select($d != null and .id == ($d.id | tonumber))][0]) as $line
+            | ([$held[0][$f.is.of].value[] | select($d != null and .id == ($d.id | tonumber))][0]) as $line
             | if $line == null then .every = [] else keep("keep " + $d.op + " list"; $line.text; [$d.op, $d.id]) end
           else
             (first($known[] | select(.w == $f.is.of))) as $d
@@ -72,13 +80,14 @@ if [[ -n "$item" ]]; then
             | if $a == null then .every = [] else .every[0] |= (.v = $v | .args = .args[:-1] + [$a] | .cmd = (["takumi", .group, .name] + .args | join(" "))) end end end
     | .every |= (to_entries | map(.value + {i: .key}))' <<< "$kata_json")
   [[ -z "$value" ]] || again+=(--value "$value")
-  if [[ "$(jq -r '.button.undo // false' <<< "$kata_json")" == true && $kata_ok == yes ]]; then
-    args=(--of "$file"); [[ $json == no ]] || args+=(--json)
-    kata_end; trap - EXIT; exec takumi kata undo "${args[@]}"
-  fi
 fi
 shown=$(jq -c '.steps = .every | .items = []' <<< "$kata_json"); kind=$(jq -r .kind <<< "$kata_json")
 kata_json=$shown; shown=$(kata_shown)
+[[ -z "$seen" || "$seen" == "$(jq -r .seen <<< "$shown")" ]] || changed
+if [[ "$(jq -r '.button.undo // false' <<< "$kata_json")" == true && $kata_ok == yes ]]; then
+  args=(--of "$file"); [[ $json == no ]] || args+=(--json)
+  kata_end; trap - EXIT; exec takumi kata undo "${args[@]}"
+fi
 name=$(jq -r '.name' <<< "$shown"); [[ -z "$item" ]] || { b=$(jq -r '.button.text // ""' <<< "$kata_json"); name+="${b:+ · $b}"; }
 if [[ $kata_ok == no ]]; then
   IFS=$'\x1f' read -r n why fix < <(jq -r '.errors[0] | [(.line | tostring), .message, .fix] | join("\u001f")' <<< "$shown")
@@ -102,7 +111,7 @@ if [[ -n "$agent" ]]; then
 elif [[ $yes == yes ]]; then
   (( ! risky )) || [[ $sure == yes ]] || end 4 "$(words "A step cannot be taken back, so it needs a yes of its own")"
 else
-  if ! core_in_core; then takumi kata show "$file" || true; fi
+  if ! core_in_core; then kata_print; fi
   words -v q "Run {name}?" name="$name"
   if core_in_core; then q="$(jq -r 'map(.say) | join(" · ")' <<< "$steps"). $q"; fi
   core_confirm "$q" || end 4 "$(words "Nothing ran")"
@@ -113,6 +122,12 @@ fi
 hold="${XDG_RUNTIME_DIR:-$kata_state}/takumi-kata.lock"; mkdir -p "${hold%/*}" "$kata_state"
 kata_lock "$hold" 2 || end 7 "$(words "A kata is running already")"
 lock=$hold
+# A confirmation can stay open across a clock boundary or a save from another window.
+# Recheck the selected guards under the run lock. Never silently substitute a new set of steps.
+if jq -e 'any(.every[]; .guards | length > 0)' <<< "$kata_json" >/dev/null; then
+  current=$(kata_shown)
+  [[ "$(jq -r .seen <<< "$shown")" == "$(jq -r .seen <<< "$current")" ]] || changed
+fi
 id="$(kata_next)$(jq -r 'if all(.[]; .group == "kata") then "m" else "" end' <<< "$steps")"; rec=$kata_state/$id.json
 ( umask 077; jq -cn --arg id "$id" --arg f "$file" --arg n "$name" --arg w "${agent:-you}" --arg a "$(__undo_line "${again[@]}")" '{id: $id, t: (now | floor), file: $f, name: $n, who: $w, again: $a, state: "running", steps: []}' > "$rec" )
 halted=no; trap 'halted=yes' INT TERM HUP

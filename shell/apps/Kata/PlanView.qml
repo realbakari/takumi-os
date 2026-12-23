@@ -7,11 +7,11 @@ import "../Parts"
 Column {
     id: plan
     property var store: null
-    readonly property var kata: store ? store.shown : null
+    readonly property var kata: store?.shown?.kind === "plan" ? store.shown : null
     readonly property bool running: !!store && store.busy === 0
     readonly property bool risky: !!kata && kata.steps.some(s => s.runs && s.how === "never")
     readonly property bool any: !!kata && kata.steps.some(s => s.runs)
-    spacing: Style.stepRegion
+    spacing: Style.stepGroup
 
     Steps {
         width: parent.width
@@ -25,14 +25,16 @@ Column {
         text: !plan.kata ? "" : !plan.any ? Words.tr("Nothing here is for now") : plan.kata.all ? Words.tr("If a step does not work, everything goes back") : ""
         font.pixelSize: Style.caption
         dim: Style.textDim
-        wrapMode: Text.WordWrap
+        wrapMode: Text.Wrap
         elide: Text.ElideNone
     }
-    Row {
+    Flow {
+        width: parent.width
         spacing: Style.stepItem
         visible: !!plan.kata && plan.kata.ok
         Verb {
             id: go
+            most: plan.width
             readonly property bool sure: !!plan.store && plan.store.sureOf === 0
             primary: true
             danger: sure && !plan.running
@@ -41,6 +43,7 @@ Column {
             onClicked: if (plan.running) plan.store.stop(); else plan.store.press(0, "", plan.risky)
         }
         Verb {
+            most: plan.width
             visible: !!plan.kata && plan.kata.last !== "" && !plan.running
             enabled: !!plan.store && plan.store.busy < 0
             text: Words.tr("Undo")

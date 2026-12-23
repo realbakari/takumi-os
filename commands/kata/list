@@ -10,15 +10,26 @@ declare -F kata_read >/dev/null || { echo "takumi: the Takumi libraries are miss
 # See docs/kata.md. --json: [{id, name, kind, file, yours, pinned}], yours first.
 command -v jq >/dev/null || { echo "Kata needs jq" >&2; exit 1; }
 rows() {  # <folder> <true|false>
-  local f line k n
+  local f
   for f in "$1"/*.kata; do
     [[ -f "$f" ]] || continue
-    line=$(sed -nE 's/^(plan|app)[[:space:]]+"([^"]+)".*$/\1 \2/p' "$f" | head -n 1); k=${line%% *} n=${line#* }; f=${f##*/}
+    kata_source "$f" || kata_src=""
+    f=${f##*/}
     [[ $2 == true || ! -f "$kata_dir/$f" ]] || continue
-    jq -cn --arg id "${f%.kata}" --arg n "${n:-${f%.kata}}" --arg k "$k" --arg f "$1/$f" --argjson y "$2" --argjson p "$([[ -f "$HOME/.local/share/applications/takumi-kata-${f%.kata}.desktop" ]] && echo true || echo false)" '{id: $id, name: $n, kind: $k, file: $f, yours: $y, pinned: $p}'
+    # Use the checker’s title grammar without resolving commands or reading devices.
+    jq -Rsc --arg id "${f%.kata}" --arg f "$1/$f" --argjson y "$2" --argjson p "$([[ -f "$HOME/.local/share/applications/takumi-kata-${f%.kata}.desktop" ]] && echo true || echo false)" "$kata_jq_line"'
+      (first(split("\n")[] | select(test("^\\s*(plan|app)\\b"; "i")) | gsub("\r"; "") | gsub("\t"; "  ") | bare | trim | heading) // {}) as $h
+      | {id: $id, name: ($h.name // $id), kind: ($h.kind // ""), file: $f, yours: $y, pinned: $p}' <<< "$kata_src"
   done
 }
-all=$( { rows "$kata_dir" true; if d=$(kata_examples); then rows "$d" false; fi; } | jq -sc .)
+projects() {
+  local dir
+  for dir in "$kata_projects"/*; do
+    [[ -d "$dir" ]] || continue
+    kata_project "${dir##*/}" 2>/dev/null || continue
+  done
+}
+all=$( { rows "$kata_dir" true; projects; if d=$(kata_examples); then rows "$d" false; fi; } | jq -sc .)
 if [[ "${1:-}" == --json ]]; then printf '%s\n' "$all"; exit 0; fi
 words -v ex "example"
 jq -r --arg e "$ex" '.[] | "\(.id)\t\(.name)\(if .yours then "" else "  · " + $e end)"' <<< "$all" | while IFS=$'\t' read -r i n; do printf '%-16s %s\n' "$i" "$n"; done

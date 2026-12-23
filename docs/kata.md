@@ -1,7 +1,52 @@
 # Kata
 
-Kata is Takumi's own small language. You write what you want in plain lines,
-in a file, and it becomes one of two things:
+Open Kata and describe what you want to build. Try “Keep a list of books,
+let me tick the ones I finish and give me an Undo button.” The name is optional.
+Return starts a new line. **Build** or Ctrl+Enter sends your description and
+optional name to the assistant you configured in Takumi. A remote provider
+receives this text if you chose one. **Stop** cancels a request. A failed request
+leaves the description ready to edit.
+
+The assistant can draft a plan, a simple app, or a custom project. Kata checks
+the result before saving it. Generation grants no tools to the model and runs
+no generated actions. Use **Refine** to describe a change. This also sends the
+selected source file (`.kata` or `Main.qml`). Saved lists, settings, and other
+project files stay on your computer. A revision has its own name and starts
+with its own data. Your original stays available in the library.
+
+**Start from a template** works without an assistant. Choose a plan or app
+for the Kata language, or a project for a custom window.
+
+## Custom projects
+
+`takumi kata project new "Daily steps"` creates a folder under
+`~/.config/takumi/kata/projects/`. Edit the view in `Main.qml`, change the goal
+and arithmetic in `Logic.js`, or add your own components. The starter keeps
+its count in `progress.ini`. The `Takumi` link provides the desktop controls,
+window frame and theme. The app gets its title from `TAKUMI_PROJECT_NAME`.
+
+Review the source before pressing **Run**. A project is a separate Quickshell
+program with your account's permissions. It can access files and run commands.
+Kata checks the syntax of generated QML with Qt's formatter. This cannot
+establish what code will do, that all its dependencies exist or that the app
+will work. The permission and Undo rules for the small language below apply
+only to `.kata` files. Run only projects you trust.
+
+Use `takumi kata project show daily-steps --json` to inspect the folder,
+`takumi kata project pin daily-steps` to put its review page in the Palette,
+and `takumi kata project unpin daily-steps` to remove that shortcut.
+`takumi kata open project:daily-steps` opens the review page.
+`takumi kata project run daily-steps` asks before launch. A coding agent
+cannot confirm it on your behalf.
+
+To build from a terminal, pipe a description into `takumi kata build --auto`.
+Without flags it requests a simple app or plan. Use `--project` for a QML app
+or `--from <file>` to draft a revision of an existing source file. A successful
+build prints the path. Open that path with `takumi kata open`.
+
+## The Kata language
+
+A plain .kata file becomes one of two things:
 
 - a **plan**: steps that run in order and go back in one go;
 - an **app**: a window with readings, sliders, switches and buttons, and a memory
@@ -83,7 +128,9 @@ to dim to {level}
 
 Then `dim to 30` is a step anywhere in that file. A word can use other words. It
 cannot use itself, and there are no loops, so every kata ends: written out in
-full, the longest has 200 lines.
+full, the longest has 200 lines. The source limit is 200,000 bytes, with at
+most 300 non-comment instructions and 400 characters per line. A file over the
+limit fails as a whole.
 
 ## The words it knows
 
@@ -170,6 +217,12 @@ takumi kata keep to-do tasks add "Buy milk"
 `takumi kata pin evening` puts an app in the Palette beside your others, and
 `takumi kata unpin evening` takes it out.
 
+When a write fails, Kata leaves the original intact. Unsent and refused fields
+remain separate while the window stays open. Edit, retry or remove the oldest
+refused entry before moving to the next. A damaged data file shows a warning.
+Before the next successful change, Kata copies the damaged file beside it
+with a `.broken` suffix, adding a unique extension for later copies.
+
 ## Mistakes
 
 Every mistake is said with its line, why, and what to do about it. When there is
@@ -186,9 +239,13 @@ Line 4: Kata does not know “brigthness 40”. Did you mean “brightness”?
 A promise wider than it needs to be is no mistake, and `check` says so: "It may
 change more than it uses: Files".
 
-`--json` gives `{ok, errors: [{line, code, message, fix, put}], unused}` for an
-editor or an agent; the codes stay the same from one Takumi to the next. No line is passed
-over: what Kata does not understand is a mistake, never skipped.
+`takumi kata check flight --editor` prints one diagnostic per line with its
+path, line, column and stable error code. With `--json`, each error includes
+`line`, `column`, `endColumn`, `source`, `code`, `message`, `fix` and `put`.
+Columns count Unicode characters starting at one. The end is exclusive.
+The range covers the instruction, excluding indentation and trailing
+comments. Review `put` before replacing that range. It is null when the
+checker has no single suggestion.
 
 `kata 1` as the first line says which Kata a file was written for. A file that
 asks for a newer one is not guessed at.
@@ -209,11 +266,14 @@ A kata is a name (`flight`) or a file (`./flight.kata`).
 
 ## Running and going back
 
-What is shown is what runs: the file is read once, and nothing written to it
-meanwhile gets in. The window also hands over a mark of what was on the screen,
-and a file that changed since is read again before it runs. One kata runs at a
-time; each step has two minutes and nobody to answer it, so a command that asks
-something is refused beforehand.
+`takumi kata show <file> --json` gives a plan or each button a `preview`
+of selected commands, affected areas and source lines grouped by Undo support.
+The window passes the corresponding opaque `seen` mark with the press.
+If the file changes or another branch becomes active, the command exits
+with status 6. Review the refreshed steps and press again. Unrelated readings
+and guards on other buttons leave the selected button valid. Interactive runs
+print their captured steps and check conditions again after confirmation.
+One kata runs at a time. Each step has two minutes and nobody to answer it.
 
 After each step the way back is written down
 ([undo.md](undo.md)), so what was done can go back even when the computer
@@ -285,7 +345,7 @@ written here anew for a desktop. No code or text of it is here:
   lines and undoes every press;
 - a check is itself checked: with the limits taken out of Kata, its tests must fail.
 
-## What it does not do yet
+## Limits of the .kata language
 
 - **Start by itself.** Nothing runs on a schedule or when something happens;
   [routines](routines.md) do.

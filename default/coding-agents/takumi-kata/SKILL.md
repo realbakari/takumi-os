@@ -108,7 +108,22 @@ End the first line of a kata you wrote with `from agent`: `plan "Movie night" fr
 `books.kata` (an app that remembers),
 `leaving.kata` (questions and words of your own). `takumi kata list` has the ones Takumi comes with.
 
-## What Kata cannot do
+## Projects and revisions
+
+For a custom layout or calculations beyond the plain language, use a Kata project.
+`takumi kata project new "Weekly totals"` prints the path to an editable QML
+window with a JavaScript module. Keep the Takumi imports and window frame in
+the starter. Edit the requested behavior and check QML syntax with
+`/usr/lib/qt6/bin/qmlformat Main.qml > /dev/null` in the project folder.
+Use `takumi kata open project:weekly-totals` to open review. Describe any file
+or network access. The person reviews and runs it themselves. A project can
+run arbitrary code and has no automatic Undo.
+
+People can also describe an idea directly in Kata. Refine shares the source
+with their configured assistant and creates a separate draft. Do not forward
+their source to a provider on your own.
+
+## Limits of a plain .kata file
 
 Say so instead of working round it: start by itself or on a schedule (offer `takumi routine`), do sums
 beyond adding and taking away, show a line only sometimes, draw or lay things out side by side, use the internet, read or write the person's files, run a program. For a thing of

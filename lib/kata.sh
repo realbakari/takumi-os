@@ -52,6 +52,11 @@ def low: ascii_downcase | gsub("wi-fi"; "wifi");
 def bare: . as $s | (reduce range(0; length) as $i ({q: false, at: null};
     if .at != null then . elif $s[$i:$i + 1] == "\"" then .q = (.q | not) elif $s[$i:$i + 1] == "#" and (.q | not) then .at = $i else . end)) as $r
   | if $r.at == null then $s else $s[0:$r.at] end;
+# A name in quotes after the kind.
+def named($kind): capture("^" + $kind + "\\s+\"(?<name>[^\"]+)\"(?<rest>.*)$"; "i") // null;
+
+def heading: (named("plan") | if . then . + {kind: "plan"} else null end)
+  // (named("app") | if . then . + {kind: "app"} else null end);
 def remembered: (capture("^remember\\s+(?<name>\\S+)\\s+as\\s+(?<what>.+)$"; "i") // null) as $r
   | if $r == null then null else ($r.name | low) as $n | ($r.what | low) as $w
     | if ($n | test("^[a-z][a-z0-9]{0,30}$") | not) then null
@@ -180,16 +185,13 @@ def body($nodes; $c):
 def calls($words): [.. | objects | select(has("s")) | .s | match_word($words) | select(. != null) | .word.name] | unique;
 def lines: [.. | objects | select(has("s"))] | length;
 
-# A name in quotes after the kind.
-def named($kind): capture("^" + $kind + "\\s+\"(?<name>[^\"]+)\"(?<rest>.*)$"; "i") // null;
-
 (. | gsub("\r"; "") | gsub("\t"; "  ") | split("\n")) as $src
 | [$src | to_entries[] | {n: (.key + 1), t: (.value | bare)} | select(.t | test("\\S")) | {n, ind: (.t | match("^ *").length), s: (.t | trim)}] as $flat
-| if ($flat | length) > 300 or ($src | any(length > 400)) then {kind: "", name: "", errors: [{line: 1, code: "too-long", with: {}, put: null}], steps: [], items: [], words: []} else
+| if $oversize or ($flat | length) > 300 or ($src | any(length > 400)) then {kind: "", name: "", errors: [{line: 1, code: "too-long", with: {}, put: null}], steps: [], items: [], words: [], memory: [], never: [], may: [], all: false} else
 ($flat | tree) as $tops
 | [$tops[] | select(.s | test("^(plan|app)\\b"; "i"))] as $heads
 | ($heads[0] // null) as $head
-| (if $head == null then null else (($head.s | named("plan")) | if . then . + {kind: "plan"} else null end) // (($head.s | named("app")) | if . then . + {kind: "app"} else null end) end) as $h
+| (if $head then ($head.s | heading) else null end) as $h
 | [$tops[] | select(.s | test("^to\\s"; "i")) | . as $x | ($x.s | sub("^(?i)to\\s+"; "") | tokens | map(if test("^\\{") then . else low end)) as $t
     | {line: $x.n, tokens: $t, name: ($t | join(" ")), kids: $x.kids, got: $x.s}] as $all
 | [$all[] | select(.tokens | length > 0 and length <= 8 and (.[0] | blank | not) and all(.[]; blank or test("^[\\p{L}0-9-]+$")) and ([.[] | select(blank)] | length == (unique | length)))] as $words
@@ -309,14 +311,24 @@ kata_themes() {  # the themes there are, a JSON list
   theme_dirs | while IFS= read -r d; do for f in "$d"/*/theme.toml; do [[ -f "$f" ]] && { f=${f%/theme.toml}; printf '%s\n' "${f##*/}"; }; done; done | jq -Rsc 'split("\n") | map(select(. != "")) | unique'
 }
 
+# Read one byte past the limit. Preserve final newlines and count bytes even under a multibyte locale.
+kata_source() {
+  local LC_ALL=C
+  kata_src=$(head -c 200001 "$1" | tr '\000' '\001' && printf x) || return 1
+  kata_src=${kata_src%x}
+  (( ${#kata_src} <= 200000 ))
+}
+
 # kata_read <file>: kata_json, kata_ok, and kata_seen, a mark of exactly this text.
 kata_from=""
 kata_read() {
   local read names m typed='{}' line call src
   kata_from=$1
-  src=$(head -c 200000 "$1" | tr -d '\000'; printf x); src=${src%x}
+  local oversize=false
+  if kata_source "$1"; then src=$kata_src; else src=""; oversize=true; fi
+  printf '%s' "$src" > "${kata_tmp:?}/source" || return 1
   kata_seen=$(cksum <<< "$src"); kata_seen=${kata_seen%% *}
-  read=$(jq -Rsc --argjson known "$kata_words" --argjson version "$kata_version" --argjson themes "$(kata_themes)" \
+  read=$(jq -Rsc --argjson oversize "$oversize" --argjson known "$kata_words" --argjson version "$kata_version" --argjson themes "$(kata_themes)" \
     --argjson areas "$(jq -cn --arg a "$kata_areas" '$a | split(" ")')" --arg file "$1" --argjson apps "$(jq -cn --arg a "$kata_apps" '$a | split(" ")')" \
     --argjson shows '["battery","brightness","volume","wifi","bluetooth","night light","do not disturb","power saver","theme","time"]' "$kata_jq_line$kata_jq_read" <<< "$src") || return 1
   # Only the commands it uses are read, not all of them.
@@ -470,7 +482,7 @@ kata_facts() {
   local k out='{}'
   while IFS= read -r k; do [[ -z "$k" ]] || out=$(jq -c --arg k "$k" --arg v "$(kata_now "$k")" '.[$k] = $v' <<< "$out"); done \
     < <(jq -r '[.every[].guards[] | select(.if != "memory") | if .if == "state" then .of else .if end] | unique[]' <<< "$1")
-  jq -c --argjson h "$kata_held" '. + {memory: ($h | map_values(.n))}' <<< "$out"
+  jq -c --slurpfile h "$kata_tmp/held" '. + {memory: ($h[0] | map_values(.n))}' <<< "$out"
 }
 # --- What an app remembers ---
 # One file for each app, ~/.local/share/takumi/kata/<name>.json, yours to read: {v, n: the last number given, values: {<name>:
@@ -481,17 +493,34 @@ kata_kept_in() {  # <file>: where what it remembers is
   if [[ "$d" != "$kata_dir" && "$d" != "$(kata_examples || true)" ]]; then d=$(cksum <<< "$d"); n+="-${d%% *}"; fi
   printf '%s' "$HOME/.local/share/takumi/kata/$n.json"
 }
-# kata_hold <file> <what it remembers, from kata_json>: kata_held, {<name>: {kind, value, n}}. n is what a question asks and a
+# Show and keep must agree on when to start over. Only a successful change may replace unreadable data.
+kata_saved() {
+  kata_data=/dev/null kata_recovery=""
+  [[ -e "$1" ]] || return 0
+  if [[ -f "$1" ]] && jq -es '
+    def whole: type == "number" and . >= 0 and floor == .;
+    def value: whole or type == "string" or
+      (type == "array" and all(.[]; (.id | whole) and (.text | type == "string") and (.done | type == "boolean")));
+    length == 1 and (.[0] | type == "object" and (.n | whole) and
+      (.values | type == "object" and all(.[]; value)) and
+      ((.was // []) | type == "array" and all(.[]; (.id | whole) and (.name | type == "string") and has("old") and has("new"))))
+    ' "$1" >/dev/null 2>&1; then
+    kata_data=$1
+  else
+    words -v kata_recovery "Saved data could not be read. Showing starting values. Kata will keep a backup before saving changes."
+  fi
+}
+# kata_hold <file> <what it remembers, from kata_json>: write {<name>: {kind, value, n}} to a private file.
+# A full list can exceed the system limit for a single argument. n is what a question asks and a
 # line says of it: the number, how many of a list are not ticked, how long the words are. A value of another kind than the
 # file now says starts again; it stays in its file until something is written over it.
-kata_held='{}'
 kata_hold() {
-  local f; f=$(kata_kept_in "$1"); [[ -s "$f" ]] || f=/dev/null
-  kata_held=$(jq -nc --argjson m "$2" --slurpfile k "$f" '
-    ($k[0].values // {}) as $v | [$m[] | . as $x | ($v[.name] // null) as $now
+  if [[ "$2" == '[]' || "$2" == null ]]; then kata_recovery=""; echo '{}' > "$kata_tmp/held"; return; fi
+  kata_saved "$(kata_kept_in "$1")"
+  jq -c --slurpfile k "$kata_data" '
+    ($k[0].values // {}) as $v | [.[] | ($v[.name] // null) as $now
       | (if $now != null and ($now | type) == ({number: "number", text: "string", list: "array"}[.kind]) then $now else .start end) as $value
-      | {key: .name, value: {kind, value: $value, n: (if .kind == "number" then $value elif .kind == "list" then ([$value[] | select(.done | not)] | length) else ($value | length) end)}}] | from_entries' 2>/dev/null) \
-    || kata_held=$(jq -c 'map({key: .name, value: {kind, value: .start, n: (if .kind == "number" then .start else (.start | length) end)}}) | from_entries' <<< "$2")
+      | {key: .name, value: {kind, value: $value, n: (if .kind == "number" then $value elif .kind == "list" then ([$value[] | select(.done | not)] | length) else ($value | length) end)}}] | from_entries' <<< "$2" > "$kata_tmp/held"
 }
 # jq: whether a step's questions are all answered yes. A question that cannot be told (no battery) is a no both ways.
 # shellcheck disable=SC2016
@@ -525,7 +554,7 @@ kata_control() {  # <variable> <reading>: its name on a control
 # runs, when, via, how, stays, risk}], items, errors: [{line, code, message, fix, put}]}. Reads what is so now for the questions.
 kata_shown() {
   local facts i say line said='[]' errs='[]' ctl='{}' when stays g us=$'\x1f' rows areas='{}' a w v cmd sum st ln code got near area step kind ex put
-  if [[ "$kata_json" == *'"memory":[]'* ]]; then kata_held='{}'; else kata_hold "$kata_from" "$(jq -c .memory <<< "$kata_json")"; fi
+  kata_hold "$kata_from" "$(jq -c .memory <<< "$kata_json")" || return 1
   facts=$(kata_facts "$kata_json")
   rows=$(jq -r --arg u "$us" '.every[] | [.w, .v, .cmd, .summary, .stays, (.guards | map([.if, (.op // ""), (.n // "" | tostring), (.is | if . == null then "" else tostring end), (.of // ""), (.at // ""), (.not // false | tostring)] | join("|")) | join(";"))] | join($u)' <<< "$kata_json")
   while IFS=$us read -r w v cmd sum st g; do
@@ -545,27 +574,89 @@ kata_shown() {
     kata_wrong "$code" "$got" "$near" "$area" "$step" "$kind" "$ex"
     printf '%s\n' "$ln$us$code$us$kata_why$us$kata_fix$us$put" >> "$kata_tmp/errs"
   done < <(jq -r --arg u "$us" '.errors[] | [(.line | tostring), .code, (.with.got // ""), (.with.near // ""), (.with.area // ""), (.with.step // "" | tostring), (if .code == "bad-value" then .with.word else .with.kind // "" end), (.with.example // ""), (.put // "")] | join($u)' <<< "$kata_json")
-  errs=$(jq -Rsc --arg u "$us" 'split("\n") | map(select(. != "") | split($u) | {line: (.[0] | tonumber), code: .[1], message: .[2], fix: .[3], put: (if .[4] == "" then null else .[4] end)})' < "$kata_tmp/errs")
+  # Columns are one-based Unicode positions, ending just beyond the instruction. Keep comments outside a replacement.
+  errs=$(jq -Rsc --arg u "$us" --rawfile source "$kata_tmp/source" "$kata_jq_line"'
+    ($source | split("\n")) as $lines | split("\n") | map(select(. != "") | split($u) | {line: (.[0] | tonumber), code: .[1], message: .[2], fix: .[3], put: (if .[4] == "" then null else .[4] end)}
+      | ($lines[.line - 1] // "" | bare) as $raw | ($raw | match("^\\s*").length) as $indent
+      | . + {column: ($indent + 1), endColumn: ($indent + ($raw | trim | length) + 1), source: ($raw | trim)})' < "$kata_tmp/errs")
   for a in $kata_areas; do kata_area -v w "$a"; printf '%s\t%s\n' "$a" "$w"; done > "$kata_tmp/areas"
   for a in battery brightness volume wifi bluetooth "night light" "do not disturb" "power saver" theme time; do kata_control w "$a"; printf '%s\t%s\n' "$a" "$w"; done > "$kata_tmp/controls"
-  jq -c --argjson said "$said" --argjson errs "$errs" --argjson f "$facts" --argjson held "$kata_held" --arg seen "$kata_seen" --rawfile areas "$kata_tmp/areas" --rawfile controls "$kata_tmp/controls" "$kata_jq_now"'
+  printf '%s' "$errs" > "$kata_tmp/diagnostics"
+  printf '%s' "$said" > "$kata_tmp/descriptions"
+  jq -c --slurpfile descriptions "$kata_tmp/descriptions" --slurpfile diagnostics "$kata_tmp/diagnostics" --argjson f "$facts" --slurpfile held "$kata_tmp/held" --arg recovery "$kata_recovery" --arg seen "$kata_seen" --rawfile areas "$kata_tmp/areas" --rawfile controls "$kata_tmp/controls" "$kata_jq_now"'
     def table: split("\n") | map(select(. != "") | split("\t") | {key: .[0], value: .[1]}) | from_entries;
-    ($areas | table) as $a | ($controls | table) as $c
+    def mark($line): $seen + "@" + ($line | tostring) + ":" + (map(if .runs then "1" else "0" end) | join(""));
+    def preview:
+      map(select(.runs)) as $active
+      | {commands: [$active[].cmd], touches: ([$active[].touches[]?] | unique),
+         partial: [$active[] | select(.how == "part") | .line], manual: [$active[] | select(.how == "hand") | .line],
+         irreversible: [$active[] | select(.how == "never") | .line], undoable: [$active[] | select(.how == "back") | .line]};
+    $descriptions[0] as $said | $diagnostics[0] as $errs
+    | ($areas | table) as $a | ($controls | table) as $c
     | (.every | map(. as $s | $said[.i] + {cmd, risk, how, via, line, at, touches, runs: runs_now($f), group, name, args, bad})) as $e
+    | (.button.line // 0) as $origin
     | (.steps | length) as $n
-    | {ok: ($errs == []), kind, name, from, seen: $seen, may: ((.may // []) | map({id: ., name: ($a[.] // .)})), never: (.never | map({id: ., name: ($a[.] // .)})), all, words: [.words[].name], memory: $held,
+    | {ok: ($errs == []), kind, name, from, seen: ($e | mark($origin)), may: ((.may // []) | map({id: ., name: ($a[.] // .)})), never: (.never | map({id: ., name: ($a[.] // .)})), all, words: [.words[].name], memory: $held[0], recovery: $recovery,
        # Allowed and never used: right, but a promise wider than it needs to be.
        unused: (if $errs == [] then [((.may // []) - [.every[].touches[]?])[] | {id: ., name: ($a[.] // .)}] else [] end),
-       steps: $e[0:$n],
+       steps: $e[0:$n], preview: (if $errs == [] and .kind == "plan" then $e[0:$n] | preview else null end),
        items: (reduce .items[] as $it ({at: $n, out: []}; ($it.steps // [] | length) as $k
-          | .out += [($it | del(.steps)) + (if $it.of then {label: ($c[$it.of] // $it.of)} else {} end) + (if $it.kind == "button" then {steps: $e[.at:.at + $k], sure: any($e[.at:.at + $k][]; .how == "never" and .runs)} else {} end)] | .at += $k) | .out),
+          | ($e[.at:.at + $k]) as $slice
+          | .out += [($it | del(.steps)) + {seen: ($slice | mark($it.line))} + (if $it.of then {label: ($c[$it.of] // $it.of)} else {} end) + (if $it.kind == "button" then {steps: $slice, preview: (if $errs == [] and ($it.undo | not) then $slice | preview else null end), sure: any($slice[]; .how == "never" and .runs)} else {} end)] | .at += $k) | .out),
        errors: $errs}' <<< "$kata_json"
+}
+
+# Print the captured preview for both show and interactive confirmation. Do not reopen the source here.
+kata_print() {
+  local cmds=${cmds:-no} may never field it line r
+  jq -r '.recovery | select(length > 0)' <<< "$shown" >&2
+  jq -r '.name' <<< "$shown"
+  [[ "$(jq -r .from <<< "$shown")" != agent ]] || words "Written by an agent"
+  may=$(jq -r '.may | map(.name) | join(", ")' <<< "$shown"); never=$(jq -r '.never | map(.name) | join(", ")' <<< "$shown")
+  [[ -z "$may" ]] || words "May change: {list}" list="$may"
+  [[ -z "$never" ]] || words "Never touches: {list}" list="$never"
+  echo
+  row() {  # one step, from jq
+    local mark=$1 say=$2 runs=$3 when=$4 how=$5 stays=$6 cmd=$7 at=$8 sub="" x
+    if [[ "$runs" != true ]]; then mark="–"; fi
+    printf '%s%2s  %s\n' "$at" "$mark" "$say"
+    [[ -z "$when" ]] || sub=$when
+    if [[ "$how" == never ]]; then words -v x "Cannot be taken back"; sub+="${sub:+ · }$x"; fi
+    [[ -z "$stays" ]] || sub+="${sub:+ · }$stays"
+    [[ -z "$sub" ]] || printf '%s    %s\n' "$at" "$sub"
+    [[ $cmds == no ]] || printf '%s    %s\n' "$at" "$cmd"
+  }
+  rows() { local n=0 say runs when how stays cmd; while IFS=$'\x1f' read -r say runs when how stays cmd; do [[ -n "$say" ]] || continue; [[ "$runs" != true ]] || n=$((n + 1)); row "$n" "$say" "$runs" "$when" "$how" "$stays" "$cmd" "$1"; done; }
+  field='map([.say, (.runs | tostring), .when, .how, .stays, .cmd] | join("\u001f"))[]'
+  if [[ "$(jq -r .kind <<< "$shown")" == app ]]; then
+    while IFS= read -r it; do
+      case "$(jq -r .kind <<< "$it")" in
+        text) line=$(jq -r --slurpfile h "$kata_tmp/held" '.text as $t | reduce ($h[0] | to_entries[]) as $e ($t; split("{" + $e.key + "}") | join(if $e.value.kind == "text" then $e.value.value else ($e.value.n | tostring) end))' <<< "$it")
+          while IFS= read -r r; do [[ -z "$r" ]] || line=${line//"{$r}"/"$(kata_now "$r")"}; done < <(jq -r '.needs[]' <<< "$it"); printf '%s\n' "$line" ;;
+        show | progress) if [[ "$(jq -r '.memory // false' <<< "$it")" == true ]]; then jq -r --slurpfile h "$kata_tmp/held" '$h[0][.of] as $m | "\(.label): \(if $m.kind == "text" then $m.value else $m.n end)\(if .most then " / \(.most)" else "" end)"' <<< "$it"
+          else printf '%s: %s\n' "$(jq -r .label <<< "$it")" "$(kata_now "$(jq -r .of <<< "$it")")"; fi ;;
+        field) jq -r '"[ \(.text) ]"' <<< "$it" ;;
+        list) jq -r --slurpfile h "$kata_tmp/held" '$h[0][.of].value[] | "[\(if .done then "x" else " " end)]  \(.text)"' <<< "$it" ;;
+        slider | switch) printf '[%s]  %s\n' "$(jq -r .label <<< "$it")" "$(kata_now "$(jq -r .of <<< "$it")")" ;;
+        button) printf '( %s )\n' "$(jq -r .text <<< "$it")"
+          if [[ "$(jq -r '.undo // false' <<< "$it")" == true ]]; then printf '    '; words "Puts back what this app changed last"; else rows "  " < <(jq -r ".steps | $field" <<< "$it"); fi ;;
+      esac
+    done < <(jq -c '.items[]' <<< "$shown")
+  else
+    rows "" < <(jq -r ".steps | $field" <<< "$shown")
+    if [[ "$(jq -r .all <<< "$shown")" == true ]]; then echo; words "If a step does not work, everything goes back"; fi
+  fi
 }
 
 # --- Files ---
 kata_slug() {  # <name>: the file's name for it
   local s; s=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-40)
-  [[ -n "$s" ]] || return 1; printf '%s' "${s%-}"
+  if [[ -z "$s" ]]; then
+    # Non-Latin titles still need a stable desktop entry id.
+    jq -en --arg name "$1" '$name | test("[\\p{L}\\p{N}]")' >/dev/null || return 1
+    s=$(cksum <<< "$1"); s="kata-${s%% *}"
+  fi
+  printf '%s' "${s%-}"
 }
 kata_examples() { local d; for d in "${BASH_SOURCE[0]%/*}/../default/kata" /usr/share/takumi/default/kata; do [[ -d "$d" ]] && { (cd "$d" && pwd); return 0; }; done; return 1; }
 # kata_file <name or path>: its file. A path has a slash or ends in .kata; a name is yours, then one of Takumi's examples.
@@ -667,4 +758,19 @@ kata_put_back() {
   done < <(jq -r --arg u "$us" '.steps | to_entries | reverse[] | select(.value.state == "done" or .value.state == "failed") | [(.key | tostring), .value.say, .value.undo, .value.after, .value.stays] | join($u)' "$rec")
   kata_write "$rec" '.state = if $l == "" then "undone" else "left" end' --arg l "$kata_left"
   kata_left=${kata_left%$'\n'}
+}
+
+# Project discovery reads metadata only. A project is a separate, trusted program.
+kata_projects="$kata_dir/projects"
+kata_project() {
+  local id=$1 dir pinned=false
+  if [[ "$id" == "$kata_projects/"*/Main.qml ]]; then id=${id%/Main.qml}; id=${id#"$kata_projects/"}
+  else id=${id#project:}; fi
+  [[ "$id" =~ ^[a-z0-9-]+$ ]] || return 1
+  dir=$kata_projects/$id
+  [[ -d "$dir" && ! -L "$dir" && -f "$dir/Main.qml" && ! -L "$dir/Main.qml" && -f "$dir/project.json" && ! -L "$dir/project.json" ]] || return 1
+  [[ ! -f "$HOME/.local/share/applications/takumi-project-$id.desktop" ]] || pinned=true
+  jq -ces --arg folder "$dir" --arg id "$id" --argjson pinned "$pinned" '
+    select(length == 1) | .[0] | select(.name | type == "string" and length > 0 and length <= 80 and (test("[[:cntrl:]]") | not))
+    | {id: $id, name, folder: $folder, file: ($folder + "/Main.qml"), kind: "project", generated: (.generated == true), yours: true, pinned: $pinned}' "$dir/project.json"
 }

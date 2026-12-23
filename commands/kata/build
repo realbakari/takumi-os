@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Describe an app or plan for the assistant to write for review
+usage: [name] [--auto|--project] [--from <file>] < description
+risk: 1
+undo: hand · Delete the new draft to discard it
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do
+  [[ -f "$l/kata-build.sh" ]] && { . "$l/core.sh"; . "$l/kata.sh"; . "$l/intent.sh"; . "$l/kata-build.sh"; break; }
+done
+declare -F kata_draft >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# See docs/kata.md. Only the name, stdin and an explicitly selected source go to the configured model.
+# Success prints the path to review. Never load a project, install a launcher or run a generated command.
+usage() { echo "usage: takumi kata build [name] [--auto|--project] [--from <file>] < description" >&2; exit 2; }
+bad() { words "The assistant could not write a valid draft. Try a simpler description." >&2; exit 5; }
+name="" project=no from="" given=no stage=""
+while (( $# )); do
+  case "$1" in
+    --project) [[ $project == no ]] || usage; project=yes ;;
+    --auto) [[ $project == no ]] || usage; project=auto ;;
+    --from) [[ -z "$from" && -n "${2:-}" ]] || usage; from=$2; shift ;;
+    -*) usage ;;
+    *) [[ $given == no ]] || usage; name=$1; given=yes ;;
+  esac
+  shift
+done
+[[ "${#name}" -le 60 && ! "$name" =~ [[:cntrl:]\"] ]] || usage
+umask 077
+trap '[[ -z "$stage" ]] || rm -f "$stage"; intent_end' EXIT
+trap 'exit 143' TERM INT
+intent_begin
+: > "$intent_tmp/source"
+if [[ -n "$from" ]]; then
+  case "$from" in
+    */Main.qml) kata_project "$from" >/dev/null || usage; project=yes ;;
+    *.kata) [[ $project != yes && -f "$from" && ! -L "$from" ]] || usage; project=no ;;
+    *) usage ;;
+  esac
+  kata_source "$from" || usage
+  printf '%s' "$kata_src" > "$intent_tmp/source"
+fi
+# Limit bytes before decoding, then count characters in every locale, including emoji.
+if core_at_tty; then
+  core_ask description "Describe an app or plan for the assistant to write for review" || exit 4
+  core_decide "Send the description and any selected source file to the assistant?" || exit 4
+  printf '%s' "$description" > "$intent_tmp/description"
+else
+  head -c 16001 > "$intent_tmp/description"
+fi
+jq -Rse 'length <= 4000 and test("\\S") and (test("\\x00") | not)' "$intent_tmp/description" >/dev/null ||
+  { words "Use a description of 1 to 4000 characters" >&2; exit 2; }
+
+destination() {
+  id=$(kata_slug "$1") || usage
+  if [[ "$project" == yes ]]; then to=$kata_projects/$id; else to=$kata_dir/$id.kata; fi
+}
+if [[ -n "$name" ]]; then
+  destination "$name"
+  if [[ $project == auto && ( -e "$kata_projects/$id" || -L "$kata_projects/$id" ) ]]; then
+    words "A project with that name already exists" >&2; exit 1
+  fi
+  if [[ -e "$to" || -L "$to" ]]; then
+    if [[ $project == yes ]]; then words "A project with that name already exists" >&2
+    else words "There is a kata called {name} already" name="$id" >&2; fi
+    exit 1
+  fi
+fi
+jq -cn --arg name "$name" --rawfile description "$intent_tmp/description" --rawfile source "$intent_tmp/source" \
+  '{name: $name, description: $description} + (if $source == "" then {} else {source: $source} end)' > "$intent_tmp/request"
+kata_build_prompt "$project" > "$intent_tmp/system.txt"
+rc=0
+kata_draft || rc=$?
+if (( rc )); then [[ -n "$intent_why" ]] || bad; printf '%s\n' "$intent_why" >&2; exit "$rc"; fi
+
+# Accept one complete source file, optionally fenced. Never treat part of prose or a tool call as code.
+jq -Rser 'gsub("\r\n"; "\n") | sub("^\\s*\n"; "") | sub("\\s+$"; "")
+  | if startswith("```") then capture("^```[a-zA-Z]*\n(?<body>[\\s\\S]*)\n```$").body else . end
+  | select(length > 0 and utf8bytelength <= 200000 and (test("[\\x00-\\x08\\x0b-\\x1f]") | not))' \
+  <<< "$intent_text" > "$intent_tmp/draft" || bad
+if [[ $project == auto ]]; then
+  if grep -Eq '^import[[:space:]]+Quickshell([[:space:]]|$)' "$intent_tmp/draft"; then project=yes; else project=no; fi
+fi
+if [[ $project == yes ]]; then
+  # Never use a private prompt as the window title or a public launcher name.
+  title=$(head -n 1 "$intent_tmp/draft" | jq -Rr 'sub("^// Title: "; "") as $name
+    | if . == $name then "" else ($name | gsub("[[:cntrl:]]"; "") | .[:48]) end')
+  [[ -n "$title" ]] || words -v title "Project"
+else
+  title=$(head -n 1 "$intent_tmp/draft" | jq -Rer "$kata_jq_line"'heading | select(.rest | test("^\\s*(from agent)?\\s*$")) | .name[:60]') || bad
+fi
+if [[ -z "$name" ]]; then
+  name=$title
+  if ! kata_slug "$name" >/dev/null; then name=Kata; fi
+  destination "$name"
+  n=1
+  while [[ -e "$to" || -L "$to" ]]; do
+    n=$((n + 1))
+    # Leave room for the number even when the title fills the 40-character slug.
+    name="${title:0:30} $n"; destination "$name"
+  done
+fi
+
+if [[ $project == yes ]]; then
+  takumi kata project new "$name" --stdin < "$intent_tmp/draft"
+else
+  mkdir -p "$kata_dir"
+  stage=$(mktemp "$kata_dir/.draft.XXXXXX")
+  kind=$(head -n 1 "$intent_tmp/draft" | jq -Rer "$kata_jq_line"'heading.kind') || bad
+  { printf '%s "%s" from agent\n' "$kind" "$name"; tail -n +2 "$intent_tmp/draft"; } > "$stage"
+  takumi kata check "$stage" --json >/dev/null || bad
+  # A competing save cannot be overwritten, even if the destination became a directory or symlink.
+  python3 -I -c 'import os,sys; os.link(sys.argv[1], sys.argv[2])' "$stage" "$to" 2>/dev/null ||
+    { words "There is a kata called {name} already" name="$id" >&2; exit 1; }
+  printf '%s\n' "$to"
+fi

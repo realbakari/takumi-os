@@ -216,9 +216,11 @@ See [routines.md](routines.md).
 ### Kata
 
 ```
-lib/kata.sh, commands/kata/                                              the language and its commands
+lib/kata.sh, lib/kata-build.sh, commands/kata/                                              the language and its commands
 shell/apps/kata.qml, shell/apps/Kata/ /usr/share/takumi/shell/apps/      its window
 default/kata/*.kata                   /usr/share/takumi/default/kata/    the examples
+default/kata/project/                 /usr/share/takumi/default/kata/project/   the QML and JavaScript starter
+~/.config/takumi/kata/projects/<id>/                                    project source, title and link to the controls
 ~/.config/takumi/kata/<name>.kata                                        your katas
 ~/.local/share/takumi/kata/<name>.json                                   what an app remembers
 ~/.local/state/takumi/kata/<run>.json                                    a run: its steps and how each goes back; the last 40

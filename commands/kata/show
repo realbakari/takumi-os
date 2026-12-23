@@ -16,48 +16,12 @@ for a in "$@"; do case "$a" in --json) json=yes ;; --commands) cmds=yes ;; -*) w
 kata_begin; trap kata_end EXIT
 file=$(kata_file "$what") || { words "There is no kata called {name}" name="$what" >&2; exit 3; }
 kata_read "$file"; shown=$(kata_shown)
-kata_held=$(jq -c .memory <<< "$shown")
 if [[ $json == yes ]]; then
   last=$(kata_last "$file") && last=$(jq -r .id "$last") || last=""
   jq -c --arg f "$file" --arg l "$last" --argjson y "$([[ "$file" == "$kata_dir/"* ]] && echo true || echo false)" '. + {file: $f, yours: $y, last: $l}' <<< "$shown"
   [[ $kata_ok == yes ]] || exit 5; exit 0
 fi
-jq -r '.name' <<< "$shown"
-[[ "$(jq -r .from <<< "$shown")" != agent ]] || words "Written by an agent"
-may=$(jq -r '.may | map(.name) | join(", ")' <<< "$shown"); never=$(jq -r '.never | map(.name) | join(", ")' <<< "$shown")
-[[ -z "$may" ]] || words "May change: {list}" list="$may"
-[[ -z "$never" ]] || words "Never touches: {list}" list="$never"
-echo
-row() {  # one step, from jq
-  local mark=$1 say=$2 runs=$3 when=$4 how=$5 stays=$6 cmd=$7 at=$8 sub="" x
-  if [[ "$runs" != true ]]; then mark="–"; fi
-  printf '%s%2s  %s\n' "$at" "$mark" "$say"
-  [[ -z "$when" ]] || sub=$when
-  if [[ "$how" == never ]]; then words -v x "Cannot be taken back"; sub+="${sub:+ · }$x"; fi
-  [[ -z "$stays" ]] || sub+="${sub:+ · }$stays"
-  [[ -z "$sub" ]] || printf '%s    %s\n' "$at" "$sub"
-  [[ $cmds == no ]] || printf '%s    %s\n' "$at" "$cmd"
-}
-rows() { local n=0 say runs when how stays cmd; while IFS=$'\x1f' read -r say runs when how stays cmd; do [[ -n "$say" ]] || continue; [[ "$runs" != true ]] || n=$((n + 1)); row "$n" "$say" "$runs" "$when" "$how" "$stays" "$cmd" "$1"; done; }
-field='map([.say, (.runs | tostring), .when, .how, .stays, .cmd] | join("\u001f"))[]'
-if [[ "$(jq -r .kind <<< "$shown")" == app ]]; then
-  while IFS= read -r it; do
-    case "$(jq -r .kind <<< "$it")" in
-      text) line=$(jq -r --argjson h "$kata_held" '.text as $t | reduce ($h | to_entries[]) as $e ($t; split("{" + $e.key + "}") | join(if $e.value.kind == "text" then $e.value.value else ($e.value.n | tostring) end))' <<< "$it")
-        while IFS= read -r r; do [[ -z "$r" ]] || line=${line//"{$r}"/"$(kata_now "$r")"}; done < <(jq -r '.needs[]' <<< "$it"); printf '%s\n' "$line" ;;
-      show | progress) if [[ "$(jq -r '.memory // false' <<< "$it")" == true ]]; then jq -r --argjson h "$kata_held" '$h[.of] as $m | "\(.label): \(if $m.kind == "text" then $m.value else $m.n end)\(if .most then " / \(.most)" else "" end)"' <<< "$it"
-        else printf '%s: %s\n' "$(jq -r .label <<< "$it")" "$(kata_now "$(jq -r .of <<< "$it")")"; fi ;;
-      field) jq -r '"[ \(.text) ]"' <<< "$it" ;;
-      list) jq -r --argjson h "$kata_held" '$h[.of].value[] | "[\(if .done then "x" else " " end)]  \(.text)"' <<< "$it" ;;
-      slider | switch) printf '[%s]  %s\n' "$(jq -r .label <<< "$it")" "$(kata_now "$(jq -r .of <<< "$it")")" ;;
-      button) printf '( %s )\n' "$(jq -r .text <<< "$it")"
-        if [[ "$(jq -r '.undo // false' <<< "$it")" == true ]]; then printf '    '; words "Puts back what this app changed last"; else rows "  " < <(jq -r ".steps | $field" <<< "$it"); fi ;;
-    esac
-  done < <(jq -c '.items[]' <<< "$shown")
-else
-  rows "" < <(jq -r ".steps | $field" <<< "$shown")
-  if [[ "$(jq -r .all <<< "$shown")" == true ]]; then echo; words "If a step does not work, everything goes back"; fi
-fi
+kata_print
 [[ $kata_ok == no ]] || exit 0
 echo
 while IFS=$'\x1f' read -r n why fix; do words "Line {n}: {why}. {fix}" n="$n" why="$why" fix="$fix"; done < <(jq -r '.errors[] | [(.line | tostring), .message, .fix] | join("\u001f")' <<< "$shown")

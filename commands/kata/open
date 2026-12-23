@@ -12,7 +12,9 @@ declare -F kata_read >/dev/null || { echo "takumi: the Takumi libraries are miss
 # Open already, it comes to the kata asked for and to the front. It only opens: running is a press in it.
 # Exit status: 0 open · 1 Quickshell or the window is missing · 3 no such kata. See docs/kata.md.
 here=$(dirname "$(readlink -f "$0")"); file=""
-if [[ -n "${1:-}" ]]; then file=$(kata_file "$1") || { words "There is no kata called {name}" name="$1" >&2; exit 3; }; fi
+if [[ "${1:-}" == project:* || "${1:-}" == */Main.qml ]]; then
+  file=$(kata_project "$1" | jq -er .file) || { words "Kata could not open this project" >&2; exit 3; }
+elif [[ -n "${1:-}" ]]; then file=$(kata_file "$1") || { words "There is no kata called {name}" name="$1" >&2; exit 3; }; fi
 qml=""
 for c in "$here/../../shell/apps/kata.qml" /usr/share/takumi/shell/apps/kata.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/kata.qml; break; }; done
 [[ -n "$qml" ]] || { echo "Kata is not installed (shell/apps/kata.qml)" >&2; exit 1; }

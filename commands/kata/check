@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Check a kata without running it: every mistake with its line and how to put it right
-usage: <name or file> [--json]
+usage: <name or file> [--json|--editor]
 example: takumi kata check flight
 example: takumi kata check ./tidy.kata --json
 risk: 0
@@ -9,24 +9,26 @@ ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/kata.sh" ]] && { . "$l/core.sh"; . "$l/kata.sh"; break; }; done
 declare -F kata_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
-# See docs/kata.md. --json prints {ok, errors: [{line, code, message, fix, put}], unused: [areas it may change and never does]}: the codes stay the same from one Takumi
+# See docs/kata.md. --json prints {ok, errors: [{line, column, endColumn, source, code, message, fix, put}], unused: [areas it may change and never does]}: the codes stay the same from one Takumi
 # to the next; put is the line written right, when there is only one way. Exit status: 0 no mistakes · 2 usage · 3 no such
 # kata · 5 it has some.
-what="" json=no
-for a in "$@"; do case "$a" in --json) json=yes ;; -*) what=""; break ;; *) what=$a ;; esac; done
-[[ -n "$what" ]] || { echo "usage: takumi kata check <name or file> [--json]" >&2; exit 2; }
+what="" json=no editor=no
+for a in "$@"; do case "$a" in --json) json=yes ;; --editor) editor=yes ;; -*) what=""; break ;; *) what=$a ;; esac; done
+[[ -n "$what" && $json$editor != yesyes ]] || { echo "usage: takumi kata check <name or file> [--json|--editor]" >&2; exit 2; }
 kata_begin; trap kata_end EXIT
 file=$(kata_file "$what") || { words "There is no kata called {name}" name="$what" >&2; exit 3; }
 kata_read "$file"; shown=$(kata_shown)
 if [[ $json == yes ]]; then jq -c '{ok, errors, unused: [.unused[].id]}' <<< "$shown"
+elif [[ $editor == yes ]]; then
+  jq -r --arg file "$file" '.errors[] | "\($file):\(.line):\(.column): \(.message). \(.fix) [\(.code)]"' <<< "$shown"
 elif [[ $kata_ok == yes ]]; then
   words "{name} has no mistakes" name="$(jq -r .name <<< "$shown")"
   more=$(jq -r '.unused | map(.name) | join(", ")' <<< "$shown"); [[ -z "$more" ]] || words "It may change more than it uses: {list}" list="$more"
 else
-  while IFS=$'\x1f' read -r n code why fix put; do
+  while IFS=$'\x1f' read -r n code why fix put source; do
     words "Line {n}: {why}. {fix}" n="$n" why="$why" fix="$fix"
-    printf '    %s\n' "$(sed -n "${n}p" "$file" | sed 's/^ *//' | tr -d '\000' | cut -c1-200)"; [[ -z "$put" ]] || printf '  → %s\n' "$put"
+    printf '    %s\n' "$source"; [[ -z "$put" ]] || printf '  → %s\n' "$put"
     printf '    [%s]\n' "$code"
-  done < <(jq -r '.errors[] | [(.line | tostring), .code, .message, .fix, (.put // "")] | join("\u001f")' <<< "$shown")
+  done < <(jq -r '.errors[] | [(.line | tostring), .code, .message, .fix, (.put // ""), .source] | join("\u001f")' <<< "$shown")
 fi
 [[ $kata_ok == yes ]] || exit 5

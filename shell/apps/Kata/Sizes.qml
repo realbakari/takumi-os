@@ -7,7 +7,7 @@ import "../Look"
 Singleton {
     readonly property int windowWidth:  Style.space(560)
     readonly property int windowHeight: Style.space(680)
-    readonly property int column:       Style.space(440)     // the line length every page keeps to
+    readonly property int column:       Style.space(500)     // the line length every page keeps to
     readonly property int verb:         Style.space(40)
     readonly property int verbSmall:    Style.space(28)
     readonly property int number:       Style.space(26)      // the room a step's number has
