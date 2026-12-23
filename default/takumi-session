@@ -32,6 +32,8 @@ if ! systemctl --user is-active --quiet graphical-session.target; then
 fi
 # A paired phone (takumi phone pair, docs/sharing.md).
 systemctl --user is-enabled --quiet takumi-phone.service 2>/dev/null && systemctl --user start takumi-phone.service || true
+# A sign-in page the power went out on: Tailscale's own names back (takumi wifi signin, docs/wifi.md).
+[[ ! -e "$HOME/.local/state/takumi/signin-dns" ]] || takumi wifi signin --back >/dev/null 2>&1 &
 # Files your own devices send through Tailscale, into Downloads (takumi vpn receive, docs/vpn.md).
 command -v tailscale >/dev/null && systemctl --user start takumi-taildrop.service || true
 # Reminders set before this login come back (takumi remind, docs/time.md).

@@ -31,8 +31,10 @@ sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/logind.conf.d/10-takumi-power-key.
 sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/oomd.conf.d/10-takumi.conf"        /etc/systemd/oomd.conf.d/10-takumi.conf
 sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/user/app.slice.d/10-takumi.conf"   /etc/systemd/user/app.slice.d/10-takumi.conf
 # /etc/systemd/user/session.slice.d/10-takumi.conf: the desktop itself never goes to swap and comes first for the
-# processor (docs/tuning.md).
+# processor, and an eighth of the memory is kept for it (docs/tuning.md).
 sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/user/session.slice.d/10-takumi.conf" /etc/systemd/user/session.slice.d/10-takumi.conf
+sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/system/user.slice.d/10-takumi.conf"  /etc/systemd/system/user.slice.d/10-takumi.conf
+sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/system/user-.slice.d/10-takumi.conf" /etc/systemd/system/user-.slice.d/10-takumi.conf
 sudo install -Dm644 "$TAKUMI_PATH/default/pam/takumi-lock"         /etc/pam.d/takumi-lock
 sudo mkdir -p /usr/share/takumi
 sudo rsync -ac --delete "$TAKUMI_PATH/themes/"         /usr/share/takumi/themes/

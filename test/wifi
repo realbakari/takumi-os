@@ -23,6 +23,9 @@ case "$a" in
   *" radio wifi "*) cat "$FAKE/radio" ;;
   *" -f TYPE,STATE device "*) cat "$FAKE/devices" ;;
   *" -f CONNECTIVITY general "*) cat "$FAKE/connectivity" ;;
+  *" -f DEVICE,IP4-CONNECTIVITY,IP6-CONNECTIVITY device "*) cat "$FAKE/each" ;;
+  *" networking connectivity check "*) if [[ -s "$FAKE/later" ]]; then head -n 1 "$FAKE/later"; sed 1d "$FAKE/later" > "$FAKE/later.n"; mv "$FAKE/later.n" "$FAKE/later"; elif [[ -e "$FAKE/not-allowed" ]]; then echo "Error: Not authorized to recheck connectivity." >&2; exit 1; else echo full; fi ;;
+  *" -f STATE general "*) echo "connected (site only)" ;;
   *" general permissions "*) echo "org.freedesktop.NetworkManager.settings.modify.system:$(cat "$FAKE/perm")" ;;
   *" device wifi list "*) cat "$FAKE/scan" ;;
   *" -f UUID,TYPE,TIMESTAMP connection show "*) cat "$FAKE/profiles" ;;
@@ -330,6 +333,64 @@ check "dns: a provider it does not know: 2" '[[ $rc -eq 2 ]]'
 check "dns: every sudo names its file" '[[ $(grep -c "core_sudo \"\$why\"" commands/dns/main) -eq $(grep -c "core_sudo.*# .*/etc/" commands/dns/main) ]]'
 
 # What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+# --- Sign-in pages. The stand-in browsers close by themselves.
+mkdir -p "$t/h" "$t/run"
+own() { ( export HOME=$t/h XDG_RUNTIME_DIR=$t/run; "$@" ); }
+printf '#!/bin/sh\ncase "$*" in *"-4 route"*) cat "$FAKE/route" ;; esac\n' > "$t/bin/ip"
+# The wait for the window lasts until the stand-in has started, however busy the computer is (ten seconds at most).
+cat > "$t/bin/sleep" <<'SL'
+#!/bin/sh
+echo "sleep $*" >> "$FAKE/calls"
+i=0; [ "$1" != 1 ] || while [ $i -lt 100 ] && ! grep -q "^firefox\|^chromium" "$FAKE/calls" && ! grep -q epiphany "$FAKE/browser"; do /bin/sleep 0.1; i=$((i + 1)); done
+exec /bin/sleep 0.1
+SL
+printf '#!/bin/sh\necho "gio $*" >> "$FAKE/calls"\n' > "$t/bin/gio"
+printf '#!/bin/sh\necho "systemctl $*" >> "$FAKE/calls"\n' > "$t/bin/systemctl"
+printf '#!/bin/sh\necho "systemd-run $*" >> "$FAKE/calls"\ncase "$*" in *--scope*) while [ "$1" != -- ]; do shift; done; shift; exec "$@" ;; esac\n' > "$t/bin/systemd-run"
+printf '#!/bin/sh\nexit 1\n' > "$t/bin/NetworkManager"
+printf '#!/bin/sh\n[ "$1 $2" = "query default" ] && cat "$FAKE/browser"\nexit 0\n' > "$t/bin/xdg-mime"
+cat > "$t/bin/tailscale" <<'TS'
+#!/bin/sh
+echo "tailscale $*" >> "$FAKE/calls"
+case "$*" in "debug prefs") cat "$FAKE/prefs" ;; "set "*) [ ! -f "$FAKE/ts-fails" ] ;; esac
+TS
+printf '#!/bin/sh\ncp "$3/user.js" "$FAKE/user.js"; echo "firefox $*" >> "$FAKE/calls"; exec /bin/sleep 3\n' > "$t/bin/firefox"
+printf '#!/bin/sh\necho "chromium $*" >> "$FAKE/calls"; exec /bin/sleep 3\n' > "$t/bin/chromium"
+chmod +x "$t/bin/"*
+mkdir -p "$t/h/.local/share/applications"
+for b in firefox chromium epiphany; do printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s %%U\nMimeType=x-scheme-handler/https;\nCategories=WebBrowser;\n' "$b" "$b" > "$t/h/.local/share/applications/$b.desktop"; done
+ask() { reset; echo portal > "$FAKE/connectivity"; echo '{"CorpDNS":true,"WantRunning":true,"Config":{"NodeID":"n1"}}' > "$FAKE/prefs"; echo "${1:-firefox}.desktop" > "$FAKE/browser"; rm -rf "$t/h/.local/state" "$t/run/takumi-signin.d"; }
+paused=$t/h/.local/state/takumi/signin-dns url=http://ping.archlinux.org/nm-check.txt
+ask; echo limited > "$FAKE/connectivity"; echo "default via 10.0.0.1 dev wlan0 proto dhcp metric 600" > "$FAKE/route"; printf 'eth0:limited:none\nwlan0:portal:none\n' > "$FAKE/each"
+check "two networks, the one in use wants a sign-in: a sign-in page" '[[ "$(lib wifi_connectivity)" == portal ]] && takumi wifi signin --check'
+echo "default via 10.0.1.1 dev eth0 proto dhcp metric 100" > "$FAKE/route"
+check "two networks, the other one wants it: not yours to sign in to" '[[ "$(lib wifi_connectivity)" == limited ]] && ! takumi wifi signin --check'
+ask; own takumi wifi signin >/dev/null
+check "the page runs as a service of its own that puts everything back however it ends" 'grep -q "^systemd-run .*--unit=takumi-signin .*RuntimeMaxSec=20min .*ExecStopPost=.*takumi wifi signin --back .*takumi wifi signin --page $url$" "$FAKE/calls" && ! grep -q "^gio" "$FAKE/calls"'
+ask; echo full > "$FAKE/connectivity"; own takumi wifi signin >/dev/null
+check "online already: the page in your own browser, nothing paused" 'grep -qx "gio open $url" "$FAKE/calls" && ! grep -q "^systemd-run\|^tailscale" "$FAKE/calls"'
+ask; own takumi wifi signin --auto >/dev/null; : > "$FAKE/calls"; own takumi wifi signin --auto >/dev/null
+check "by itself once an hour for a network" '! grep -q "^systemd-run" "$FAKE/calls"'
+ask; printf 'portal\nportal\n' > "$FAKE/later"; own takumi wifi signin --page "$url"
+check "Firefox: an empty profile that takes http as it is, until the network lets you through" 'grep -q "^firefox --no-remote --profile $t/run/takumi-signin.d $url$" "$FAKE/calls" && grep -qF "user_pref(\"dom.security.https_first\", false);" "$FAKE/user.js" && [[ "$(grep -c "networking connectivity check" "$FAKE/calls")" == 3 ]] && grep -q "You are online" "$FAKE/notices"'
+( ask; touch "$FAKE/not-allowed"; ( /bin/sleep 1; echo full > "$FAKE/connectivity" ) & own takumi wifi signin --page "$url"; wait )
+check "NetworkManager will not look again when asked: what it last found ends it" 'grep -q "You are online" "$FAKE/notices"'
+check "Tailscale names are paused, and whose is kept" 'grep -qx "tailscale set --accept-dns=false" "$FAKE/calls" && [[ "$(cat "$paused")" == n1 ]]'
+: > "$FAKE/calls"; own takumi wifi signin --back
+check "and come back, with the profile gone" 'grep -qx "tailscale set --accept-dns=true" "$FAKE/calls" && [[ ! -e "$paused" && ! -e "$t/run/takumi-signin.d" ]]'
+: > "$FAKE/calls"; own takumi wifi signin --back
+check "nothing paused: nothing touched" '! grep -q "^tailscale" "$FAKE/calls"'
+mkdir -p "${paused%/*}"; echo n0 > "$paused"; own takumi wifi signin --back
+check "another account since: its setting is left alone" '! grep -q "^tailscale set" "$FAKE/calls" && [[ ! -e "$paused" ]]'
+echo n1 > "$paused"; touch "$FAKE/ts-fails"; rc=0; own takumi wifi signin --back || rc=$?
+check "names that do not come back are said, and tried again at the next login" '[[ $rc == 1 && -e "$paused" ]] && grep -q "Names on your Tailscale network do not open yet" "$FAKE/notices" && grep -q "signin-dns.*takumi wifi signin --back" default/takumi-session'
+ask; mkdir -p "${paused%/*}"; echo n1 > "$paused"; : > "$FAKE/prefs"; rc=0; own takumi wifi signin --back || rc=$?
+check "Tailscale not running yet at login: asked again for a while, and the note is kept" '[[ $rc == 1 && "$(cat "$paused")" == n1 && "$(grep -c "debug prefs" "$FAKE/calls")" == 5 ]]'
+ask chromium; echo '{"CorpDNS":false,"WantRunning":true}' > "$FAKE/prefs"; own takumi wifi signin --page "$url"
+check "Chromium: a window with an empty profile, https not forced; Tailscale names you turned off stay as they are" 'grep -q "^chromium --user-data-dir=$t/run/takumi-signin.d --app=$url .*--no-proxy-server .*HttpsUpgrades" "$FAKE/calls" && ! grep -q "^tailscale set" "$FAKE/calls" && [[ ! -e "$paused" ]]'
+ask epiphany; own takumi wifi signin --page "$url"
+check "a browser that cannot be asked for such a window: the page opens in it, in a scope the end of the service does not close" 'grep -qx "gio open $url" "$FAKE/calls" && grep -q "^systemd-run --user --scope .*-- gio open $url$" "$FAKE/calls"'
+rm -f "$t/bin/sleep" "$t/bin/ip" "$t/bin/systemctl" "$t/bin/systemd-run"
 . test/goes-back.sh
 goes_back --settle switch wifi off
 rm -rf "${h:?}/state"; mkdir -p "$h/state"

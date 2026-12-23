@@ -43,7 +43,7 @@ What is covered depends on where an app runs:
 | a key niri runs (`spawn`) | its own `app-niri-<app>-<pid>.scope`, made by niri when it runs as a service (`niri-session`); in a VM or when niri draws on the CPU it runs directly and its children stay in the login session | yes, except in those two cases |
 | Files, and apps opened over D-Bus (Text Editor, Files) | their own service in `app.slice`, made by D-Bus activation | yes |
 | a terminal | the terminal's scope, with the terminal | a program that runs away inside it is stopped alone (below); oomd stops the terminal and everything in it |
-| the shell itself, and what it runs for you (Quickshell `Process`) | `takumi-shell.service` in `session.slice` | never |
+| the shell itself, and what it runs for you (Quickshell `Process`) | `takumi-shell.service` in `session.slice` | never by oomd |
 
 niri runs in your login session, outside the slice, and PipeWire in
 `session.slice`, and the shell too (`Slice=session.slice` in
@@ -61,7 +61,27 @@ still while an app filled the memory answers at once, without waiting for its
 pages to come back from zram, and a model answering on this computer or a
 build running never makes the pointer or the Core stutter. niri started
 directly (in a VM, or drawing on the CPU) runs in the login session, outside
-both slices, as before. A model on this computer runs in `app.slice` with your
+both slices, as before.
+
+**An eighth of the memory is kept for it** (`MemoryMin=12%`, of the memory
+this computer has). Never going to swap covers what the desktop's programs
+wrote, not their own code and pictures, which are files: when apps fill the
+memory the kernel drops those first and reads them from the disk again at the
+next press. What the desktop does not use of its share is anyone's. A share
+holds only when every slice above says it too
+([MemoryMin](https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html)),
+so `user.slice`, `user-.slice` and `user@.service` carry the same line
+(`etc/systemd/system/*/10-takumi.conf`). Measured in the test VM (3 GB, an app
+holding 2.4 GB while every program on the disk is read, three runs each way):
+the desktop read back 8,800 to 10,800 pages with it and 14,100 to 36,600
+without; opening a search took as long either way, on a fast disk. At 20% the
+VM stopped answering when an app asked for more than there was, so the share
+is not larger. An app that asks for too much is still the one stopped.
+The kernel's killer weighs the shell like any app of the same size
+though, so many small programs that fill the memory together could cost you
+the shell, which starts again within a second or two (`Restart=on-failure`).
+
+A model on this computer runs in `app.slice` with your
 apps (`takumi-models.service`, [intent.md](intent.md#a-model-on-this-computer)),
 so when the memory runs out oomd may stop it, never the desktop.
 

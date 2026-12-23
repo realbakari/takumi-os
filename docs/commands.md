@@ -61,7 +61,7 @@ one that changes something without `undo`, and `./test/run lint` fails.
 
 ```
 takumi                       the groups a person can use
-takumi <group>               the commands in a group
+takumi <group>               the commands in a group (also with -h, when the group is no command itself)
 takumi <group> <name> -h     help, from the ABOUT block
 takumi --manifest            every command that is not hidden, as JSON (the Palette, Intent)
 takumi --complete [group]    words for shell completion

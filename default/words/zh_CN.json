@@ -7279,5 +7279,8 @@
   "What you changed stays, and can no longer be put back from the list": "你所做的更改会保留，且无法再从列表中撤销",
   "You": "你",
   "Zip made": "已创建 zip",
-  "puts back what {name} changed": "撤销 {name} 的更改"
+  "puts back what {name} changed": "撤销 {name} 的更改",
+  "You are online": "已连接到互联网",
+  "Names on your Tailscale network do not open yet": "你的 Tailscale 网络中的名称暂时还打不开",
+  "Log out and in to try again": "请注销后重新登录再试"
 }

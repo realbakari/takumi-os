@@ -162,6 +162,26 @@ update_release_keys() {
   return 0
 }
 
+# update_keys_renew <root>: the keys that check downloads, made whole from what is on this disk: pacman's own key
+# (--init makes one only when there is none: /etc/pacman.d/gnupg missing or never begun), then every key of the
+# keyring packages, trusted as they say. A gpg that only looked into an empty folder leaves a pubring.kbx of a few
+# bytes, which would be read instead of the keys made here, so it is moved aside first, never deleted. Nothing is
+# fetched, so it works when the keyring package itself is what pacman refuses to trust. https://man.archlinux.org/man/pacman-key.8
+update_keys_renew() {
+  local root=$1 g dir run=()
+  [[ "$root" == / ]] || run=(arch-chroot "$root")
+  g=$(update_at "$root" /etc/pacman.d/gnupg)
+  update_hold_keys "$root"
+  update_keys_repair "$root"
+  if [[ ! -s "$g/pubring.gpg" && -f "$g/pubring.kbx" ]] && (( $(wc -c < "$g/pubring.kbx") < 20000 )); then
+    dir="$TAKUMI_CONFLICTS/$(date -u +%Y%m%d-%H%M%S)/etc/pacman.d/gnupg"
+    mkdir -p "$dir" && mv "$g/pubring.kbx" "$dir/pubring.kbx" || true
+  fi
+  ${run[@]+"${run[@]}"} pacman-key --init || true
+  ${run[@]+"${run[@]}"} pacman-key --populate || true
+  update_release_keys
+}
+
 # update_keys_repair <root>: pacman's key folder put right after a refresh was cut off halfway. GnuPG replaces
 # pubring.gpg by renaming it to pubring.gpg~ and moving the new one in; a gpg that starts between the two finds
 # no pubring.gpg, makes an empty pubring.kbx, and from then on reads that one instead of pacman's keys. So:

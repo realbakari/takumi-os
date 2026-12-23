@@ -219,10 +219,11 @@ if ! takumi room enabled; then
   # files no package owns moved aside once when they are in its way (update_pacman in lib/update.sh).
   # sudo: pacman changes /usr, /etc and /var/lib/pacman; files in its way, and a stray
   # /etc/pacman.d/gnupg/pubring.kbx, go to /var/lib/takumi/conflicts; archlinux-keyring-wkd-sync.timer waits meanwhile
-  root_pacman() {
-    if core_in_core || (( view )); then quiet admin bash -c 'set -uo pipefail; . "$0"; update_pacman / "$@"' "$TAKUMI_UPDATE_LIB/update.sh" "$@"
-    else sudo bash -c 'set -uo pipefail; . "$0"; update_pacman / "$@"' "$TAKUMI_UPDATE_LIB/update.sh" "$@"; fi
+  root_lib() {
+    if core_in_core || (( view )); then quiet admin bash -c 'set -uo pipefail; . "$0"; "$@"' "$TAKUMI_UPDATE_LIB/update.sh" "$@"
+    else sudo bash -c 'set -uo pipefail; . "$0"; "$@"' "$TAKUMI_UPDATE_LIB/update.sh" "$@"; fi
   }
+  root_pacman() { root_lib update_pacman / "$@"; }
   undo_never "The software it replaced is gone: this computer updates in place"
   tries=0; sync=-Syu
   update_step upgrade
@@ -241,8 +242,10 @@ if ! takumi room enabled; then
         fi ;;
       *)
         if update_retryable "$why_kind" && (( tries < 3 )) && yes_or_no "$(words "{why} Try again?" why="$why_text")"; then
-          # The keys first, from the keyring packages (pacman's database and /etc/pacman.d/gnupg).
+          # The keys first: those on this disk made whole, then the newest keyring packages, which pacman can
+          # check again by then (pacman's database and /etc/pacman.d/gnupg).
           if [[ "$why_kind" == keyring ]]; then
+            root_lib update_keys_renew / || true
             keyrings=$(pacman -Qq archlinux-keyring archlinuxarm-keyring 2>/dev/null || true)
             # shellcheck disable=SC2086 # one word per keyring
             [[ -z "$keyrings" ]] || root_pacman -Sy --noconfirm $keyrings || true

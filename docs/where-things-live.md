@@ -176,6 +176,7 @@ default/app-faces/takumi-earlier.svg             /usr/share/takumi/app-faces/   
 default/systemd/user/takumi-activity.service     /usr/lib/systemd/user/           app history, once a minute
 ~/.local/state/takumi/activity.tsv               app history: the app and window in front each minute, 14 days, yours alone, never backed up
 ~/.local/state/takumi/changes.jsonl              what you changed, a line a change, for takumi undo and Earlier; 14 days, yours alone, never backed up
+~/.local/state/takumi/signin-dns                 while a hotel's sign-in page is open: whose Tailscale names are paused (docs/wifi.md)
 ~/.local/state/takumi/desks.jsonl                how the windows stood, when it changed; kept and let go like app history
 ~/.local/state/takumi/work-today.json            today's minutes by workspace, for Super+O; started afresh each day
 ~/.local/state/takumi/clipboard-times.tsv        when each copy was kept
@@ -494,7 +495,8 @@ default/systemd/user/takumi-models.service    /usr/lib/systemd/user/            
 shell/apps/Ask/ModelsPage.qml                 /usr/share/takumi/shell/apps/Ask/    Ask's Models page
 ~/.local/share/takumi/models/                 the models downloaded
 ~/.local/state/takumi/models.log              what installing the runtime said
-etc/systemd/user/session.slice.d/10-takumi.conf   /etc/systemd/user/session.slice.d/   the desktop never goes to swap and comes first
+etc/systemd/user/session.slice.d/10-takumi.conf   /etc/systemd/user/session.slice.d/   the desktop never goes to swap and comes first; an eighth of the memory is kept for it
+etc/systemd/system/user.slice.d/10-takumi.conf    /etc/systemd/system/user.slice.d/    the same share, said by the slice above (and user-.slice.d, user@.service.d)
 ```
 
 See [intent.md](intent.md#a-model-on-this-computer) and [tuning.md](tuning.md).

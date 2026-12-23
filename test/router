@@ -24,6 +24,20 @@ mkdir -p "$fake/notice"; printf '#!/bin/sh\necho fake\n' > "$fake/notice/main"; 
 if bin/takumi .. bin >/dev/null 2>&1; then echo "a path-like group ran"; status=1; fi
 bin/takumi update -h | grep 'Risk tier: 2' >/dev/null || { echo "update is not tier 2"; status=1; }
 if bin/takumi nosuchgroup >/dev/null 2>&1; then echo "unknown group did not fail"; status=1; fi
+# Asking a group for help is asking what is in it, not a mistake.
+for h in -h --help; do
+  out=$(bin/takumi display $h 2>&1) && [[ "$out" == "takumi display: "* ]] || { echo "takumi display $h does not list the group"; status=1; }
+done
+if bin/takumi nosuchgroup --help >/dev/null 2>&1; then echo "help for an unknown group did not fail"; status=1; fi
+# Every letter is a letter in Latvian too, where y is filed beside i and [a-z] leaves it out (glibc's locale, made here).
+if command -v localedef >/dev/null && localedef -i lv_LV -f UTF-8 "$fake/lv_LV.UTF-8" 2>/dev/null && [[ "$(LOCPATH=$fake LC_ALL=lv_LV.UTF-8 bash -c '[[ y =~ [a-z] ]] || echo no' 2>/dev/null)" == no ]]; then
+  mkdir -p "$fake/style"; printf '#!/usr/bin/env bash\n[[ y =~ ^[a-z]$ ]] && grep -E "^[a-z]+$" <<< display\n' > "$fake/style/main"; chmod +x "$fake/style/main"
+  for l in LC_ALL LANG; do
+    [[ "$(env -u LC_ALL -u LC_COLLATE LOCPATH="$fake" "$l=lv_LV.UTF-8" TAKUMI_COMMANDS="$fake:$PWD/commands" bin/takumi style)" == display ]] || { echo "in Latvian ($l) a y is not a letter"; status=1; }
+  done
+else echo "   (no Latvian locale to make here; the letters are not checked)"; fi
+printf '#!/bin/sh\necho "${LC_COLLATE-unset}"\n' > "$fake/notice/main"
+[[ "$(env -u LC_COLLATE TAKUMI_COMMANDS="$fake" bin/takumi notice)" == unset ]] || { echo "the order of names changed for a language that needed nothing"; status=1; }
 # The whole list in one go: a process for each command made search wait five seconds (nine in Japanese).
 printf '#!/bin/sh\necho x >> "%s/calls"\nexec /usr/bin/sed "$@"\n' "$fake" > "$fake/sed"; chmod +x "$fake/sed"
 PATH="$fake:$PATH" bin/takumi --manifest > "$fake/en.json"

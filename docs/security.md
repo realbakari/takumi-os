@@ -306,7 +306,10 @@ they are there, and installs the Lock's own file.
 password check is `/etc/pam.d/takumi-lock` and stays as it was; while
 fingerprint unlock is on, the Lock runs `/etc/pam.d/takumi-lock-finger`
 (`pam_fprintd.so max-tries=3 timeout=-1`) at the same time, so whichever
-answers first unlocks.
+answers first unlocks. A reader that fails (still waking from sleep, or busy)
+is tried three more times, 1.5 seconds apart, and then again each time someone
+comes back to the computer: a key, a touch or the pointer after two quiet
+seconds. Three wrong fingers end it until the next lock.
 
 **Fingers** come from fprintd: `fprintd-list` says whether there is a reader
 and which fingers are known, `fprintd-enroll` takes one (the next free

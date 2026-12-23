@@ -7572,5 +7572,8 @@
   "What you changed stays, and can no longer be put back from the list": "Ulichobadilisha kinabaki, na hakiwezi tena kurudishwa kutoka kwenye orodha",
   "You": "Wewe",
   "Zip made": "Zip imeundwa",
-  "puts back what {name} changed": "hurudisha alichobadilisha {name}"
+  "puts back what {name} changed": "hurudisha alichobadilisha {name}",
+  "You are online": "Uko mtandaoni",
+  "Names on your Tailscale network do not open yet": "Majina kwenye mtandao wako wa Tailscale bado hayafunguki",
+  "Log out and in to try again": "Toka kisha uingie tena ili kujaribu tena"
 }

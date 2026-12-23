@@ -4,6 +4,13 @@
 # Plain indexed arrays only, so it runs on any bash (the test suite runs on macOS too).
 set -euo pipefail
 
+# In a few languages the letters from a to z are not a to z: Latvian files y beside i, so [a-z] would refuse a name with
+# a y in it, here and in grep and sed. There, and only there, Takumi sorts by the plain alphabet.
+if ! [[ abcdefghijklmnopqrstuvwxyz =~ ^[a-z]+$ && ABCDEFGHIJKLMNOPQRSTUVWXYZ =~ ^[A-Z]+$ ]]; then
+  if [[ -n "${LC_ALL:-}" ]]; then export LANG=$LC_ALL; unset LC_ALL; fi
+  export LC_COLLATE=C
+fi
+
 TAKUMI_BIN_DIR=$(cd -- "$(dirname -- "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 # Where commands live: TAKUMI_COMMANDS (dirs joined by ":", the first that has a command wins), else the tree
 # next to this router (a checkout), else the installed one.
@@ -274,7 +281,7 @@ main() {
     shift
     case "${1:-}" in -h | --help) print_help "$i"; exit 0 ;; esac
     exec "${BINARY[$i]}" "$@"
-  elif [[ -z "$name" ]]; then
+  elif [[ -z "$name" || "$name" == -h || "$name" == --help ]]; then
     print_group "$group"; exit $?
   else
     printf 'takumi: unknown command "%s %s"\n' "$group" "$name" >&2

@@ -42,8 +42,10 @@ fake pacman 'case "$1" in
         if [ -f "$FAKE/pacman-says-$n" ]; then cat "$FAKE/pacman-says-$n"; exit 1; fi
         [ -f "$FAKE/installs" ] || exit 0
         while read -r p; do mkdir -p "$(dirname "${FAKE_ROOT:-}$p")"; echo new > "${FAKE_ROOT:-}$p"; echo "$p" >> "$FAKE/owned"; done < "$FAKE/installs" ;;
-  -Sy) printf "pacman %s\n" "$*" >> "$FAKE/calls" ;;
+  -Sy) printf "pacman %s\n" "$*" >> "$FAKE/calls"
+       if [ -f "$FAKE/sy-says" ]; then cat "$FAKE/sy-says"; rm "$FAKE/sy-says"; exit 1; fi ;;
 esac'
+fake pacman-key 'printf "pacman-key %s\n" "$*" >> "$FAKE/calls"'
 fake arch-chroot 'printf "arch-chroot %s\n" "$*" >> "$FAKE/calls"; export FAKE_ROOT=$1; shift; exec "$@"'
 fake systemd-run 'printf "systemd-run %s\n" "$*" >> "$FAKE/calls"; while [ "$1" != -- ]; do shift; done; shift; exec "$@"'
 fake udevadm 'printf "udevadm %s\n" "$*" >> "$FAKE/calls"'
@@ -135,7 +137,7 @@ check "in place, a lock nobody holds: unlocked after asking, and updated" 'grep 
 reset; touch "$FAKE/no-rooms"
 printf '%s\n' "error: linux: signature from \"someone\" is unknown trust" > "$FAKE/pacman-says-1"
 out=$(printf 'yes\nyes\n' | update)
-check "in place, the keys: renewed, then tried again" 'grep -qx "confirm The keys that check the downloads are out of date. Try again?" <<< "$out" && grep -q "^pacman -Sy --noconfirm archlinux-keyring" "$FAKE/calls" && [[ "$(tail -n 1 <<< "$out")" == "done Updated in place." ]]'
+check "in place, the keys: renewed, then tried again" 'grep -qx "confirm The keys that check the downloads are out of date. Try again?" <<< "$out" && [[ "$(grep -oE "^pacman(-key --populate| -Sy --noconfirm archlinux-keyring)" "$FAKE/calls" | tr "\n" "|")" == "pacman-key --populate|pacman -Sy --noconfirm archlinux-keyring|" ]] && [[ "$(tail -n 1 <<< "$out")" == "done Updated in place." ]]'
 reset; echo 20261101-000000 > "$FAKE/current"
 printf '%s\n' "error: failed retrieving file 'linux-6.11.6.arch1-1-x86_64.pkg.tar.zst' from mirror.example.org : The requested URL returned error: 404" "warning: failed to retrieve some files" > "$FAKE/upgrade-says-1"
 out=$(printf 'yes\nyes\nno\n' | update)
@@ -170,6 +172,23 @@ reset; touch "$FAKE/wkd-on"; echo 2 > "$FAKE/wkd-busy"
 # the subshell does not remove the test's folder as it ends.
 ( trap - EXIT; update_keys_repair() { echo "repair $1" >> "$FAKE/calls"; }; update_pacman / -Syu --noconfirm >/dev/null )
 check "the key refresh stopped first, one already running waited for (never killed), the keys put right, pacman, then the refresh back" '[[ "$(grep -E "^(systemctl (stop|start)|sleep|repair|pacman -Syu)" "$FAKE/calls" | tr "\n" "|")" == "systemctl stop archlinux-keyring-wkd-sync.timer|sleep 1|sleep 1|repair /|pacman -Syu|systemctl start archlinux-keyring-wkd-sync.timer|" ]] && ! grep -q "stop archlinux-keyring-wkd-sync.service" "$FAKE/calls"'
+# The keys made whole from what is on the disk: pacman's own first when there is none, and nothing fetched.
+g=$r/etc/pacman.d/gnupg; reset; rm -rf "$g"; update_keys_renew "$r" >/dev/null
+check "no keys at all (an install with the clock years behind): pacman's own key, then every known one" '[[ "$(grep "^arch-chroot" "$FAKE/calls" | tr "\n" "|")" == "arch-chroot $r pacman-key --init|arch-chroot $r pacman-key --populate|" ]]'
+mkdir -p "$g"; echo k > "$g/pubring.gpg"; echo k > "$g/trustdb.gpg"; reset; update_keys_renew "$r" >/dev/null
+check "keys that are there: pacman's own key is kept (--init makes one only when there is none)" '[[ "$(grep "^arch-chroot" "$FAKE/calls" | tr "\n" "|")" == "arch-chroot $r pacman-key --init|arch-chroot $r pacman-key --populate|" ]]'
+rm -f "$g/pubring.gpg"; echo kbx > "$g/pubring.kbx"; rm -rf "$t/conflicts"; reset; update_keys_renew "$r" >/dev/null
+check "a pubring.kbx of a few bytes, left by a gpg that only looked: moved aside, or it would hide the new keys" '[[ ! -e "$g/pubring.kbx" ]] && ls "$t"/conflicts/*/etc/pacman.d/gnupg/pubring.kbx >/dev/null'
+rm -rf "$g"
+# takumi room upgrade itself, up to the packages (it is root's: the line that asks for root left out).
+mkdir -p "$t/ru/commands/room"; ln -s "$repo/lib" "$t/ru/lib"
+{ sed '/EUID -eq 0/d; /^# What Takumi ships now/,$d' commands/room/upgrade; } > "$t/ru/commands/room/upgrade"
+fake mount 'exit 0'; fake umount 'exit 0'
+upgrade_room() { reset; mkdir -p "$t/top/@rooms/new"; [[ -z "$1" ]] || printf '%s\n' "$1" > "$FAKE/sy-says"; rc=0; bash "$t/ru/commands/room/upgrade" new > "$t/said" 2>&1 || rc=$?; grep -oE "^pacman(-key --[a-z]+| -Sy .*| -Syu)" "$FAKE/calls" | tr '\n' '|'; echo "rc=$rc"; }
+check "a room whose keys are damaged: the keyring package, asked for first, is refused; the keys made whole, then all of it" '[[ "$(upgrade_room "error: archlinux-keyring: signature from \"someone\" is unknown trust")" == "pacman -Sy --noconfirm --needed archlinux-keyring|pacman-key --init|pacman-key --populate|pacman -Sy --noconfirm --needed archlinux-keyring|pacman -Syu|rc=0" ]]'
+check "refused for another reason: it stops there, the keys untouched, and says why" '[[ "$(upgrade_room "error: failed retrieving file core.db from x : Could not resolve host: x")" == "pacman -Sy --noconfirm --needed archlinux-keyring|rc=1" ]] && grep -q "download servers did not answer" "$t/said"'
+check "keys in order: straight to the packages" '[[ "$(upgrade_room "")" == "pacman -Sy --noconfirm --needed archlinux-keyring|pacman -Syu|rc=0" ]]'
+rm -f "$t/bin/mount" "$t/bin/umount"; hash -r   # the sed used here is forgotten: a stand-in comes later
 reset; update_pacman / -Syu --noconfirm >/dev/null
 check "a refresh turned off stays off" '[[ $(calls "systemctl stop") -eq 0 && $(calls "systemctl start") -eq 0 ]]'
 reset; touch "$FAKE/wkd-on"; echo "error: something new" > "$FAKE/pacman-says-1"; rc=0; update_pacman / -Syu --noconfirm >/dev/null || rc=$?

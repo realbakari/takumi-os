@@ -130,21 +130,44 @@ servers, `/etc/NetworkManager/conf.d/90-takumi-dns.conf`
 written with your password; `takumi dns network` takes it away. The lookups
 are still plain DNS: the provider sees them, and the network can see them
 pass. A hotel or café's sign-in page may open only through the network's
-own DNS: choose `network` until you are in.
+own DNS: choose `network` until you are in. (Tailscale's name server is
+paused for you, below; a provider chosen here is not.)
 
 ## Sign-in pages
 
 Hotel, café and airport networks often want you to accept terms on a web
 page first. NetworkManager notices (its connectivity check finds a page in the
 way), the shell sees that within ten seconds, and `takumi wifi signin --auto`
-says "Sign in to Corner Café" and opens the page in your browser, once per
-network per hour. Until you sign in, the Wi-Fi mark is the accent colour and
+says "Sign in to Corner Café" and opens the page, once per network per hour. Until you sign in, the Wi-Fi mark is the accent colour and
 the network's row says "Connected · sign in to use the internet"; Enter on it,
 or typing "hotel", opens the page again.
 
 The page opened is NetworkManager's own check address, which the network
 answers with its sign-in page. Arch turns the check on
 (`/usr/lib/NetworkManager/conf.d/20-connectivity.conf`).
+
+With two networks connected, a cable that leads nowhere beside the hotel's
+Wi-Fi, NetworkManager gives one answer for both, "limited". So the network
+your traffic goes out by is asked by itself (`wifi_connectivity` in
+`lib/wifi.sh`), and a sign-in page on the other one is not yours to answer.
+
+**The page has a window of its own**, a browser with an empty profile that is
+thrown away afterwards. Your own browser may insist on https, which such a
+network blocks, and your cookies, extensions and proxy stay out of its reach.
+Firefox and the Chromium family can be asked for one, when installed from
+Arch and chosen as your browser; with any other browser (Flatpaks too) the
+page opens in it as any link does. The window closes by itself once you are
+online.
+
+**Tailscale's name server waits meanwhile.** It answers every lookup when
+MagicDNS is on, and cannot know the address of the hotel's page. It is paused
+(`tailscale set --accept-dns=false`) only when it was on, and comes back when
+you are online, when you close the window, or after twenty minutes. All of it
+runs in one service, `takumi-signin.service`, whose end puts everything back
+however it ends (`takumi wifi signin --back`). Which account was paused is
+kept in `~/.local/state/takumi/signin-dns`, so a computer that lost its power
+in between puts it back at the next login, and an account you changed to since
+is left alone.
 
 ## Steady on the charger
 

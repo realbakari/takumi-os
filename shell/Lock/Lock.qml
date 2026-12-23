@@ -97,6 +97,19 @@ Scope {
             if (root.locked && root.fingerMisses < 3 && root.fingerRetries < 3) { root.fingerRetries++; retry.restart(); }
         }
     }
+    // Someone is here: a key, a touch or the pointer after a quiet moment. A reader that gave up (it was still waking
+    // from sleep, or busy) is asked again, so a finger works as long as the password does.
+    IdleMonitor {
+        enabled: root.locked
+        timeout: 2
+        respectInhibitors: false
+        onIsIdleChanged: if (!isIdle) root.listenAgain()
+    }
+    function listenAgain() {
+        if (!locked || finger.active || retry.running || fingerMisses >= 3) return;
+        fingerRetries = 0;
+        if (!fingerCheck.running) fingerCheck.running = true;
+    }
     Timer { id: retry; interval: 1500; onTriggered: root.listen() }
     Timer { id: missedReset; interval: 1800; onTriggered: root.fingerMissed = false }
 

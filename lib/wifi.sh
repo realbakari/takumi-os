@@ -19,7 +19,18 @@ wifi_present() {
 wifi_on() { [[ "$(LC_ALL=C nmcli radio wifi 2>/dev/null)" == enabled ]]; }
 
 # full, portal (a sign-in page is in the way), limited, none or unknown.
-wifi_connectivity() { LC_ALL=C nmcli -t -f CONNECTIVITY general 2>/dev/null || echo unknown; }
+# With two networks connected (a cable that leads nowhere beside a hotel's Wi-Fi) NetworkManager gives one answer for
+# both, "limited", so the one your traffic goes out by is asked by itself.
+wifi_connectivity() {
+  local c dev
+  c=$(LC_ALL=C nmcli -t -f CONNECTIVITY general 2>/dev/null || echo unknown)
+  if [[ "$c" == limited || "$c" == none ]]; then
+    dev=$({ ip -o -4 route show default; ip -o -6 route show default; } 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1 || true)
+    if [[ -n "$dev" ]] && LC_ALL=C nmcli -t -f DEVICE,IP4-CONNECTIVITY,IP6-CONNECTIVITY device 2>/dev/null |
+      awk -F: -v d="$dev" '$1 == d && ($2 == "portal" || $3 == "portal") { f = 1 } END { exit !f }'; then c=portal; fi
+  fi
+  printf '%s\n' "$c"
+}
 
 # Nearby networks, one line each: in-use (1 or 0) <tab> signal 0-100 <tab> kind <tab> name.
 # The one in use comes first, then the strongest; one line per name. kind is open, owe, psk, sae, wep

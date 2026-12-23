@@ -7290,5 +7290,8 @@
   "What you changed stays, and can no longer be put back from the list": "変更した内容はそのまま残り、一覧から元に戻すことはできなくなります",
   "You": "あなた",
   "Zip made": "zip を作成",
-  "puts back what {name} changed": "{name} の変更を元に戻します"
+  "puts back what {name} changed": "{name} の変更を元に戻します",
+  "You are online": "インターネットにつながりました",
+  "Names on your Tailscale network do not open yet": "Tailscaleネットワーク上の名前はまだ開けません",
+  "Log out and in to try again": "もう一度試すには、ログアウトしてからログインしてください"
 }

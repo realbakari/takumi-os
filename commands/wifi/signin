@@ -8,8 +8,88 @@ words: sign in login hotel cafe café airport portal captive page
 glyph: globe
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib/wifi.sh "$(dirname "$(readlink -f "$0")")/../../lib/wifi.sh"; do [[ -f "$l" ]] && { . "$l"; break; }; done
-declare -F wifi_scan >/dev/null || { echo "takumi: the Wi-Fi library is missing" >&2; exit 1; }
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/wifi.sh" ]] && { . "$l/wifi.sh"; . "$l/apps.sh"; break; }; done
+declare -F wifi_scan >/dev/null && declare -F apps_default >/dev/null || { echo "takumi: the Wi-Fi library is missing" >&2; exit 1; }
+# The page opens in a window of its own: a browser with an empty profile, thrown away afterwards, that takes the plain
+# http address as it is. Your own browser may insist on https, which such a network blocks, and its cookies, extensions
+# and proxy stay out of it. While it is open Tailscale's own name server is not used, since the page's address is known
+# only to the network's; it comes back as soon as you are online, close the window, or twenty minutes pass. All of it
+# runs in takumi-signin.service, whose end puts everything back however it ends (--back; also at login, for a computer
+# that lost its power in between). See docs/wifi.md.
+#   --auto    the shell saw the network start asking: once per network per hour
+#   --check   exit 0 when a sign-in page is in the way, else 1
+unit=takumi-signin own="${XDG_RUNTIME_DIR:-/tmp}/takumi-signin.d"
+paused="$HOME/.local/state/takumi/signin-dns"   # which Tailscale account had its name server paused
+prefs() { command -v tailscale >/dev/null && LC_ALL=C tailscale debug prefs 2>/dev/null || true; }
+account() { jq -r '.Config.NodeID // ""' 2>/dev/null <<< "$1" || true; }
+
+# own_browser <url>: that window, by your browser when it can be asked for one; 1 when it cannot.
+own_browser() {
+  local id bin; id=$(apps_default browser 2>/dev/null || true)
+  case "$id" in
+    firefox.desktop) bin=firefox ;;
+    chromium.desktop) bin=chromium ;;
+    google-chrome.desktop) bin=google-chrome-stable ;;
+    brave-browser.desktop) bin=brave ;;
+    microsoft-edge.desktop) bin=microsoft-edge-stable ;;
+    vivaldi-stable.desktop) bin=vivaldi-stable ;;
+    *) return 1 ;;
+  esac
+  command -v "$bin" >/dev/null || return 1
+  rm -rf "${own:?}"; mkdir -p -m 700 "$own"
+  if [[ $bin == firefox ]]; then
+    printf 'user_pref("%s", %s);\n' dom.security.https_first false dom.security.https_only_mode false network.trr.mode 5 network.proxy.type 0 \
+      browser.aboutwelcome.enabled false browser.startup.homepage_override.mstone '"ignore"' browser.shell.checkDefaultBrowser false \
+      datareporting.policy.dataSubmissionEnabled false \
+      datareporting.policy.dataSubmissionPolicyBypassNotification true network.captive-portal-service.enabled false > "$own/user.js"
+    exec "$bin" --no-remote --profile "$own" "$1"
+  fi
+  exec "$bin" --user-data-dir="$own" --app="$1" --no-first-run --no-default-browser-check --no-proxy-server --disable-extensions \
+    --password-store=basic --disable-features=HttpsUpgrades,HttpsFirstBalancedMode,HttpsFirstBalancedModeAutoEnable
+}
+
+case "${1:-}" in
+  --check) [[ "$(wifi_connectivity)" == portal ]] && exit 0 || exit 1 ;;
+  --back)
+    rm -rf "${own:?}"
+    [[ -e "$paused" ]] || exit 0
+    if command -v tailscale >/dev/null; then
+      # At login its service may still be starting: asked for ten seconds, and the note is kept when it stays silent.
+      for _ in 1 2 3 4 5; do p=$(prefs); [[ -z "$p" ]] || break; sleep 2; done
+      # Another account since: its own setting is not ours to change.
+      if [[ -n "$p" && "$(account "$p")" != "$(cat "$paused")" ]]; then :
+      elif [[ -z "$p" ]] || ! tailscale set --accept-dns=true >/dev/null 2>&1; then
+        takumi notice globe "$(words "Names on your Tailscale network do not open yet")" "$(words "Log out and in to try again")" >/dev/null 2>&1 || true
+        exit 1
+      fi
+    fi
+    rm -f "$paused"; exit 0 ;;
+  --page)
+    url=${2:?url}
+    p=$(prefs)
+    if [[ -n "$p" ]] && jq -e '.CorpDNS == true and .WantRunning == true' >/dev/null 2>&1 <<< "$p"; then
+      mkdir -p "$(dirname "$paused")"; account "$p" > "$paused"
+      tailscale set --accept-dns=false >/dev/null 2>&1 || rm -f "$paused"
+    fi
+    window=""
+    ( own_browser "$url" ) >/dev/null 2>&1 & window=$!
+    sleep 1
+    if ! kill -0 "$window" 2>/dev/null; then
+      # Your own browser, in a scope of its own: this service's end must never close it.
+      window=""
+      systemd-run --user --scope --quiet --collect --slice=app.slice -- gio open "$url" >/dev/null 2>&1 || exit 1
+    fi
+    while sleep 3; do
+      [[ -z "$window" ]] || kill -0 "$window" 2>/dev/null || exit 0
+      c=$(LC_ALL=C nmcli networking connectivity check 2>/dev/null || wifi_connectivity)   # not allowed to ask afresh: what it last found
+      [[ "$c" != full ]] || break
+      grep -q '^connected' <<< "$(LC_ALL=C nmcli -t -f STATE general 2>/dev/null || true)" || exit 0   # the network is gone
+    done
+    takumi notice globe "$(words "You are online")" "" >/dev/null 2>&1 || true
+    exit 0 ;;
+  "" | --auto) ;;
+  *) echo "usage: takumi wifi signin [--auto | --check]" >&2; exit 2 ;;
+esac
 
 # Any plain http address brings up the sign-in page, because the network answers it with that page.
 # NetworkManager's own check address is the one it just found blocked.
@@ -17,7 +97,6 @@ url=$(NetworkManager --print-config 2>/dev/null | awk '/^\[/ { c = ($0 == "[conn
 [[ "$url" == http://* ]] || url=http://ping.archlinux.org/nm-check.txt
 name=$(wifi_current)
 
-# --auto: the shell saw the network start asking. Open the page once per network per hour.
 if [[ "${1:-}" == --auto ]]; then
   mark="${XDG_RUNTIME_DIR:-/tmp}/takumi-signin-$(id -u)" tab=$(printf '\t') now=$(date +%s)
   last=$(cat "$mark" 2>/dev/null || true)
@@ -26,4 +105,11 @@ if [[ "${1:-}" == --auto ]]; then
 fi
 if [[ -n "$name" ]]; then words -v said "Sign in to {name}" name="$name"; else words -v said "Sign in to this network"; fi
 takumi notice globe "$said" "the sign-in page is opening" >/dev/null 2>&1 || true
+# Online already: nothing to put right, so the page opens where any page does.
+if [[ "$(wifi_connectivity)" != full ]] && command -v systemd-run >/dev/null; then
+  systemctl --user stop "$unit.service" >/dev/null 2>&1 || true   # asked again: a new window, not two
+  self=$(command -v takumi)
+  systemd-run --user --quiet --collect --unit="$unit" -p RuntimeMaxSec=20min -p "ExecStopPost=$self wifi signin --back" \
+    "$self" wifi signin --page "$url" >/dev/null 2>&1 && exit 0
+fi
 gio open "$url" >/dev/null 2>&1 || xdg-open "$url" >/dev/null 2>&1 || { words "Open {url} in a browser to sign in" url="$url"; exit 1; }

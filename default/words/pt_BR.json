@@ -7464,5 +7464,8 @@
   "What you changed stays, and can no longer be put back from the list": "O que você mudou fica e não pode mais ser desfeito pela lista",
   "You": "Você",
   "Zip made": "Zip criado",
-  "puts back what {name} changed": "desfaz o que {name} mudou"
+  "puts back what {name} changed": "desfaz o que {name} mudou",
+  "You are online": "Você está online",
+  "Names on your Tailscale network do not open yet": "Os nomes da sua rede Tailscale ainda não abrem",
+  "Log out and in to try again": "Saia e entre de novo para tentar outra vez"
 }

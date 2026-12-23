@@ -132,6 +132,11 @@ it the whole set: the new `LANG`, the formats set apart, and anything else
 already there. A new language drops `LANGUAGE` and `LC_MESSAGES`, which
 would speak over it.
 
+In a few languages a to z is not the plain alphabet: Latvian files y beside i,
+so `[a-z]` in bash, grep and sed leaves out y. The router looks once, and
+where that is so it runs commands with the plain order (`LC_COLLATE=C`); dates,
+numbers and words stay in your language.
+
 At every login `takumi-session` reads `/etc/locale.conf` and gives it to the
 session's service manager, before the shell starts. The shell, and every app
 it opens, take the language from there, even when a login follows a change

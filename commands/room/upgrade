@@ -41,7 +41,14 @@ rm -f "$r/var/lib/pacman/db.lck"
 # Keys first, so a key rotation never fails the upgrade's signature checks.
 keyrings=$(arch-chroot "$r" pacman -Qq archlinux-keyring archlinuxarm-keyring 2>/dev/null || true)
 # shellcheck disable=SC2086 # one word per keyring
-[[ -n "$keyrings" ]] && pm -Sy --noconfirm --needed $keyrings
+if [[ -n "$keyrings" ]] && ! pm -Sy --noconfirm --needed $keyrings; then
+  # The new keys are themselves checked by the old ones: when those are what is broken, they are made whole first.
+  [[ "$(update_why "$said" | cut -f 1 || true)" == keyring ]] || exit 1
+  echo "the keys that check downloads were damaged: making them whole and trying again"
+  update_keys_renew "$r"
+  : > "$said"
+  pm -Sy --noconfirm --needed $keyrings
+fi
 if ! pm -Syu --noconfirm; then
   # Keys out of date all the same (a room left long unupdated, keys that expired): renew them from the keyring
   # packages and try once more. A server without a package the lists name (404): fetch the lists afresh and try
@@ -49,7 +56,7 @@ if ! pm -Syu --noconfirm; then
   kind=$(update_why "$said" | cut -f 1 || true)
   if [[ "$kind" == keyring && -n "$keyrings" ]]; then
     echo "the keys that check downloads were out of date: renewing them and trying again"
-    arch-chroot "$r" pacman-key --populate || true
+    update_keys_renew "$r"
     # shellcheck disable=SC2086
     pm -Sy --noconfirm $keyrings || true
     : > "$said"

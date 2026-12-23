@@ -235,8 +235,13 @@ It says why in one sentence, and offers the fix where there is one.
 A cause Takumi does not know keeps the old sentence: "The update could not be
 prepared. Nothing changed; your system is as it was." Trying again uses the same
 new room: what fails there (a download, the keys) stops before anything is
-installed. Keys are renewed by `takumi room upgrade` by itself, once
-(`pacman-key --populate`, then the keyring packages again), before it gives up.
+installed. Keys are renewed by `takumi room upgrade` by itself, once, before it
+gives up, and by an update in place at "Try again?": first the keys on this
+disk are made whole (`update_keys_renew`: `pacman-key --init`, which makes
+pacman's own key only when there is none, then `--populate`), then the keyring
+packages are fetched again. The first half needs no download, so it works when
+the keyring package is itself what pacman refuses, or when
+`/etc/pacman.d/gnupg` is missing or empty.
 A room being built never keeps a pacman lock: the copy of one is removed.
 A server without a package (404) is retried the same way, once, by
 `takumi room upgrade` itself, with the package lists fetched afresh.

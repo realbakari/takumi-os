@@ -65,6 +65,7 @@ QtObject {
             "[ -n \"$b\" ] && [ \"$b\" -gt 100 ] && b=100; " +
             "v=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null); " +
             "n=$(nmcli -t -f STATE,CONNECTIVITY general 2>/dev/null); " +
+            "case \"$n\" in *:limited|*:none) takumi wifi signin --check 2>/dev/null && n=\"${n%%:*}:portal\" ;; esac; " +   // two networks: lib/wifi.sh
             "d=$(nmcli -t -f TYPE,STATE device 2>/dev/null); " +
             "case \"$d\" in *wifi:connected*) l=wifi ;; *ethernet:connected*) l=wired ;; *) l=none ;; esac; " +
             "g=; [ \"$l\" = wifi ] && g=$(nmcli -t -f IN-USE,SIGNAL device wifi list --rescan no 2>/dev/null | sed -n 's/^\\*://p' | head -1); " +
