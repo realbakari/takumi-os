@@ -15,29 +15,21 @@ agents_dir="${XDG_RUNTIME_DIR:-$HOME/.cache}/takumi/agents"
 agents_summary="${XDG_RUNTIME_DIR:-$HOME/.cache}/takumi/agents.json"
 
 agents_now() { printf '%s' "${TAKUMI_NOW:-$(date +%s)}"; }
-__agents_unlock() { rm -f "$agents_dir/.lock/writer"; rmdir "$agents_dir/.lock" 2>/dev/null || true; }
 # agents_locked <function> [arguments]: one writer of a session at a time. Claude Code runs a hook for each of
 # several tools at once, and each reads the session, changes it and writes it. The kernel holds the lock and lets go
 # of it when its writer ends, however it ends: a slow writer is waited for, and one that was killed holds nobody up.
 # After ten seconds the change is made all the same, so no agent is held up. What it runs does not inherit the lock.
 agents_locked() {
-  local lock="$agents_dir/.lock" tries=0 rc=0
+  local rc=0
   mkdir -p "$agents_dir"
-  if command -v flock >/dev/null; then
-    { flock -w 10 8 || true; "$@" 8>&- || rc=$?; } 8> "$agents_dir/.writer"
-    return "$rc"
-  fi
-  # Without flock (the tests on a Mac): a folder with its writer's number in it, taken over once that one has ended,
-  # and removed only by the one that made it.
-  until mkdir "$lock" 2>/dev/null; do
-    tries=$((tries + 1)); (( tries < 200 )) || { "$@" || rc=$?; return "$rc"; }
-    if (( tries % 20 == 0 )) && ! kill -0 "$(cat "$lock/writer" 2>/dev/null || echo x)" 2>/dev/null; then __agents_unlock; fi
-    sleep 0.05
-  done
-  sh -c 'echo "$PPID"' > "$lock/writer"   # this process itself, in the background too ($$ is its parent there)
-  "$@" || rc=$?
-  __agents_unlock
+  { __agents_wait || true; "$@" 8>&- || rc=$?; } 8> "$agents_dir/.writer"
   return "$rc"
+}
+# The lock belongs to the open file, not to who asked for it, so it stays with this shell once these have ended. A Mac
+# (the tests) has no flock, and asks its kernel for the same lock through Perl.
+__agents_wait() {
+  if command -v flock >/dev/null; then flock -w 10 8
+  else perl -e '$SIG{ALRM} = sub { exit 1 }; alarm 10; open(F, ">&=", 8) && flock(F, 2) or exit 1'; fi
 }
 agents_alive() { [[ -n "$1" && "$1" != 0 ]] && kill -0 "$1" 2>/dev/null; }
 
