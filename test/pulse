@@ -114,10 +114,24 @@ check "--only leaves the desktop and other people alone (1)" ': > "$t/killed"; r
 check "quit --force ends it" '[[ "$(takumi pulse quit 1202 --force)" == "Ended vim (1 process)" && "$(cat "$t/killed")" == "-KILL 1202" ]]'
 : > "$t/killed"
 check "the desktop is not ended (1)" 'rc=0; takumi pulse quit 1000 >/dev/null 2>&1 || rc=$?; rd=0; takumi pulse quit 1300 >/dev/null 2>&1 || rd=$?; (( rc == 1 && rd == 1 )) && [[ ! -s "$t/killed" ]]'
-proc $$ "Web Content" 1100 20 2300 50000 1000   # a number of the made-up program that is also this suite's own, by chance
-./commands/pulse/quit 1100 > "$t/said"          # run plainly, so that this suite is what ran it
-check "a made-up number that is also a real one is counted like the rest" '[[ "$(cat "$t/said")" == "Asked firefox to quit (4 processes)" ]]'
-rm -rf "${TAKUMI_PROC:?}/$$"; : > "$t/killed"
+# The suite PID may already be a fixture (1101, for example). Inserting it in
+# that tree overwrites a helper, or even makes the browser its own parent.
+# Give this check a separate process tree, with all other IDs above the child.
+original_proc=$TAKUMI_PROC
+for child in 1101 "$$"; do
+  TAKUMI_PROC=$(mktemp -d "$t/browser.XXXXXX")
+  cp "$original_proc/stat" "$TAKUMI_PROC/stat"
+  browser=$((child + 1))
+  proc "$browser" firefox 1 1100 2000 100000 1000
+  proc "$((child + 2))" "Web Content" "$browser" 20 2100 50000 1000
+  proc "$((child + 3))" "Isolated Web Co" "$browser" 10 2200 50000 1000
+  proc "$child" "Web Content" "$browser" 20 2300 50000 1000
+  : > "$t/killed"
+  ./commands/pulse/quit "$browser" > "$t/said"   # this suite is the caller
+  check "the fake browser counts helper $child, even for the caller PID" '[[ "$(cat "$t/said")" == "Asked firefox to quit (4 processes)" ]] && grep -qx -- "-TERM $child" "$t/killed"'
+done
+TAKUMI_PROC=$original_proc
+: > "$t/killed"
 check "a Takumi window may be closed" 'takumi pulse quit 1400 >/dev/null && [[ "$(cat "$t/killed")" == "-TERM 1400" ]]'
 : > "$t/killed"
 check "no program of anyone else, nor the kernel (1)" 'rc=0; takumi pulse quit 500 >/dev/null 2>&1 || rc=$?; rd=0; takumi pulse quit 2 >/dev/null 2>&1 || rd=$?; (( rc == 1 && rd == 1 )) && [[ ! -s "$t/killed" ]]'
