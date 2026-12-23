@@ -224,7 +224,7 @@ that opens. The window beside it follows each time you save.
 
 ```
 app "Evening corner"
-  may change display, sound
+  may change display
 
   slider brightness
   button "Read"

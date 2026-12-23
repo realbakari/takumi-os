@@ -71,7 +71,7 @@ for f in "$skill"/examples/*.kata; do check "the skill's own $(basename "$f") ha
 for c in $(grep -ohE 'takumi kata [a-z]+' "$skill/SKILL.md" docs/kata.md guide/the-assistant.md | awk '{ print $3 }' | sort -u); do check "what is taught exists: takumi kata $c" '[[ -x "$repo/commands/kata/$c" ]]'; done
 # Whole katas printed in the docs are katas: what a reader copies must work.
 awk -v d="$t/doc" '/^```/ { if (on) { close(f); on = 0 } else { n++; on = 1; f = d n ".kata" } next } on { print > f }' docs/kata.md guide/the-assistant.md
-for f in "$t"/doc*.kata; do grep -qE '^(plan|app) "' "$f" || continue; check "a kata printed in the docs has no mistakes: $(grep -E '^(plan|app) ' "$f")" 'takumi kata check "$f"'; done
+for f in "$t"/doc*.kata; do grep -qE '^(plan|app) "' "$f" || continue; check "a kata printed in the docs has no mistakes: $(grep -E '^(plan|app) ' "$f")" '[[ "$(takumi kata check "$f" --json)" == *"\"unused\":[]"* ]]'; done
 
 # --- What a line becomes ---
 printf 'plan "All"\n  may change power, display, wifi, bluetooth, sound, focus, theme, apps, files\n  Power Saver on\n  brightness 40%%\n  night light off\n  Wi-Fi off\n  bluetooth on\n  volume 20\n  do not disturb on\n  quiet 90 min\n  open music\n  close browser # a remark\n  takumi font size 15\n  empty trash\n' > "$t/all.kata"

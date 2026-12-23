@@ -1,6 +1,6 @@
 # Questions about the computer, and words of your own with a blank in them.
 plan "Leaving" from agent
-  may change display, sound, wifi, bluetooth, power
+  may change display, wifi, bluetooth, power
 
   if battery below 50
     save power at 20

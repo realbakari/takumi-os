@@ -9,7 +9,7 @@ in a file, and it becomes one of two things:
 ```
 # My corner for the evening
 app "Evening corner"
-  may change display, sound, focus
+  may change display, focus
   never files, wifi
 
   text "Wind down."
