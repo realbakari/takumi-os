@@ -38,7 +38,8 @@ pids=$(pulse_members "$id" "$expected" "$only") || pids=""
 [[ -n "$pids" ]] || { words "No program of yours has the id {id}" id="$id" >&2; exit 1; }
 n=0
 while read -r p ticks; do
-  [[ "$p" == "$$" || "$p" == "$PPID" ]] && continue
+  # Never itself or what ran it. The numbers in a test's own /proc are nobody's, and may happen to be these.
+  [[ "$proc" == /proc && ( "$p" == "$$" || "$p" == "$PPID" ) ]] && continue
   # A PID can be reused between the group reading and this request. Field 22 follows the final ")".
   IFS= read -r line < "$proc/$p/stat" || continue
   read -ra fields <<< "${line##*) }"
