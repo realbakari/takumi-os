@@ -19,7 +19,7 @@ takumi pulse watch              a reading every two seconds, a line of JSON each
 
 **The sentence.** "Firefox is doing the most: 13% of the processor · memory is 63% full · nothing is
 waiting", or "The computer is resting · …". It is in the window's bar, beside its name, and is the
-command's first line.
+command's first line. A narrow window shows the busiest program and its share, or the resting message.
 
 **The last two minutes.** The processor as ribbons laid one on another, the newest reading at the right.
 The four programs that took the most of those two minutes each have a ribbon, the busiest at the foot and

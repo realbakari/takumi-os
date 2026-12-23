@@ -14,7 +14,14 @@ Item {
     id: page
     property var store: null
     readonly property bool wide: width >= Sizes.stackBelow
-    readonly property var station: store ? store.station : null
+    // The daily total in a saved station belongs to the day it was saved.
+    // Use the search result first, then the nearby directory. Keep the saved stream.
+    function currentStation(s) {
+        if (!s) return null;
+        const live = store.found.find(x => x.id === s.id) || store.near.find(x => x.id === s.id);
+        return Object.assign({}, s, { listeners: live?.listeners ?? 0 });
+    }
+    readonly property var station: store ? currentStation(store.station) : null
     readonly property var now: store ? store.now : ({ playing: false })
 
     function find() { input.forceActiveFocus(); input.selectAll(); }
@@ -70,8 +77,8 @@ Item {
     readonly property var mine: {
         if (!store) return [];
         const out = [], seen = {};
-        for (const s of store.kept) if (!seen[s.id]) { seen[s.id] = 1; out.push({ s: s, part: "kept" }); }
-        for (const s of store.heard.slice(0, Sizes.heardShown)) if (!seen[s.id]) { seen[s.id] = 1; out.push({ s: s, part: "heard" }); }
+        for (const s of store.kept) if (!seen[s.id]) { seen[s.id] = 1; out.push({ s: currentStation(s), part: "kept" }); }
+        for (const s of store.heard.slice(0, Sizes.heardShown)) if (!seen[s.id]) { seen[s.id] = 1; out.push({ s: currentStation(s), part: "heard" }); }
         return out;
     }
     readonly property var theirs: store ? (store.words !== "" ? store.found : store.near).map(s => ({ s: s, part: store.words !== "" ? "found" : "near" })) : []
@@ -295,7 +302,7 @@ Item {
                         Label {
                             id: distance
                             anchors { right: parent.right; rightMargin: Style.stepItem; baseline: stationName.baseline }
-                            width: Math.max(implicitWidth, listeners.implicitWidth)
+                            width: Math.max(implicitWidth, listeners.visible ? listeners.implicitWidth : 0)
                             horizontalAlignment: Text.AlignRight
                             text: page.shortWay(entry.s)
                             font.pixelSize: Style.caption

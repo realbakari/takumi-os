@@ -38,6 +38,7 @@ Item {
         if (store.failed) return Words.tr("Stopped reading at {time} · what is shown is from then", { time: store.lastAt });
         if (!now) return Words.tr("Taking the first reading");
         const top = now.programs.length ? now.programs[0] : null;
+        if (!wide) return top && top.cpu >= 3 ? top.name + " · " + store.share(top.cpu) : Words.tr("The computer is resting");
         const first = top && top.cpu >= 3 ? Words.tr("{who} is doing the most: {n}% of the processor", { who: top.name, n: Math.round(top.cpu) })
                                          : Words.tr("The computer is resting");
         return [first, Words.tr("memory is {n}% full", { n: Math.round(now.memory.used * 100 / Math.max(1, now.memory.total)) }), waitingWords()].join(" · ");
@@ -534,7 +535,7 @@ Item {
                 }
                 Note {
                     width: parent.width
-                    text: memBox.holders.map(p => p.name + " " + page.store.size(p.memory)).join(" · ")
+                    text: memBox.holders.map(p => p.name + " " + page.store.size(p.memory).replace(/ /g, "\u00a0")).join(" · ")
                           + (now && now.memory.swapUsed > 0 ? "\n" + Words.tr("{size} has been moved out to the disk", { size: page.store.size(now.memory.swapUsed) }) : "")
                 }
             }

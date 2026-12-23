@@ -60,7 +60,8 @@ Until a station is placed on it, the tuner is not drawn.
 
 **The lists.** Yours, on the left: kept stations, then the last few heard. The directory's, on the right: the
 most listened to near here, or what a search found, with the line to type a name, a genre or a place on.
-Each row gives its distance and how many plays it had today. Pressing the station playing pauses it. When
+Each row gives its distance. Daily plays come from the current directory results.
+Saved stations without a match omit the count. Pressing the station playing pauses it. When
 the directory cannot be reached (neither the name nor the genre question was answered), its list says
 "Could not reach the station directory", with **Try again**, and the bar says it in red; `takumi radio
 find` and `takumi radio <words>` say the same and exit 1, never "no station is called that". A search that

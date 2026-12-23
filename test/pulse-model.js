@@ -96,3 +96,9 @@ assert.equal(state.chosen.id, a.id);
 const attempts = sent.length;
 model.quit(a.id, true);
 assert.equal(sent.length, attempts);
+
+// The narrow title has room for the leading process and its share.
+const pageSource = require("node:fs").readFileSync("shell/apps/Pulse/PulsePage.qml", "utf8");
+const title = new Function("store", "now", "wide", "Words", pageSource.match(/function said\(\) \{[\s\S]*?\n    \}/)[0] + "; return said();");
+assert.equal(title({share: v => v + "%"}, {programs:[{name:"Window manager",cpu:14}]}, false, state.Words), "Window manager · 14%");
+assert.equal(title({}, {programs:[]}, false, state.Words), "The computer is resting");

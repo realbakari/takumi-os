@@ -46,7 +46,7 @@ Flickable {   // ends: at the window's edge, past its margin (drop.qml)
                                 : store.closed ? Words.tr("The page could not be opened.")
                                 : Words.tr("Opening a page on this network");
         if (store.closed) return Words.tr("Closed: nothing can be taken or sent now");
-        if (store.shut) return Words.tr("A phone cannot reach this page: the firewall keeps Drop out");
+        if (store.shut) return !wide ? Words.tr("The firewall keeps phones out") : Words.tr("A phone cannot reach this page: the firewall keeps Drop out");
         const n = store.offered.length, parts = [];
         parts.push(n === 0 ? Words.tr("Open to take files from a phone on this network")
                            : Words.n(n, "{n} file is offered to this network", "{n} files are offered to this network"));

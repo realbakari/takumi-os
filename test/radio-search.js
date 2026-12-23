@@ -55,3 +55,16 @@ playback({playing:false, station:null});
 assert.equal(live.starting, "");
 assert.equal(live.failedStation, "dead");
 assert.equal(live.failedName, "Dead FM");
+
+// Saved streams keep their identity, but their historical daily totals must not reappear.
+const pageSource = require("node:fs").readFileSync("shell/apps/Radio/RadioPage.qml", "utf8");
+const current = new Function("store", pageSource.match(/function currentStation\(s\) \{[\s\S]*?\n    \}/)[0] + "; return currentStation")(state);
+const saved = {id:"abc", name:"Saved", listeners:43};
+state.near = [{id:"abc", listeners:62}];
+state.found = [];
+assert.deepEqual(current(saved), {id:"abc", name:"Saved", listeners:62});
+state.found = [{id:"abc", listeners:71}];
+assert.equal(current(saved).listeners, 71);
+assert.equal(current({id:"other",listeners:80}).listeners, 0);
+assert.equal(current(null), null);
+assert.equal(saved.listeners, 43);
