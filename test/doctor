@@ -85,6 +85,9 @@ check "looking runs no sudo, no restart, no change ($(last))" '! grep -qE "^sudo
 out=$(run fix)
 check "fix mends the four ($(last))" '[[ "$(last)" == "done Fixed 4; the rest is fine" ]] && grep -q "^note Space was short; old downloaded packages were removed (50 GB free now)" <<< "$out"'
 check "a clock just told to follow: waits, not said to be right" 'grep -q "has not heard from it yet" <<< "$out" && ! grep -q "set from the internet$" <<< "$out"'
+reset; printf 'NTP=no\nNTPSynchronized=yes\n' > "$FAKE/clock"; out=$(run)
+check "a clock set once and no longer followed: not told as fine" 'grep -q "^note The clock is not set from the network$" <<< "$out" && ! grep -q "set from the internet" <<< "$out"'
+out=$(run fix); check "...and fix makes it follow again ($(last))" 'grep -q "^note The clock now follows the network$" <<< "$out" && grep -qx NTP=yes "$FAKE/clock"'
 broken; touch "$FAKE/sound-stays" "$FAKE/ntp-stays" "$FAKE/space-stays"; out=$(run fix)
 check "what did not help is not said to be fixed ($(last))" '[[ "$(last)" == "done Fixed 1; 3 need you: Only 1 GB free"* ]] && ! grep -qE "Sound had stopped|clock now follows|Space was short" <<< "$out"'
 for a in fix-it --help-me "--json x"; do takumi doctor $a >/dev/null 2>&1 && rc=0 || rc=$?; check "any other word is usage, never a run ($a: $rc)" '[[ $rc == 2 ]]'; done
@@ -103,6 +106,10 @@ reset; mkdir -p "$t/modules"; out=$(TAKUMI_MODULES_DIR=$t/modules run); check "t
 # --- A week ago, and since when.
 now=$(date +%s); h=$HOME/.local/state/takumi/disk-history.tsv
 reset; printf '%s\t100000000\t%s\t1\n' $((now - 604800)) 50000000 > "$h"; out=$(run); check "10 GB more since a week ago: said" 'grep -q "^note The disk has filled by 9 GB since " <<< "$out"'
+# Hidden, it stays so the next day, when the day it is compared with is another one, and until twice as much was filled.
+takumi doctor ignore storage-week > /dev/null; printf '%s\t100000000\t%s\t1\n' $((now - 520000)) 49000000 > "$h"; out=$(run)
+check "filling, hidden: not told the next day, a GB more" '! grep -q "has filled" <<< "$out" && grep -q "^note 1 hidden by you" <<< "$out"'
+printf '%s\t100000000\t%s\t1\n' $((now - 604800)) 40000000 > "$h"; out=$(run); check "twice as much: told again" 'grep -q "^note The disk has filled by 19 GB since " <<< "$out"'
 printf '%s\t100000000\t%s\t1\n' $((now - 604800)) 59000000 > "$h"; out=$(run); check "1 GB more: not worth a word" '! grep -q "has filled" <<< "$out"'
 printf '%s\t100000000\t%s\t1\n' $((now - 172800)) 50000000 > "$h"; out=$(run); check "only two days known: no word about a week" '! grep -q "has filled" <<< "$out"'
 rm -f "$h"; for _ in 1 2; do ( . lib/core.sh; . lib/doctor.sh; doctor_remember ); done

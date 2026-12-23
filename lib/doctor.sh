@@ -13,7 +13,8 @@
 # ~/.local/state/takumi/doctor.txt    the last report in words, a line each
 # ~/.local/state/takumi/doctor.json   the same for programs, with when each finding was first seen
 # ~/.config/takumi/doctor-ignored     what you chose to hide: id <TAB> fingerprint <TAB> when. A finding whose
-#                                     fingerprint is another one (it got worse, a new file) is told again.
+#                                     fingerprint is another one (it got worse, a new file) is told again. An amount
+#                                     that moves a little every day (grew-<n>) is another one once it has doubled.
 # ~/.local/state/takumi/disk-history.tsv   a line a day: when, the disk's size, used and free, in KiB
 doctor_state="$HOME/.local/state/takumi"
 doctor_ignored="$HOME/.config/takumi/doctor-ignored"
@@ -31,7 +32,9 @@ doc_say() {
 # Little space is never hidden, whatever the file says: files stop being saved.
 doctor_may_hide() { [[ "$1" != storage ]]; }
 doctor_hidden() {
-  [[ -r "$doctor_ignored" ]] && awk -F '\t' -v i="$1" -v p="$2" '$1 == i && $2 == p { f = 1 } END { exit !f }' "$doctor_ignored"
+  [[ -r "$doctor_ignored" ]] && awk -F '\t' -v i="$1" -v p="$2" '
+    function grew(x) { return x ~ /^grew-[0-9]+$/ ? substr(x, 6) + 0 : -1 }
+    $1 == i && ($2 == p || (grew(p) >= 0 && grew(p) < 2 * grew($2))) { f = 1 } END { exit !f }' "$doctor_ignored"
 }
 doc_sum() { cksum | cut -d ' ' -f 1; }
 
@@ -78,7 +81,7 @@ doc_storage() {
   else words -v said "{n} GB free" n="$gib"; doc_say storage ok "$said" "" "" "freeGiB=$gib;weekGiB=${week%% *}"; fi
   [[ -n "$week" ]] || return 0
   words -v said "The disk has filled by {n} GB since {day}" n="${week%% *}" day="$(words_day "${week#* }")"
-  doc_say storage-week know "$said" "" "${week#* }" "grewGiB=${week%% *};since=${week#* }"
+  doc_say storage-week know "$said" "" "grew-${week%% *}" "grewGiB=${week%% *};since=${week#* }"
 }
 # doctor_week <size> <used>: "<GiB more> <since>" when the disk filled by 2 GiB and 3% of it or more in about a week.
 # Compared with the day nearest a week ago, six to eight days back, and only on a disk of the same size.
@@ -211,8 +214,9 @@ doc_phone() {
 doc_clock() {
   command -v timedatectl >/dev/null || return 0
   local said; said=$(timedatectl show -p NTP -p NTPSynchronized 2>/dev/null || true)
-  if grep -qx 'NTPSynchronized=yes' <<< "$said"; then doc_say clock ok "The clock is set from the internet"
-  elif grep -qx 'NTP=no' <<< "$said"; then doc_say clock needs "The clock is not set from the network" clock off "follows=no"
+  # Off is asked first: the kernel goes on calling the clock set until the next start, though nothing sets it any more.
+  if grep -qx 'NTP=no' <<< "$said"; then doc_say clock needs "The clock is not set from the network" clock off "follows=no"
+  elif grep -qx 'NTPSynchronized=yes' <<< "$said"; then doc_say clock ok "The clock is set from the internet"
   elif grep -qx 'NTP=yes' <<< "$said"; then doc_say clock know "The clock follows the internet, and has not heard from it yet" "" waits "follows=yes"
   else doc_say clock unsure "The clock could not be checked"; fi
 }

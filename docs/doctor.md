@@ -59,10 +59,10 @@ says nothing, and it never says "because".
 
 **What you hid** is in `~/.config/takumi/doctor-ignored`, and each check says how
 many there are. A finding comes back by itself when it changes: another file,
-another error, a battery five points lower. Too little space is never hidden. Only
-you can hide one: no model is offered it, and an agent or a routine that runs it is
-refused. That is a guard against mistakes, not a wall: a program running as you can
-write that file.
+another error, a battery five points lower, a disk that filled by twice as much.
+Too little space is never hidden. Only you can hide one: no model is offered it,
+and an agent or a routine that runs it is refused. That is a guard against
+mistakes, not a wall: a program running as you can write that file.
 
 ## For a program
 
