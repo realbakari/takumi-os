@@ -242,3 +242,20 @@ CSV first, or open them in LibreOffice.
 You can also ask: "add up what I spent in Trip", "put Friday's dinner, 38, in
 the budget". Ask reads and writes your tables with your yes, what it changed is
 marked in the open window, and Undo takes it back.
+
+## Workshop
+
+When a coding agent works for you, such as Claude Code, Codex or OpenCode, type `workshop` or `agents` in the
+Palette to see what it does as it does it.
+
+- **Worlds**: each project is a small world. A light goes up where a file changes, and the agent flies from one to
+  the next. Amber means one waits for you: **Go to it** brings its window forward.
+- **Pages**: the changes themselves, what you asked for, and what it ran.
+- **What it leaves**: temporary files go round the world as rocks, apps it started as moons. Press one to see
+  whose it is and clear it. Cleared files are kept for a day.
+- **Go back**: drag along the time at the foot, then **Put the files back to here**. Undo brings back what was
+  there.
+- **Stop all** halts every agent until you let them go on.
+
+Agents opened by Takumi are seen already. To see the ones you start yourself, press **Connect** in the Workshop.
+Takumi adds a few lines to that tool's settings, and you can take them out again.

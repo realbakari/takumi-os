@@ -8,3 +8,6 @@ test/Makefile
 test/engine_test
 test/*.o
 test/moc_*
+test/Makefile.*
+test/world-obj/
+test/world_test

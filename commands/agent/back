@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Turn a folder back to how it was before a coding agent's last turn, or to any snapshot in takumi agent turns
-usage: [number|snapshot] [folder]
+usage: [number|snapshot] [folder] | --at <time> [--look] <folder>
 example: takumi agent back
 example: takumi agent back 3 ~/Work/site
 risk: 1
@@ -18,14 +18,19 @@ declare -F agents_back >/dev/null && declare -F core_confirm >/dev/null || { ech
 # that turn did goes. The folder as it is now is snapshotted first, so this too can be turned back (it is then the
 # newest in takumi agent turns, number 1). Files made since go; files changed or removed since come back. What your
 # .gitignore leaves out, and .git, are never touched. Exit status: 0 done · 1 not possible · 3 no.
-n="" d=$PWD
+# --at a time in seconds: as it was then, by the last snapshot before it (the Workshop's "Put it back to here"); --look
+# only says which that is and how many files change: "<snapshot><tab><its time><tab><files>".
+n="" d=$PWD at="" look=""
+if [[ "${1:-}" == --at ]]; then at=${2:-}; shift 2 || true; [[ "$at" =~ ^[0-9]{1,12}$ ]] || core_fail 2 "usage: takumi agent back --at <time> [--look] <folder>"; fi
+if [[ "${1:-}" == --look ]]; then look=yes; shift; fi
 for x; do if [[ "$x" =~ ^[0-9]{1,9}$ || "$x" =~ ^[0-9a-f]{40}$ ]]; then n=$x; else d=$x; fi; done
 [[ -d "$d" ]] || core_fail 1 "$(words "{folder} is not a folder" folder="$d")"
 d=$(cd "$d" && pwd); where=$(agents_where "$d")
 [[ -n "$(agents_turns "$d")" ]] || core_fail 1 "$(words "No agent has worked in {where} yet: there is nothing to turn back to" where="$where")"
 # The target is found as takumi agent turns lists them now, before what is there now is kept.
 # A snapshot by its own id (40 letters and digits) stays the same one, whatever is kept after it: Undo names it so.
-if (( ${#n} == 40 )); then target=$(agents_tg "$d" rev-parse -q --verify "$n^{commit}" 2>/dev/null || true)
+if [[ -n "$at" ]]; then target=$(agents_tg "$d" log --format='%ct %H' refs/heads/turns 2>/dev/null | awk -v at="$at" '$1 <= at { print $2; exit }')
+elif (( ${#n} == 40 )); then target=$(agents_tg "$d" rev-parse -q --verify "$n^{commit}" 2>/dev/null || true)
 elif [[ -n "$n" ]]; then target=$(agents_turn_id "$d" "$n")
 else
   # Before the agent's last turn: what the newest "turn ended" came from (its turn's start, or the turn before
@@ -35,6 +40,14 @@ else
   [[ -n "$target" ]] || target=$(awk -F '\t' '$4 == "turn started" || $4 == "session started" { print $1; exit }' <<< "$log")
 fi
 [[ -n "$target" ]] || core_fail 1 "$(words "There is no snapshot {n} of {where}" n="${n:-}" where="$where")"
+if [[ -n "$look" ]]; then
+  # Against the folder as it stands, through a list of its own: nothing is kept by looking.
+  index=$(mktemp -d); trap 'rm -rf "${index:?}"' EXIT
+  g=$(agents_turns_git "$d"); cp "$g/takumi-index" "$index/index" 2>/dev/null || true
+  n=$( export GIT_INDEX_FILE="$index/index"; git --git-dir="$g" --work-tree="$d" add -A . >/dev/null 2>&1; git --git-dir="$g" --work-tree="$d" diff --cached --name-only "$target" 2>/dev/null | wc -l | tr -d ' ')
+  printf '%s\t%s\t%s\n' "$target" "$(agents_tg "$d" log -1 --format=%ct "$target")" "$n"
+  exit 0
+fi
 agents_snapshot "$d" takumi "before turning back" >/dev/null
 changed=$(agents_tg "$d" diff --name-only "$target" "$(agents_turn_id "$d" 1)" 2>/dev/null | wc -l | tr -d ' ')
 (( changed > 0 )) || { core_done "$(words "{where} is already as it was then" where="$where")"; exit 0; }
@@ -43,4 +56,6 @@ core_confirm "$(words "Turn {where} back to {when}? {n} files change; what is th
 undo_note agent back "$(agents_turn_id "$d" 1)" "$d"   # as it is now, kept above
 agents_back "$d" "$target" || core_fail 1 "The folder could not be turned back"
 agents_note takumi "$d" back "turned $where back to $when" "$changed files"
-core_done "$(words "{where} is as it was at {when}. takumi agent back 1 brings back what was there" where="$where" when="$when")"
+# In a window an Undo button stands beside this; at a terminal the line that does it is said.
+if [[ -t 1 ]]; then core_done "$(words "{where} is as it was at {when}. takumi agent back 1 brings back what was there" where="$where" when="$when")"
+else core_done "$(words "{where} is as it was at {when}" where="$where" when="$when")"; fi

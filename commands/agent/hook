@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What a coding agent's own hook sends, on stdin, into its live record
+usage: <claude|codex|gemini>
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; break; }; done
+declare -F agents_write >/dev/null || exit 0
+
+# The one line every agent's hooks run: takumi agent run gives it to the agents Takumi starts, takumi agent connect puts
+# it in a tool's own settings for the ones you start yourself. lib/workshop/record.py writes what happened into that
+# agent's record, for the Workshop, and names the session; takumi agent report then tells the Core, as before.
+# Always exits 0 and prints nothing, so an agent is never held up or answered by Takumi. See docs/workshop.md.
+a=${1:-}
+case "$a" in claude | codex | gemini) ;; *) exit 0 ;; esac
+command -v python3 >/dev/null || exit 0
+input=$(cat 2>/dev/null || true)
+[[ -n "$input" ]] || exit 0
+take() {
+  local session="" state=""
+  read -r session state < <(python3 -I "$l/workshop/record.py" "$a" <<< "$input" 2>/dev/null) || true
+  [[ -n "$session" && "$session" != - ]] || return 0
+  case "$state" in
+    working | waiting | idle | tool) TAKUMI_AGENT_SESSION=$session takumi agent report "$state" <<< "$input" >/dev/null 2>&1 || true ;;
+    *) agents_locked agents_sum || true ;;
+  esac
+}
+# Claude Code and Codex are told not to wait for it (async); Gemini CLI has no such word, so its answer comes at once.
+if [[ "$a" == gemini ]]; then take </dev/null >/dev/null 2>&1 & else take >/dev/null 2>&1 || true; fi
+exit 0

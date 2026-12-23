@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="indigo" data-spark="yellow">
+  <!-- Workshop. A project as a small world with a path round it, and in the spark the place on it being worked on. The
+       path goes behind the world and comes over its front, so at sixteen pixels it is a planet and nothing else. -->
+  <defs>
+    <linearGradient id="ws-ink" x1="18" y1="14" x2="44" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+    <clipPath id="ws-world"><circle cx="32" cy="32" r="17.5"/></clipPath>
+  </defs>
+  <circle cx="33.25" cy="34.5" r="17" fill="{{tile-deep}}" fill-opacity="0.35"/>
+  <g transform="rotate(-22 32 32)">
+    <ellipse cx="32" cy="34" rx="23.5" ry="5.5" fill="none" stroke="url(#ws-ink)" stroke-width="4"/>
+  </g>
+  <circle cx="32" cy="32" r="17" fill="url(#ws-ink)"/>
+  <g clip-path="url(#ws-world)">
+    <path transform="rotate(-22 32 32)" d="M8.5 34A23.5 5.5 0 0 0 55.5 34" fill="none" stroke="{{tile}}" stroke-width="8"/>
+  </g>
+  <g transform="rotate(-22 32 32)">
+    <path d="M8.5 34A23.5 5.5 0 0 0 55.5 34" fill="none" stroke="url(#ws-ink)" stroke-width="4"/>
+  </g>
+  <circle cx="29.5" cy="25" r="5.5" fill="{{spark}}"/>
+</svg>
