@@ -80,6 +80,7 @@ drop_serve() {
     python3 -I - <<'PY'
 import html, json, os, re, secrets, shutil, signal, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 
 E = os.environ
 ADDR, PORT = E["DROP_ADDR"], int(E["DROP_PORT"])
@@ -313,11 +314,19 @@ class Page(BaseHTTPRequestHandler):
             busy -= 1
 
 
+class DropServer(ThreadingHTTPServer):
+    def server_bind(self):
+        # The page uses the numeric address. Opening it must not wait for reverse DNS.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 try:
-    server = ThreadingHTTPServer((ADDR, PORT), Page)
+    server = DropServer((ADDR, PORT), Page)
 except OSError as e:
     sys.stderr.write("Drop could not open port %d: %s\n" % (PORT, e.strerror or e))
     sys.exit(1)
+PORT = server.server_port  # port 0 asks the system to pick an available port
 server.daemon_threads = True
 why = ["time"]
 
