@@ -1,6 +1,6 @@
 //@ pragma NativeTextRendering
 // Computer Health: how this computer is, in one window. One sentence for the whole machine ("All good", "2 things
-// need you") with at most one prominent action (Fix what's safe: takumi doctor, its steps shown here), then each area
+// need you") with at most one prominent action (Fix what's safe: takumi doctor fix, its steps shown here), then each area
 // drawn as itself with its state in words, its real numbers and what can be done. A window of its own (qs -p, started by takumi
 // health open, its app entry default/applications/takumi-health.desktop); the commands (lib/health.sh) do the work.
 // See docs/health.md.

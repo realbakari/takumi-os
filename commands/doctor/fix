@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Fix what is safe: Wi-Fi left off, sound that stopped, a disk nearly full of old downloads, a clock that does not follow the network; then check again
+risk: 1
+undo: hand · Turn off again what you wanted off
+converse: yes
+title: Fix what is safe
+words: doctor fix repair mend safe wifi sound space clock
+glyph: pulse
+ABOUT
+set -euo pipefail
+# Looks as takumi doctor does, tries one safe thing for each finding that has one, and looks again: "fixed" is only
+# said of what the second look finds mended (docs/doctor.md). Space and the clock ask for your password. What you hid
+# is left alone. Exit status as takumi doctor's.
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/doctor.sh" ]] && { for f in core power rooms wifi hardware security doctor; do . "$l/$f.sh"; done; break; }; done
+declare -F doctor_look >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "takumi doctor needs jq" >&2; exit 1; }
+[[ $# == 0 ]] || { echo "usage: takumi doctor fix" >&2; exit 2; }
+doctor_look; todo=()
+for i in "${!doc_id[@]}"; do [[ -n "${doc_fix[$i]}" && ${doc_is[$i]} == needs && ${doc_hid[$i]} == 0 ]] && todo+=("${doc_fix[$i]}"); done
+fixed=0
+for w in ${todo[@]+"${todo[@]}"}; do if doctor_mend "$w"; then fixed=$(( fixed + 1 )); fi; done
+if (( ${#todo[@]} )); then doctor_look; else undo_nothing; fi
+doctor_counts; doctor_summary "$fixed"; doctor_keep; doctor_tell
+core_done "$doc_said"
+exit 0

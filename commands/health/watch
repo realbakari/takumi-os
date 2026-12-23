@@ -15,6 +15,9 @@ here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/health.sh" ]] && { . "$l/health.sh"; . "$l/words.sh"; break; }; done
 declare -F health_size >/dev/null && declare -F words >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
+# The day's line of how full the disk is, which takumi doctor compares with a week ago (lib/doctor.sh).
+if [[ -f "$l/doctor.sh" ]]; then . "$l/doctor.sh"; doctor_remember || true; fi
+
 low=${TAKUMI_SPACE_LOW:-5000000000} full=${TAKUMI_SPACE_FULL:-1000000000} clear=${TAKUMI_SPACE_CLEAR:-6000000000}
 state="${XDG_RUNTIME_DIR:-/tmp}/takumi/health-space"
 free=$(df -Pk / "$HOME" 2>/dev/null | awk 'NR > 1 && $4 ~ /^[0-9]+$/ && ($4 + 0 < m + 0 || m == "") { m = $4 } END { if (m != "") print m * 1024 }') || free=""
