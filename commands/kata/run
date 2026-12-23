@@ -57,7 +57,7 @@ if [[ -n "$item" ]]; then
     | if $f.is == null or ($f.is.kind | IN("slider", "switch", "button") | not) then .every = [] else .every = .every[$f.at:$f.at + $f.len] | .button = $f.is
         | if $f.is.kind == "button" then . else
             (first($known[] | select(.w == $f.is.of))) as $d
-            | (if $f.is.kind == "slider" then (if ($v | test("^[0-9]+$")) and ($v | tonumber) <= 100 then $v else null end) elif $v == "on" then ($d.on // "on") elif $v == "off" then ($d.off // "off") else null end) as $a
+            | (if $f.is.kind == "slider" then (if ($v | test("^[0-9]+$")) and ($v | tonumber) <= 100 then ([$v | tonumber, ($d.least // 0)] | max | tostring) else null end)   # a slider at its end never turns the screen black elif $v == "on" then ($d.on // "on") elif $v == "off" then ($d.off // "off") else null end) as $a
             | if $a == null then .every = [] else .every[0] |= (.v = $v | .args = .args[:-1] + [$a] | .cmd = (["takumi", .group, .name] + .args | join(" "))) end end end
     | .every |= (to_entries | map(.value + {i: .key}))' <<< "$kata_json")
   [[ -z "$value" ]] || again+=(--value "$value")

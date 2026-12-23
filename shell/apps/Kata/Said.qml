@@ -21,7 +21,7 @@ Column {
         Accessible.name: text
     }
     Repeater {
-        model: said.here ? said.store.left : []
+        model: said.here ? said.store.remains : []
         delegate: Label {
             required property string modelData
             width: said.width

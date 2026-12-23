@@ -132,6 +132,9 @@ cmd test asks $'summary: fake\nrisk: 1\ntouches: files\nundo: never\nconverse: y
 check "a step that would ask you something is refused" '[[ "$(wrong "plan \"A\"\n  may change files\n  takumi test asks\n")" == "3:asks" ]]'
 bomb='plan "A"\n  may change display\n  z9\n'; prev=brightness\ 1; for i in 1 2 3 4 5 6 7 8 9; do bomb+="to z$i\n"; for _ in 1 2 3 4 5 6 7 8 9; do bomb+="  $prev\n"; done; prev=z$i; done
 check "a short file cannot unfold without end" '[[ "$(wrong "$bomb")" == *too-long* ]]'
+long='plan "A"\n  may change display\n'; for i in 1 2 3 4 5 6 7 8 9 10 11; do long+="  z\n"; done; long+='to z\n'; for i in $(seq 1 20); do long+="  brightness 1\n"; done
+check "nor can a few short words, together" '[[ "$(wrong "$long")" == *too-long* ]]'
+check "the screen is never turned black: brightness begins at 1" '[[ "$(wrong "plan \"A\"\n  may change display\n  brightness 0\n")" == "3:bad-value" ]]'
 check "a word one letter off is offered, whole" '[[ "$(printf "plan \"A\"\n  may change display\n  brigthness 40\n" > "$t/w.kata"; takumi kata check "$t/w.kata" --json | jq -r ".errors[0].put")" == "brightness 40" ]]'
 check "one far from anything is not guessed at" '[[ "$(printf "plan \"A\"\n  may change display\n  sing a song\n" > "$t/w.kata"; takumi kata check "$t/w.kata" --json | jq -r ".errors[0] | [.code, .put] | tostring")" == "[\"unknown-word\",null]" ]]'
 # Every code the reader can give has its words and what to do about it; none is said that nothing gives.
@@ -242,6 +245,7 @@ f=$HOME/.config/takumi/kata/my-corner.kata
 at() { grep -n "$1" "$f" | head -n 1 | cut -d: -f1; }
 check "a copy has its own name, and never writes over one" 'grep -q "^app \"My corner\"" "$f" && ! takumi kata new "My corner" >/dev/null 2>&1'
 check "a slider sets what you let go of" '[[ "$(takumi kata run my-corner --yes --item "$(at "slider brightness")" --value 42 --json | tail -n 1 | jq -c "[.ok, .left]")" == "[true,[]]" && "$(cat "$FAKE/bright")" == 42 ]]'
+check "a slider at its end leaves the screen lit" 'takumi kata run my-corner --yes --item "$(at "slider brightness")" --value 0 >/dev/null && [[ "$(cat "$FAKE/bright")" == 1 ]] && takumi kata run my-corner --yes --item "$(at "slider brightness")" --value 42 >/dev/null'
 check "a switch turns on, and off" 'takumi kata run my-corner --yes --item "$(at "switch do not")" --value on >/dev/null && [[ -f "$HOME/.local/state/takumi/dnd" ]] && takumi kata run my-corner --yes --item "$(at "switch do not")" --value off >/dev/null && [[ ! -f "$HOME/.local/state/takumi/dnd" ]]'
 check "a value a control cannot take runs nothing" '! takumi kata run my-corner --yes --item "$(at "slider brightness")" --value 900 >/dev/null 2>&1; ! takumi kata run my-corner --yes --item "$(at "slider brightness")" --value on >/dev/null 2>&1; [[ "$(cat "$FAKE/bright")" == 42 ]]'
 reset; plan panel <<'K'

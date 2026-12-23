@@ -25,7 +25,7 @@ Scope {
     property int at: -1                      // the step being done, and how many are
     property int done: 0
     property string said: ""
-    property var left: []
+    property var remains: []
     property bool failed: false
     property int saidBy: 0
     property int sureOf: -1                  // what is waiting for its second press: it cannot be taken back
@@ -36,7 +36,7 @@ Scope {
         file = to; shown = null; now = {}; readFailed = false; hush();
         if (to === "") lister.running = true; else read();
     }
-    function hush() { said = ""; left = []; failed = false; sureOf = -1; }
+    function hush() { said = ""; remains = []; failed = false; sureOf = -1; }
 
     // --- Reading ---
     FileView {
@@ -129,7 +129,7 @@ Scope {
         const v = runner.heard, line = busy;
         busy = -1; at = -1;
         failed = v ? !v.ok : code !== 0;
-        left = v ? v.left : [];
+        remains = v ? v.left : [];
         // A slider or a switch that did what it was asked shows it; only what did not work is said.
         said = !failed && asked !== "" ? "" : v ? v.words : (runnerErr.text || "").trim().split("\n").pop() || Words.tr("That did not work");
         saidBy = line;

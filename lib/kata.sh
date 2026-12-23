@@ -26,7 +26,7 @@ kata_version=1
 # on and off: when each has a command of its own. What each touches is not here: its command says it.
 kata_words='[
   {"w":"power saver","v":"switch","run":["power","profile"],"on":"power-saver","off":"balanced","ex":"power saver on"},
-  {"w":"brightness","v":"percent","run":["display","brightness"],"ex":"brightness 40"},
+  {"w":"brightness","v":"percent","least":1,"run":["display","brightness"],"ex":"brightness 40"},
   {"w":"night light","v":"switch","run":["display","nightlight"],"ex":"night light on"},
   {"w":"wifi","v":"switch","run":["switch","wifi"],"ex":"wifi off"},
   {"w":"bluetooth","v":"switch","run":["switch","bluetooth"],"ex":"bluetooth off"},
@@ -37,7 +37,7 @@ kata_words='[
   {"w":"open","v":"app","run":["app","open","--focus"],"ex":"open music"},
   {"w":"close","v":"app","run":["app","close"],"ex":"close browser"},
   {"w":"empty trash","v":"","run":["files","empty","--yes"],"ex":"empty trash"},
-  {"w":"takumi","v":"line","run":[],"ex":"takumi font size 15"}
+  {"v":"line","w":"takumi","run":[],"ex":"takumi font size 15"}
 ]'
 kata_areas="display power wifi bluetooth sound focus theme apps files"
 kata_apps="browser mail terminal editor pdf images video music files"
@@ -88,7 +88,7 @@ def fill($args): reduce ($args | to_entries[]) as $a (.; split($a.key) | join($a
 def value_ok($d): . as $v
   | [if test("\\{") then $v
     elif $d.v == "switch" then (low | select(. == "on" or . == "off"))
-    elif $d.v == "percent" then (capture("^(?<n>[0-9]{1,3})%?$") | .n | tonumber | select(. <= 100) | tostring)
+    elif $d.v == "percent" then (capture("^(?<n>[0-9]{1,3})%?$") | .n | tonumber | select(. <= 100 and . >= ($d.least // 0)) | tostring)
     elif $d.v == "minutes" then (low | capture("^(?<n>[0-9]{1,3})( ?(m|min|minutes?))?$") | .n | tonumber | select(. >= 1 and . <= 480) | tostring)
     elif $d.v == "theme" then (low | select(. as $x | $themes | index([$x]) != null))
     elif $d.v == "app" then (low | select(. as $x | $apps | index([$x]) != null))
@@ -171,7 +171,8 @@ def named($kind): capture("^" + $kind + "\\s+\"(?<name>[^\"]+)\"(?<rest>.*)$"; "
 | (if $rings != [] then {} else reduce range(0; $words | length) as $_ (([$words[] | {key: .name, value: (.kids | lines)}] | from_entries);
     . as $z | reduce $words[] as $w (.; .[$w.name] = ([1000, ([$w.kids | .. | objects | select(has("s")) | .s | match_word($words) | if . == null then 1 else ($z[.word.name] // 1) end] | add // 0)] | min))) end) as $size
 | [$words[] | select(($size[.name] // 0) > 200)] as $huge
-| ($rings == [] and $huge == []) as $sound
+| (([$head.kids // [] | .. | objects | select(has("s")) | .s | match_word($words) | if . == null then 1 else ($size[.word.name] // 1) end] | add // 0) > 200) as $long
+| ($rings == [] and $huge == [] and ($long | not)) as $sound
 | {words: $words, args: {}, guards: [], via: null, at: null} as $c
 | ($head.kids // []) as $kids
 | [$kids[] | select(.s | test("^(may change|never)\\b"; "i"))] as $limits
@@ -215,6 +216,7 @@ def named($kind): capture("^" + $kind + "\\s+\"(?<name>[^\"]+)\"(?<rest>.*)$"; "
       ($words[] | select(.kids == []) | {line, code: "empty-block", with: {got}, put: null}),
       ($words[] | . as $w | .kids | .. | objects | select(has("s")) | . as $x | [$x.s | scan("\\{[^}]*\\}")][] | select(. as $b | $w.tokens | index([$b]) == null) | {line: $x.n, code: "unknown-blank", with: {got: .}, put: null}),
       ($rings[] | {line, code: "calls-itself", with: {got: .name}, put: null}),
+      (if $long and $huge == [] then {line: $head.n, code: "too-long", with: {}, put: null} else empty end),
       ($huge[] | {line, code: "too-long", with: {}, put: null}),
       ($limits[] | . as $x | .s | area_list as $l | if $l == [] then {line: $x.n, code: "unknown-area", with: {got: ""}, put: null} else $l[] | select(. as $a | $areas | index([$a]) == null) | . as $a | (near($areas)) as $g | {line: $x.n, code: "unknown-area", with: {got: ., near: $g}, put: (if $g == null then null else ($x.s | split($a) | join($g)) end)} end),
       ($out[] | .err // empty), $inside[]
@@ -260,7 +262,7 @@ kata_themes() {  # the themes there are, a JSON list
 # kata_read <file>: kata_json, kata_ok, and kata_seen, a mark of exactly this text.
 kata_read() {
   local read names m typed='{}' line call src
-  src=$(head -c 200000 "$1"; printf x); src=${src%x}
+  src=$(head -c 200000 "$1" | tr -d '\000'; printf x); src=${src%x}
   kata_seen=$(cksum <<< "$src"); kata_seen=${kata_seen%% *}
   read=$(jq -Rsc --argjson known "$kata_words" --argjson version "$kata_version" --argjson themes "$(kata_themes)" \
     --argjson areas "$(jq -cn --arg a "$kata_areas" '$a | split(" ")')" --argjson apps "$(jq -cn --arg a "$kata_apps" '$a | split(" ")')" \
@@ -327,7 +329,7 @@ kata_wrong() {
       if [[ -n "$near" ]]; then words -v kata_fix "Did you mean “{near}”?" near="$near"; else words -v kata_fix "Choose from: {list}" list="${kata_areas// /, }"; fi ;;
     no-limits) words -v kata_why "It does not say what it may change"; words -v kata_fix "Add a line under its name: {example}" example="may change $area" ;;
     outside-limits) words -v kata_why "“{step}” changes {area}, which this kata may not" step="$step" area="$a"; words -v kata_fix "Take it out, or add {area} to what it may change" area="$area" ;;
-    never-touch) words -v kata_why "“{step}” changes {area}, which this kata promises never to touch" step="$step" area="$a"; words -v kata_fix "Take it out" ;;
+    never-touch) words -v kata_why "“{step}” changes {area}, which this kata promises never to touch" step="$step" area="$a"; words -v kata_fix "Take that line out" ;;
     unknown-word) words -v kata_why "Kata does not know “{got}”" got="$got"
       if [[ -n "$near" ]]; then words -v kata_fix "Did you mean “{near}”?" near="$near"; else words -v kata_fix "Teach it: write “to {got}” at the edge, and its steps under it" got="$got"; fi ;;
     unknown-show | unknown-control) words -v kata_why "An app cannot show “{got}” like that" got="$got"

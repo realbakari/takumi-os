@@ -1,0 +1,227 @@
+# Kata
+
+Kata is Takumi's own small language. You write what you want in plain lines,
+in a file, and it becomes one of two things:
+
+- a **plan**: steps that run in order and go back in one go;
+- an **app**: a window with readings, sliders, switches and buttons.
+
+```
+# My corner for the evening
+app "Evening corner"
+  may change display, sound, focus
+  never files, wifi
+
+  text "Wind down."
+  show battery
+  slider brightness
+  switch night light
+  button "Read"
+    dim to 30
+    quiet 60 minutes
+  button "Put it back"
+    undo
+
+to dim to {level}
+  brightness {level}
+  night light on
+```
+
+A kata can do only what its first lines say it may. That is checked before
+anything runs, through every word you made and every branch that would not run
+today, and a file that breaks its own promise does not run at all.
+
+`takumi kata open` (or **Kata** in the Palette) opens the window. It draws the
+file as you save it: write in any editor, and see the app change beside it.
+
+## A plan
+
+```
+plan "Get ready for a flight"
+  may change display, wifi, bluetooth, power, apps
+  never files
+
+  power saver on
+  if battery below 40
+    brightness 20
+  otherwise
+    brightness 35
+  open music
+  wifi off
+  bluetooth off
+
+  if a step fails, undo all
+```
+
+- **`may change`** says what it may touch: `display`, `power`, `wifi`,
+  `bluetooth`, `sound`, `focus`, `theme`, `apps`, `files`. A step outside it is
+  a mistake. **`never`** is a promise on top, kept even when somebody widens the
+  first line later.
+- **`if … otherwise`** asks about the computer: `battery below 40`, `battery
+  above 80`, `plugged in`, `on battery`, `wifi is on`, `night light is off`,
+  `time is after 18:00`. Questions are answered once, as the plan starts, so a
+  plan that turns Wi-Fi off does not change its own mind halfway. A question
+  that cannot be answered (no battery) runs neither half.
+- **`if a step fails, undo all`** puts back what was done when a step fails or
+  you press Stop, the last step first. Without it the plan stops where it is and
+  `takumi kata undo` puts it back when you say.
+
+A step that cannot be taken back (`empty trash`) must be the last, or it would
+stand in the way of undoing the ones after it, and needs a yes of its own.
+
+## Your own words
+
+`to` at the edge of the file teaches Kata a word, and `{level}` is a blank in it:
+
+```
+to dim to {level}
+  brightness {level}
+  night light on
+```
+
+Then `dim to 30` is a step anywhere in that file. A word can use other words. It
+cannot use itself, and there are no loops, so every kata ends: written out in
+full, the longest has 200 lines.
+
+## The words it knows
+
+`takumi kata words` prints them, with what each touches.
+
+| Line | Does |
+|---|---|
+| `brightness 40` | the screen, 1 to 100 |
+| `night light on` | on or off |
+| `volume 20` | 0 to 100 |
+| `do not disturb on` | on or off |
+| `quiet 90 minutes` | messages wait, until then |
+| `wifi off`, `bluetooth on` | the radios |
+| `power saver on` | on or off |
+| `theme washi` | any theme you have |
+| `open music`, `close browser` | an app you chose for the kind; closing asks it, as its own close button does |
+| `empty trash` | for good |
+| `takumi font size 15` | any other Takumi command that says what it touches |
+
+Capital letters and `%` do not matter, and `#` starts a remark. Kata runs
+Takumi's own commands and nothing else: there is no line that runs a program or a
+piece of shell.
+
+## An app
+
+| Line | Draws |
+|---|---|
+| `text "…"` | a line of words |
+| `show battery` | a reading, kept up to date: battery, brightness, volume, wifi, bluetooth, night light, do not disturb, power saver, theme, time |
+| `slider brightness` | a level: brightness, volume. It is set as you let go |
+| `switch wifi` | on and off: wifi, bluetooth, night light, do not disturb, power saver |
+| `button "…"` | your words; under it, its steps |
+| `undo` | alone in a button: puts back what this app changed last |
+
+`takumi kata pin evening` puts an app in the Palette beside your others, and
+`takumi kata unpin evening` takes it out.
+
+## Mistakes
+
+Every mistake is said with its line, why, and what to do about it. When there is
+one way to write the line right, it is given whole:
+
+```
+$ takumi kata check flight
+Line 4: Kata does not know “brigthness 40”. Did you mean “brightness”?
+    brigthness 40
+  → brightness 40
+    [unknown-word]
+```
+
+`--json` gives `{ok, errors: [{line, code, message, fix, put}]}` for an editor or
+an agent; the codes stay the same from one Takumi to the next. No line is passed
+over: what Kata does not understand is a mistake, never skipped.
+
+`kata 1` as the first line says which Kata a file was written for. A file that
+asks for a newer one is not guessed at.
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `takumi kata new "Movie night"` | starts one; `--app`, or `--from evening` for a copy |
+| `takumi kata check <kata>` | its mistakes, without running it |
+| `takumi kata show <kata>` | its steps, what it may touch and what goes back; `--commands` adds the line each runs |
+| `takumi kata run <kata>` | shows it, asks, runs it |
+| `takumi kata undo` | puts back the newest run, or the run you name |
+| `takumi kata list`, `words`, `open`, `pin`, `unpin` | as they say |
+
+A kata is a name (`flight`) or a file (`./flight.kata`).
+
+## Running and going back
+
+What is shown is what runs: the file is read once, and nothing written to it
+meanwhile gets in. The window also hands over a mark of what was on the screen,
+and a file that changed since is read again before it runs. One kata runs at a
+time; each step has two minutes and nobody to answer it, so a command that asks
+something is refused beforehand.
+
+After each step the way back is written down
+([undo.md](undo.md)), so what was done can go back even when the computer
+stopped halfway. The whole run is one line in Earlier, and `takumi undo` takes it
+back like any other change. What somebody changed since is left alone, and said;
+so is what cannot go back:
+
+```
+$ takumi kata undo
+Get ready for a flight: what could go back is back; this stays:
+  Open Music · The app it opened stays open
+```
+
+The last 40 runs are kept.
+
+## Agents
+
+A coding agent can write a kata, check it and show it: a file of plain lines with
+its limits on top is easier to read than a script. It cannot run one on its own
+word. `takumi kata run` from an agent puts the plan on a card in the Core with
+every step on it, each time, whatever flags it was given
+([approvals.md](approvals.md)); a plan of more than 12 steps is too long for a
+card and is yours to run. An agent can undo only what it ran, and `intent` and
+the MCP server are never offered `kata run` or `kata undo`. `plan "Tidy" from
+agent` makes the window say who wrote it. That is a courtesy, not a proof.
+
+## What it learned from
+
+[Blood](https://github.com/anomalyco/blood) is a programming language whose files
+say what they may do. Reading its source shaped these choices, written here anew
+for a desktop:
+
+- limits are worked out from what a file really reaches, not from what it calls
+  directly, and the refusal names the step;
+- every error carries what to do about it, and a test fails when one does not;
+- a spelling is suggested only when it is close for its length;
+- undoing runs the newest first, and one that fails does not stop the others;
+- a check is itself checked: with the limits taken out of Kata, its tests must fail.
+
+## What it does not do yet
+
+- **Start by itself.** Nothing runs on a schedule or when something happens;
+  [routines](routines.md) do.
+- **Remember or ask.** There is no text field, no value kept between runs and no
+  sums, so a to-do list or a calculator cannot be written in it.
+- **Reach the internet**, or read your files.
+- **More than one window** at a time.
+- The words of the language are English in every language of Takumi. What is said
+  about them, the steps and the mistakes, is in yours.
+
+A command joins the language by saying what it touches in its ABOUT block:
+`touches: display` ([commands.md](commands.md)). `test/kata` then holds it to
+having a way back, and to touching no less than the commands it calls.
+
+## Files
+
+```
+lib/kata.sh                              the language: read, check, say, put back
+commands/kata/                           the commands above, and read (hidden), what an app shows now
+shell/apps/kata.qml, shell/apps/Kata/    the window
+default/kata/                            the examples: evening, flight, morning
+~/.config/takumi/kata/<name>.kata        yours
+~/.local/state/takumi/kata/<run>.json    a run: its steps and how each goes back
+$XDG_RUNTIME_DIR/takumi-kata.lock        held while one runs
+default/applications/takumi-kata.desktop, default/app-faces/takumi-kata.svg   the app and its icon
+```

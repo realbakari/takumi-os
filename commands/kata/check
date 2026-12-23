@@ -23,7 +23,7 @@ elif [[ $kata_ok == yes ]]; then words "{name} has no mistakes" name="$(jq -r .n
 else
   while IFS=$'\x1f' read -r n code why fix put; do
     words "Line {n}: {why}. {fix}" n="$n" why="$why" fix="$fix"
-    printf '    %s\n' "$(sed -n "${n}p" "$file" | sed 's/^ *//')"; [[ -z "$put" ]] || printf '  → %s\n' "$put"
+    printf '    %s\n' "$(sed -n "${n}p" "$file" | sed 's/^ *//' | tr -d '\000' | cut -c1-200)"; [[ -z "$put" ]] || printf '  → %s\n' "$put"
     printf '    [%s]\n' "$code"
   done < <(jq -r '.errors[] | [(.line | tostring), .code, .message, .fix, (.put // "")] | join("\u001f")' <<< "$shown")
 fi

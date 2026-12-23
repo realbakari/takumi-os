@@ -84,6 +84,10 @@ back again after that.
 | Hands | its session's record ([hands.md](hands.md)) | `takumi hands undo <time>` |
 | An agent | the ledger, its seventh and eighth fields ([development.md](development.md)) | `takumi agent undo` |
 
+A kata is one line in that list however many steps it has, and going back
+undoes them all, the last first ([kata.md](kata.md#running-and-going-back)); its
+own record is `~/.local/state/takumi/kata/`.
+
 **Yours is written down by the router.** `bin/takumi` runs a command whose
 block has an `undo:` label through `changes_run`: the command has the same
 terminal, the same pipes and the same exit status as it would alone, and what
