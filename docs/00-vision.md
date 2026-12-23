@@ -83,8 +83,10 @@ Palette and Intent are built from those same lines. If you can see it in the UI 
 
 - Not a general-purpose distro. One compositor, one shell, one terminal, one
   way to update. Choice lives in the apps, not the plumbing.
-- Not a rolling experiment. Takumi tracks Arch stable packages and pins the
-  handful (niri, quickshell, keyd) whose breaking changes would break us.
+- Not a rolling experiment. Takumi tracks Arch's stable packages. An update is
+  built in a new room and kept only when it starts, so one that breaks the
+  desktop is a restart away from undone. No package is held back yet; niri,
+  quickshell and keyd are the ones that would need it.
 - Not a Mac clone. Harmony borrows the key cluster because it is good, not the
   dock, the menu bar, or the window chrome.
 - Not cloud-first. Nothing phones home. The assistant talks to the service

@@ -1,5 +1,6 @@
 #include "parser.h"
 
+#include <QSysInfo>
 #include <QUrl>
 #include <algorithm>
 
@@ -30,6 +31,7 @@ void Parser::feed(const char *data, qsizetype n) {
             if (c == '\\') { oscDispatch(); m_state = Ground; continue; }
             oscDispatch(); m_state = Escape; clear();
         }
+        if (m_state == Dcs && c != 0x1b && c != 0x18 && c != 0x1a && m_osc.size() < 4096) m_osc.append(char(c));
         if (m_state == Dcs || m_state == Ignore) {
             if (c == 0x1b) m_state = m_state == Dcs ? DcsEsc : IgnoreEsc;
             else if (c == 0x07 && m_state == Ignore) m_state = Ground;
@@ -37,7 +39,7 @@ void Parser::feed(const char *data, qsizetype n) {
             continue;
         }
         if (m_state == DcsEsc || m_state == IgnoreEsc) {
-            if (c == '\\') { m_state = Ground; continue; }
+            if (c == '\\') { if (m_state == DcsEsc) dcsDispatch(); m_state = Ground; continue; }
             m_state = Escape; clear();
         }
 
@@ -76,7 +78,7 @@ void Parser::feed(const char *data, qsizetype n) {
         case Escape:
             if (c == '[') { m_state = CsiEntry; clear(); }
             else if (c == ']') { m_state = Osc; m_osc.clear(); }
-            else if (c == 'P') m_state = Dcs;
+            else if (c == 'P') { m_state = Dcs; m_osc.clear(); }
             else if (c == 'X' || c == '^' || c == '_') m_state = Ignore;
             else if (c >= 0x20 && c <= 0x2f) { m_inter.append(char(c)); m_state = EscapeInter; }
             else { escDispatch(c); m_state = Ground; }
@@ -179,19 +181,60 @@ void Parser::setMode(bool on) {
     }
 }
 
+// DECRQM: is a mode on (1), off (2), or not one this terminal has (0)? Programs ask before they use one.
+void Parser::modeAsked(int m, bool priv) {
+    const Screen &s = *m_screen;
+    int v = 0;
+    const auto is = [&](bool on) { v = on ? 1 : 2; };
+    if (priv) switch (m) {
+        case 1: is(s.appCursorKeys); break;
+        case 5: is(s.reverseVideo); break;
+        case 6: is(s.originMode()); break;
+        case 7: is(s.autoWrap); break;
+        case 25: is(s.cursorVisible); break;
+        case 47: case 1047: case 1049: is(s.altScreen()); break;
+        case 1000: case 1002: case 1003: is(int(s.mouse) == m); break;
+        case 1004: is(s.focusEvents); break;
+        case 1006: is(s.mouseSgr); break;
+        case 2004: is(s.bracketedPaste); break;
+        case 2026: is(s.syncOutput); break;
+        default: break;
+    } else if (m == 4) is(s.insertMode);
+    else if (m == 20) is(s.newlineMode);
+    say(QByteArray("\033[") + (priv ? "?" : "") + QByteArray::number(m) + ';' + QByteArray::number(v) + "$y");
+}
+
+// DCS: two questions are answered "no" rather than with silence, so a program asking does not wait for its time-out.
+void Parser::dcsDispatch() {
+    if (m_osc.startsWith("$q")) say("\033P0$r\033\\");        // DECRQSS: a setting read back
+    else if (m_osc.startsWith("+q")) say("\033P0+r\033\\");   // XTGETTCAP: a terminfo entry
+}
+
 void Parser::csiDispatch(unsigned char f) {
     Screen &s = *m_screen;
     const QByteArray inter = m_inter;
     if (m_private == '?' && (f == 'h' || f == 'l')) { setMode(f == 'h'); return; }
     if (m_private == '>' && f == 'c') { say("\033[>1;10;0c"); return; }
-    if (m_private == '?' && f == 'u') { say("\033[?0u"); return; }   // no keyboard protocol beyond xterm's
+    if (m_private == '>' && f == 'q') { say("\033P>|takumi 1\033\\"); return; }   // XTVERSION: which terminal this is
+    if (m_private == '=' && f == 'c') { say("\033P!|00000000\033\\"); return; }   // DA3: no unit number is given away
+    if (f == 'u' && m_private) {
+        // kitty's keyboard protocol: asked, pushed, popped, set (Screen::KeysDisambiguate).
+        if (m_private == '?') say("\033[?" + QByteArray::number(s.keyFlags()) + 'u');
+        else if (m_private == '>') s.pushKeys(param(0, 0));
+        else if (m_private == '<') s.popKeys(param(0, 1));
+        else if (m_private == '=') s.setKeys(param(0, 0), param(1, 1));
+        return;
+    }
+    if (inter == "$" && f == 'p') { modeAsked(param(0, 0), m_private == '?'); return; }
     if (m_private == '>' || m_private == '=' || m_private == '<') return;
     if (inter == " " && f == 'q') { s.cursorShape = param(0, 0); return; }
-    if (inter == "!" && f == 'p') { s.reset(); return; }
+    if (inter == "!" && f == 'p') { s.softReset(); return; }
     if (!inter.isEmpty()) return;
     if (m_private == '?') {
         if (f == 'J') s.eraseInDisplay(param(0, 0));
         else if (f == 'K') s.eraseInLine(param(0, 0));
+        else if (f == 'n' && param(0, 0) == 6)
+            say("\033[?" + QByteArray::number(s.cursorRow() + 1) + ';' + QByteArray::number(s.cursorCol() + 1) + 'R');
         return;
     }
     switch (f) {
@@ -312,14 +355,21 @@ void Parser::oscDispatch() {
     if (!ok) return;
     Screen &sc = *m_screen;
     auto end = [](const QByteArray &) { return QByteArray("\033\\"); };
+    // A title is one line of plain words, whatever was sent.
+    const auto said = [&rest]() {
+        QString t = QString::fromUtf8(rest.left(2048)).left(512);
+        for (QChar &c : t) if (c.category() == QChar::Other_Control || c == QChar::LineSeparator || c == QChar::ParagraphSeparator) c = QLatin1Char(' ');
+        return t.simplified();
+    };
     switch (n) {
-    case 0: sc.title = sc.iconTitle = QString::fromUtf8(rest); break;
-    case 1: sc.iconTitle = QString::fromUtf8(rest); break;
-    case 2: sc.title = QString::fromUtf8(rest); break;
+    case 0: sc.title = sc.iconTitle = said(); break;
+    case 1: sc.iconTitle = said(); break;
+    case 2: sc.title = said(); break;
     case 7: {
-        // file://host/path: where the shell is. Only a local path is kept.
-        // The host is this computer's name as the shell knows it; the path is what matters.
+        // file://host/path: where the shell is. Only a path on this computer is kept: a shell over ssh says its own.
         QUrl u(QString::fromUtf8(rest));
+        const QString host = u.host();
+        if (!host.isEmpty() && host != QLatin1String("localhost") && !QSysInfo::machineHostName().startsWith(host.section(QLatin1Char('.'), 0, 0), Qt::CaseInsensitive)) break;
         if (u.scheme() == QLatin1String("file") && u.path().startsWith(QLatin1Char('/'))) sc.cwd = u.path();
         break;
     }

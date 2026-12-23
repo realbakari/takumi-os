@@ -16,6 +16,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QQuickWindow>
+#include <QTouchEvent>
 #include <QtMath>
 
 namespace takumi {
@@ -35,6 +36,32 @@ View::View(QQuickItem *parent) : QQuickPaintedItem(parent) {
     const char *def[] = {"#1c1f26", "#e06c75", "#98c379", "#e5c07b", "#61afef", "#c678dd", "#56b6c2", "#c8ccd4",
                          "#5c6370", "#ef7a84", "#a9d38a", "#f0cd8c", "#74bcf7", "#d38be8", "#67c5d1", "#ffffff"};
     for (const char *c : def) m_palette << QColor(QLatin1String(c));
+    m_searchSoon.setSingleShot(true);
+    m_searchSoon.setInterval(200);
+    connect(&m_searchSoon, &QTimer::timeout, this, [this]() { runSearch(true); });
+    // Held past an edge while selecting, the view goes on into the history.
+    m_edge.setInterval(40);
+    connect(&m_edge, &QTimer::timeout, this, [this]() { scrollBy(m_edgeStep); selectTo(m_pointer); });
+    // A finger let go while moving: the lines run on and slow down.
+    m_glide.setInterval(16);
+    connect(&m_glide, &QTimer::timeout, this, [this]() {
+        const int before = m_back;
+        dragBy(m_speed * 16);
+        m_speed *= 0.95;
+        if (qAbs(m_speed) < 0.03 || (qAbs(m_speed * 16) > m_ch && before == m_back)) m_glide.stop();
+    });
+    m_hold.setSingleShot(true);
+    m_hold.setInterval(500);
+    connect(&m_hold, &QTimer::timeout, this, [this]() {
+        // Held still: the word under the finger, and moving on takes more.
+        m_touch = TouchSelect;
+        m_selWords = true; m_selLines = false;
+        m_selOrigin = cellUnder(m_pointer.x(), m_pointer.y());
+        m_selA = wordStart(m_selOrigin); m_selB = wordEnd(m_selOrigin); m_selActive = true;
+        emit selectionChanged();
+        update();
+    });
+    setAcceptTouchEvents(true);
     updateFont();
 }
 
@@ -99,7 +126,21 @@ void View::relayout() {
     if (!m_session || m_cw <= 0 || m_ch <= 0) { update(); return; }
     int cols = qMax(2, int((width() - 2 * pad()) / m_cw));
     int rows = qMax(1, int((height() - 2 * pad()) / m_ch));
-    if (width() > 0 && height() > 0) m_session->resize(cols, rows);
+    if (width() > 0 && height() > 0 && (cols != m_session->cols() || rows != m_session->rows())) {
+        // Lines are joined and broken anew: a selection's columns would name other characters, and a view scrolled
+        // back stays at the line it was at.
+        Screen &s = m_session->screen();
+        const int oldCols = s.cols();
+        s.follow = m_back > 0 ? s.firstKept() + topLine() : -1;
+        m_settling = true;
+        m_session->resize(cols, rows);
+        m_settling = false;
+        if (m_back > 0) m_back = qBound(0, s.scrollbackCount() - s.indexOfAbsolute(s.follow), s.scrollbackCount());
+        s.follow = -1;
+        m_seen = s.firstKept() + s.scrollbackCount();
+        if (oldCols != s.cols() && m_selActive) clearSelection();
+        emit viewMoved();
+    }
     update();
 }
 
@@ -167,10 +208,14 @@ void View::contentChanged() {
     const Screen &s = m_session->screen();
     // Lines that went into the history while the view is scrolled back push it along, so what is read stays still.
     qint64 seen = s.firstKept() + s.scrollbackCount();
-    if (m_back > 0 && seen > m_seen) m_back = qMin(s.scrollbackCount(), m_back + int(seen - m_seen));
+    if (m_back > 0 && seen > m_seen && !m_settling) m_back = qMin(s.scrollbackCount(), m_back + int(seen - m_seen));
     if (m_back > s.scrollbackCount()) m_back = s.scrollbackCount();
     m_seen = seen;
-    if (!m_search.isEmpty()) runSearch(true);
+    // A search is looked for again a moment after the output, not at every frame of it: it reads the whole history.
+    if (!m_search.isEmpty() && !m_searchSoon.isActive()) m_searchSoon.start();
+    // The list of an input method's words opens at the cursor.
+    const QPoint caret(s.cursorCol(), s.cursorRow());
+    if (m_focused && caret != m_caret) { m_caret = caret; updateInputMethod(Qt::ImCursorRectangle); }
     emit viewMoved();
     update();
 }
@@ -184,6 +229,13 @@ View::Pos View::cellAt(qreal x, qreal y) const {
     int c = qBound(0, int((x - pad()) / m_cw + 0.5), s.cols());
     p.line = int(s.firstKept() + topLine() + r);
     p.col = c;
+    return p;
+}
+
+// The character a point stands on, for what acts on a character: a link, a word, a program that follows the pointer.
+View::Pos View::cellUnder(qreal x, qreal y) const {
+    Pos p = cellAt(x, y);
+    if (m_session) p.col = qBound(0, int(qFloor((x - pad()) / m_cw)), m_session->screen().cols() - 1);
     return p;
 }
 
@@ -311,8 +363,7 @@ void View::paint(QPainter *p) {
                 drawn(c.ch, inset + x * m_cw, y, over(ink, ground));
                 continue;
             }
-            char32_t cp[2] = {c.ch, c.mark};
-            QString g = QString::fromUcs4(cp, c.mark ? 2 : 1);
+            const QString g = s.glyph(c);
             p->setFont(*font);
             p->setPen(ink);
             // A glyph from a fallback font is centred in its cells rather than left to drift.
@@ -350,14 +401,13 @@ void View::paint(QPainter *p) {
             const QRectF block(x, top, w, tall);
             p->fillRect(block, m_cursor);
             if (c.ch != U' ' && c.ch != 0) {
-                char32_t cp[2] = {c.ch, c.mark};
                 p->save();
                 p->setClipRect(block, Qt::IntersectClip);   // a line drawn past the letters keeps its own colour there
                 if (drawsItself(c.ch)) drawn(c.ch, x, y, m_bg);
                 else {
                     p->setFont((c.attr & Bold) ? m_bold : m_font);
                     p->setPen(m_bg);
-                    p->drawText(QPointF(x, y + m_ascent), QString::fromUcs4(cp, c.mark ? 2 : 1));
+                    p->drawText(QPointF(x, y + m_ascent), s.glyph(c));
                 }
                 p->restore();
             }
@@ -381,6 +431,11 @@ void View::keyPressEvent(QKeyEvent *e) {
     }
     // Copy and paste: Ctrl+Shift+C/V, and the Copy and Paste keys Harmony sends for Super+C/V (docs/harmony-keys.md).
     if (e->key() == Qt::Key_Copy || (ctrl && shift && e->key() == Qt::Key_C)) { copy(); return; }
+    if (e->key() == Qt::Key_Menu) {
+        const Screen &s = m_session->screen();
+        emit menuAsked(pad() + s.cursorCol() * m_cw, pad() + (s.cursorRow() + 1) * m_ch);
+        return;
+    }
     if (e->key() == Qt::Key_Paste || (ctrl && shift && e->key() == Qt::Key_V) || (shift && e->key() == Qt::Key_Insert)) { pasteClipboard(); return; }
     if (e->key() == Qt::Key_Shift || e->key() == Qt::Key_Control || e->key() == Qt::Key_Alt || e->key() == Qt::Key_Meta
         || e->key() == Qt::Key_Super_L || e->key() == Qt::Key_Super_R || e->key() == Qt::Key_CapsLock) { e->ignore(); return; }
@@ -466,6 +521,7 @@ void View::mousePressEvent(QMouseEvent *e) {
         pasteText(QGuiApplication::clipboard()->text(QClipboard::Selection));
         e->accept(); return;
     }
+    if (e->button() == Qt::RightButton) { emit menuAsked(e->position().x(), e->position().y()); e->accept(); return; }
     if (e->button() != Qt::LeftButton) { e->ignore(); return; }
     if ((e->modifiers() & Qt::ControlModifier)) {
         QString url = linkAt(e->position().x(), e->position().y());
@@ -476,6 +532,7 @@ void View::mousePressEvent(QMouseEvent *e) {
     m_lastClickMs = now;
     Pos at = cellAt(e->position().x(), e->position().y());
     m_selWords = m_clicks == 2; m_selLines = m_clicks >= 3;
+    if (m_selWords) at = cellUnder(e->position().x(), e->position().y());
     m_selOrigin = at;
     if (m_selLines) { m_selA = {at.line, 0}; m_selB = {at.line + 1, 0}; m_selActive = true; }
     else if (m_selWords) { m_selA = wordStart(at); m_selB = wordEnd(at); m_selActive = true; }
@@ -492,10 +549,16 @@ void View::mouseDoubleClickEvent(QMouseEvent *e) { mousePressEvent(e); }
 void View::mouseMoveEvent(QMouseEvent *e) {
     if (m_mouseButton >= 0) { sendMouse(e, m_mouseButton, true, true); return; }
     if (!m_selecting) return;
-    Pos at = cellAt(e->position().x(), e->position().y());
-    // Past the top or bottom edge, the view follows the pointer into the history.
-    if (e->position().y() < pad()) scrollBy(-1);
-    else if (e->position().y() > height() - pad()) scrollBy(1);
+    // Past the top or bottom edge, the view follows the pointer into the history, and goes on while it is held there.
+    m_pointer = e->position();
+    m_edgeStep = m_pointer.y() < pad() ? -1 : m_pointer.y() > height() - pad() ? 1 : 0;
+    if (m_edgeStep && !m_edge.isActive()) { scrollBy(m_edgeStep); m_edge.start(); }
+    else if (!m_edgeStep) m_edge.stop();
+    selectTo(m_pointer);
+}
+
+void View::selectTo(QPointF to) {
+    const Pos at = m_selWords ? cellUnder(to.x(), to.y()) : cellAt(to.x(), to.y());
     if (m_selLines) {
         if (at < m_selOrigin) { m_selA = {at.line, 0}; m_selB = {m_selOrigin.line + 1, 0}; }
         else { m_selA = {m_selOrigin.line, 0}; m_selB = {at.line + 1, 0}; }
@@ -507,9 +570,67 @@ void View::mouseMoveEvent(QMouseEvent *e) {
     update();
 }
 
+// Pixels up or down, by a finger: whole lines of the history, or what the wheel does to a program that takes it.
+void View::dragBy(qreal pixels) {
+    m_dragged += pixels / m_ch;
+    const int n = int(m_dragged);
+    if (!n || !m_session) return;
+    m_dragged -= n;
+    wheelLines(n, m_pointer, Qt::NoModifier);
+}
+
+// One finger moves the lines, as on every touch screen; held still first, it selects; a tap gives the keys, and is a
+// click to a program that reads the pointer. Two fingers and more belong to the desktop.
+void View::touchEvent(QTouchEvent *e) {
+    if (!m_session || e->points().size() != 1) { m_hold.stop(); m_touch = TouchNone; e->accept(); return; }
+    const QPointF at = e->points().first().position();
+    switch (e->type()) {
+    case QEvent::TouchBegin:
+        m_glide.stop();
+        m_touch = TouchDown; m_touchStart = m_pointer = at; m_dragged = 0; m_speed = 0;
+        m_touchMs = e->timestamp();
+        m_hold.start();
+        break;
+    case QEvent::TouchUpdate: {
+        const qreal dy = at.y() - m_pointer.y();
+        if (m_touch == TouchDown && (at - m_touchStart).manhattanLength() > 10) { m_touch = TouchScroll; m_hold.stop(); }
+        if (m_touch == TouchScroll) {
+            const qreal ms = qMax<qreal>(1, e->timestamp() - m_touchMs);
+            m_speed = m_speed * 0.4 + dy / ms * 0.6;
+            m_pointer = at;
+            dragBy(dy);
+        } else if (m_touch == TouchSelect) {
+            m_pointer = at;
+            m_edgeStep = at.y() < pad() ? -1 : at.y() > height() - pad() ? 1 : 0;
+            if (m_edgeStep && !m_edge.isActive()) m_edge.start(); else if (!m_edgeStep) m_edge.stop();
+            selectTo(at);
+        }
+        m_touchMs = e->timestamp();
+        break;
+    }
+    case QEvent::TouchEnd:
+        m_hold.stop(); m_edge.stop();
+        if (m_touch == TouchDown) {
+            forceActiveFocus(Qt::MouseFocusReason);
+            if (hasSelection()) clearSelection();
+            QMouseEvent me(QEvent::MouseButtonPress, at, mapToGlobal(at), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+            if (sendMouse(&me, 0, true, false)) sendMouse(&me, 0, false, false);
+            else emit tapped(at.x(), at.y());
+        } else if (m_touch == TouchScroll && qreal(e->timestamp() - m_touchMs) < 60 && qAbs(m_speed) > 0.2) m_glide.start();
+        else if (m_touch == TouchSelect) emit menuAsked(at.x(), at.y());   // what to do with what was selected
+        m_touch = TouchNone;
+        break;
+    default:   // taken away (a swipe the desktop claimed)
+        m_hold.stop(); m_edge.stop();
+        m_touch = TouchNone;
+    }
+    e->accept();
+}
+
 void View::mouseReleaseEvent(QMouseEvent *e) {
     if (m_mouseButton >= 0) { sendMouse(e, m_mouseButton, false, false); m_mouseButton = -1; return; }
     m_selecting = false;
+    m_edge.stop();
     // What is selected is also the primary selection, for a middle click anywhere.
     if (hasSelection()) {
         QClipboard *cb = QGuiApplication::clipboard();
@@ -519,8 +640,14 @@ void View::mouseReleaseEvent(QMouseEvent *e) {
 
 void View::hoverMoveEvent(QHoverEvent *e) {
     if (!m_session) return;
-    Pos at = cellAt(e->position().x(), e->position().y());
+    Pos at = cellUnder(e->position().x(), e->position().y());
     const Screen &s = m_session->screen();
+    // A program that asked for every movement (mode 1003) hears of it once a cell, with no button held.
+    if (s.mouse == Screen::MouseMotion && m_mouseButton < 0 && !(at == m_told)) {
+        m_told = at;
+        QMouseEvent me(QEvent::MouseMove, e->position(), e->globalPosition(), Qt::NoButton, Qt::NoButton, e->modifiers());
+        sendMouse(&me, 0, true, true);
+    }
     int idx = s.indexOfAbsolute(at.line);
     QString hover;
     if (idx >= 0 && idx < s.totalLines() && at.col < s.lineAt(idx).cells.size()) {
@@ -532,38 +659,58 @@ void View::hoverMoveEvent(QHoverEvent *e) {
 
 void View::wheelEvent(QWheelEvent *e) {
     if (!m_session) return;
-    const Screen &s = m_session->screen();
+    m_glide.stop();
     // Touchpads give pixels, wheels give eighths of a degree; either way it comes to lines.
     qreal lines = !e->pixelDelta().isNull() ? e->pixelDelta().y() / m_ch : e->angleDelta().y() / 120.0 * 3;
     m_wheel += lines;
     int n = int(m_wheel);
     if (n == 0) { e->accept(); return; }
     m_wheel -= n;
-    if (s.mouse != Screen::MouseOff && !(e->modifiers() & Qt::ShiftModifier)) {
-        QMouseEvent me(QEvent::MouseMove, e->position(), e->globalPosition(), Qt::NoButton, Qt::NoButton, e->modifiers());
+    wheelLines(n, e->position(), e->modifiers());
+    e->accept();
+}
+
+// n lines up (or down, below 0): of the history, or as the program in front takes them.
+void View::wheelLines(int n, QPointF at, Qt::KeyboardModifiers mods) {
+    const Screen &s = m_session->screen();
+    if (s.mouse != Screen::MouseOff && !(mods & Qt::ShiftModifier)) {
+        QMouseEvent me(QEvent::MouseMove, at, mapToGlobal(at), Qt::NoButton, Qt::NoButton, mods);
         for (int i = 0; i < qAbs(n); i++) sendMouse(&me, n > 0 ? 64 : 65, true, false);
     } else if (s.altScreen()) {
         // A full-screen program without the mouse (less, man) scrolls with the arrow keys.
         for (int i = 0; i < qAbs(n); i++) m_session->key(n > 0 ? Qt::Key_Up : Qt::Key_Down, 0, QString());
     } else scrollBy(-n);
-    e->accept();
 }
 
 QString View::linkAt(qreal x, qreal y) const {
     if (!m_session) return {};
-    Pos at = cellAt(x, y);
+    const Pos at = cellUnder(x, y);
     const Screen &s = m_session->screen();
-    int idx = s.indexOfAbsolute(at.line);
+    const int idx = s.indexOfAbsolute(at.line);
     if (idx < 0 || idx >= s.totalLines() || at.col >= s.lineAt(idx).cells.size()) return {};
-    quint16 link = s.lineAt(idx).cells[qMin(at.col, int(s.lineAt(idx).cells.size()) - 1)].link;
+    const quint16 link = s.lineAt(idx).cells[at.col].link;
     if (link) return s.links.value(link - 1);
-    // A plain address in the text is a link too.
-    QString text = s.lineText(idx);
+    // A plain address in the text is a link too, read over every line it was broken on, with where each character
+    // of it stands: an emoji or a wide letter before it does not move it.
+    int first = idx, last = idx;
+    while (first > 0 && idx - first < 100 && s.lineAt(first - 1).wrapped) first--;
+    while (last + 1 < s.totalLines() && last - idx < 100 && s.lineAt(last).wrapped) last++;
+    QString text;
+    int here = -1;
+    for (int i = first; i <= last; i++) {
+        const Line &l = s.lineAt(i);
+        for (int c = 0; c < l.cells.size(); c++) {
+            if (i == idx && c == at.col) here = int(text.size()) - (l.cells[c].width == 0 ? 1 : 0);
+            if (l.cells[c].width == 0 || (l.cells[c].attr & Pad)) continue;
+            text += s.glyph(l.cells[c]);
+        }
+    }
     static const QRegularExpression re(QStringLiteral("(https?://|file://)[^\\s<>\"'`]+"));
+    static const QRegularExpression tail(QStringLiteral("[.,;:)\\]]+$"));
     auto it = re.globalMatch(text);
     while (it.hasNext()) {
         auto m = it.next();
-        if (at.col >= m.capturedStart() && at.col < m.capturedEnd()) return m.captured().remove(QRegularExpression(QStringLiteral("[.,;:)\\]]+$")));
+        if (here >= m.capturedStart() && here < m.capturedEnd()) return m.captured().remove(tail);
     }
     return {};
 }

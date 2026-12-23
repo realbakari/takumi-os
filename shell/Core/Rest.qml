@@ -10,6 +10,7 @@ import Quickshell.Services.Mpris
 import Quickshell.Services.SystemTray
 import "../Look"
 import "../Look/Strip.js" as Strip
+import "../Look/Apart.js" as Apart
 import "../Parts"
 import "../Setup" as Setup
 import "../Hands"
@@ -77,9 +78,41 @@ Item {
     // The strip's marks (Look/Strip.js): one per column, left to right, then the windows floating over it;
     // as many as there is room for, the current one always among them.
     readonly property var marks: Strip.marks(niri.windows, workspace).map(m => Object.assign({}, m, { appId: appOf(m.appId, m.title) }))
-    // Leave room for the status controls as the logical screen narrows.
-    readonly property bool compact: screenWidth < Style.space(1040)
-    readonly property var markSpan: Strip.span(marks, compact ? 3 : Style.restMarks)
+    readonly property bool compact: screenWidth < Style.space(1040)   // tighter pads on a narrow screen
+    readonly property int markSlot: Style.restMark + Style.space(2)
+    readonly property int markEnds: Style.space(64)                  // the counts at the strip's two ends
+    readonly property var markSpan: Strip.span(marks, Strip.marksIn(room.strip ?? 1e4, marks.length, markSlot, markEnds, Style.restMarks))
+
+    // ---- Room
+    // The Core at rest is never wider than its screen. What always shows (the emblem, the app's icon, the time, the
+    // doors) takes its size; the words and the rows that can be shorter share what is left, the most important first
+    // (Look/Strip.js, share). A part that shares says in `firm` what it takes without them, and never reads its own
+    // share there. Measured only while the Core is at rest: hidden, its parts are all invisible and would read as none.
+    readonly property real firmNow: {
+        if (!visible) return -1;
+        let sum = 0;
+        for (const c of row.children) if (c.visible && (c.firm !== undefined || c.width > 0)) sum += (c.firm ?? c.width) + row.spacing;
+        return Math.ceil(sum);
+    }
+    property real firm: 0
+    onFirmNowChanged: if (firmNow >= 0) firm = firmNow
+    readonly property var room: {
+        const all = (key, want) => ({ key: key, want: want, least: want });
+        const words = (key, want) => ({ key: key, want: want, least: Math.min(want, Style.restLeast) });
+        return Strip.share(screenWidth - Style.gap * 2 - Style.corePadLeft - Style.stepSnug - firm, [
+            words("capture", privacySeg.visible ? privacySeg.nameWant : 0),
+            words("hands", handsSeg.visible ? handsSeg.wordsWant : 0),
+            words("working", workSeg.visible ? workSeg.wordsWant : 0),
+            words("name", appSeg.nameWant),
+            { key: "strip", want: marks.length > 1 ? Math.min(marks.length, Style.restMarks) * markSlot + (marks.length > Style.restMarks ? markEnds : 0) + row.spacing : 0,
+              least: Math.min(marks.length, 3) * markSlot + (marks.length > 3 ? markEnds : 0) + row.spacing },
+            all("spaces", slots.want),
+            all("date", dateWords.implicitWidth + Style.space(8)),
+            words("title", title !== "" ? Style.restTitle + Style.space(8) : 0),
+            words("media", mediaSeg.wordsWant),
+            all("atlas", spaces.length <= 1 ? atlasWord.implicitWidth + Style.space(8) : 0),
+        ]);
+    }
     readonly property var shownMarks: marks.slice(markSpan.first, markSpan.last)
 
     // A mark's menu (Core/WindowMenu.qml draws it above the capsule, where the word under the pointer goes).
@@ -181,6 +214,8 @@ Item {
     // everyday apps first until you have one (as Open.qml's row of apps); read again whenever the workspace
     // empties. They give way to the window's name and the strip's marks as soon as a window opens.
     readonly property int faceRoom: compact ? 3 : 5
+    // foot stays installed as the spare terminal (docs/terminal.md): what you opened as foot is the Terminal's now.
+    readonly property var successors: ({ "foot": "takumi-terminal", "footclient": "takumi-terminal" })
     readonly property string historyPath: Quickshell.env("HOME") + "/.local/state/takumi/palette/history"
     readonly property var everyday: ["firefox", "takumi-files", "takumi-terminal", "org.gnome.TextEditor", "libreoffice-writer", "io.github.celluloid_player.Celluloid"]
     property var opened: ({})
@@ -199,13 +234,13 @@ Item {
     onWindowChanged: if (window === null && !openedReader.running) openedReader.running = true
     // (Reading the list of apps makes it listen for apps installed or removed; byId alone does not.)
     readonly property var faces: window !== null || DesktopEntries.applications.values.length === 0 ? []
-        : Strip.favourites(opened, everyday, id => DesktopEntries.byId(id) !== null, faceRoom)
+        : Strip.favourites(opened, everyday, id => DesktopEntries.byId(id) !== null, faceRoom, successors)
     // Opening one counts, as it would from the Palette, so the row keeps following what you use.
     function launch(appId) {
         const e = DesktopEntries.byId(appId);
         if (!e) return;
         Quickshell.execDetached(["sh", "-c", 'mkdir -p "$(dirname "$1")" && printf "%s\\n" "$2" >> "$1"', "_", historyPath, "app:" + appId]);
-        e.execute();
+        Quickshell.execDetached(Apart.argv(["gtk-launch", appId]));   // with an app's place when the memory runs out
     }
     // The word above a workspace's slot (Look/Strip.js): its name or number, and how many windows it holds.
     function windowsOn(id) { return Strip.held(niri.windows, id); }
@@ -300,6 +335,8 @@ Item {
         // you are in can be closed, floated or moved with the pointer even when it is the only one.
         Segment {
             id: appSeg
+            readonly property real nameWant: rest.window !== null ? Math.min(appWord.implicitWidth, Style.restName) + Style.space(8) : 0
+            readonly property real firm: pad * 2 + (appFace.visible ? appFace.width - Style.space(8) : 0)
             readonly property var mark: rest.window ? (rest.marks.find(m => m.windowId === rest.window.id) ?? null) : null
             readonly property bool menuOn: rest.menuMark !== null && mark !== null && rest.menuMark.windowId === mark.windowId
             visible: rest.window !== null
@@ -309,18 +346,28 @@ Item {
             asks: true
             onRightClicked: if (mark) rest.openMenu(mark, appSeg)
             AppIcon {
+                id: appFace
                 anchors.verticalCenter: parent.verticalCenter
                 size: Style.restAppIcon
                 source: rest.appIconSource
                 name: rest.appName
                 visible: rest.appIconSource !== ""
             }
-            Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; text: rest.appName; font.weight: Font.DemiBold }
-            Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText;
-                visible: text !== "" && !rest.compact
+            Label {
+                id: appWord
+                anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; font.weight: Font.DemiBold
+                visible: width > 0
+                text: rest.appName
+                width: Math.max(0, (rest.room.name ?? 0) - Style.space(8))
+            }
+            // The title keeps its place whatever the page calls itself: a longer one is cut, a shorter one leaves the
+            // rest of the Core where it was.
+            Label {
+                anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText
+                visible: rest.title !== "" && width > 0
                 text: rest.title
                 dim: Style.textDim
-                width: Math.min(implicitWidth, Math.min(Style.restTitle, rest.screenWidth * 0.2))
+                width: Math.max(0, (rest.room.title ?? 0) - Style.space(8))
             }
         }
         // Browser menus often stay inside their windows instead of being
@@ -371,6 +418,7 @@ Item {
         // the nearest window left out. The wheel goes along the strip.
         Row {
             id: strip
+            readonly property real firm: -row.spacing
             visible: rest.window !== null && rest.marks.length > 1
             anchors.verticalCenter: parent.verticalCenter
             leftPadding: Style.space(2)
@@ -495,8 +543,10 @@ Item {
             asks: true
             onRightClicked: rest.niri.action(["toggle-overview"])
             Icon { anchors.verticalCenter: parent.verticalCenter; name: "strip"; size: Style.restIcon; color: Theme.foreground }
+            readonly property real firm: pad * 2 + Style.restIcon
             Label {
-                visible: !rest.compact && rest.spaces.length <= 1
+                id: atlasWord
+                visible: rest.spaces.length <= 1 && (rest.room.atlas ?? 0) > 0
                 anchors.verticalCenter: parent.verticalCenter
                 text: Words.tr("Workspaces")
                 font.pixelSize: Style.caption
@@ -506,7 +556,11 @@ Item {
         // Workspaces by number, or by the name you gave one, when there is more than one to go to. The wheel over
         // them goes up and down.
         Row {
-            visible: rest.spaces.length > 1 && rest.spaces.length <= (rest.compact ? 2 : 4)
+            id: slots
+            readonly property bool few: rest.spaces.length > 1 && rest.spaces.length <= 4
+            readonly property real want: few ? implicitWidth + row.spacing : 0
+            readonly property real firm: -row.spacing
+            visible: few && (rest.room.spaces ?? 0) > 0
             anchors.verticalCenter: parent.verticalCenter
             leftPadding: Style.space(4)
             spacing: Style.space(4)
@@ -632,8 +686,13 @@ Item {
         // (still when drawing in software), the play mark while it is paused. A press plays or pauses it.
         Segment {
             id: mediaSeg
+            // A page playing a video is named by the video: in front, its title already says it, once.
+            readonly property string song: [rest.player?.trackTitle, rest.player?.trackArtist].filter(s => s).join(" — ")
+            readonly property bool told: !!rest.player?.trackTitle && rest.title.includes(rest.player.trackTitle)
+            readonly property real wordsWant: rest.player !== null && song !== "" && !told ? Style.restMedia + Style.space(8) : 0
+            readonly property real firm: pad * 2 + Style.restIcon
             visible: rest.player !== null
-            hint: (rest.player?.identity || Words.tr("Music")) + " · " + (rest.player?.isPlaying ? Words.tr("press to pause") : Words.tr("press to play"))
+            hint: [rest.player?.identity || Words.tr("Music"), song].filter(s => s).join(" · ") + " · " + (rest.player?.isPlaying ? Words.tr("press to pause") : Words.tr("press to play"))
             onHoveredChanged: rest.hover(mediaSeg, hovered)
             onClicked: if (rest.player?.canTogglePlaying) rest.player.togglePlaying()
             Item {
@@ -667,9 +726,11 @@ Item {
                     }
                 }
             }
-            Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText;
-                text: [rest.player?.trackTitle, rest.player?.trackArtist].filter(s => s).join(" — ")
-                width: Math.min(implicitWidth, Style.restMedia)
+            Label {
+                anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText
+                visible: width > 0
+                text: mediaSeg.song
+                width: Math.max(0, (rest.room.media ?? 0) - Style.space(8))
             }
         }
 
@@ -680,11 +741,12 @@ Item {
         // The time. A press opens Today: the month, and what your apps said earlier.
         Segment {
             id: clockSeg
+            readonly property real firm: pad * 2 + time.implicitWidth
             hint: Words.date(clock.date, "dddd d MMMM yyyy")
             onHoveredChanged: rest.hover(clockSeg, hovered)
             onClicked: rest.todayRequested()
             SystemClock { id: clock; precision: SystemClock.Minutes }
-            Label { visible: !rest.compact; anchors.verticalCenter: parent.verticalCenter; text: Words.date(clock.date, "ddd d MMM"); dim: Style.textDim; font.pixelSize: Style.restText }
+            Label { id: dateWords; visible: (rest.room.date ?? 0) > 0; anchors.verticalCenter: parent.verticalCenter; text: Words.date(clock.date, "ddd d MMM"); dim: Style.textDim; font.pixelSize: Style.restText }
             Label { id: time; anchors.verticalCenter: parent.verticalCenter; text: Style.formatTime(clock.date); font.weight: Font.DemiBold; font.pixelSize: Style.restTime }
         }
 
@@ -766,6 +828,14 @@ Item {
         // it is and what it is doing now. A press opens the Core on it.
         Segment {
             id: workSeg
+            // Each step says something else: the place keeps the widest one so far while the work goes on.
+            readonly property real wordsNow: rest.working === "" ? 0 : Math.min(workLine.implicitWidth, Style.restWorking)
+                + (rest.workingTitle !== "" ? Math.min(workTitle.implicitWidth, Style.restName) + Style.space(8) : 0) + Style.space(8)
+            property real wordsWant: 0
+            onWordsNowChanged: wordsWant = wordsNow === 0 ? 0 : Math.max(wordsWant, wordsNow)
+            Component.onCompleted: wordsWant = wordsNow
+            readonly property real words: Math.max(0, (rest.room.working ?? 0) - Style.space(8))
+            readonly property real firm: pad * 2 + Style.restIcon
             visible: rest.working !== ""
             hint: (rest.workingTitle ? rest.workingTitle + " · " : "") + rest.working + " · " + Words.tr("press to see")
             onHoveredChanged: rest.hover(workSeg, hovered)
@@ -784,8 +854,20 @@ Item {
                     RotationAnimation on rotation { running: rest.speaking === "working" && Style.continuousMotion; from: 0; to: 360; duration: Style.sweep; loops: Animation.Infinite }
                 }
             }
-            Label { anchors.verticalCenter: parent.verticalCenter; visible: rest.workingTitle !== ""; text: rest.workingTitle; font.pixelSize: Style.restText; font.weight: Font.DemiBold; width: Math.min(implicitWidth, Style.space(140)) }
-            Label { anchors.verticalCenter: parent.verticalCenter; text: rest.working; font.pixelSize: Style.restText; dim: Style.textDim; width: Math.min(implicitWidth, Style.restMedia) }
+            Label {
+                id: workTitle
+                anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; font.weight: Font.DemiBold
+                visible: rest.workingTitle !== "" && workSeg.words > Style.restLeast * 3   // short of room, what it does now
+                text: rest.workingTitle
+                width: Math.min(implicitWidth, Style.restName)
+            }
+            Label {
+                id: workLine
+                anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; dim: Style.textDim
+                visible: width > 0
+                text: rest.working
+                width: Math.max(0, workSeg.words - (workTitle.visible ? workTitle.width + Style.space(8) : 0))
+            }
         }
         // Dictation is listening (takumi voice): live accent micro-waveform (static mic under reduced motion).
         Segment {
@@ -1025,6 +1107,12 @@ Item {
         // on its rows; the stop mark beside it stops it at once, and is a Tab stop wherever the Core has the keyboard.
         Segment {
             id: handsSeg
+            readonly property real wordsNow: Math.min(handsLine.implicitWidth, Style.restWorking) + Style.space(8)
+            property real wordsWant: 0
+            onWordsNowChanged: wordsWant = Math.max(wordsWant, wordsNow)
+            onVisibleChanged: wordsWant = wordsNow
+            Component.onCompleted: wordsWant = wordsNow
+            readonly property real firm: pad * 2 + Style.restIcon + (HandsState.fastest ? Style.restSmall + Style.space(8) : 0)
             visible: HandsState.shown
             pad: Style.space(8)
             hint: HandsState.fastest ? Words.tr("Hands is working the computer with you, at its fastest pace · press for its rows")
@@ -1036,8 +1124,10 @@ Item {
             Icon { visible: HandsState.fastest; anchors.verticalCenter: parent.verticalCenter; name: "bolt"; size: Style.restSmall
                    color: Theme.withAlpha(Theme.foreground, Style.textDim) }
             Label {
+                id: handsLine
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, Style.space(rest.compact ? 180 : 300))   // a long step is cut, never the Core
+                visible: width > 0
+                width: Math.max(0, (rest.room.hands ?? 0) - Style.space(8))   // a long step is cut, never the Core
                 text: rest.handsWords
                 font.pixelSize: Style.restSmall; font.weight: Font.Medium
             }
@@ -1090,9 +1180,23 @@ Item {
             Icon { visible: privacySeg.screen; anchors.verticalCenter: parent.verticalCenter; name: "display"; size: Style.restIcon; color: Theme.foreground }
             Icon { visible: privacySeg.video; anchors.verticalCenter: parent.verticalCenter; name: "video"; size: Style.restIcon; color: Theme.foreground }
             Icon { visible: privacySeg.microphone; anchors.verticalCenter: parent.verticalCenter; name: "mic"; size: Style.restIcon; color: Theme.foreground }
+            // Who, which may be cut; then what and for how long, which never is.
+            readonly property real nameWant: rest.poll.captureApp !== "" ? Math.min(captureName.implicitWidth, Style.restName) + captureDot.implicitWidth + Style.space(16) : 0
+            readonly property real firm: pad * 2 + captureWhat.implicitWidth
+                + [screen, video, microphone].filter(on => on).length * (Style.restIcon + Style.space(8))
             Label {
+                id: captureName
+                visible: width > 0
                 anchors.verticalCenter: parent.verticalCenter
-                text: [rest.poll.captureApp, privacySeg.what, privacySeg.ran].filter(w => w !== "").join(" · ")
+                text: rest.poll.captureApp
+                width: Math.max(0, (rest.room.capture ?? 0) - captureDot.implicitWidth - Style.space(16))
+                font.pixelSize: Style.restSmall; font.weight: Font.Medium
+            }
+            Label { id: captureDot; visible: captureName.visible; anchors.verticalCenter: parent.verticalCenter; text: "·"; font.pixelSize: Style.restSmall }
+            Label {
+                id: captureWhat
+                anchors.verticalCenter: parent.verticalCenter
+                text: privacySeg.what + " · " + privacySeg.ran
                 font.pixelSize: Style.restSmall; font.weight: Font.Medium
             }
         }

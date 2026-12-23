@@ -29,7 +29,9 @@ everything below is built on them.
 - **Tabs that read their state.** Each tab has a dot. It is the accent while
   something runs, amber when the tab waits for you (it rang, or a program
   asked for you while you were elsewhere), and red when its last command
-  failed.
+  failed. The tabs share the room the bar has: opening one never widens the
+  window, a long folder gives up the one above it first, and past the least
+  width the row scrolls, with the tab in front always in sight.
 - **The sentence.** Beside the tabs, one computed line reads the pane:
   folder and git branch, then how many commands ran, how many failed, and
   what is running now.
@@ -43,6 +45,17 @@ everything below is built on them.
   between two rows and a progress bar no seams. A cell is a whole number of the
   screen's pixels, at any scale, so a letter has the same shape wherever it
   stands.
+- **A new width reflows.** When the window or a split changes width, long
+  lines are broken again for it, in the history too, and what you were reading
+  stays where it was. The prompt you are typing at is left to the shell, which
+  draws it again itself. A full-screen program is told the new size, and the
+  screen under it is reflowed for when it ends.
+- **Letters as people write them.** Joined emoji (families, flags, skin
+  tones), accents typed as marks and wide East Asian letters take the cells
+  they should, and half a wide letter is never left behind.
+- **A menu.** The right button, the Menu key or a finger held still opens it
+  where you are: Open link and Copy link on a link, Copy, Paste, Select all,
+  Copy output on a command, Find. The arrows walk it, Escape closes it.
 - **Splits.** Each pane has corner marks, and the pane with the keys has
   accent ones. Drag the line between two panes to move it, and double-click
   the line to make the panes equal again.
@@ -71,7 +84,11 @@ everything below is built on them.
 ([harmony-keys.md](harmony-keys.md)). `Super+Z` arrives as `Ctrl+Z`, which a
 shell reads as "suspend"; `fg` brings the job back. Double-click selects a
 word, triple-click a line, and a selection is also the primary selection, so
-a middle click pastes it.
+a middle click pastes it. A selection dragged past the edge scrolls on.
+
+On a touchscreen one finger scrolls, with a glide; a tap on a command shows
+its actions; a finger held still selects the word under it, grows the
+selection as it moves, and opens the menu when it lifts.
 
 ## Pastes are looked at first
 
@@ -141,6 +158,13 @@ Agents in a terminal (Claude Code, Codex and others) get what they need:
   typed over several lines has none: typed back, its continuation prompts
   would run.
 
+- **Keys told apart.** A program that asks for it (the first step of the
+  [kitty keyboard protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol/))
+  gets Escape, Ctrl+I and Tab, or Shift+Enter as different keys.
+- **Questions answered.** A program that asks what this terminal is and which
+  modes it knows (XTVERSION, DECRQM, device attributes) gets an answer at
+  once, "no" included, and does not wait for one.
+
 `TERM` is `xterm-256color`, `COLORTERM` is `truecolor`, `TERM_PROGRAM` is
 `takumi` and `TAKUMI_TERMINAL` is `1`, so programs can tell where they run.
 
@@ -173,7 +197,29 @@ strip and no per-command actions.
 | `view.*` | `TerminalView`: the painted grid, the cursor, selection, search, links (OSC 8 and plain addresses), mouse reporting, input methods |
 | `plugin.cpp` | the QML module `Takumi.Terminal` |
 
-The engine's own checks are in `native/terminal/test/engine_test.cpp`.
+The engine's own checks are in `native/terminal/test/engine_test.cpp`, with
+a long random run and texts taken through one width after another. The view's
+(fingers, the menu's place, selecting past the edge) are in `view_test.cpp`,
+drawn offscreen. `test/terminal` builds and runs both where Qt's qmake is.
+
+## Closing
+
+Closing a pane, a tab or a window asks first while something runs in it. A
+window opened with a program of its own (`takumi terminal open` with a
+command) counts that program as running. What is closed is asked to end and
+has five seconds to.
+
+## Not yet
+
+- A picture inside the terminal (sixel, kitty's images), and a file dropped or
+  a picture pasted into it.
+- A program's own progress (OSC 9;4) in the tab and the dock.
+- Tabs back after a restart, moved by dragging, or named by you.
+- Settings of its own: how much history is kept, the cursor's shape, the room
+  around the text. A pane keeps 10,000 lines.
+- Coloured underlines (SGR 58), a cursor that blinks, a window that stays
+  after its command ends, telling a program that light turned to dark (mode
+  2031), and the rest of the keyboard protocol.
 
 ## Building
 

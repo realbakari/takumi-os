@@ -230,6 +230,9 @@ rm -f "$FAKE/fw" "$FAKE/fw-no"
 reset; phone dev1 "Pixel 8" 1 0
 said=$(talk 'no\n' phone pair)
 check "codes that do not match: cancelled, not paired (1)" '[[ "$(tail -n 2 <<< "$said" | tr "\n" "|")" == "Not paired: the codes did not match, or you said no.|rc=1|" ]] && grep -qx cancelPairing "$FAKE/kc/dev1/calls"'
+check "...and KDE Connect is not left on for a phone that is not there" '[[ ! -e "$FAKE/kc-enabled" ]]'
+touch "$FAKE/kc-enabled"; out=$(takumi phone forget)
+check "on with no phone paired: forgetting turns it off ($out)" '[[ "$out" == "No phone is paired" && ! -e "$FAKE/kc-enabled" ]]'
 reset; phone dev2 "Galaxy S24" 1 1
 said=$(talk 'yes\n' phone pair)
 check "a phone that asked first: the same code, then accepted" 'grep -qx "confirm Galaxy S24 asks to pair. Does it show 1A2B3C4D?" <<< "$said" && grep -qx acceptPairing "$FAKE/kc/dev2/calls" && [[ "$(tail -n 1 <<< "$said")" == rc=0 ]] && ! grep -q -- "--pair" "$FAKE/calls"'

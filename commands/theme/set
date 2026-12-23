@@ -34,5 +34,7 @@ if [[ -f "$theme_browsers_flag" ]]; then
 fi
 # Said now: the shell wears the theme as soon as it is rendered, and telling every app takes a few seconds on a
 # small computer.
-takumi notice sun "$(words "Theme {name}" name="${title:-$name}")" "$detail"
+# High contrast says its own words here (takumi switch contrast).
+if [[ -n "${TAKUMI_THEME_SAYS:-}" ]]; then takumi notice sun "$TAKUMI_THEME_SAYS" "${TAKUMI_THEME_DETAIL:-}"
+else takumi notice sun "$(words "Theme {name}" name="${title:-$name}")" "$detail"; fi
 takumi theme apply

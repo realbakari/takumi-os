@@ -16,13 +16,14 @@ lines.
 | Space | "50 GB free" | under 5 GB: old downloaded packages are removed (asks for the password in the Core) | still under 5 GB: "Free up space" ([updates.md](updates.md)) |
 | Updates | "Updated 3 days ago" | | more than 30 days: "update" brings it up to date |
 | Services | "Every service is running" | | the ones that stopped, by name; then the ones that keep starting again (ten restarts or more: a service that fails at once and restarts is never "failed"), by name |
-| Phone | | | paired, but KDE Connect is not in this system (a room older than the pairing): "takumi phone pair" puts it back |
+| Phone | | | paired, but KDE Connect is not in this system (a room older than the pairing, or KDE Connect removed): "takumi phone pair" puts it back, "takumi phone forget" stops using it |
+| Settings files | | | an update left another version beside one (`.pacnew`, `.pacsave`): which one, and `pacdiff` to compare. pam's `faillock.conf`, which Takumi changes itself, is merged for you ([security.md](security.md)) |
 | Clock | "The clock is right" | set to follow the network (asks for the password) | |
 | Battery | "The battery holds 80% of what it did when new" (each one, "The first battery…", when there are two) | | under 70%: it lasts less and can be replaced |
 | This computer | "Takumi's fixes for this computer are in place, and no firmware is missing" | | fixes this room lacks ("update" sets them up), firmware the kernel looked for ([hardware.md](hardware.md)) |
 | Secure Boot (only when it is on, or was set up here) | "Secure Boot is on: each system starts as one image signed with this computer's own key"; the modules built on this computer by name, signed or not, and that the kernel loads them | | set up here but off in the firmware; a kernel that loads only modules signed with its own key, so the ones built here do not load ([security.md](security.md#secure-boot)) |
 
-The sentence is "All fine: …", "Fixed 1; the rest is fine", or "2 need you:"
+The sentence is "All fine: …", "Fixed 1; the rest is fine", "1 needs you:" or "2 need you:"
 and the first of them. The report is kept in `~/.local/state/takumi/doctor.txt`
 (one line per check: ok, fixed or needs), and the Palette's "Last check" row
 opens it.

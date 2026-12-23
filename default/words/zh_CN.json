@@ -2601,8 +2601,8 @@
   "Fixed {fixed}; {n} need you: {first}": {
     "other": "已修复 {fixed} 项；{n} 项需要你处理：{first}"
   },
-  "{n} system settings file(s) updated (*.pacnew): review with pacdiff": {
-    "other": "{n} 个系统设置文件已更新(*.pacnew)：用 pacdiff 检查"
+  "Updates left another version beside {n} settings files, {file} first: pacdiff shows each pair and asks which to keep": {
+    "other": "更新在 {n} 个设置文件旁留下了另一个版本，第一个是 {file}：pacdiff 会显示每一对并询问保留哪个"
   },
   "The firewall knows no app called {name}": "防火墙不认识名为 {name} 的应用",
   "The firewall does not know {app} on this computer yet": "防火墙还不认识这台电脑上的 {app}",
@@ -3102,7 +3102,8 @@
   "Choose as you go": "随时选择",
   "Starts empty": "开始时为空",
   "These keep starting again: {names} (journalctl --user -u <name> says why)": "这些在不断重新启动：{names}（journalctl --user -u <name> 说明原因）",
-  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back": "你的手机已配对，但此系统中没有 KDE Connect：\"takumi phone pair\" 可以装回",
+  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back, \"takumi phone forget\" stops using it": "你的手机已配对，但此系统中没有 KDE Connect：\"takumi phone pair\" 可以装回，\"takumi phone forget\" 可停止使用",
+  "Your phone is forgotten: KDE Connect is not in this system": "已忘记你的手机：此系统中没有 KDE Connect",
   "Open {n} file": {
     "other": "打开 {n} 个文件"
   },
@@ -6205,7 +6206,7 @@
   "Interface font: {name}": "界面字体：{name}",
   "Code font: {name}": "代码字体：{name}",
   "GTK apps now, the rest as they next start": "GTK 应用立即生效，其他应用在下次启动时生效",
-  "the Core and apps now, the terminal from its next window": "Core 和应用立即生效，终端从下一个窗口起生效",
+  "the Core, apps and the terminal": "Core、应用和终端",
   "{name} waits for your permission": "{name} 正在等待你的许可",
   "Enter allows it": "按 Enter 允许",
   "Assistant preview off": "助手预览已关闭",
@@ -7296,5 +7297,10 @@
   "Trying {size}": "正在尝试 {size}",
   "{name} is kept off by your own niri config": "你自己的 niri 配置让 {name} 保持关闭",
   "A monitor stays blank": "显示器一直没有画面",
-  "Look for the monitor again, then try sizes until you see a picture": "重新查找显示器，然后尝试不同尺寸，直到你看到画面"
+  "Look for the monitor again, then try sizes until you see a picture": "重新查找显示器，然后尝试不同尺寸，直到你看到画面",
+  "Disconnecting…": "正在断开…",
+  "Copy link": "复制链接",
+  "Select all": "全选",
+  "Put the report on GitHub as a secret gist? Only people with the link can read it, and you can delete it. Names, addresses, networks, disk ids and serial numbers are taken out, but a message from an app can still hold something private.": "将报告作为私密 Gist 放到 GitHub 上？只有知道链接的人才能阅读，你也可以删除它。名称、地址、网络、磁盘 ID 和序列号都已移除，但应用的消息中仍可能含有私人内容。",
+  "What would go, to read first: {path}": "将要发送的内容，可先阅读：{path}"
 }

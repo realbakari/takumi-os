@@ -48,8 +48,15 @@ check "the last check is offered" 'jq -r .title <<< "$rows" | grep -q "^Last che
 reset; echo "takumi-screensaver.service loaded activating auto-restart Takumi: apps that keep the screen awake" > "$FAKE/units"
 printf 'Id=takumi-screensaver.service\nNRestarts=915\n' > "$FAKE/restarts"; out=$(run)
 check "a service that keeps starting again is named, not counted as running" 'grep -q "^note These keep starting again: takumi-screensaver " <<< "$out" && ! grep -q "Every service is running" <<< "$out"'
-reset; : > "$FAKE/units"; touch "$FAKE/phone-paired"; out=$(run)
-check "a paired phone in a system without KDE Connect: told how to put it back" 'grep -q "^note Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back$" <<< "$out"'
+reset; : > "$FAKE/units"; touch "$FAKE/phone-paired"; mkdir -p "$HOME/.config/kdeconnect"; printf '[abc123]\nname=Pixel 8\n' > "$HOME/.config/kdeconnect/trusted_devices"; out=$(run)
+check "a paired phone in a system without KDE Connect: told how to put it back, or to stop" 'grep -q "^note Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back, \"takumi phone forget\" stops using it$" <<< "$out"'
+check "one thing: 1 needs you" '[[ "$(tail -n 1 <<< "$out")" == "done 1 needs you: Your phone"* ]]'
+rm -rf "${HOME:?}/.config/kdeconnect"; out=$(run)
+check "the service on and no phone ever paired: no word of a phone" '[[ "$out" != *"Your phone"* ]]'
+mkdir -p "$t/etc/security"; : > "$t/etc/security/some.conf.pacnew"; out=$(TAKUMI_ETC=$t/etc run)
+check "another version of a settings file: which one ($(tail -n 1 <<< "$out"))" 'grep -qF "note An update left another version beside $t/etc/security/some.conf: pacdiff shows the two" <<< "$out"'
+: > "$t/etc/other.conf.pacsave"; out=$(TAKUMI_ETC=$t/etc run); rm -rf "${t:?}/etc"
+check "two of them: how many, and the first" 'grep -qF "note Updates left another version beside 2 settings files, $t/etc/other.conf first" <<< "$out"'
 rm -f "$FAKE/phone-paired" "$FAKE/restarts"
 check "other searches leave it quiet" '[[ -z "$(takumi palette doctor firefox)" ]]'
 

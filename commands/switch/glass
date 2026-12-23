@@ -30,7 +30,6 @@ mkdir -p "${file%/*}"
 echo "$want" > "$file.new" && mv -f "$file.new" "$file"
 theme=$(head -n 1 "$HOME/.config/takumi/theme" 2>/dev/null || echo ion)
 takumi theme render "$theme" "$(takumi phase current 2>/dev/null || echo day)" >/dev/null
-takumi theme apply >/dev/null 2>&1 || true
 niri msg action load-config-file >/dev/null 2>&1 || true
 if [[ $want == on ]] && ! drawn; then
   echo "Glass is on for your other themes; high contrast stays solid"
@@ -41,3 +40,4 @@ else
   takumi notice drop "Glass off" >/dev/null 2>&1 || true
   echo "Glass off"
 fi
+takumi theme apply >/dev/null 2>&1 || true   # last: telling every app takes seconds on a small computer

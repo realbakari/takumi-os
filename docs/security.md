@@ -53,10 +53,15 @@ app asks for it:
 - **At the login screen**, the password you type opens it as the session
   starts.
 - **After a start that opened the disk** (the one-password start,
-  [encryption.md](encryption.md)) nothing was typed at the login screen, so
-  the keyring is still locked: the first time you unlock the Lock with your
-  password, it opens too. Before that, an app that needs it asks once, in the
-  Core ([approvals.md](approvals.md#the-keyrings-password)).
+  [encryption.md](encryption.md)) nothing is typed at the login screen, so
+  the password you typed for the disk opens it. systemd keeps that password
+  in the kernel's keyring of root for two and a half minutes
+  ([systemd-ask-password](https://www.freedesktop.org/software/systemd/man/latest/systemd-ask-password.html),
+  `--keyname`); `default/keyring/from-disk`, run by greetd's PAM file as the
+  session opens, hands it to the keyring through pipes. Only when it is your
+  own password: after a recovery code, or on a disk with another password,
+  the first app that needs the keyring asks once, in the Core
+  ([approvals.md](approvals.md#the-keyrings-password)).
 - **At the Lock**, the right password opens it whenever it is locked.
 - A finger opens the Lock but not the keyring: it carries no password.
 
@@ -270,7 +275,9 @@ to the pam package and has no folder for extras, so
 place of the same settings (commented or not), keeping every other line
 ([faillock.conf(5)](https://man.archlinux.org/man/faillock.conf.5)). The
 file is in pam's backup list, so pacman keeps it across pam's updates and
-leaves a new version beside it as `.pacnew`. The Lock reads pam_faillock's
+leaves a new version beside it as `.pacnew`. An update then sets Takumi's two
+lines in the new version and puts it in place, unless the file also holds a
+setting of your own: then both stay, and `takumi doctor` names it. The Lock reads pam_faillock's
 own words, "(2 minutes left to unlock)", from the PAM conversation (the
 login screen reads them from greetd's messages); in a language other than
 English they do not match, and it says "Wrong password. Try again".

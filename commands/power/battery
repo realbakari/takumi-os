@@ -17,7 +17,7 @@ last_src="" last_level=100 last_id=""
 src=$(power_source)
 if [[ "$src" != "$last_src" ]]; then
   want=$(power_profile_for "$src")
-  [[ "$(power_profile_now)" == "$want" ]] || powerprofilesctl set "$want" >/dev/null 2>&1 || true
+  [[ "$(power_profile_now)" == "$want" ]] || power_profile_set "$want" >/dev/null 2>&1 || true
   [[ -z "$last_src" ]] || systemctl --user restart takumi-idle.service >/dev/null 2>&1 || true
 fi
 save() { mkdir -p "$power_run"; printf '%s %s %s\n' "$src" "$level" "$id" > "$state"; }

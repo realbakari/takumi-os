@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# The login keyring opens with the password the disk was opened with a moment ago (docs/security.md).
+#
+# After the one-password start nothing is typed at the login screen, so pam_gnome_keyring has no password and the
+# first app that keeps a secret there (Chrome does, at once) made the Core ask for it. systemd's prompt keeps what
+# was typed for the disk in the kernel's keyring of root for two and a half minutes, under the name "cryptsetup",
+# for exactly this (systemd-ask-password(1), --keyname). pam_systemd_loadkey reads it too, but only in PAM's auth
+# step, which greetd leaves out of its initial_session; so this runs in the session step instead (pam_exec, in the
+# lines lib/security.sh puts in /etc/pam.d/greetd), as root.
+#
+# The password goes from the kernel to the daemon through pipes and is never an argument, a file or a log line. It is
+# used only when it is this account's own password: a recovery code or another password for the disk must never
+# become the password of a new keyring. Whatever goes wrong, the sign-in goes on, and the Core asks as before.
+set -euo pipefail
+[[ "${PAM_TYPE:-open_session}" == open_session && -n "${PAM_USER:-}" ]] || exit 0
+[[ "$PAM_USER" != root && "$PAM_USER" != greeter ]] || exit 0
+command -v keyctl >/dev/null && command -v gnome-keyring-daemon >/dev/null || exit 0
+IFS=: read -r _ _ uid gid _ < <(getent passwd "$PAM_USER") || exit 0
+run="/run/user/$uid"
+[[ -d "$run" ]] || exit 0
+# The sign-in gave this process a session keyring of its own: root's keyring is linked to it, so its keys can be read.
+keyctl link @u @s >/dev/null 2>&1 || true
+key=$(keyctl search @u user cryptsetup 2>/dev/null) || exit 0
+# Several passwords may have been typed, each ended by a zero byte: the last one opened the disk.
+password=""
+while IFS= read -r -d '' word || [[ -n "$word" ]]; do password=$word; done < <(keyctl pipe "$key" 2>/dev/null)
+[[ -n "$password" ]] || exit 0
+printf '%s\0' "$password" | unix_chkpwd "$PAM_USER" nonull >/dev/null 2>&1 || exit 0
+printf '%s' "$password" | timeout 5 setpriv --reuid "$uid" --regid "$gid" --init-groups --reset-env \
+  env XDG_RUNTIME_DIR="$run" DBUS_SESSION_BUS_ADDRESS="unix:path=$run/bus" \
+  gnome-keyring-daemon --unlock >/dev/null 2>&1 || true

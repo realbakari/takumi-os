@@ -321,7 +321,7 @@ status says what happened and their last line says it in words:
 
 ## How it works
 
-The modes are power-profiles-daemon's (`powerprofilesctl`). The battery is
+The modes are power-profiles-daemon's, asked over D-Bus (`busctl`; `powerprofilesctl` starts Python for every question, and stays as the way in where the bus does not answer). The battery is
 read from `/sys/class/power_supply`: every `BAT*` that is present, summed by
 energy (`energy_now` over `energy_full`, or the charge figures) when each
 reports it, else their percents averaged; one discharging means the computer

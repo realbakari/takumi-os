@@ -2652,9 +2652,9 @@
     "one": "{fixed} corrigé(s) ; {n} a besoin de vous : {first}",
     "other": "{fixed} corrigé(s) ; {n} ont besoin de vous : {first}"
   },
-  "{n} system settings file(s) updated (*.pacnew): review with pacdiff": {
-    "one": "{n} fichier de réglages du système mis à jour (*.pacnew) : vérifiez-le avec pacdiff",
-    "other": "{n} fichiers de réglages du système mis à jour (*.pacnew) : vérifiez-les avec pacdiff"
+  "Updates left another version beside {n} settings files, {file} first: pacdiff shows each pair and asks which to keep": {
+    "one": "Une mise à jour a laissé une autre version à côté de {file} : pacdiff montre les deux et demande laquelle garder",
+    "other": "Des mises à jour ont laissé une autre version à côté de {n} fichiers de réglages, d’abord {file} : pacdiff montre chaque paire et demande laquelle garder"
   },
   "The firewall knows no app called {name}": "Le pare-feu ne connaît aucune app appelée {name}",
   "The firewall does not know {app} on this computer yet": "Le pare-feu ne connaît pas encore {app} sur cet ordinateur",
@@ -3178,7 +3178,8 @@
   "Choose as you go": "Choisir au fur et à mesure",
   "Starts empty": "Commence vide",
   "These keep starting again: {names} (journalctl --user -u <name> says why)": "Ceux-ci redémarrent sans cesse : {names} (journalctl --user -u <name> dit pourquoi)",
-  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back": "Votre téléphone est associé, mais KDE Connect n’est pas dans ce système : \"takumi phone pair\" le remet",
+  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back, \"takumi phone forget\" stops using it": "Votre téléphone est associé, mais KDE Connect n’est pas dans ce système : \"takumi phone pair\" le remet, \"takumi phone forget\" cesse de l’utiliser",
+  "Your phone is forgotten: KDE Connect is not in this system": "Votre téléphone est oublié : KDE Connect n’est pas dans ce système",
   "Open {n} file": {
     "one": "Ouvrir {n} fichier",
     "other": "Ouvrir {n} fichiers"
@@ -6392,7 +6393,7 @@
   "Interface font: {name}": "Police de l’interface : {name}",
   "Code font: {name}": "Police du code : {name}",
   "GTK apps now, the rest as they next start": "les apps GTK maintenant, les autres à leur prochain démarrage",
-  "the Core and apps now, the terminal from its next window": "le Core et les apps maintenant, le terminal dès sa prochaine fenêtre",
+  "the Core, apps and the terminal": "le Core, les apps et le terminal",
   "{name} waits for your permission": "{name} attend votre autorisation",
   "Enter allows it": "Entrée l’autorise",
   "Assistant preview off": "Aperçu de l’assistant désactivé",
@@ -7488,5 +7489,10 @@
   "Trying {size}": "Essai de {size}",
   "{name} is kept off by your own niri config": "{name} est laissé éteint par votre propre configuration de niri",
   "A monitor stays blank": "Un écran reste noir",
-  "Look for the monitor again, then try sizes until you see a picture": "Rechercher l’écran à nouveau, puis essayer des tailles jusqu’à ce que vous voyiez une image"
+  "Look for the monitor again, then try sizes until you see a picture": "Rechercher l’écran à nouveau, puis essayer des tailles jusqu’à ce que vous voyiez une image",
+  "Disconnecting…": "Déconnexion…",
+  "Copy link": "Copier le lien",
+  "Select all": "Tout sélectionner",
+  "Put the report on GitHub as a secret gist? Only people with the link can read it, and you can delete it. Names, addresses, networks, disk ids and serial numbers are taken out, but a message from an app can still hold something private.": "Mettre le rapport sur GitHub dans un gist secret ? Seules les personnes qui ont le lien peuvent le lire, et vous pouvez le supprimer. Les noms, les adresses, les réseaux, les identifiants de disque et les numéros de série sont retirés, mais le message d’une app peut encore contenir quelque chose de privé.",
+  "What would go, to read first: {path}": "Ce qui serait envoyé, à lire d’abord : {path}"
 }

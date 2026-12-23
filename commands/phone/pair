@@ -36,7 +36,11 @@ fi
 # KDE Connect starts only as takumi-phone.service: its own start at login is turned off for this account.
 mkdir -p "$HOME/.config/autostart"
 printf '[Desktop Entry]\nType=Application\nName=KDE Connect\nHidden=true\n' > "$HOME/.config/autostart/org.kde.kdeconnect.daemon.desktop"
-systemctl --user enable "$phone_unit" >/dev/null 2>&1 || true
+# It stays on only once a phone is paired: a pairing that ends without one leaves things as they were.
+if ! systemctl --user is-enabled --quiet "$phone_unit" 2>/dev/null; then
+  trap '[[ -n "$(phone_devices 2>/dev/null | awk -F"\t" "\$3 == 1")" ]] || systemctl --user disable --now "$phone_unit" >/dev/null 2>&1 || true' EXIT
+  systemctl --user enable "$phone_unit" >/dev/null 2>&1 || true
+fi
 core_note "Starting KDE Connect…"
 phone_start || core_fail 1 "$(words "KDE Connect did not start. What happened: journalctl --user -u {unit}" unit="$phone_unit")"
 # The phone and this computer find and reach each other on ports 1714 to 1764 (KDE Connect's own ufw profile,

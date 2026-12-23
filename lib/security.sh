@@ -325,16 +325,19 @@ security_fwupd_own_keys() {
 # --- The login keyring ---
 # gnome-keyring keeps apps' passwords in the "login" keyring, locked by your password. pam_gnome_keyring opens it
 # with the password you sign in with: its auth line keeps the password, its session line starts the keyring and
-# opens it, and when the keyring already runs (the Lock) the auth line opens it at once.
+# opens it, and when the keyring already runs (the Lock) the auth line opens it at once. After the one-password
+# start of an encrypted disk there was no auth step: default/keyring/from-disk hands it the disk's password first.
 # https://wiki.gnome.org/Projects/GnomeKeyring/Pam
 # The login screen's PAM file belongs to greetd and has no folder for extras, so Takumi adds its lines at its end,
 # between marks, as for the finger above. The greeter's own account starts no keyring.
 security_keyring_files="greetd"
 security_keyring_mark='# takumi-keyring'
+security_keyring_from_disk=/usr/share/takumi/keyring/from-disk
 security_keyring_block() {
   printf '%s\n' "$security_keyring_mark: begin (the login keyring opens with your password; docs/security.md)" \
     'auth       optional                    pam_gnome_keyring.so' \
-    'session    [success=1 default=ignore]  pam_succeed_if.so quiet user = greeter' \
+    'session    [success=2 default=ignore]  pam_succeed_if.so quiet user = greeter' \
+    "session    optional                    pam_exec.so quiet $security_keyring_from_disk" \
     'session    optional                    pam_gnome_keyring.so auto_start' \
     "$security_keyring_mark: end"
 }
@@ -431,4 +434,16 @@ security_faillock() {
   [[ "$want" == "$(cat "$f")" ]] && return 0
   security_write "$f" "$want" || return 1
   echo "security: ten tries before a two-minute wait, in $f"
+}
+# security_faillock_new <takumi's file> [a room's folder]: as root. pam's new version of the file, left beside it by
+# pacman, takes Takumi's lines and then the file's place, so nobody is asked to merge it. A setting of the person's own
+# in the file stops that: both stay, and the doctor names the file.
+security_faillock_new() {
+  local f="${2:-}$security_faillock_conf" own
+  [[ -r "$1" && -f "$f" && -f "$f.pacnew" ]] || return 0
+  own=$(awk -F'=' '{ k = $1; gsub(/[[:space:]]/, "", k); if (k == "" || k ~ /^#/) next }
+    NR == FNR { v[k] = 1; next } !(k in v)' "$1" "$f")
+  [[ -z "$own" ]] || return 0
+  security_faillock_conf="$f.pacnew" security_faillock "$1" >/dev/null && mv -f "$f.pacnew" "$f" || return 1
+  echo "security: pam's new $security_faillock_conf is in use, with Takumi's lines"
 }

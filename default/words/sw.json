@@ -2753,9 +2753,9 @@
     "one": "Imerekebisha {fixed}; {n} kinakuhitaji: {first}",
     "other": "Imerekebisha {fixed}; {n} vinakuhitaji: {first}"
   },
-  "{n} system settings file(s) updated (*.pacnew): review with pacdiff": {
-    "one": "Faili {n} ya mipangilio ya mfumo imesasishwa (*.pacnew): ikague kwa pacdiff",
-    "other": "Faili {n} za mipangilio ya mfumo zimesasishwa (*.pacnew): zikague kwa pacdiff"
+  "Updates left another version beside {n} settings files, {file} first: pacdiff shows each pair and asks which to keep": {
+    "one": "Sasisho limeacha toleo jingine kando ya {file}: pacdiff huonyesha yote mawili na kuuliza lipi libaki",
+    "other": "Masasisho yameacha toleo jingine kando ya faili {n} za mipangilio, ya kwanza {file}: pacdiff huonyesha kila jozi na kuuliza lipi libaki"
   },
   "The firewall knows no app called {name}": "Ngome haijui programu inayoitwa {name}",
   "The firewall does not know {app} on this computer yet": "Ngome bado haijui {app} kwenye kompyuta hii",
@@ -3279,7 +3279,8 @@
   "Choose as you go": "Chagua unapoendelea",
   "Starts empty": "Huanza tupu",
   "These keep starting again: {names} (journalctl --user -u <name> says why)": "Hizi zinaendelea kuanza upya: {names} (journalctl --user -u <name> inaeleza kwa nini)",
-  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back": "Simu yako imeunganishwa, lakini KDE Connect haipo kwenye mfumo huu: \"takumi phone pair\" huirudisha",
+  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back, \"takumi phone forget\" stops using it": "Simu yako imeunganishwa, lakini KDE Connect haipo kwenye mfumo huu: \"takumi phone pair\" huirudisha, \"takumi phone forget\" huacha kuitumia",
+  "Your phone is forgotten: KDE Connect is not in this system": "Simu yako imesahauliwa: KDE Connect haipo kwenye mfumo huu",
   "Open {n} file": {
     "one": "Fungua faili {n}",
     "other": "Fungua faili {n}"
@@ -6493,7 +6494,7 @@
   "Interface font: {name}": "Fonti ya kiolesura: {name}",
   "Code font: {name}": "Fonti ya msimbo: {name}",
   "GTK apps now, the rest as they next start": "programu za GTK sasa, nyingine zitakapofunguliwa tena",
-  "the Core and apps now, the terminal from its next window": "Core na programu sasa, terminal kuanzia dirisha lijalo",
+  "the Core, apps and the terminal": "Core, programu na terminali",
   "{name} waits for your permission": "{name} inasubiri ruhusa yako",
   "Enter allows it": "Enter inairuhusu",
   "Assistant preview off": "Onyesho la msaidizi limezimwa",
@@ -7589,5 +7590,10 @@
   "Trying {size}": "Inajaribu {size}",
   "{name} is kept off by your own niri config": "{name} imezimwa na mipangilio yako mwenyewe ya niri",
   "A monitor stays blank": "Skrini ya nje haina picha",
-  "Look for the monitor again, then try sizes until you see a picture": "Tafuta skrini tena, kisha jaribu ukubwa mbalimbali hadi uone picha"
+  "Look for the monitor again, then try sizes until you see a picture": "Tafuta skrini tena, kisha jaribu ukubwa mbalimbali hadi uone picha",
+  "Disconnecting…": "Inatenganisha…",
+  "Copy link": "Nakili kiungo",
+  "Select all": "Chagua yote",
+  "Put the report on GitHub as a secret gist? Only people with the link can read it, and you can delete it. Names, addresses, networks, disk ids and serial numbers are taken out, but a message from an app can still hold something private.": "Uweke ripoti kwenye GitHub kama gist ya siri? Wenye kiungo pekee ndio wanaoweza kuisoma, na unaweza kuifuta. Majina, anwani, mitandao, vitambulisho vya diski na namba za serial huondolewa, lakini ujumbe wa programu bado unaweza kuwa na jambo la faragha.",
+  "What would go, to read first: {path}": "Kitakachotumwa, ukisome kwanza: {path}"
 }

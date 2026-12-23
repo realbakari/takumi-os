@@ -113,15 +113,19 @@ Singleton {
     readonly property int iconSmall:      space(15)
     readonly property int emblemSmall:    space(16)
     readonly property int emblemCore:     space(32)   // in the Core at rest
-    // The Core at rest: its type, icons and the widest a window's title or a song may run.
+    // The Core at rest: its type, icons, and the place a window's title and a song have. The place stays as wide
+    // whatever they say, so a page that renames itself never moves the Core; each has a least it is worth showing at.
     readonly property int restText:       space(14)
     readonly property int restTime:       space(15)
     readonly property int restSmall:      space(12)
     readonly property int restIcon:       space(18)
     readonly property int restAppIcon:    space(30)
     readonly property int restSlot:       space(26)   // a workspace's number
-    readonly property int restTitle:      space(300)
-    readonly property int restMedia:      space(240)
+    readonly property int restTitle:      space(200)
+    readonly property int restMedia:      space(180)
+    readonly property int restName:       space(150)  // an app's own name, and the app that records you
+    readonly property int restWorking:    space(240)  // what a command or Hands is doing now
+    readonly property int restLeast:      space(56)
     readonly property int restMark:       space(32)   // a window's mark on the strip: its slot
     readonly property int restMarkIcon:   space(16)   // and the app's icon in it, smaller than the app you are in
     readonly property int restMarkFace:   space(30)   // the same icon on its plate (Parts/AppIcon.qml): the logo has room to breathe
@@ -167,6 +171,7 @@ Singleton {
     readonly property int iconDisc:       space(34)   // the round field a switch's icon sits in
     readonly property int levelHeight:    space(34)   // the sound and brightness levels
     readonly property int dayCell:        space(32)   // a day in Today's month
+    readonly property int peekWidth:      space(560)  // the word above a mark, at most
     readonly property int peekHeight:     space(28)
     readonly property int coreSurface:    space(640)  // the Core's surface: fits Quick + Brightness + NowPlaying without clipping
     // The setup disc's screen (shell/setup.qml): the glass the questions sit in, its type, its lists.

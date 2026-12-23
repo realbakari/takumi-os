@@ -308,6 +308,20 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
   check("what you open most leads, then the everyday ones, never twice, at most five, only apps that are here, and not the Palette's other rows",
         Strip.favourites({ "app:gimp": 9, "app:com.slack.Slack": 4, "app:firefox": 4, "app:gone": 20, "theme:ion": 50, "app:zed": 0 }, everyday, has, 5).join(" ")
           === "gimp com.slack.Slack firefox org.gnome.Nautilus foot");
+  const now = { foot: "takumi-terminal", footclient: "takumi-terminal" }, ours = id => id === "takumi-terminal" || has(id);
+  check("the spare terminal is never offered: what was opened as foot counts for the Terminal, once",
+        Strip.favourites({ "app:foot": 9, "app:footclient": 1, "app:takumi-terminal": 2, "app:gimp": 11 }, ["firefox", "takumi-terminal"], ours, 5, now).join(" ") === "takumi-terminal gimp firefox"
+          && Strip.favourites({ "app:foot": 9 }, [], has, 5, now).join(" ") === "foot");
+  // The Core at rest and its screen.
+  const parts = [{ key: "name", want: 100, least: 50 }, { key: "strip", want: 200, least: 100 }, { key: "date", want: 90, least: 90 }, { key: "title", want: 208, least: 56 }];
+  const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+  check("room for all: each its own width, and no more than it wants", JSON.stringify(Strip.share(2000, parts)) === JSON.stringify({ name: 100, strip: 200, date: 90, title: 208 }));
+  check("less room: the last is cut first", JSON.stringify(Strip.share(500, parts)) === JSON.stringify({ name: 100, strip: 200, date: 90, title: 110 }));
+  check("less than that: what is all or nothing goes, never half of it", JSON.stringify(Strip.share(200, parts)) === JSON.stringify({ name: 100, strip: 100, date: 0, title: 0 }));
+  check("the parts never pass the room, at any width", Array.from({ length: 700 }, (x, i) => i).every(w => sum(Strip.share(w, parts)) <= w) && sum(Strip.share(-50, parts)) === 0);
+  check("a part that wants nothing gets nothing", Strip.share(500, [{ key: "a", want: 0, least: 0 }]).a === 0);
+  check("marks: all when they fit, else as many as leave room for the counts, one at least, seven at most",
+        Strip.marksIn(200, 5, 34, 64, 7) === 5 && Strip.marksIn(168, 5, 34, 64, 7) === 3 && Strip.marksIn(10, 5, 34, 64, 7) === 1 && Strip.marksIn(1000, 12, 34, 64, 7) === 7);
   check("room for two: two", Strip.favourites({ "app:obsidian": 2 }, everyday, has, 2).join(" ") === "obsidian firefox");
 }
 

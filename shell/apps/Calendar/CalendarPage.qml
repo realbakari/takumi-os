@@ -381,6 +381,8 @@ FocusScope {
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: followed.modelData.name
+                                        width: Math.min(implicitWidth, legend.width / Math.min(3, page.store.calendars.length) - Style.stepBlock)   // one long name leaves the others in sight
+                                        elide: Text.ElideRight
                                         color: Theme.withAlpha(Theme.foreground, Style.textDim)
                                         textFormat: Text.PlainText
                                         font.family: Style.uiFamily

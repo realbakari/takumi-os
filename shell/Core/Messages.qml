@@ -11,6 +11,7 @@ import Quickshell
 import Quickshell.Widgets
 import "../Look"
 import "../Look/Messages.js" as Messages
+import "../Look/Apart.js" as Apart
 import "../Parts"
 
 FocusScope {
@@ -78,7 +79,7 @@ FocusScope {
         const w = Messages.senderWindow(core.niri ? core.niri.windows : [], r.app, r.entry);
         if (w) { core.niri.focusWindow(w.id); core.close(); return; }
         const d = DesktopEntries.heuristicLookup(r.app);
-        if (d) { d.execute(); core.close(); }
+        if (d) { Quickshell.execDetached(Apart.argv(["gtk-launch", d.id])); core.close(); }
     }
     function openReply(r) { replying = r.key; replyOpened = Date.now(); Qt.callLater(() => { const f = view.replyField; if (f) f.forceActiveFocus(); }); }
     function closeReply() { replying = ""; view.forceActiveFocus(); }

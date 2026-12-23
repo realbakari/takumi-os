@@ -365,9 +365,10 @@ takumi update open                      the Updates window
 
 - **The daily look starts only once the session starts its timer**
   (`takumi-update-check.timer`).
-- **Automated `.pacnew` interactive merge inside the Core** (`takumi doctor`
-  detects unmerged `*.pacnew` / `*.pacsave` files in `/etc` and points to
-  `pacdiff`).
+- **Merging any `.pacnew` in the Core.** `faillock.conf`, the one package file
+  Takumi changes that has no folder for extras and keeps a new version beside
+  it, is merged by the update itself. `takumi doctor` names the others and
+  points to `pacdiff`.
 
 ## Testing
 

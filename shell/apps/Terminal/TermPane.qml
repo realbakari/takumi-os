@@ -13,6 +13,7 @@ import Quickshell
 import Takumi.Terminal
 import "../Look"
 import "../Parts"
+import "../Look/Strip.js" as Strip
 import "Ink.js" as Ink
 import "Guard.js" as Guard
 
@@ -117,17 +118,28 @@ Item {
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: pane.headed ? Sizes.header : 0
         visible: pane.headed
+        // The folder first, then what the shell can reach, then the branch: each keeps to what the others leave it.
+        readonly property var widths: Strip.share(width - Style.stepGroup * 2 - (reachText.text !== "" ? Style.stepBlock : 0) - (branchText.visible ? Style.stepItem : 0), [
+            { key: "folder", want: Math.ceil(folderText.implicitWidth), least: Style.space(96) },
+            { key: "reach", want: Math.ceil(reachText.implicitWidth), least: Style.space(72) },
+            { key: "branch", want: sh.branch !== "" ? Math.ceil(branchText.implicitWidth) : 0, least: Style.space(48) }])
         Row {
             anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
             spacing: Style.stepItem
             Text {
                 textFormat: Text.PlainText   // what programs and folders say is never read as markup
+                id: folderText
+                width: header.widths.folder
+                elide: Text.ElideLeft        // its end is what tells folders apart
                 text: sh.cwd !== "" ? Ink.home(sh.cwd, pane.home) : ""
                 font.family: Style.monoFamily; font.features: { "liga": 0, "calt": 0 }; font.pixelSize: Style.micro
                 color: Theme.withAlpha(Theme.foreground, pane.current ? 1 : Style.textDim)
             }
             Text {
                 textFormat: Text.PlainText   // what programs and folders say is never read as markup
+                id: branchText
+                width: header.widths.branch
+                elide: Text.ElideRight
                 visible: sh.branch !== ""
                 text: sh.branch
                 font.family: Style.monoFamily; font.features: { "liga": 0, "calt": 0 }; font.pixelSize: Style.micro
@@ -136,6 +148,9 @@ Item {
         }
         Text {
             textFormat: Text.PlainText   // what programs and folders say is never read as markup
+            id: reachText
+            width: header.widths.reach
+            elide: Text.ElideRight
             anchors { right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
             text: pane.reach === "root" ? Words.tr("as the administrator")
                 : pane.reach !== "" ? Words.tr("on {host}", { host: pane.reach })
@@ -216,11 +231,19 @@ Item {
         onPasteAsked: text => pane.paste(text)
         onActiveFocusChanged: if (activeFocus) pane.focusedByPointer()
         onOpenLink: url => Quickshell.execDetached(["xdg-open", url])
+        // A tap on a command offers what pointing at it does, for a moment; a tap elsewhere takes it away.
+        onTapped: (x, y) => {
+            let at = -1;
+            for (const m of view.marks) if (y >= m.y && y < m.y + m.height) at = m.index;
+            actions.touched = at >= 0 && at !== actions.keep;
+            actions.keep = actions.touched ? at : -1;
+        }
+        onMenuAsked: (x, y) => menu.show(x, y)
         Keys.onPressed: event => {
             // Escape leaves the history for the prompt first, before it goes to the program.
             if (event.key === Qt.Key_Escape && view.scrolledBack > 0 && !sh.fullScreen) { view.scrollToBottom(); event.accepted = true; }
         }
-        HoverHandler { id: viewHover }
+        HoverHandler { id: viewHover; acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus }
     }
 
     // The command under the pointer (or the last one the ledger points at): its index, or -1.
@@ -276,7 +299,20 @@ Item {
         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (pane.pinned) view.scrollToBlock(pane.pinned.index) }
     }
 
-    // What a command pointed at offers, at the right of its prompt line.
+    // What a command pointed at offers, at the right of its prompt line, on the screen's own ground: a long command
+    // goes on under it.
+    Rectangle {
+        id: under
+        visible: actions.visible
+        readonly property real soft: Style.stepGroup + Style.stepBlock      // the words under it fade out over this
+        x: actions.x - soft; y: actions.y; width: actions.width + soft + view.padding; height: actions.height
+        readonly property color ground: Qt.tint(Theme.background, actions.m && actions.m.exit > 0 ? Theme.withAlpha(Theme.danger, Sizes.failLit) : Theme.tint(Sizes.litWash))
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Theme.withAlpha(under.ground, 0) }
+            GradientStop { position: Style.stepBlock / Math.max(1, under.width); color: under.ground }
+        }
+    }
     Row {
         id: actions
         property int keep: -1
@@ -287,7 +323,8 @@ Item {
         x: view.x + view.width - width - view.padding
         y: m ? view.y + m.promptY + (view.cellHeight - height) / 2 : 0
         spacing: Style.stepTight
-        Timer { running: !viewHover.hovered && !actions.hovered; interval: 250; onTriggered: actions.keep = -1 }
+        property bool touched: false
+        Timer { running: actions.keep >= 0 && !viewHover.hovered && !actions.hovered; interval: actions.touched ? Sizes.touched : 250; onTriggered: { actions.touched = false; actions.keep = -1; } }
         Act { id: copyOut; flat: true; height: Sizes.chip; words: pane.copied === "out" ? Words.tr("Copied") : Words.tr("Copy output"); visible: !!actions.m && actions.m.hasOutput; onClicked: pane.copyOutput(actions.m.index) }
         Act { id: copyCmd; flat: true; height: Sizes.chip; words: pane.copied === "cmd" ? Words.tr("Copied") : Words.tr("Copy command"); onClicked: pane.copyCommand(actions.m.index) }
         // Not for a command typed over several lines: typed back, its continuation prompts would run as commands.
@@ -385,6 +422,17 @@ Item {
                 color: view.found === 0 ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
             }
         }
+    }
+
+    TermMenu {
+        id: menu
+        anchors.fill: parent
+        view: view
+        session: sh
+        onFindAsked: pane.openSearch()
+        onGone: pane.focusScreen()
+        onCopyOutputAsked: index => pane.copyOutput(index)
+        onLinkAsked: url => Quickshell.execDetached(["xdg-open", url])
     }
 
     // It could not start: what, and the one thing to do.

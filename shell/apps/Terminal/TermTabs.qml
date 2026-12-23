@@ -1,7 +1,8 @@
 // The window's tabs in its bar: each a word (what runs in it, else its folder) after a dot that reads its state:
 // the accent while a command runs, amber when something in it asked for you (a bell, a notice: an agent waiting),
 // red when its last command failed, nothing when it rests. One Tab stop; Left and Right walk them; the ring is
-// round the tab in front. A tab pointed at offers its ×.
+// round the tab in front. A tab pointed at offers its ×. The words get shorter as the room does (room, the bar's);
+// at their shortest the row goes on past it, and TermBar scrolls it.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -11,6 +12,11 @@ Row {
     property var tabs: []           // the holders (TerminalPage.tabs)
     property Item front: null
     property bool compact: false
+    property real room: Infinity
+    // A tab's words at most: what the room leaves each, once its dot, its × and the gap beside it have theirs.
+    readonly property int most: Math.max(Sizes.tabLeast, Math.min(Sizes.tabMax,
+        Math.floor((room + spacing) / Math.max(1, tabs.length) - spacing - Style.stepSnug * 3 - Style.stepGroup)))
+    readonly property Item frontTab: { for (let i = 0; i < each.count; i++) { const t = each.itemAt(i); if (t && t.isFront) return t; } return null; }
     signal chosen(Item tab)
     signal closing(Item tab)
     spacing: compact ? Style.stepGroup : Style.stepBlock
@@ -24,6 +30,7 @@ Row {
     Keys.onRightPressed: step(1)
 
     Repeater {
+        id: each
         model: bar.tabs
         delegate: Item {
             id: tab
@@ -48,11 +55,15 @@ Row {
                 }
                 Text {
                     textFormat: Text.PlainText   // what programs and folders say is never read as markup
+                    id: name
                     anchors.verticalCenter: parent.verticalCenter
-                    text: tab.pane ? tab.pane.label : ""
+                    // Too long for its room, a folder gives up the one above it first: "…/site/assets" is "assets".
+                    readonly property string label: tab.pane ? tab.pane.label : ""
+                    text: whole.advanceWidth > bar.most ? label.replace(/^.*\/(?=[^/])/, "") : label
+                    TextMetrics { id: whole; font: name.font; text: name.label }
                     horizontalAlignment: Text.AlignLeft
-                    width: Math.min(implicitWidth, Sizes.tabMax)
-                    elide: Text.ElideMiddle
+                    width: Math.min(Math.ceil(implicitWidth), bar.most)
+                    elide: Text.ElideRight
                     color: tab.isFront || area.containsMouse ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)
                     font.family: Style.monoFamily
                     font.pixelSize: bar.compact ? Style.micro : Style.caption

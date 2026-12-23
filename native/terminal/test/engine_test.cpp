@@ -1,6 +1,7 @@
 // The terminal's engine without a window: sequences a program writes, fed to the parser, and the screen read back.
 // Built and run by test/terminal where Qt's qmake is installed (the test VM, a Takumi computer).
 #include "../src/boxes.h"
+#include "../src/keys.h"
 #include "../src/parser.h"
 #include "../src/screen.h"
 
@@ -22,7 +23,7 @@ struct T {
     Screen s;
     Parser p;
     QByteArray replies;
-    T(int c = 20, int r = 5) : s(c, r, 100), p(&s) { p.reply = [this](const QByteArray &b) { replies += b; }; }
+    T(int c = 20, int r = 5, int history = 100) : s(c, r, history), p(&s) { p.reply = [this](const QByteArray &b) { replies += b; }; }
     T &w(const char *x) { p.feed(QByteArray(x)); return *this; }
     QString row(int r) const { return s.lineText(s.scrollbackCount() + r); }
 };
@@ -145,7 +146,7 @@ int main(int argc, char **argv) {
       check(t.replies == "\033[3;4R", "DSR answers where the cursor is"); }
     { T t; t.w("\033[c");
       check(t.replies == "\033[?62;22c", "DA answers what terminal this is"); }
-    { T t; t.w("\033]2;my title\007\033]7;file://host/home/me/Work\033\\");
+    { T t; t.w("\033]2;my title\007\033]7;file://localhost/home/me/Work\033\\");
       check(t.s.title == "my title" && t.s.cwd == "/home/me/Work", "OSC 2 title and OSC 7 folder, both ends"); }
     { T t; t.w("\033(0lqk\033(B");
       check(t.row(0) == QString::fromUtf8("┌─┐"), "DEC line drawing"); }
@@ -196,6 +197,96 @@ int main(int argc, char **argv) {
       check(t.replies == QByteArray("\033]4;1;rgb:ffff/0000/0000\033\\"), "OSC 4: an index 0-255 is answered by its number; anything else is not echoed"); }
     { T t; t.w("\033[?2026h\033c");
       check(!t.s.syncOutput, "a reset ends a synchronized frame"); }
+
+    // --- A new size: lines are broken and joined, nothing written is lost ---
+    const auto all = [](const T &t) { return t.s.text(0, 0, t.s.totalLines() - 1, -1).trimmed(); };
+    { T t(20, 4); t.w("the quick brown fox jumps\r\nshort\r\n$ ");
+      const QString before = all(t);
+      t.s.resize(8, 4);
+      check(all(t) == before && t.s.lineText(0) == "the quic" && t.s.lineAt(0).wrapped, "narrower: a long line goes on in the next, whole");
+      check(t.row(t.s.cursorRow()) == "$" && t.s.cursorCol() == 2, "narrower: the cursor stays on its line");
+      t.s.resize(20, 4);
+      check(all(t) == before && t.s.lineText(0) == "the quick brown fox" && t.s.cursorCol() == 2, "wide again: the line comes back whole"); }
+    { T t(10, 3); t.w("0123456789abcde\r\n"); t.s.resize(30, 3);
+      check(t.s.lineText(0) == "0123456789abcde" && t.s.cursorRow() == 1, "wider: a line broken by the edge is one line again"); }
+    { T t(10, 6); t.w("one\r\ntwo"); t.s.resize(10, 3); t.s.resize(5, 6);
+      check(t.row(0) == "one" && t.row(1) == "two" && t.s.scrollbackCount() == 0 && t.s.cursorRow() == 1, "a screen with room keeps its top where it was"); }
+    { T t(5, 3); t.w("abcd\xe4\xbd\xa0x");
+      check(t.s.text(0, 0, 1, -1) == QString::fromUtf8("abcd\xe4\xbd\xa0x"), "a wide letter that did not fit leaves no blank in a copy");
+      t.s.resize(12, 3);
+      check(t.row(0) == QString::fromUtf8("abcd\xe4\xbd\xa0x"), "nor in the line made whole"); }
+    { T t(4, 3); t.w("ab\xe4\xbd\xa0"); t.s.resize(3, 3);
+      check(t.s.text(0, 0, 1, -1) == QString::fromUtf8("ab\xe4\xbd\xa0") && t.s.row(1).cells[0].width == 2, "a wide letter is never cut in two"); }
+    { T t(30, 6);
+      t.w("\033]133;A\007$ \033]133;B\007cmd\r\n\033]133;C\007a long line of thirty letters.\r\nend\r\n\033]133;D;0\007\033]133;A\007$ \033]133;B\007");
+      t.s.resize(12, 6);
+      const Block b = t.s.blocks.value(0), c = t.s.blocks.value(1);
+      check(t.s.lineText(t.s.indexOfAbsolute(b.output)) == "a long line" && t.s.lineText(t.s.indexOfAbsolute(b.end)) == "end"
+            && t.s.lineText(t.s.indexOfAbsolute(c.prompt)) == "$" && c.inputCol == 2, "a command's marks go with its lines"); }
+    { T t(20, 4); t.w("a line of the shell's own\r\n\033[?1049hvim");
+      t.s.resize(10, 2); t.s.resize(20, 4); t.w("\033[?1049l");
+      check(all(t) == "a line of the shell's own", "a resize under a full-screen program keeps the shell's lines"); }
+    { T t(10, 2); t.w("\033]133;A\007$ \033]133;B\007typed too long"); t.s.resize(6, 3);
+      check(!t.s.lineAt(0).wrapped, "the line being typed is left to its shell, which draws it anew"); }
+    {   // Anything at all, at every size: no crash, and the cursor and marks stay inside
+        unsigned seed = 7; const auto roll = [&seed](int n) { seed = seed * 1103515245u + 12345u; return int((seed >> 16) % unsigned(n)); };
+        const char *bits[] = {"word ", "\r\n", "\xe4\xbd\xa0\xe5\xa5\xbd", "\033[H", "\033[2J", "\033[K", "\033[3P", "\033[2@", "\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x92\xbb", "\033[41m", "\033[m",
+                              "\033]133;A\007$ \033]133;B\007", "ls\r\n\033]133;C\007", "\033]133;D;1\007", "\033[?1049h", "\033[?1049l", "\033[5;3H", "\033[1J", "\033[2L", "\033[M", "\xe2\x9d\xa4\xef\xb8\x8f", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "\033[3J", "\t"};
+        T t(20, 6); bool ok = true; QByteArray last;
+        for (int i = 0; i < 60000; i++) {
+            const char *b = bits[roll(int(std::size(bits)))];
+            if (roll(12) == 0) { last += "R"; t.s.resize(1 + roll(40), 1 + roll(12)); } else { last = last.right(80) + QByteArray(b).toPercentEncoding(); t.w(b); }
+            ok = ok && t.s.cursorRow() >= 0 && t.s.cursorRow() < t.s.rows() && t.s.cursorCol() >= 0 && t.s.cursorCol() < t.s.cols() && t.s.scrollbackCount() <= 100;
+            for (int r = 0; r < t.s.rows(); r++) ok = ok && t.s.row(r).cells.size() == t.s.cols();
+            if (!ok) { QTextStream(stdout) << "   step " << i << ": " << t.s.cols() << "x" << t.s.rows() << " cursor " << t.s.cursorRow() << "," << t.s.cursorCol() << " history " << t.s.scrollbackCount() << " alt " << t.s.altScreen() << " row " << (t.s.rows() ? t.s.row(0).cells.size() : 0) << " prompt " << (t.s.blocks.isEmpty() ? -9 : t.s.indexOfAbsolute(t.s.blocks.last().prompt)) << " of " << t.s.totalLines() << " last " << last << "\n"; break; }
+            if (!t.s.blocks.isEmpty()) ok = ok && t.s.indexOfAbsolute(t.s.blocks.last().prompt) < t.s.totalLines();
+        }
+        check(ok, "sixty thousand random writes and sizes: the screen stays whole");
+        bool kept = true;
+        for (int k = 0; k < 300; k++) {
+            T u(30, 8, 5000);
+            for (int i = 0; i < 12; i++) { QByteArray l; for (int j = roll(70); j > 0; j--) l += roll(9) ? "x" : roll(2) ? "\xe4\xbd\xa0" : " y"; u.p.feed(l + "\r\n"); }
+            const QString was = all(u);
+            for (int i = 0; i < 5; i++) u.s.resize(3 + roll(50), 2 + roll(10));
+            kept = kept && all(u) == was;
+        }
+        check(kept, "three hundred texts through five sizes each: every character is still there");
+    }
+
+    // --- Copies, marks after a clear, characters of several parts, answers ---
+    { T t(8, 3); t.w("echo aa bbb");
+      check(t.s.text(0, 0, 1, -1) == "echo aa bbb", "a blank at the edge is kept in a copy"); }
+    { T t(8, 6); t.w("\033]133;A\007$ \033]133;B\007echo  aa bbb\r\n\033]133;C\007");
+      check(t.s.blocks.value(0).command == "echo  aa bbb", "and in the command that Run again types"); }
+    { T t(20, 5); t.w("\033]133;A\007$ \033]133;B\007clear\r\n\033]133;C\007\033[H\033[2J\033]133;D;0\007\033]133;A\007$ ");
+      const Block b = t.s.blocks.value(0);
+      check(b.end < t.s.absoluteOfRow(0) && t.s.blocks.value(1).prompt == t.s.absoluteOfRow(0), "clear: its own block ends above the new prompt"); }
+    { T t(20, 5); t.w("x\r\n\033]133;A\007$ \033]133;B\007\033[H\033[2J$ ls\r\n\033]133;C\007out");
+      check(t.s.blocks.value(0).prompt >= t.s.absoluteOfRow(0) && t.s.blocks.value(0).command == "ls", "Ctrl+L at the prompt: the next command is read as typed"); }
+    { T t; t.w("\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x92\xbb|");
+      check(t.s.row(0).cells[2].ch == U'|' && t.row(0) == QString::fromUtf8("\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x92\xbb|"), "an emoji of several parts is one character, two columns"); }
+    { T t; t.w("\xf0\x9f\x87\xaf\xf0\x9f\x87\xb5|\xf0\x9f\x91\x8d\xf0\x9f\x8f\xbd|\xe2\x9d\xa4\xef\xb8\x8f|");
+      check(t.s.row(0).cells[2].ch == U'|' && t.s.row(0).cells[5].ch == U'|' && t.s.row(0).cells[8].ch == U'|', "a flag, a skin tone and a picture heart are two columns each"); }
+    { T t; t.w("e\xcc\x81\xcc\xa3x");
+      check(t.row(0) == QString::fromUtf8("e\xcc\x81\xcc\xa3x") && t.s.row(0).cells[1].ch == U'x', "two marks on a letter are both kept"); }
+    { T t; t.w("\xe4\xbd\xa0\xe5\xa5\xbd\033[1;2HZ\033[1;4H\033[K");
+      check(t.row(0) == " Z", "half of a wide letter is never left behind"); }
+    { T t; t.w("abc\033[!p");
+      check(t.row(0) == "abc", "a soft reset leaves the screen"); }
+    { T t; t.w("\033[?2026$p\033[?9999$p\033[>q\033P$qm\033\\\033P+q544e\033\\\033[?6n");
+      check(t.replies == QByteArray("\033[?2026;2$y\033[?9999;0$y\033P>|takumi 1\033\\\033P0$r\033\\\033P0+r\033\\\033[?1;1R"), "a program that asks is answered"); }
+    { T t; t.w("\033[?u\033[>1u\033[?u\033[?1049h\033[?u\033[?1049l\033[<u\033[?u");
+      check(t.replies == QByteArray("\033[?0u\033[?1u\033[?0u\033[?0u"), "the keyboard protocol is pushed, asked and popped, each screen its own"); }
+    check(encodeKey(Qt::Key_Escape, Qt::NoModifier, "\033", false, false, true) == "\033[27u"
+          && encodeKey(Qt::Key_Return, Qt::ShiftModifier, "\r", false, false, true) == "\033[13;2u"
+          && encodeKey(Qt::Key_I, Qt::ControlModifier, "\t", false, false, true) == "\033[105;5u"
+          && encodeKey(Qt::Key_A, Qt::NoModifier, "a", false, false, true) == "a"
+          && encodeKey(Qt::Key_Return, Qt::NoModifier, "\r", false, false, true) == "\r"
+          && encodeKey(Qt::Key_I, Qt::ControlModifier, "\t", false, false) == "\t", "with it, no key is taken for another; without it, as before");
+    { T t; t.w("\033]2;two\nlines\tof  title\007");
+      check(t.s.title == "two lines of title", "a title is one line"); }
+    { T t; t.w("\033]7;file://localhost/tmp\007\033]7;file://some-other-computer/etc\007");
+      check(t.s.cwd == "/tmp", "a folder on another computer is not taken for one here"); }
 
     // What is drawn rather than written, at a laptop's size, at twice it, and small
     boxes(8, 23, 1);
