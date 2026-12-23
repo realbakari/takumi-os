@@ -1,0 +1,10 @@
+singleton Sizes 1.0 Sizes.qml
+GridModel 1.0 GridModel.qml
+GridPage 1.0 GridPage.qml
+Cells 1.0 Cells.qml
+SheetCell 1.0 SheetCell.qml
+TableRow 1.0 TableRow.qml
+Act 1.0 Act.qml
+Menu 1.0 Menu.qml
+LookCard 1.0 LookCard.qml
+Offers 1.0 Offers.qml

@@ -98,6 +98,9 @@ QtObject {
         // A note by its title or its text, and "note buy stamps" written down as a new one (docs/notes.md).
         { kind: "Notes",     weight: 0.9,  icon: "edit",   cmd: q => ["takumi", "palette", "notes", q],
           accept: (q, l) => q.length >= 3 },
+        // A table by its name, opened in Grid (docs/grid.md).
+        { kind: "Grid",      weight: 0.9,  icon: "table",  cmd: q => ["takumi", "palette", "grid", q],
+          accept: (q, l) => q.length >= 3 },
         // What is on today, tomorrow or this week, and an event by its title; a row opens Calendar at its day (docs/calendar.md).
         { kind: "Calendar",  weight: 0.9,  icon: "calendar", cmd: q => ["takumi", "palette", "calendar", q],
           accept: (q, l) => q.length >= 3 },

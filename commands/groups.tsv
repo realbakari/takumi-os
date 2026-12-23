@@ -70,6 +70,7 @@ calc	Calculator: living math sheet, unit conversion, inline graphs and tactile k
 vault	Vault: your logins, sign-in codes, new passwords and a sealed copy of them
 people	People: the people you keep, the time where each one is, their birthdays, and vCard files in and out
 notes	Notes: somewhere to write a thing down, kept as plain files in a folder that is yours
+grid	Grid: tables that work themselves out, kept as plain files in a folder that is yours
 calendar	Calendar: your events, the calendars you follow, reminders and birthdays, month by month
 connections	Connections: where this computer is talking to right now, on a map, and what on it is listening
 pulse	Pulse: what this computer is doing right now, program by program, and what is waiting

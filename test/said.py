@@ -10,7 +10,9 @@ in are read as bash would split them, a row's title and subtitle as jq reads the
                    sentence given straight to notify-send, which translates nothing
   said.py rows     the Palette's titles and subtitles that are a whole sentence, which the shell says in the
                    language (shell/Core/Providers.qml said)
-  said.py rows-by-hand   the ones put together from English pieces, still English everywhere"""
+  said.py rows-by-hand   the ones put together from English pieces, still English everywhere
+  said.py grid     what Grid's engine says (lib/grid): its sentences, why a cell has no answer, what a cell with none
+                   shows, and the words a function's arguments go by. The window and the commands say them in the language"""
 import re, sys
 from pathlib import Path
 
@@ -246,8 +248,33 @@ def rows():
             yield "lib/font.sh", s.count("\n", 0, table.start(1)) + 1 + i, line.split("|")[-1], None
 
 
+def grid():
+    """From the engine as Python reads it: Stop's and Wrong's sentence, every "say", and the tables of words."""
+    import ast
+    def words(node): return [n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+    for f in sorted((root / "lib/grid").glob("*.py")):
+        for n in ast.walk(ast.parse(f.read_text())):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("Stop", "Wrong") and len(n.args) > 1:
+                yield from (w for w in words(n.args[1]) if w not in ("usage", "newer"))
+            elif isinstance(n, ast.Dict):
+                for k, v in zip(n.keys, n.values):
+                    if isinstance(k, ast.Constant) and k.value == "say" and isinstance(v, (ast.Constant, ast.IfExp)): yield from (w for w in words(v) if w not in ("", "usage"))
+            elif isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name):
+                if n.targets[0].id == "KINDS": yield from (v.elts[0].value for v in n.value.values)
+                if n.targets[0].id == "says":   # one row, several rows: the sentence is known by the second
+                    for v in ast.walk(n.value):
+                        if isinstance(v, ast.Dict): yield from (pair.elts[1].value for pair in v.values)
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(root / "lib/grid"))
+    import formula
+    for f in formula.FUNCTIONS.values(): yield from (w for w in (x.strip().strip("[]") for x in f[3].split(",")) if w and w != "…")
+
+
 def main(how):
     out = set()
+    if how == "grid":
+        print("\n".join(sorted(set(grid()))))
+        return
     if how.startswith("rows"):
         for f, line, sentence, joined in rows():
             if how == "rows" and sentence and re.match(r"[A-Z]", sentence) and re.search("[ …]", sentence): out.add(sentence)

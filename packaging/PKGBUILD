@@ -71,6 +71,7 @@ package_takumi-shell() {
   install -d "$pkgdir/usr/share/takumi/shell"
   cp -a "$_root/shell/." "$pkgdir/usr/share/takumi/shell/"
   install -Dm644 -t "$pkgdir/usr/share/applications" "$_root"/default/applications/*.desktop   # Takumi's own apps (shell/apps)
+  install -Dm644 "$_root/default/mime/takumi.xml" "$pkgdir/usr/share/mime/packages/takumi.xml"   # a table of Grid's is a kind of file
   install -Dm755 "$srcdir/terminal/Takumi/Terminal/libtakumiterminal.so" "$pkgdir/usr/lib/qt6/qml/Takumi/Terminal/libtakumiterminal.so"
   install -Dm644 "$srcdir/terminal/Takumi/Terminal/qmldir" "$pkgdir/usr/lib/qt6/qml/Takumi/Terminal/qmldir"
 }

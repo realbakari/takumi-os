@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print a table from Grid, or some of its cells, with the formula beside each answer
+usage: [--json] <table> [cells]
+example: takumi grid show Budget
+example: takumi grid show Budget A1:D20
+example: takumi grid show Budget Price
+risk: 0
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/grid.sh" ]] && { . "$l/words.sh"; . "$l/grid.sh"; break; }; done
+declare -F grid_run >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# The cells are A1:D20, B7, C:D, 3:5 or a column's heading, several with commas between; without them, all that is in
+# use, 4000 cells at most in one go. A cell without an answer says why. --json: {id, heading, cells: {A1: {shows,
+# formula}}}. Exit status: 0 · 2 no such cells · 4 no such table · 6 it cannot be read.
+grid_usage='[--json] <table> [cells]'
+json=()
+[[ "${1:-}" != --json ]] || { json=(--json); shift; }
+grid_run ${json[@]+"${json[@]}"} show "$@"

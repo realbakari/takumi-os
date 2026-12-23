@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Make a new table in Grid; each argument after its name is a row, its cells parted by |
+usage: <name> [row…]
+example: takumi grid new Budget "Item | Price | Count | Cost" "Rent | $900 | 1 | =Price*Count" "Total | | | =SUM(Cost)"
+risk: 0
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/grid.sh" ]] && { . "$l/words.sh"; . "$l/grid.sh"; break; }; done
+declare -F grid_run >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# A cell is read as if typed: $900, 12%, 24 December and =SUM(B2:B9) are what they look like. When the first row is all
+# words it is the headings, and a formula can say them: Price * Count is this row's, SUM(Cost) the whole column. \| is a
+# bar in the words. It never replaces a table: another of the name is "Budget 2". Exit status: 0 made · 1 it cannot be
+# written · 2 usage.
+grid_usage='<name> [row…]'
+grid_run new "$@"

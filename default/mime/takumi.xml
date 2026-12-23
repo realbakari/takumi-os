@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The kinds of file Takumi's own apps keep. Installed as /usr/share/mime/packages/takumi.xml; see docs/grid.md. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.takumi.grid+json">
+    <comment>table</comment>
+    <sub-class-of type="application/json"/>
+    <icon name="takumi-grid"/>
+    <generic-icon name="x-office-spreadsheet"/>
+    <magic priority="60"><match type="string" offset="0" value='{"takumi": "table"'/></magic>
+    <glob pattern="*.grid"/>
+  </mime-type>
+</mime-info>

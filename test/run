@@ -9,7 +9,7 @@ unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
 export TAKUMI_LANGUAGE=en
 # What they change is not a person's, and is not written down (lib/changes.sh); test/changes asks for it.
 export TAKUMI_WHO=takumi
-every="lint call router themes templates qml parts rooms-model logic boot splash wifi intent undo changes approvals keyring pinentry screencast privacy bluetooth sound display blank power earlier doctor firmware iso setup palette appmenu security system capture voice companion keys language hardware time updates selfupdate recovery notices a11y apps appadd dev agent-stop backup share firewall vpn printer drives look avatar window pdf video earlier-app horizon studio routines movein health phone focus sketch vault people notes calendar connections deck pulse drop radio music models files terminal words hands hands-act hands-shell"
+every="lint call router themes templates qml parts rooms-model logic boot splash wifi intent undo changes approvals keyring pinentry screencast privacy bluetooth sound display blank power earlier doctor firmware iso setup palette appmenu security system capture voice companion keys language hardware time updates selfupdate recovery notices a11y apps appadd dev agent-stop backup share firewall vpn printer drives look avatar window pdf video earlier-app horizon studio routines movein health phone focus sketch vault people notes grid calendar connections deck pulse drop radio music models files terminal words hands hands-act hands-shell"
 if (( $# )); then suites="$*"; else suites=$every; fi
 fail=0
 for s in $suites; do

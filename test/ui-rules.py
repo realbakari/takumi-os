@@ -12,12 +12,12 @@ def say(rule, f, line, what): bad.setdefault(rule, []).append(f"{f}:{line}: {wha
 
 WORDS = ("Label", "Text", "Centred", "TextInput", "TextEdit")
 # Where a line is typed without Parts/TypeBox.qml, each for a reason of its own: the Core's three, the reply to a
-# message, the setup screens' large field, Ask's and Notes' pages, the Calculator's line, a name edited in its place.
+# message, the setup screens' large field, Ask's and Notes' pages, the Calculator's line, a name edited in its place, Grid's line.
 TYPED = {"shell/Parts/TypeBox.qml", "shell/Core/Approval.qml", "shell/Core/Messages.qml", "shell/Core/Open.qml", "shell/Setup/Field.qml",
          "shell/apps/Ask/Composer.qml", "shell/apps/Ask/RunView.qml", "shell/apps/Calc/CalcPage.qml", "shell/apps/Files/Rename.qml",
-         "shell/apps/People/NoteField.qml", "shell/apps/Notes/NotesPage.qml", "shell/apps/Sketch/Writing.qml"}
-# Views that hold nothing the keyboard goes to: the text about to be pasted, the Calculator's keypads (its line keeps the keys).
-STILL = {"shell/apps/Terminal/PasteCheck.qml", "shell/apps/Calc/CalcPage.qml"}
+         "shell/apps/People/NoteField.qml", "shell/apps/Notes/NotesPage.qml", "shell/apps/Sketch/Writing.qml", "shell/apps/Grid/Cells.qml"}
+# Views that hold nothing the keyboard goes to: the text about to be pasted, the Calculator's keypads and Grid's cells (their line keeps the keys).
+STILL = {"shell/apps/Terminal/PasteCheck.qml", "shell/apps/Calc/CalcPage.qml", "shell/apps/Grid/Cells.qml"}
 # What moves with two fingers and is not a page: a message flicked away, the drawing board.
 SCROLLS = {"shell/Parts/Travel.qml", "shell/Core/Notice.qml", "shell/apps/Sketch/Board.qml"}
 MUTED = {"shell/Sky/SkyCanvas.qml", "shell/apps/Calendar/Sizes.qml"}     # the sky's paint, a calendar's own colour
