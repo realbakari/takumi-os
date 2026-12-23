@@ -183,10 +183,10 @@ intent_limit() {  # <seconds> <command...>
 # Not offered to a model: Intent's own commands, the MCP server, Ask's window and your routines (a routine is
 # yours: a model never runs, changes or makes one), and the ones whose ABOUT block says `secret: yes` (a Wi-Fi
 # password, the disk's recovery code, the Vault's and the backups' keys, a new password), which only ever go to
-# the person. A program you downloaded becomes an app only after your yes: files open --with could then run it.
+# the person. Letting stopped agents go on, or ending them, is yours too. A program you downloaded becomes an app only after your yes: files open --with could then run it.
 intent_manifest() {
   takumi --manifest | jq -c '[.[] | select(.group != "intent" and .group != "mcp" and .group != "ask" and .group != "routine" and .group != "model"
-    and .secret != true) | if [.group, .name] == ["app", "add"] then .risk = 1 else . end]'
+    and .secret != true and ([.group, .name] | IN(["agent", "go"], ["agent", "end"]) | not)) | if [.group, .name] == ["app", "add"] then .risk = 1 else . end]'
 }
 
 # jq helpers: a command's line, an argument quoted for show, its tool name, and what a model reads about it.

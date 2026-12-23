@@ -88,6 +88,14 @@ Item {
     // doors) takes its size; the words and the rows that can be shorter share what is left, the most important first
     // (Look/Strip.js, share). A part that shares says in `firm` what it takes without them, and never reads its own
     // share there. Measured only while the Core is at rest: hidden, its parts are all invisible and would read as none.
+    // The width of a line's whole text, for a part that shares: never the Label's own implicitWidth, which Qt leaves at
+    // nothing for a line that is cut to no width when its text arrives, so its words would never come.
+    component Whole: TextMetrics {
+        required property Text of
+        readonly property real wide: text === "" ? 0 : Math.ceil(Math.max(width, advanceWidth)) + 1
+        font: of.font
+        text: of.text
+    }
     readonly property real firmNow: {
         if (!visible) return -1;
         let sum = 0;
@@ -102,6 +110,7 @@ Item {
         return Strip.share(screenWidth - Style.gap * 2 - Style.corePadLeft - Style.stepSnug - firm, [
             words("capture", privacySeg.visible ? privacySeg.nameWant : 0),
             words("hands", handsSeg.visible ? handsSeg.wordsWant : 0),
+            words("agents", agentsStop.visible ? agentsStop.wordsWant : 0),
             words("working", workSeg.visible ? workSeg.wordsWant : 0),
             words("name", appSeg.nameWant),
             { key: "strip", want: marks.length > 1 ? Math.min(marks.length, Style.restMarks) * markSlot + (marks.length > Style.restMarks ? markEnds : 0) + row.spacing : 0,
@@ -335,7 +344,8 @@ Item {
         // you are in can be closed, floated or moved with the pointer even when it is the only one.
         Segment {
             id: appSeg
-            readonly property real nameWant: rest.window !== null ? Math.min(appWord.implicitWidth, Style.restName) + Style.space(8) : 0
+            Whole { id: appWhole; of: appWord }
+            readonly property real nameWant: rest.window !== null ? Math.min(appWhole.wide, Style.restName) + Style.space(8) : 0
             readonly property real firm: pad * 2 + (appFace.visible ? appFace.width - Style.space(8) : 0)
             readonly property var mark: rest.window ? (rest.marks.find(m => m.windowId === rest.window.id) ?? null) : null
             readonly property bool menuOn: rest.menuMark !== null && mark !== null && rest.menuMark.windowId === mark.windowId
@@ -640,13 +650,13 @@ Item {
             delegate: Segment {
                 id: agentSeg
                 required property var modelData
-                readonly property bool waits: modelData.state === "waiting"
+                readonly property bool waits: modelData.state === "waiting" && !modelData.stopped
                 readonly property var grants: rest.liveGrants(modelData)
                 readonly property bool granted: grants.length > 0
                 readonly property real share: rest.grantLeft(grants)
                 pad: Style.space(6)
                 hint: (modelData.name || modelData.agent) + " · "
-                    + (waits ? Words.tr("waits for you") : modelData.state === "idle" ? Words.tr("finished") : Words.tr("working"))
+                    + (modelData.stopped ? Words.tr("stopped") : modelData.found ? Words.tr("running") : waits ? Words.tr("waits for you") : modelData.state === "idle" ? Words.tr("finished") : Words.tr("working"))
                     + (modelData.dir ? " · " + rest.homeShort(modelData.dir) : "")
                     + " · " + rest.agentFor(rest.agentNow - (modelData.changed || modelData.since || rest.agentNow))
                     + (granted ? " · " + rest.grantWords(grants) : "")
@@ -664,7 +674,7 @@ Item {
                         anchors.fill: parent; radius: width / 2
                         color: agentSeg.waits ? Theme.waiting : "transparent"
                         border.width: agentSeg.waits ? 0 : ring.stroke
-                        border.color: Theme.withAlpha(Theme.foreground, agentSeg.modelData.state === "idle" ? Style.textFaint : Style.textDim)
+                        border.color: Theme.withAlpha(Theme.foreground, agentSeg.modelData.state === "idle" || agentSeg.modelData.stopped ? Style.textFaint : Style.textDim)
                     }
                     Shape {
                         visible: agentSeg.granted && !agentSeg.waits && agentSeg.share > 0
@@ -679,6 +689,36 @@ Item {
                         }
                     }
                 }
+            }
+        }
+
+        // One stop for every agent, Hands too, beside their rings while any runs (takumi agent stop). While they are
+        // stopped it is the way on: a press lets them go on. A Tab stop wherever the Core has the keyboard.
+        Segment {
+            id: agentsStop
+            readonly property bool stopped: rest.agents.some(a => !!a.stopped)
+            Whole { id: agentsWhole; of: agentsLine }
+            // Stopped, it waits on you, and says so in words: a stop you forgot looks like agents that hang.
+            readonly property real wordsWant: stopped ? agentsWhole.wide + Style.space(8) : 0
+            readonly property real firm: pad * 2 + Style.restIcon
+            visible: rest.agents.length > 0
+            keyboard: true
+            pad: Style.space(6)
+            hint: stopped ? Words.tr("Every agent is stopped · press to let them go on") : Words.tr("Stop every agent")
+            onHoveredChanged: rest.hover(agentsStop, hovered)
+            onClicked: {
+                if (stopped) Quickshell.execDetached(["takumi", "agent", "go"]);
+                else Quickshell.execDetached(["takumi", "agent", "stop"]);
+            }
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: agentsStop.stopped ? "play" : "stop"; size: Style.restIcon
+                   color: agentsStop.stopped ? Theme.waitingText : Theme.foreground }
+            Label {
+                id: agentsLine
+                anchors.verticalCenter: parent.verticalCenter
+                visible: width > 0
+                width: agentsStop.stopped ? Math.max(0, (rest.room.agents ?? 0) - Style.space(8)) : 0
+                text: Words.tr("Agents stopped")
+                font.pixelSize: Style.restSmall; font.weight: Font.Medium
             }
         }
 
@@ -829,8 +869,10 @@ Item {
         Segment {
             id: workSeg
             // Each step says something else: the place keeps the widest one so far while the work goes on.
-            readonly property real wordsNow: rest.working === "" ? 0 : Math.min(workLine.implicitWidth, Style.restWorking)
-                + (rest.workingTitle !== "" ? Math.min(workTitle.implicitWidth, Style.restName) + Style.space(8) : 0) + Style.space(8)
+            Whole { id: workWhole; of: workLine }
+            Whole { id: workTitleWhole; of: workTitle }
+            readonly property real wordsNow: rest.working === "" ? 0 : Math.min(workWhole.wide, Style.restWorking)
+                + (rest.workingTitle !== "" ? Math.min(workTitleWhole.wide, Style.restName) + Style.space(8) : 0) + Style.space(8)
             property real wordsWant: 0
             onWordsNowChanged: wordsWant = wordsNow === 0 ? 0 : Math.max(wordsWant, wordsNow)
             Component.onCompleted: wordsWant = wordsNow
@@ -859,7 +901,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; font.weight: Font.DemiBold
                 visible: rest.workingTitle !== "" && workSeg.words > Style.restLeast * 3   // short of room, what it does now
                 text: rest.workingTitle
-                width: Math.min(implicitWidth, Style.restName)
+                width: Math.min(workTitleWhole.wide, Style.restName)
             }
             Label {
                 id: workLine
@@ -1107,7 +1149,8 @@ Item {
         // on its rows; the stop mark beside it stops it at once, and is a Tab stop wherever the Core has the keyboard.
         Segment {
             id: handsSeg
-            readonly property real wordsNow: Math.min(handsLine.implicitWidth, Style.restWorking) + Style.space(8)
+            Whole { id: handsWhole; of: handsLine }
+            readonly property real wordsNow: Math.min(handsWhole.wide, Style.restWorking) + Style.space(8)
             property real wordsWant: 0
             onWordsNowChanged: wordsWant = Math.max(wordsWant, wordsNow)
             onVisibleChanged: wordsWant = wordsNow
@@ -1181,7 +1224,8 @@ Item {
             Icon { visible: privacySeg.video; anchors.verticalCenter: parent.verticalCenter; name: "video"; size: Style.restIcon; color: Theme.foreground }
             Icon { visible: privacySeg.microphone; anchors.verticalCenter: parent.verticalCenter; name: "mic"; size: Style.restIcon; color: Theme.foreground }
             // Who, which may be cut; then what and for how long, which never is.
-            readonly property real nameWant: rest.poll.captureApp !== "" ? Math.min(captureName.implicitWidth, Style.restName) + captureDot.implicitWidth + Style.space(16) : 0
+            Whole { id: captureWhole; of: captureName }
+            readonly property real nameWant: rest.poll.captureApp !== "" ? Math.min(captureWhole.wide, Style.restName) + captureDot.implicitWidth + Style.space(16) : 0
             readonly property real firm: pad * 2 + captureWhat.implicitWidth
                 + [screen, video, microphone].filter(on => on).length * (Style.restIcon + Style.space(8))
             Label {

@@ -19,6 +19,8 @@ while [[ $# -gt 0 && "$1" != ask && "$1" != askFrom && "$1" != gone ]]; do shift
 fifo=${2:-}; why=${3:-}
 printf '%s\n' "$why" > "$FAKE/why"
 stat -f %Lp "$fifo" 2>/dev/null > "$FAKE/mode" || stat -c %a "$fifo" > "$FAKE/mode"
+# An answer given while askpass is stopped (takumi agent stop): written, and its writer gone, before askpass listens.
+[[ ! -f "$FAKE/early" ]] || { exec 9<>"$fifo"; echo >&9; exit 0; }
 # The shell answers later; qs itself has ended, so nothing here keeps its output open.
 { [[ -f "$FAKE/silent" ]] || printf '%s\n' "$(cat "$FAKE/answer")" > "$fifo"; } >/dev/null 2>&1 &
 exit 0
@@ -38,6 +40,14 @@ check "the FIFO is gone afterwards" '[[ -z "$(ls "$XDG_RUNTIME_DIR" | grep askpa
 out=$(ask) && rc=0 || rc=$?
 check "Esc refuses" '[[ $rc -ne 0 && -z "$out" ]]'
 check "an answered askpass does not tell the Core it went" '[[ ! -s "$FAKE/gone" ]]'
+
+# takumi agent stop answers no while askpass is held still: the answer waits for it, and it does not wait for ever.
+touch "$FAKE/early"; rm -f "$t/early"
+( ask >/dev/null || echo refused > "$t/early" ) & pid=$!
+for _ in $(seq 60); do [[ ! -e "$t/early" ]] || break; sleep 0.1; done
+[[ -e "$t/early" ]] || pkill -TERM -P "$pid" 2>/dev/null || true
+wait "$pid" 2>/dev/null || true; rm -f "$FAKE/early"
+check "a no written before it listens still arrives" '[[ "$(cat "$t/early" 2>/dev/null)" == refused ]]'
 
 # Ctrl-C on the sudo: askpass is stopped while the Core still asks. The FIFO goes and the Core is told.
 touch "$FAKE/silent"

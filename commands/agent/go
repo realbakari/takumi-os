@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Let the agents you stopped go on from where they were
+example: takumi agent go
+risk: 1
+undo: hand · Stop the agents again
+record: no
+title: Let the agents go on
+words: agent agents go on continue resume carry on unfreeze claude codex opencode
+glyph: play
+converse: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/core.sh"; . "$l/call.sh"; . "$l/agents.sh"; . "$l/hands.sh"; break; }; done
+declare -F agents_halt >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# Yours alone: no model is offered it (lib/intent.sh, intent_manifest), and an agent that runs it is refused. Hands
+# stays off. Exit status: 0 they go on, or none was stopped · 1 they could not · 3 an agent asked.
+agents_are_stopped || { core_done "No agent is stopped"; exit 0; }
+! agents_above || core_fail 3 "Only you can let the agents go on"
+agents_release || core_fail 1 "The agents could not go on. Try again in a moment."
+agents_note takumi "$PWD" takumi "takumi agent go" "the agents go on"
+takumi notice play "The agents go on" >/dev/null 2>&1 || true
+core_done "The agents go on"

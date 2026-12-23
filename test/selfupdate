@@ -140,6 +140,7 @@ mkdir -p "$link"
 echo original > "$link/shell.qml"
 out=$(takumi session desktop)
 check "desktop uses the installed shell and a cache for its own revision" '[[ "$link" -ef "$TAKUMI_SHELL_DIR" && "$out" == "$third $t/run/takumi/qml/$third -c takumi" ]]'
+check "the folder the dock watches is there before the desktop, also where no revision is known" 'rm -rf "$t/run2"; mkdir "$t/run2"; XDG_RUNTIME_DIR=$t/run2 TAKUMI_COMMIT_FILE=/dev/null takumi session desktop >/dev/null && [[ -d "$t/run2/takumi" ]]'
 check "previous desktop files are preserved" 'grep -qx original "$XDG_CONFIG_HOME"/quickshell/.takumi-before.*/original/shell.qml'
 unlink "$link"; ln -s "$t/missing" "$link"
 takumi session desktop >/dev/null
