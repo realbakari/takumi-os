@@ -284,7 +284,7 @@ app "Panel"
     undo
 K
 check "a button runs its steps, and an undo button puts them back" 'takumi kata run panel --yes --item 3 >/dev/null && [[ "$(now)" == "enabled 5 5 0 loud" ]] && takumi kata run panel --yes --item 6 >/dev/null && [[ "$(now)" == "$before" ]]'
-sed -i.bak '2a\  slider volume' "$HOME/.config/takumi/kata/panel.kata"
+awk '{ print } NR == 2 { print "  slider volume" }' "$HOME/.config/takumi/kata/panel.kata" > "$t/panel"; cp "$t/panel" "$HOME/.config/takumi/kata/panel.kata"
 takumi kata run panel --yes --item 4 >/dev/null; takumi kata run panel --yes --item 3 --value 30 >/dev/null
 check "Back puts back the last press, a slider's too, and pressed again the one before" 'takumi kata run panel --yes --item 7 >/dev/null && [[ "$(now)" == "enabled 5 5 0 loud" ]] && takumi kata run panel --yes --item 7 >/dev/null && [[ "$(now)" == "$before" ]]'
 seen=$(takumi kata show panel --json | jq -r .seen); sed -i.bak 's/brightness 5/brightness 6/' "$HOME/.config/takumi/kata/panel.kata"
