@@ -498,13 +498,14 @@ kata_write() {  # <record file> <jq filter> [jq arguments…]
   local f=$1 how=$2; shift 2
   jq -c "$@" "$how" "$f" > "$f.new" && mv -f "$f.new" "$f"
 }
-kata_prune() { local f n=0; while IFS= read -r f; do n=$((n + 1)); if (( n > kata_runs )); then rm -f "${kata_state:?}/${f:?}"; fi; done < <(cd "$kata_state" 2>/dev/null && ls -1 | grep -E '^[0-9]+-[0-9]+[.]json$' | sort -r); }
+kata_records() { local f; for f in "$kata_state"/*.json; do f=${f##*/}; if [[ "$f" =~ ^[0-9]+-[0-9]+[.]json$ ]]; then printf '%s\n' "$f"; fi; done | sort -t - -k 1,1nr -k 2,2nr; }   # every run kept, the newest first
+kata_prune() { local f n=0; while IFS= read -r f; do n=$((n + 1)); if (( n > kata_runs )); then rm -f "${kata_state:?}/${f:?}"; fi; done < <(kata_records); }
 kata_last() {  # [file]: the newest run with something left to put back, its record; nothing when there is none
   local f
   while IFS= read -r f; do
     f=$kata_state/$f
     if jq -e --arg f "${1:-}" 'select($f == "" or .file == $f) | .state != "undone" and any(.steps[]; (.state == "done" or .state == "failed") and (.undo | startswith("takumi ")))' "$f" >/dev/null 2>&1; then printf '%s' "$f"; return 0; fi
-  done < <(cd "$kata_state" 2>/dev/null && ls -1 | grep -E '^[0-9]+-[0-9]+[.]json$' | sort -r)
+  done < <(kata_records)
   return 1
 }
 # kata_put_back <record file>: every step still standing goes back, the last first. One that cannot does not stop the
