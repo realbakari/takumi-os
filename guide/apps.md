@@ -215,3 +215,47 @@ draw. **Recent**, at the top left, opens the last ones again, still editable.
   as signing does, and puts the drawing there in a copy beside the original.
 - **Make this my signature**: Sign a PDF uses it from then on. If you already
   have one, Sketch asks before replacing it.
+
+## Grid
+
+For a budget, a list with sums, a trip, a price to work out. Type `grid`,
+`table`, `spreadsheet` or `budget` in the Palette. **Start from a budget** shows
+how it goes.
+
+- **Name your columns** in the first row, and a formula can say them:
+  `=Price * Count` works out this row, `=SUM(Price)` the whole column. Press a
+  cell while you type a formula and it is written in for you.
+- **Totals**: choose some numbers and their sum, average, least and most stand
+  under the table. Press one to keep it there as a formula.
+- **No answer?** The cell says so in red, and the line under the table says
+  why.
+- **Carry on**: pull the small square at the corner of a choice. 1, 2 goes on
+  as 3, 4, Monday as Tuesday, and a formula follows its row.
+- **Undo**: `Super+Z`, as everywhere. A table you moved to the Trash comes back
+  the same way.
+
+You never save a table: each one keeps itself in Documents › Tables as you
+type. The **More** button (three dots) makes a table from a CSV file, and copies one to a CSV or a
+spreadsheet file for someone else. Grid does not open Excel files: save them as
+CSV first, or open them in LibreOffice.
+
+You can also ask: "add up what I spent in Trip", "put Friday's dinner, 38, in
+the budget". Ask reads and writes your tables with your yes, what it changed is
+marked in the open window, and Undo takes it back.
+
+## Workshop
+
+When a coding agent works for you, such as Claude Code, Codex or OpenCode, type `workshop` or `agents` in the
+Palette to see what it does as it does it.
+
+- **Worlds**: each project is a small world. A light goes up where a file changes, and the agent flies from one to
+  the next. Amber means one waits for you: **Go to it** brings its window forward.
+- **Pages**: the changes themselves, what you asked for, and what it ran.
+- **What it leaves**: temporary files go round the world as rocks, apps it started as moons. Press one to see
+  whose it is and clear it. Cleared files are kept for a day.
+- **Go back**: drag along the time at the foot, then **Put the files back to here**. Undo brings back what was
+  there.
+- **Stop all** halts every agent until you let them go on.
+
+Agents opened by Takumi are seen already. To see the ones you start yourself, press **Connect** in the Workshop.
+Takumi adds a few lines to that tool's settings, and you can take them out again.

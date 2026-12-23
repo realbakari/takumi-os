@@ -9,11 +9,12 @@ command -v jq >/dev/null || { echo "   (jq not installed; developer checks skipp
 repo=$PWD; status=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-dev.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 t=$(cd "$t" && pwd)   # without the doubled slash TMPDIR may end with, as the working folder reads
+mkdir "$t/tmp"; export TMPDIR=$t/tmp   # what an agent is given to write in goes with the rest
 unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_DATA_DIRS TAKUMI_CORE
 export FAKE=$t/state BIN=$t/bin HOME=$t/home XDG_RUNTIME_DIR=$t/run SHELL=/bin/bash TAKUMI_SUBUID=$t/subuid
 mkdir -p "$BIN" "$FAKE/avail" "$HOME" "$XDG_RUNTIME_DIR" "$t/tools"
 # Only the fakes and these basic tools: a real mise, gh, podman or curl on this machine is never reached.
-for x in bash sh cat awk sed grep tr cut sort paste head tail mktemp readlink dirname basename id cp mv rm mkdir chmod touch ls seq jq tee wc date env sleep cksum mkfifo find rmdir pwd ln kill cmp flock perl; do
+for x in bash sh cat awk sed grep tr cut sort paste head tail mktemp readlink dirname basename id cp mv rm mkdir chmod touch ls seq jq tee wc date env sleep cksum mkfifo find rmdir pwd ln kill cmp flock perl python3; do
   p=$(command -v "$x" 2>/dev/null || true); [[ -z "$p" ]] || ln -s "$p" "$t/tools/$x"
 done
 export PATH="$BIN:$repo/bin:$t/tools"
@@ -195,7 +196,7 @@ FAKE
 agents=$XDG_RUNTIME_DIR/takumi/agents
 (cd "$HOME/Work/site" && TAKUMI_NOW=1000 takumi agent run claude --resume) >/dev/null 2>&1 || true
 sess=$(cat "$FAKE/session" 2>/dev/null || true)
-check "run: the agent gets its hooks, Takumi's tools and its own arguments" 'grep -qx "claude --settings $agents/claude-hooks.json --mcp-config $agents/claude-mcp.json --resume" "$FAKE/calls" && [[ "$(jq -c .mcpServers.takumi "$agents/claude-mcp.json")" == "{\"args\":[\"mcp\",\"serve\"],\"command\":\"takumi\"}" ]] && [[ "$(jq -r ".hooks.Notification[0].hooks[0].command" "$agents/claude-hooks.json")" == "takumi agent report waiting" ]]'
+check "run: the agent gets its hooks, Takumi's tools and its own arguments" 'grep -qx "claude --settings $agents/claude-hooks.json --mcp-config $agents/claude-mcp.json --resume" "$FAKE/calls" && [[ "$(jq -c .mcpServers.takumi "$agents/claude-mcp.json")" == "{\"args\":[\"mcp\",\"serve\"],\"command\":\"takumi\"}" ]] && [[ "$(jq -r ".hooks.Notification[0].hooks[0].command" "$agents/claude-hooks.json")" == "takumi agent hook claude" ]]'
 check "run: the session is written, working, in its folder ($sess)" '[[ "$sess" == claude-1000-* && "$(jq -r ".[0] | [.name, .state, .dir, .since] | join(\",\")" "$FAKE/agents-then.json")" == "Claude Code,working,$HOME/Work/site,1000" ]]'
 : > "$FAKE/calls"; (cd "$HOME/Work/site" && TAKUMI_AGENT_TOOLS=off takumi agent run claude) >/dev/null 2>&1 || true
 check "run: TAKUMI_AGENT_TOOLS=off leaves Takumi's tools out" 'grep -qx "claude --settings $agents/claude-hooks.json" "$FAKE/calls"'
@@ -328,7 +329,7 @@ check "ledger: in words, who and what ($(head -n 1 <<< "$out"))" '[[ "$out" == *
 check "ledger --json: one object an event" '[[ "$(takumi agent ledger all --agent claude --json | jq -r "map(select(.kind == \"tool\")) | length")" == 2 ]]'
 mkdir -p "$HOME/.local/bin"; printf '#!/bin/sh\nprintf "claude %%s\\n" "$*" >> "$FAKE/calls"\n' | fake "$HOME/.local/bin/claude"
 (cd "$w" && takumi agent run claude) >/dev/null 2>&1 || true
-check "run: Claude Code's hooks send its shell commands and edits to the ledger" '[[ "$(jq -r ".hooks.PostToolUse[0].matcher + \" \" + .hooks.PostToolUse[0].hooks[0].command" "$agents/claude-hooks.json")" == "Bash|Write|Edit|MultiEdit|NotebookEdit|TodoWrite|TaskCreate|TaskUpdate takumi agent report tool" ]]'
+check "run: Claude Code's hooks send its shell commands and edits to the ledger" '[[ "$(jq -r ".hooks.PostToolUse[0].matcher + \" \" + .hooks.PostToolUse[0].hooks[0].command" "$agents/claude-hooks.json")" == "Bash|Write|Edit|MultiEdit|NotebookEdit|TodoWrite|TaskCreate|TaskUpdate takumi agent hook claude" ]]'
 check "run: only a notice that asks you something is waiting: not the one a minute after it finished" '[[ "$(jq -r ".hooks.Notification[0].matcher" "$agents/claude-hooks.json")" == *permission_prompt* ]] && ! grep -q idle_prompt "$agents/claude-hooks.json"'
 
 # What the desktop shows of a session (shell/Core/Work.qml): its steps, what it did last, the files its turn changed.

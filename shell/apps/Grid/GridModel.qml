@@ -1,0 +1,176 @@
+// Grid's state: the tables in the folder, the one that is open, cell by cell as the engine shows it, and what the last
+// action said. The engine (takumi grid serve, lib/grid/engine.py) reads, works out and writes; this sends it a request
+// a line and takes its answers in order. It is told of every change to the open file, so what a command or an agent
+// writes there appears here. See docs/grid.md.
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "../Look"
+
+Scope {
+    id: store
+
+    property var tables: []                  // id, name, modified, excerpt, rows, cols, problem
+    property string folder: ""
+    property bool loaded: false
+    property string problem: ""              // why the engine or the folder cannot be read
+    property string openId: ""
+    property var info: ({})                  // name, heading, heads, rows, cols, widths, back, again
+    property var cells: ({})                 // "r,c": { t what it shows, k its kind, i what was typed, l its look, f its form, w why not, p a line, v its number }
+    property int turn: 0                     // goes up with every change to cells: what draws them reads it
+    property var waiting: null               // a cell just typed, shown as typed until the engine has worked it out
+    property bool unkept: false              // a change is on its way to the file
+    property string said: ""
+    property bool failed: false
+    property var came: null                  // what another hand changed: { who, count, cells }
+    property var copied: null                // what was copied or cut, outlined until it is pasted or something else is done
+    property string binned: ""               // the table just put in the Trash, for as long as it can be put back at once
+    property bool leaving: false
+    property bool stuck: false               // the file could not be written, and the person was told
+    signal opened(bool made)
+    signal changed(var area)                 // undo, redo or a paste: the cells it touched
+    signal left()                            // everything is kept: the window may go
+    signal held()                            // closing was stopped: something could not be kept
+
+    function at(r, c) { return cells[r + "," + c]; }
+    function filled(r, c) { const v = cells[r + "," + c]; return v !== undefined && v.t !== ""; }
+    function typed(r, c) { const v = cells[r + "," + c]; return v === undefined ? "" : v.i ?? v.t; }
+
+    // --- The engine: requests in order, each answer to the one that asked ---
+    property int count: 0
+    property var asked: ({})
+    property var queue: []
+    function ask(request, then) {
+        request.n = ++count;
+        asked[request.n] = then ?? null;
+        const line = JSON.stringify(request) + "\n";
+        if (engine.running) engine.write(line); else { queue.push(line); engine.running = true; }
+    }
+    Process {
+        id: engine
+        command: ["takumi", "grid", "serve"]
+        running: true
+        stdinEnabled: true
+        onStarted: { for (const l of store.queue) write(l); store.queue = []; }
+        stdout: SplitParser { onRead: line => store.hear(line) }
+        stderr: StdioCollector { id: engineErr }
+        onExited: {
+            if (store.leaving) { store.left(); return; }
+            // It fell over: the file has all but the last moment's typing. The table is opened again, once in a while.
+            store.asked = ({}); store.waiting = null;
+            if (falls.running) { store.problem = (engineErr.text || "").trim().split("\n").pop() || Words.tr("Grid stopped working"); return; }
+            falls.restart();
+            const id = store.openId;
+            store.openId = "";
+            store.list();
+            if (id !== "") store.open(id);
+        }
+    }
+    Timer { id: falls; interval: Sizes.poll }
+    function retry() { problem = ""; list(); if (openId !== "") { const id = openId; openId = ""; open(id); } }
+
+    function hear(line) {
+        let v = null;
+        try { v = JSON.parse(line); } catch (e) { return; }
+        if (v.kept !== undefined) {
+            unkept = !v.kept; stuck = !v.kept;
+            if (v.kept) list(); else say(v, true);
+        }
+        if (v.n !== undefined && v.n !== null) {
+            const then = asked[v.n];
+            delete asked[v.n];
+            if (waiting !== null && v.n >= waiting.n) { waiting = null; turn++; }
+            if (!v.ok) say(v, true); else if (v.say) say(v, false);
+            take(v);
+            if (then) then(v);
+        } else take(v);
+    }
+    function take(v) {
+        if (v.binned) binned = v.binned; else if (v.whole) { if (binned !== "") hush(); binned = ""; }
+        if (v.shut) { openId = ""; info = ({}); cells = ({}); came = null; copied = null; turn++; list(); return; }
+        if (v.binned) list();
+        if (!v.info) return;
+        if (v.whole) { cells = v.cells; came = null; copied = null; stuck = false; unkept = false; if (!v.say) { said = ""; failed = false; } }
+        else {
+            for (const k in v.cells) cells[k] = v.cells[k];
+            for (const k of v.gone) delete cells[k];
+        }
+        info = v.info;
+        turn++;
+        if (v.whole) { openId = v.info.id; opened(v.made === true); list(); }
+        else if (v.renamed || v.info.id !== openId) { openId = v.info.id; list(); }      // named anew here, or by another hand
+        if (v.came && v.came.count > 0) { came = v.came; marked.restart(); }
+    }
+    Timer { id: marked; interval: Sizes.shown; onTriggered: store.came = null }
+
+    function tell(words) { said = words; failed = false; quiet.restart(); }   // words of the window itself, said already
+    function say(v, bad) { said = v.say ? Words.tr(v.say, v.with ?? {}) : ""; failed = bad; if (!bad) quiet.restart(); else quiet.stop(); }
+    function hush() { if (said !== "" && !stuck) { said = ""; failed = false; } }
+    Timer { id: quiet; interval: Sizes.hush; onTriggered: if (!store.failed) store.said = "" }
+
+    // --- What the window asks for ---
+    property string listed: ""
+    function list() {
+        ask({ do: "list" }, v => {
+            if (!v.ok) { problem = said; return; }
+            folder = v.folder;
+            const now = JSON.stringify(v.list);
+            if (now !== listed) { listed = now; tables = v.list; }
+            loaded = true; problem = "";
+        });
+    }
+    function open(id, keepBin) { if (id !== openId) { const bin = keepBin ? binned : ""; ask({ do: "open", id: id, leave: stuck }, v => { if (v.ok) binned = bin; }); } }
+    function fresh(start) { ask(Object.assign({ do: "new", leave: stuck, name: Words.tr("Table") }, start ?? {})); }
+    function bring(file) { ask({ do: "import", file: file, leave: stuck }); }
+    function change(request, then) { hush(); came = null; binned = ""; if (request.do !== "paste" || (copied !== null && copied.cut)) copied = null; unkept = true; ask(request, v => { if (!v.ok || v.missed) unkept = stuck; if (then) then(v); }); }
+    function put(r, c, text, then) {
+        waiting = { key: r + "," + c, t: text, n: count + 1 };
+        turn++;
+        change({ do: "set", at: [r, c], rows: [[text]] }, then);
+    }
+    function turnBack(back) { if (back ? info.back : info.again) change({ do: back ? "undo" : "redo" }, v => { if (v.area) changed(v.area); }); }
+    function rename(name) { ask({ do: "rename", name: name }); }
+    function remove(id) { ask({ do: "remove", id: id, leave: true }); }
+    function putBack() { if (binned !== "") ask({ do: "unremove", leave: stuck }); }
+    function duplicate(id) { ask({ do: "duplicate", id: id, leave: stuck }); }
+    function send(file) { ask({ do: "export", file: file }); }
+    function copy(area, cut, then) { ask({ do: "copy", area: area, cut: cut }, v => { if (v.ok) { copied = { area: area, cut: cut }; clip.value = v.copied; clip.running = true; if (then) then(); } }); }
+    function quit() {
+        if (leaving) return;
+        if (!engine.running) { left(); return; }
+        ask({ do: "close", leave: stuck }, v => { if (!v.ok) { held(); return; } leaving = true; engine.stdinEnabled = false; giveUp.start(); });
+    }
+    // The engine ends when its input does; a window never waits long for it.
+    Timer { id: giveUp; interval: 1500; onTriggered: store.left() }
+
+    // What is copied outlives the window: wl-copy holds it.
+    Process {
+        id: clip
+        property string value: ""
+        command: ["env", "wl-copy"]
+        stdinEnabled: true
+        onStarted: { write(value); stdinEnabled = false; }
+        onExited: stdinEnabled = true
+    }
+
+    // --- What changes outside: the open file, the folder now and then, and the day ---
+    property string day: new Date().toDateString()
+    property bool astray: false              // the file is gone or spoilt, and the person was told
+    function look() { if (openId !== "") ask({ do: "look" }, v => { if (!v.ok) astray = true; else if (astray) { astray = false; hush(); } }); }
+    FileView {
+        path: store.openId !== "" && store.folder !== "" ? store.folder + "/" + store.openId : ""
+        watchChanges: true
+        preload: false
+        printErrors: false
+        onFileChanged: store.look()
+    }
+    Timer { interval: Sizes.glance; repeat: true; running: Qt.application.state === Qt.ApplicationActive && store.openId !== ""; onTriggered: store.look() }
+    Timer {
+        interval: Sizes.poll; repeat: true; running: true; triggeredOnStart: true
+        onTriggered: {
+            store.list();
+            const now = new Date().toDateString();
+            if (now !== store.day) { store.day = now; if (store.openId !== "") store.ask({ do: "tick" }); }
+        }
+    }
+}

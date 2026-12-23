@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Put back what one of Grid's commands changed in a table, when nothing has changed those cells since
+usage: <change>
+risk: 1
+undo: said
+hidden: yes
+record: no
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/grid.sh" ]] && { . "$l/words.sh"; . "$l/grid.sh"; break; }; done
+declare -F grid_run >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Run by Undo: the change is the one the command said as it ran. The window has an undo of its own (Ctrl+Z). Exit status:
+# 0 · 1 it cannot be written · 4 that change is no longer kept (sixty are, fourteen days) · 5 changed again since.
+grid_usage='<change>'
+grid_run back "$@"

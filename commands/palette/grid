@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print Palette rows for your tables as JSON lines: a table by its name, opened in Grid
+usage: [query]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# "bud" offers Budget, opened in Grid; three tables at most, the newest first, each word typed found at the start of
+# a word of the name, without accents or capitals. Names only: no table is read, so a large one costs nothing here.
+# Nothing for under three letters. See docs/grid.md and docs/palette.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/grid.sh" ]] && { . "$l/words.sh"; . "$l/grid.sh"; . "$l/notes.sh"; break; }; done
+declare -F grid_folder >/dev/null || exit 0
+command -v jq >/dev/null || exit 0
+q=$(printf '%s' "${1:-}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+(( ${#q} >= 3 )) || exit 0
+folder=$(grid_folder)
+[[ -d "$folder" ]] || exit 0
+cd "$folder" || exit 0
+# shellcheck disable=SC2012  # the newest first; a name with a line break in it is no table's (lib/grid/engine.py)
+{ ls -1t -- *.grid 2>/dev/null || true; } | Q=$q S=$(words "A table in Grid") jq -Rcn "$notes_jq"'
+  foldmap as $m | (env.Q | fold($m) | gsub("\\s+"; " ")) as $q | ($q | split(" ")) as $words
+  | [inputs | select(endswith(".grid")) | {id: ., name: .[:-5]} | . + {key: (.name | fold($m))}
+     | select(.key as $k | all($words[]; . as $w | (" " + $k) | contains(" " + $w)))] | .[0:3] | to_entries[] | .value as $t
+  | {id: ("grid:" + $t.id), title: $t.name, subtitle: env.S, glyph: "table", kind: "Grid", keywords: $t.key,
+     run: ["takumi", "grid", "open", $t.name], score: (0.9 - .key * 0.05), steady: true}'

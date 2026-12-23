@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Your tables in Grid, the newest first, with how many rows and columns each has
+usage: [--json]
+title: Your tables
+words: grid table tables spreadsheet sheet
+glyph: table
+risk: 0
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/grid.sh" ]] && { . "$l/words.sh"; . "$l/grid.sh"; break; }; done
+declare -F grid_run >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# --json: {folder, tables: [{id, name, modified, rows, columns, excerpt}]}; a file that is no table has its problem
+# instead. Exit status: 0 · 2 usage · 6 the folder cannot be read. See docs/grid.md.
+grid_usage='[--json]'
+json=()
+[[ "${1:-}" != --json ]] || { json=(--json); shift; }
+grid_run ${json[@]+"${json[@]}"} list "$@"

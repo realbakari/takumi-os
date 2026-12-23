@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What every coding agent is doing, a line of JSON each time something changes: what the Workshop's window reads
+usage: [--once]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# lib/workshop/watch.py: it only reads, and ends with the window. --once says it all once. See docs/workshop.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/workshop/watch.py" ]] && exec python3 -I "$l/workshop/watch.py" "$@"; done
+echo "takumi: the Takumi libraries are missing" >&2; exit 1

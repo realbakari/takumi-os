@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="green" data-spark="yellow">
+  <!-- Grid. A ruled sheet, and its answer: the last cell in the spark, lifted off the corner. -->
+  <defs>
+    <linearGradient id="gr-ink" x1="18" y1="13" x2="42" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+  </defs>
+  <rect x="14" y="15.5" width="33" height="31" rx="6" fill="{{tile-deep}}" fill-opacity="0.3"/>
+  <rect x="13" y="13" width="33" height="31" rx="6" fill="url(#gr-ink)"/>
+  <path d="M13 23.5H46M13 34H46M25 23.5V44" fill="none" stroke="{{tile-hi}}" stroke-width="3"/>
+  <rect x="28" y="34.5" width="25" height="18" rx="6" fill="{{tile-deep}}" fill-opacity="0.35"/>
+  <rect x="27" y="32" width="25" height="18" rx="6" fill="url(#gr-ink)"/>
+  <rect x="30" y="35" width="19" height="12" rx="3" fill="{{spark}}"/>
+</svg>

@@ -34,7 +34,7 @@ __agents_wait() {
 agents_alive() { [[ -n "$1" && "$1" != 0 ]] && kill -0 "$1" 2>/dev/null; }
 
 # agents_label <agent>: its name as a person says it.
-agents_label() { case "$1" in claude) echo "Claude Code" ;; codex) echo "Codex" ;; opencode) echo "OpenCode" ;; takumi) echo "Takumi" ;; *) echo "$1" ;; esac; }
+agents_label() { case "$1" in claude) echo "Claude Code" ;; codex) echo "Codex" ;; opencode) echo "OpenCode" ;; gemini) echo "Gemini CLI" ;; takumi) echo "Takumi" ;; *) echo "$1" ;; esac; }
 
 # agents_write <session> <json>: one session's file, whole, then the summary.
 agents_write() {
@@ -72,9 +72,34 @@ agents_sum() {
             | if .until == ("turn:" + ($s.session | tostring)) then {command, until: "task", from}
               elif (.until | test("^[0-9]+$")) and (.until | tonumber) > $now then {command, until: (.until | tonumber), from}
               else empty end], files: $files} + (if $stopped then {stopped: true} else {} end)' "$f" 2>/dev/null) && out+="$one"$'\n'
-    else rm -f "$f" "${f%.json}.changed"; fi
+    else agents_over_now "$f"; fi
   done
   agents_put "$agents_summary" "$(printf '%s' "$out" | jq -sc 'sort_by(-.since)')"
+}
+
+# agents_own <session>: the temporary folder takumi agent run gives an agent, so what it leaves there is surely its own.
+# Beside the others, also when an agent opens another.
+agents_own() { local up=${TMPDIR:-/tmp}; up=${up%/}; printf '%s/takumi-agent-%s' "${up%/takumi-agent-*}" "$1"; }
+# agents_own_gone <session>: that folder, once its agent ended: taken away when nothing is in it, and nothing the agent
+# left running still writes there. With something in it, it stays for you to see and clear in the Workshop.
+agents_own_gone() {
+  local own; own=$(agents_own "$1")
+  [[ -d "$own" && -O "$own" && ! -L "$own" ]] || return 0
+  [[ -z "$(grep -lsxz -F "TMPDIR=$own" "$agents_proc"/[0-9]*/environ 2>/dev/null | grep -vx "$agents_proc/$$/environ" || true)" ]] || return 0
+  rmdir "$own" 2>/dev/null || true
+}
+# agents_over_now <session file>: a session whose agent ended. The Workshop still shows what it did, so its record and its
+# card go to past/ (in memory, gone when you sign out); the last forty are kept.
+agents_over_now() {
+  local f=$1 s=${1%.json} n old
+  if [[ -s "$s.events" ]]; then
+    n="$agents_dir/past/$(basename "$s")-$(agents_now)"; mkdir -p "$agents_dir/past"
+    mv -f "$s.events" "$n.events" 2>/dev/null && mv -f "$f" "$n.json" 2>/dev/null || true
+    # shellcheck disable=SC2012  # names Takumi gave: no spaces, no line breaks
+    { ls -1t "$agents_dir/past"/*.json 2>/dev/null || true; } | tail -n +41 | while IFS= read -r old; do rm -f "$old" "${old%.json}.events"; done
+  fi
+  rm -f "$f" "$s.changed" "$s.events"
+  agents_own_gone "$(basename "$s")"
 }
 
 # agents_stepped <session json> <what the tool hook sent> <what it did, as the ledger words it, or nothing>: the
@@ -103,6 +128,10 @@ agents_stepped() {
     | (if .plan then .plan |= map(select(.text != "")) else . end)' <<< "$1"
 }
 
+# agents_hooks <agent>: the settings that make it say what it does (takumi agent hook), as JSON.
+agents_hooks() {
+  python3 -I -c 'import json, sys; sys.path.insert(0, sys.argv[1]); from connect import groups; print(json.dumps({"hooks": {e: [g] for e, g in groups(sys.argv[2]).items()}}))' "$(dirname "${BASH_SOURCE[0]}")/workshop" "$1"
+}
 agents_sum_if_live() { if [[ -d "$agents_dir" ]]; then agents_sum 2>/dev/null || true; fi; return 0; }   # after a grant changes
 
 # agents_window <pid>: the niri window whose process is this one or one it came from (the terminal the agent
@@ -344,7 +373,7 @@ agents_pen_why() {
 agents_slice=${TAKUMI_AGENT_SLICE:-app-agents.slice}
 agents_cgroups=${TAKUMI_CGROUPS:-/sys/fs/cgroup}
 agents_stopped="${XDG_RUNTIME_DIR:-$HOME/.cache}/takumi/agents-stopped"
-agents_names=${TAKUMI_AGENT_NAMES:-claude codex opencode}
+agents_names=${TAKUMI_AGENT_NAMES:-claude codex opencode gemini}
 agents_proc=${TAKUMI_PROC:-/proc}
 
 agents_are_stopped() { [[ -e "$agents_stopped" ]]; }

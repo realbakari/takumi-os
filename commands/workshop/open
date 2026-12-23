@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open the Workshop: every coding agent on this computer, live: what it changes, runs, asks and leaves behind
+usage: [worlds|pages]
+title: Open the Workshop
+words: workshop agents agent claude codex gemini opencode coding live watch worlds pages
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/words.sh"; . "$l/call.sh"; . "$l/terminal.sh"; break; }; done
+declare -F app_start >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# The window is shell/apps/workshop.qml, a Quickshell window of its own: the checkout's tree first, then the installed
+# one. Its worlds are drawn by Takumi's native module, which the terminal uses too (takumi terminal build); without it
+# the window opens in its pages and says so. Open already, it comes to the front, found through niri by its title.
+# Exit status: 0 open · 1 Quickshell or the window is missing · 2 usage. See docs/workshop.md.
+case "${1:-}" in '' | worlds | pages) ;; *) echo "usage: takumi workshop open [worlds|pages]" >&2; exit 2 ;; esac
+qml=""
+for c in "$here/../../shell/apps/workshop.qml" /usr/share/takumi/shell/apps/workshop.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/workshop.qml; break; }; done
+[[ -n "$qml" ]] || { echo "The Workshop is not installed (shell/apps/workshop.qml)" >&2; exit 1; }
+command -v qs >/dev/null || { echo "The Workshop needs Quickshell (qs)" >&2; exit 1; }
+
+# Open already: to the view asked for, then to the front. Running without its window, it starts again.
+if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
+  if shell_call -p "$qml" workshop show "${1:-}" >/dev/null 2>&1; then
+    id=$(niri msg -j windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Workshop") | .id) // empty' 2>/dev/null || true)
+    [[ -n "$id" ]] && niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
+    echo "The Workshop is open"
+    exit 0
+  fi
+  pkill -u "$(id -u)" -f "qs -p $qml" 2>/dev/null || true
+  sleep 0.3
+fi
+# The window runs takumi for its work: from a checkout, this checkout's.
+[[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
+engine=$(terminal_engine "$here/../..") || engine=""
+[[ -z "$engine" ]] || export QML_IMPORT_PATH="$engine${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+export TAKUMI_WORKSHOP_VIEW=${1:-}
+app_start "$qml" "Workshop" || exit 1
+echo "The Workshop is open"

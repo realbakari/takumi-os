@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Take whole rows or columns out of a table in Grid, with everything in them
+usage: <table> <row or column> [how many]
+example: takumi grid delete Budget 3
+risk: 1
+undo: said
+thing: Rows and columns of a table
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/grid.sh" ]] && { . "$l/words.sh"; . "$l/grid.sh"; break; }; done
+declare -F grid_run >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# As takumi grid insert; a formula that read a cell taken out says that it is gone. Exit status: as insert.
+grid_usage='<table> <row or column> [how many]'
+grid_run delete "$@"
