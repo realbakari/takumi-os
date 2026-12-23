@@ -44,7 +44,7 @@ changes_run() {
   unset TAKUMI_UNDO_OF TAKUMI_UNDO_HOW
   export TAKUMI_CHANGE=$$ TAKUMI_UNDO_FILE=$said
   # A child in the background of a script is deaf to Ctrl+C; env gives it its ears back.
-  [[ "$OSTYPE" != linux* ]] || clean=(env --default-signal=INT,QUIT)
+  [[ "$OSTYPE" != linux* ]] || clean=(env "--default-signal=INT,QUIT")
   trap 'kill -TERM "$pid" 2>/dev/null || true' TERM HUP
   trap : INT QUIT
   ${clean[@]+"${clean[@]}"} "$file" "$@" <&0 & pid=$!
