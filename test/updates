@@ -227,7 +227,7 @@ printf '#!/bin/sh\necho "firefox %s/apps/firefox.desktop"\necho "firefox /usr/li
 export TAKUMI_APPLICATIONS=$t/apps
 c=$(takumi update changes --json)
 check "four groups in order: Takumi, your apps, the system, underneath" '[[ "$(jq -c "[.groups[] | .id + \"=\" + (.items | map(.package) | join(\",\"))]" <<< "$c")" == "[\"takumi=takumi-shell\",\"apps=firefox\",\"system=mesa,linux\",\"underneath=qt6-base,zlib\"]" ]]'
-check "an app by the name its entry gives; a hidden entry is no app; the kernel by its name" '[[ "$(jq -r "[.groups[].items[].name] | join(\"|\")" <<< "$c")" == "Takumi’s desktop|Firefox|Graphics drivers (Mesa)|The Linux kernel|qt6-base|zlib" ]]'
+check "an app by the name its entry gives; a hidden entry is no app; the kernel by its name" '[[ "$(jq -r "[.groups[].items[].name] | join(\"|\")" <<< "$c")" == "Takumi’s desktop|Firefox|Graphics drivers (Mesa)|System kernel|qt6-base|zlib" ]]'
 check "how far each moves: major, minor, rebuild (an epoch and the release do not count)" '[[ "$(jq -r "[.groups[].items[] | .package + \"=\" + .step] | join(\" \")" <<< "$c")" == "takumi-shell=minor firefox=major mesa=minor linux=minor qt6-base=major zlib=rebuild" ]]'
 check "the count is the look's; no Takumi change without a newer commit" '[[ "$(jq -c "[.count, .takumi]" <<< "$c")" == "[6,null]" ]]'
 out=$(takumi update changes)

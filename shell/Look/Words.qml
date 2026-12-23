@@ -48,6 +48,7 @@ Singleton {
     // A date in words, the form written as English orders it: date(d, "ddd d MMM"), date(d, "d MMMM yyyy"),
     // date(d, "MMMM yyyy").
     function date(d, form) { return locale.toString(d, Dates.inOrder(form, locale.name, locale.dateFormat(Locale.LongFormat))); }
+    function weekdayInitial(i) { return Dates.weekdayInitial(locale.dayName(i, Locale.NarrowFormat), locale.dayName(i, Locale.ShortFormat)); }
     // A heading that draws the month large and the year quieter puts the year first where the language does (2026年 12月).
     readonly property bool yearFirst: Dates.yearLeads(locale.name)
     // The other way: a day typed in the person's language, in the words Takumi's commands read (Dates.js, plain).

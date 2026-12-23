@@ -29,7 +29,8 @@ filename. Choosing a folder, the button names what it gives: "Choose “b”" fo
 or the open one when none is. The portal returns the local file address to the app, which writes the download.
 Each request has its own private response directory in the session runtime folder.
 
-The chooser's places are Files' own side, drawn the same. It floats over the app that asked, whatever language
+The chooser uses the Files sidebar. In narrow windows, Home and Downloads shortcuts
+sit beside the current path. The chooser floats over the app that asked, whatever language
 the desktop speaks: niri knows it by its title, which is not translated.
 
 For uploads, Files shows the app’s requested file type and keeps folders visible. The type is a

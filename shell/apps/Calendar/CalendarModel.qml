@@ -99,7 +99,7 @@ Scope {
         m.name = Words.locale.standaloneMonthName(at(m.key + "-01").getMonth(), Locale.LongFormat);
         m.weekdays = m.weeks[0].days.map(d => {
             const i = at(d.date).getDay();
-            return { initial: Words.locale.dayName(i, Locale.NarrowFormat), short: Words.locale.dayName(i, Locale.ShortFormat), name: Words.locale.dayName(i, Locale.LongFormat) };
+            return { initial: Words.weekdayInitial(i), short: Words.locale.dayName(i, Locale.ShortFormat), name: Words.locale.dayName(i, Locale.LongFormat) };
         });
         for (const week of m.weeks) for (const d of week.days) {
             d.long = Words.date(at(d.date), "dddd d MMMM yyyy");

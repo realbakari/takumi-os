@@ -25,3 +25,15 @@ assert.equal(store.programs[0].count, 2);
 read("Files");
 assert.equal(store.chosen, "\n");
 assert.deepEqual(store.trend, [4,3,1]);
+
+const page = require("node:fs").readFileSync("shell/apps/Connections/ConnectionsPage.qml", "utf8");
+const sentence = page.slice(page.indexOf("    function said("), page.indexOf("    Keys.onPressed:"));
+const title = new Function("store", "Words", "beside", sentence + "return said();");
+const words = {tr: s => s, n: (n, one, many) => (n === 1 ? one : many).replace("{n}", n)};
+assert.equal(title(store, words, false), "1 connection");
+read("Files", "Files");
+assert.equal(title(store, words, false), "2 connections");
+assert.equal(title(store, words, true), "2 connections · 1 program");
+read();
+assert.equal(title(store, words, false), "0 connections");
+assert.equal(title(store, words, true), "Nothing is connected right now");

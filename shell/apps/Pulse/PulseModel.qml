@@ -107,8 +107,17 @@ Item {
         saidFor = a.id;
         saidHow = "late";
     }
+    // Keep process identity and the command's raw names intact. Only the window uses these labels.
+    function displayProgram(p) {
+        if (p.kind === "kernel") return Object.assign({}, p, { name: Words.tr("System") });
+        if (p.kind !== "desktop") return p;
+        if (p.name === "niri") return Object.assign({}, p, { name: Words.tr("Window manager") });
+        if (p.name === "Takumi") return Object.assign({}, p, { name: Words.tr("Desktop shell") });
+        return p;
+    }
     function take(j) {
         if (!j || !Array.isArray(j.programs)) return;
+        j = Object.assign({}, j, { programs: j.programs.map(displayProgram) });
         if (chosen && !j.programs.some(p => p.id === chosen.id && p.startTicks === chosen.startTicks && p.kind === chosen.kind)) chosenId = -1;
         const by = {};
         for (const p of j.programs) { if (p.cpu > 0) by[p.id] = p.cpu; titles[p.id] = p.name; }

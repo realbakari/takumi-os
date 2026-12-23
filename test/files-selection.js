@@ -3,6 +3,13 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const src = fs.readFileSync("shell/apps/Files/FilesModel.qml", "utf8");
+const view = new Function("items", "store", "showHidden", "order",
+    src.match(/readonly property var view: \{([\s\S]*?)\n    \}/)[1]);
+const folders = [["Desktop", 0], ["Documents", 1], ["Downloads", 2], ["Blocked", null], ["Work", 1]]
+    .map(([name, count]) => ({ name, count, size: 0, kind: "folder" }));
+const sorted = view([...folders, { name: "small", size: 5 }, { name: "large", size: 2321 }],
+    { nameOrder: (a, b) => a.localeCompare(b) }, false, "size");
+assert.deepEqual(sorted.map(item => item.name), ["Downloads", "Documents", "Work", "Desktop", "Blocked", "large", "small"]);
 const state = {
     view: [], chosen: Object.create(null), cursorName: "", anchorName: "", peeking: false,
     get chosenItems() { return this.view.filter(i => this.chosen[i.name] === true); },

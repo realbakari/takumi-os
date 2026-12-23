@@ -181,9 +181,34 @@ FocusScope {
                 Icon { anchors.centerIn: parent; name: "chevron"; rotation: -90; size: Style.icon; color: Theme.foreground }
             }
             Label {
-                anchors { left: up.right; leftMargin: Style.stepTight; right: parent.right; verticalCenter: parent.verticalCenter }
+                anchors { left: up.right; leftMargin: Style.stepTight; right: shortcuts.left; rightMargin: Style.stepTight; verticalCenter: parent.verticalCenter }
                 text: picker.store.said(picker.store.folder)
                 elide: Text.ElideLeft
+            }
+            // Keep the same destinations as the sidebar, including a relocated Downloads folder.
+            Row {
+                id: shortcuts
+                anchors.right: parent.right
+                spacing: Style.stepTight
+                Repeater {
+                    model: picker.wide ? [] : (picker.store.places?.places ?? []).filter(p => p.kind === "home" || p.kind === "downloads")
+                    delegate: AppAction {
+                        id: shortcut
+                        required property var modelData
+                        width: picker.row
+                        height: picker.row
+                        flat: true
+                        accessibleName: modelData.kind === "home" ? Words.tr("Home") : modelData.name
+                        selected: picker.store.folder === modelData.path
+                        onClicked: picker.store.go(modelData.path, "")
+                        Icon {
+                            anchors.centerIn: parent
+                            name: picker.store.placeGlyph(shortcut.modelData.kind)
+                            size: Style.icon
+                            color: shortcut.selected ? Theme.accent : shortcut.ink
+                        }
+                    }
+                }
             }
         }
     }

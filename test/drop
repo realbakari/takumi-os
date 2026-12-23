@@ -98,6 +98,7 @@ rm -f "$t/commands/firewall/main" "$t/commands/firewall/allow"
 check "the firewall knows Drop and its port" 'grep -q "^Drop|" lib/firewall.sh && grep -A3 "^\[Drop\]" etc/ufw/applications.d/takumi | grep -qx "ports=53319/tcp"'
 check "the page is not sealed, and the doc says so" 'grep -qi "plain HTTP" docs/drop.md'
 w="shell/apps/drop.qml shell/apps/Drop"
+check "Show in Files selects the received file, including archives" 'grep -Fq "[\"takumi\", \"files\", \"--reveal\", path]" shell/apps/Drop/DropModel.qml'
 check "the window reads through takumi drop serve and runs nothing else" '! grep -rqE "FileView|\"sh\"|\"bash\"|python|curl|\"kill\"" $w && grep -rq "\[\"takumi\", \"drop\", \"serve\"" $w && [[ -z "$(grep -rhoE "execDetached\(\[\"[a-z]+\"" $w | grep -v "\"takumi\"")" ]]'
 check "the code is always dark on light" 'grep -q "lightGround ? Theme.background : Theme.foreground" shell/apps/Drop/Code.qml && grep -q "quietZone" shell/apps/Drop/Code.qml'
 check "the code carries the most correction, and the mark covers less than it can lose" 'grep -q "qrencode -l H" lib/drop.sh && awk "/markShare:/ { exit !(\$4 * \$4 < 0.3 * 0.5) }" shell/apps/Drop/Sizes.qml'

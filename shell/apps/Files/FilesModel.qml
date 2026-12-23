@@ -39,7 +39,11 @@ Item {
         const out = items.filter(i => showHidden || !i.hidden);
         const byName = (a, b) => store.nameOrder(a.name, b.name);
         if (order === "changed") out.sort((a, b) => b.modified - a.modified || byName(a, b));
-        else if (order === "size") out.sort((a, b) => (b.kind === "folder") - (a.kind === "folder") || (b.size - a.size) || byName(a, b));
+        else if (order === "size") {
+            // A folder's displayed size is its item count. An unreadable folder follows empty ones.
+            const amount = i => i.kind === "folder" ? (i.count ?? -1) : i.size;
+            out.sort((a, b) => (b.kind === "folder") - (a.kind === "folder") || amount(b) - amount(a) || byName(a, b));
+        }
         else out.sort((a, b) => (b.kind === "folder") - (a.kind === "folder") || byName(a, b));
         return out;
     }

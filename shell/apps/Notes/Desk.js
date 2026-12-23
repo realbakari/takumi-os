@@ -9,6 +9,11 @@
 // is kept. If that fails, the jobs behind it are dropped and the text stays in the window. A note whose file
 // changed underneath is asked about while it is open, and kept as a new note beside the file when it is left.
 
+// In one pane, show saved notes first. A draft already being typed stays in view on resize.
+function startInEditor(ready, total, draft) {
+    return draft || (ready && total === 0);
+}
+
 // The requested search, visible field and result must agree, including when the field is cleared.
 function searching(ready, paused, text, query, listedQuery) {
     return !ready || paused || query !== text.trim() || listedQuery !== query;

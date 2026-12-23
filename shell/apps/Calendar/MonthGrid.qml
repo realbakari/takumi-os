@@ -35,11 +35,12 @@ Item {
             required property int index
             // Over the days' numbers: an initial centred on the number's disc, a short name from its left edge
             x: Math.round(index * grid.cellWidth) + Style.stepHair + Style.stepTight
-            width: grid.timed ? Math.floor(grid.cellWidth) - Style.stepItem * 2 : Sizes.todayDisc
-            horizontalAlignment: grid.timed ? Text.AlignLeft : Text.AlignHCenter
+            readonly property bool useShort: grid.cellWidth >= Sizes.dayWords
+            width: useShort ? Math.floor(grid.cellWidth) - Style.stepItem * 2 : Sizes.todayDisc
+            horizontalAlignment: useShort ? Text.AlignLeft : Text.AlignHCenter
             height: Sizes.weekdayRow
             micro: true
-            text: grid.timed ? modelData.short : modelData.initial
+            text: useShort ? modelData.short : modelData.initial
             Accessible.name: modelData.name
         }
     }

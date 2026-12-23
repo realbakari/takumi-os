@@ -88,7 +88,7 @@ FocusScope {
     }
     readonly property var weekdays: {
         const out = [];
-        for (let i = 0; i < 7; i++) out.push(Words.locale.dayName((firstDay + i) % 7, Locale.NarrowFormat));
+        for (let i = 0; i < 7; i++) out.push(Words.weekdayInitial((firstDay + i) % 7));
         return out;
     }
     // ISO 8601: the week with the year's first Thursday is week 1.

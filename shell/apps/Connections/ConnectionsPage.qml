@@ -42,9 +42,11 @@ Item {
         : store.failed ? Words.tr("Not read again since {time}", { time: store.readMinute }) + " · " + said() : said()
     function said() {
         const n = store.links.length;
+        const count = Words.n(n, "{n} connection", "{n} connections");
+        if (!beside) return count;
         if (n === 0) return Words.tr("Nothing is connected right now");
         const c = store.spots.length;
-        return Words.n(n, "{n} connection", "{n} connections") + " · " + Words.n(store.programs.length, "{n} program", "{n} programs")
+        return count + " · " + Words.n(store.programs.length, "{n} program", "{n} programs")
              + (c > 0 ? " · " + Words.n(c, "{n} country", "{n} countries") : "");
     }
     Keys.onPressed: event => {

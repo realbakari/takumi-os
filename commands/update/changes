@@ -84,11 +84,11 @@ else
       elif (($a | core | split(".")[0] | split("+")[0]) != ($b | core | split(".")[0] | split("+")[0])) then "major"
       else "minor" end;
     def known: {
-      "linux": "The Linux kernel", "linux-lts": "The Linux kernel (long-term)", "linux-zen": "The Linux kernel (zen)",
-      "linux-hardened": "The Linux kernel (hardened)", "linux-firmware": "Device firmware", "mesa": "Graphics drivers (Mesa)",
+      "linux": "System kernel", "linux-lts": "System kernel (long-term)", "linux-zen": "System kernel (zen)",
+      "linux-hardened": "System kernel (hardened)", "linux-firmware": "Device firmware", "mesa": "Graphics drivers (Mesa)",
       "nvidia": "NVIDIA drivers", "nvidia-open": "NVIDIA drivers", "nvidia-utils": "NVIDIA drivers", "intel-ucode": "Intel processor fixes",
       "amd-ucode": "AMD processor fixes", "sof-firmware": "Sound firmware", "systemd": "systemd", "glibc": "The C library (glibc)",
-      "pacman": "pacman", "niri": "niri, the window manager", "quickshell": "Quickshell, the desktop shell",
+      "pacman": "pacman", "niri": "Window manager", "quickshell": "Desktop shell",
       "pipewire": "PipeWire, the sound system", "networkmanager": "NetworkManager", "bluez": "Bluetooth (BlueZ)",
       "fwupd": "Firmware updates (fwupd)", "mkinitcpio": "mkinitcpio",
       "takumi-base": "Takumi’s commands", "takumi-shell": "Takumi’s desktop", "takumi-themes": "Takumi’s themes",

@@ -36,8 +36,8 @@ are offered at once, under the same code, and so are files picked with "Choose f
 Takumi's own file chooser, where Ctrl+click, Shift+click and Ctrl+A choose several). With nothing offered, the list says what Drop does in one sentence instead: files
 chosen or let go are taken by a phone that scans the code, and what a phone sends goes to Downloads.
 
-**Arrived.** What a phone sent back: the name, its size, who it came from and the folder it is in. Pressing
-one opens that folder.
+**Arrived.** Each entry shows the file name, size, sender and destination folder.
+Select a completed transfer to open its folder in Files with the received file selected.
 
 **Long lists.** Scroll through the offers and arrivals with the wheel, the
 arrow keys or Page Up and Page Down. Home returns to the code and End reaches

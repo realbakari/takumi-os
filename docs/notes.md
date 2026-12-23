@@ -7,11 +7,11 @@ command.
 
 ## What it does
 
-**Writing.** The window opens on an empty note with the cursor in it. The
-first line is the note's title; nothing else about a note is asked for. In a
-wide window the list is at the left and the open note at the right; in a
-narrow one there is one of them at a time, with **All notes** in the window's
-bar to go back.
+**Writing.** A wide window shows the list on the left and a blank note on
+the right. A narrow window opens to the list if there are saved notes.
+Choose **New note** to write, or **All notes** to return to the list.
+With no saved notes the editor opens immediately. Opening a specific note
+always takes you to that note. The first line is the title.
 
 **The note** is plain text no wider than reads well (about 62 letters), set a
 size larger than the shell's own words, from the window's margin as in every

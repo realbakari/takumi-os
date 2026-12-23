@@ -1,4 +1,8 @@
 .pragma library
+// Qt's C locale reports narrow weekday names as 1…7. Keep those separate from day numbers.
+function weekdayInitial(narrow, shortName) {
+    return !narrow || /^[0-9]+$/.test(narrow) ? Array.from(shortName)[0] || narrow : narrow;
+}
 // The weekday, day and month as a language writes them, for the clocks drawn on the sky (Daylight, the
 // screensaver): the locale's long date with its year taken out, so "Tuesday 15 December" in English (UK),
 // "Tuesday, December 15" in English (US), "Dienstag, 15. Dezember" in German, "12月15日火曜日" in Japanese.
@@ -82,4 +86,4 @@ function plain(text, names, monthFirst) {
     }
     return m >= 0 && d > 0 ? say(y, m + 1, d) : typed;
 }
-if (typeof module !== "undefined") module.exports = { dayMonth: dayMonth, inOrder: inOrder, monthLeads: monthLeads, yearLeads: yearLeads, plain: plain };
+if (typeof module !== "undefined") module.exports = { weekdayInitial, dayMonth: dayMonth, inOrder: inOrder, monthLeads: monthLeads, yearLeads: yearLeads, plain: plain };

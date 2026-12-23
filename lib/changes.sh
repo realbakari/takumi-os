@@ -205,11 +205,12 @@ changes_after() {
 #   again   for one that is undone, the takumi line that makes it so again
 # A row of changes to one thing within ten minutes is one change (a size tried three times), and a change made and
 # made back is one that was put back. What ties two lines is that the second's way back is how the first left things.
+# Older Workshop launches recorded a read-only status check as an agent connection.
 # shellcheck disable=SC2016
 changes_jq='
   def num: test("^[+-]?[0-9]+([.][0-9]+)?%?$");
   def stem: (split(" ")) as $w | if ($w | length) > 3 and ($w[-1] | num) then ($w[:-1] | join(" ")) else null end;
-  map(select(type == "object" and ((.id // "") != "") and ((.t | type) == "number"))) | sort_by(.id | tonumber? // 0)
+  map(select(type == "object" and .ran != "takumi agent connect --list" and ((.id // "") != "") and ((.t | type) == "number"))) | sort_by(.id | tonumber? // 0)
   | . as $raw | reduce .[] as $e ([];
       . as $all
       | if ($e.of // "") != "" and any($all[]; .ids | index($e.of)) then

@@ -24,6 +24,8 @@ Item {
     Accessible.name: (library ? library.kindWord(library.byPath[path]) : "") + ". " + path.split("/").pop()
 
     Rectangle {
+        // Paint above the corner mask, which otherwise cuts through the ring on the software renderer.
+        z: 1
         anchors.fill: parent
         anchors.margins: -(Sizes.ring + Style.stepHair)
         radius: Sizes.tileRadius + Sizes.ring + Style.stepHair

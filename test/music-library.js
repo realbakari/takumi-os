@@ -19,3 +19,13 @@ assert.equal(state.libraryFailed,false);
 assert.deepEqual(state.albums,[]);
 assert.equal(state.songs,0);
 assert.equal(state.now.playing,true);
+
+// Round the duration once, including a carry across an hour boundary.
+const duration = source.slice(source.indexOf("    function span("), source.indexOf("    function finishLibrary("));
+const span = new Function("Words", duration + "return span;")({
+    tr: (text, fields) => text.replace(/\{(\w+)\}/g, (_, key) => fields[key])
+});
+assert.equal(span(3569), "59 min");
+assert.equal(span(3570), "1 h 0 min");
+assert.equal(span(7199), "2 h 0 min");
+assert.equal(span(7230), "2 h 1 min");

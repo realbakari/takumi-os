@@ -50,7 +50,7 @@ Item {
     function choose() { if (!chooser.running) chooser.running = true; }
     // Ask again to let phones in: the password on the Core's card (takumi drop let-in). The page stays open.
     function letIn() { if (!letter.running) { refused = false; letter.running = true; } }
-    function reveal(path) { Quickshell.execDetached(["takumi", "app", "open", "files", path.replace(/\/[^\/]*$/, "")]); }
+    function reveal(path) { if (path) Quickshell.execDetached(["takumi", "files", "--reveal", path]); }
     function start() {
         // What already arrived stays listed (with Show in Files) when a Drop is opened again; only a file cut
         // off half way leaves the list.

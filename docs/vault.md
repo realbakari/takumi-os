@@ -19,7 +19,8 @@ password** and **Backup** (Ctrl+1 to 4). In a form each line keeps its name
 above it. Feedback has its own line beneath
 the bar, kept in place when there is nothing to say, so the page never moves as
 a notice comes and goes. The Backup page scrolls when the window is short. Sign-in keys are masked while editing. Leaving a form
-clears its secret fields. Switching tabs or leaving the window hides revealed
+clears its secret fields and associated site and account details, including when
+switching from manual code entry to scanning a QR code. Switching tabs or leaving the window hides revealed
 passwords and backup keys, including a reply that has not arrived yet.
 
 **Codes.** The six digits (or eight, if the site says so) an authenticator app

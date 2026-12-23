@@ -25,6 +25,15 @@ function keep(taken, h, cx, cy, dot) {
     cy = Math.max(4, Math.min(h - 4, cy));
     taken.push({ x: cx - dot - 2, y: cy - dot - 2, w: dot * 2 + 4, h: dot * 2 + 4 });
 }
+// Reserve the connector as well as the label. A lifted label can otherwise draw a line
+// across another city's time, or a later label can land over that same line.
+function connector(cx, cy, dot, x, y, width, height) {
+    var start = cx + (x > cx ? dot + 2 : -dot - 2);
+    var end = x > cx ? x - 4 : x + width + 4;
+    var middle = y + height / 2;
+    return { x: Math.min(start, end), y: Math.min(cy, middle) - 1,
+             w: Math.abs(end - start), h: Math.abs(cy - middle) + 2 };
+}
 var TRIES = [[1, 0], [-1, 0], [1, -1], [1, 1], [-1, -1], [-1, 1], [1, -2], [1, 2], [-1, -2], [-1, 2]];
 function pin(ctx, taken, w, h, cx, cy, name, o) {
     var dot = o.dot, tall = o.tall, gap = o.gap, lift = o.lift || tall + 2;
@@ -40,11 +49,18 @@ function pin(ctx, taken, w, h, cx, cy, name, o) {
         if (said === 1) { name = o.brief; wide = ctx.measureText(name).width; }
         for (var a = 0; a < TRIES.length && tx < 0; a++) {
             var x0 = TRIES[a][0] > 0 ? cx + gap : cx - gap - wide, y0 = mid + TRIES[a][1] * lift;
-            if (free(taken, x0, y0, wide, tall, w, h)) { tx = x0; ty = y0; }
+            if (!free(taken, x0, y0, wide, tall, w, h)) continue;
+            if (o.tie) {
+                var line = connector(cx, cy, dot, x0, y0, wide, tall);
+                if (taken.some(r => r.label && line.x < r.x + r.w && r.x < line.x + line.w
+                    && line.y < r.y + r.h && r.y < line.y + line.h)) continue;
+                taken.push(line);
+            }
+            tx = x0; ty = y0;
         }
     }
     if (tx < 0) return false;
-    taken.push({ x: tx, y: ty, w: wide, h: tall });
+    taken.push({ x: tx, y: ty, w: wide, h: tall, label: true });
     if (o.tie) {
         ctx.strokeStyle = o.tie; ctx.lineWidth = 1;
         ctx.beginPath();

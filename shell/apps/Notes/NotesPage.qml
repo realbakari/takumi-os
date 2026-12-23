@@ -16,7 +16,8 @@ FocusScope {
     property var store: null                 // NotesModel
     property var positions: []
     property string cursorId: ""             // the row the arrows are on; it follows the open note
-    property bool reading: true              // narrow: the note is in front of the list
+    // Opening a note, New note and All notes replace this initial binding with an explicit choice.
+    property bool reading: Desk.startInEditor(ready, store?.total ?? 0, !bare)
     property bool drawn: false               // the note is shown as its Markdown draws, not as its letters: for reading, not writing
     // The boxes ticked in Read since it was opened, last first: Ctrl+Z there clears the last one again.
     property var ticks: []
@@ -146,7 +147,10 @@ FocusScope {
 
     onListShownChanged: Qt.callLater(page.settle)
     onNoteShownChanged: Qt.callLater(page.settle)
-    Component.onCompleted: edit.take()
+    Component.onCompleted: {
+        if (noteShown) edit.take();
+        else if (listShown) search.take();
+    }
 
     Connections {
         target: page.store
@@ -515,7 +519,7 @@ FocusScope {
                 font.pixelSize: Sizes.writing
                 Accessible.role: Accessible.EditableText
                 Accessible.name: Words.tr("The note")
-                onTextChanged: if (!page.setting) { page.store.hush(); pause.restart(); }
+                onTextChanged: if (!page.setting) { page.reading = true; page.store.hush(); pause.restart(); }
                 onActiveFocusChanged: if (!activeFocus) page.keepNow()
                 onCursorRectangleChanged: if (!page.setting) sheet.follow()
             }

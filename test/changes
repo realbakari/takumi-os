@@ -85,6 +85,14 @@ list() { takumi undo --json; }
 at() { jq -r --arg w "$1" "first(.[] | select(.title | startswith(\$w))) | $2" <<< "$(list)"; }
 fails() { local want=$1 rc=0; shift; "$@" > "$t/out" 2>&1 || rc=$?; [[ $rc == "$want" ]] || { echo "   exit $rc: $(cat "$t/out")"; return 1; }; }
 
+# Opening Workshop inspects available agents. Earlier builds recorded a bogus inverse.
+fresh
+takumi agent connect --list >/dev/null
+check "listing agents does not change Undo" '[[ $(lines) == 0 ]]'
+mkdir -p "${file%/*}"
+jq -nc '{t:(now|floor),id:"1.1",ran:"takumi agent connect --list",undo:"takumi agent disconnect --list",who:"you"}' > "$file"
+check "old Workshop status checks are not undoable" '[[ $(list) == "[]" ]]'
+
 # --- The router: a command runs as it would alone.
 fresh
 check "what comes in reaches it, and its exit status is ours" '[[ "$(printf "a b" | { takumi box pass || echo " $?"; })" == "a b 3" ]]'

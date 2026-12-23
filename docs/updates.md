@@ -370,6 +370,10 @@ goes back. The choice is one word in `~/.config/takumi/updates`
   always.
 - Not signed: a tested version is trusted because GitHub says so, over https.
 
+Step 20 uses `install/libraries.sh` for fresh installs and updates. It installs
+the shell libraries and keeps the Grid, Hands and Workshop Python modules in
+their own directories under `/usr/share/takumi/lib`.
+
 Every install records its commit: the system step from `TAKUMI_COMMIT` or the
 checkout, the setup disc from `source/.commit`, written when the disc is
 built. Without rooms, an update made in place runs the whole installer from

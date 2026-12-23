@@ -28,11 +28,24 @@ FocusScope {
     readonly property var foundLogins: (store.logins || []).filter(l => matches([l.name, l.username, l.url]))
     readonly property var foundCodes: (store.codes || []).filter(c => matches([c.issuer, c.account]))
 
+    // The same editors are reused each time. Clear the account that went with a key as well as the key.
+    function discardDraft() {
+        if (addingCode) {
+            codeText.clear();
+            codeSite.clear();
+            codeAccount.clear();
+            addingCode = false;
+        }
+        if (form !== null) {
+            for (const field of [nameField, userField, passField, urlField, seedField, notesField]) field.clear();
+            dropCode = false;
+            form = null;
+        }
+    }
     function switchPage(target) {
         askId = "";
         store.hide();
-        form = null;
-        addingCode = false;
+        discardDraft();
         mode = target;
         if (search.visible) search.take();
     }
@@ -63,8 +76,7 @@ FocusScope {
     }
     function back() {
         if (askId !== "") { askId = ""; return true; }
-        if (form !== null) { form = null; passField.text = ""; seedField.text = ""; return true; }
-        if (addingCode) { addingCode = false; codeText.text = ""; return true; }
+        if (form !== null || addingCode) { discardDraft(); return true; }
         if (query !== "") { search.text = ""; return true; }
         if (openId !== "") { openId = ""; store.hide(); return true; }
         if (mode === "copy" && store.shownId === "key") { store.hide(); return true; }
@@ -74,8 +86,8 @@ FocusScope {
     Connections {
         target: page.store
         function onSaved(id) {
-            if (page.form !== null) { page.form = null; passField.text = ""; seedField.text = ""; page.openId = id; page.store.say(Words.tr("Kept in Vault")); }
-            if (page.addingCode) { page.addingCode = false; codeText.text = ""; codeSite.text = ""; codeAccount.text = ""; page.store.say(Words.tr("The code is in Vault")); }
+            if (page.form !== null) { page.discardDraft(); page.openId = id; page.store.say(Words.tr("Kept in Vault")); }
+            if (page.addingCode) { page.discardDraft(); page.store.say(Words.tr("The code is in Vault")); }
         }
     }
     onModeChanged: { askId = ""; store.hide(); if (mode !== "make" && mode !== "copy" && form === null && !addingCode) search.take(); }
@@ -462,7 +474,7 @@ FocusScope {
                     topPadding: Style.stepItem
                     spacing: Style.stepItem
                     Act { text: Words.tr("Keep"); strong: true; onClicked: page.keepCode() }
-                    Act { text: Words.tr("Read its QR code on the screen"); onClicked: { page.addingCode = false; page.store.scan(); } }
+                    Act { text: Words.tr("Read its QR code on the screen"); onClicked: { page.discardDraft(); page.store.scan(); } }
                     Act { text: Words.tr("Cancel"); onClicked: page.back() }
                 }
             }

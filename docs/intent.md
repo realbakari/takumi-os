@@ -58,7 +58,7 @@ waits there for **Approve** or **Skip**, one card at a time instead of one
 question for all of them; what each step printed comes in under it, and the
 conversations are the transcript's, including those asked in the Core. What
 worked can be kept as a routine, to run again on demand or on a schedule.
-With no engine set up, Ask offers "Set up the assistant" instead of failing.
+With no engine set up, Ask offers "Use Claude for the assistant" instead of failing.
 
 The window runs `takumi intent ask` as a conversation with
 `TAKUMI_INTENT_STEPS=1`: the run then also says `run <id>` and `step <json>`

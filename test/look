@@ -493,6 +493,8 @@ if command -v node >/dev/null; then
   days=$(node -e '
     const src = require("fs").readFileSync("shell/Look/Dates.js", "utf8").replace(/^\.pragma .*$/m, "");
     const m = { exports: {} }; new Function("module", src)(m);
+    const initial = m.exports.weekdayInitial;
+    require("node:assert/strict").deepEqual([initial("1", "Mon"), initial("7", "Sun"), initial("一", "周一"), initial("T", "Tue")], ["M", "S", "一", "T"]);
     const out = [];
     for (const f of ["dddd d MMMM yyyy", "dddd, MMMM d, yyyy", "dddd, d. MMMM yyyy", "yyyy年M月d日dddd", "dddd, d \u0027de\u0027 MMMM \u0027de\u0027 yyyy", "dddd, d MMMM yyyy \u0027г\u0027.", "yyyy"])
       out.push(m.exports.dayMonth(f));

@@ -14,6 +14,7 @@ takumi connections open       the window (hidden: its way in is the Palette row 
 
 **The sentence.** "14 connections · 5 programs · 6 countries", or "Nothing is connected right now". It is
 counted from the sockets, in the window's bar beside its name and on the command's first line.
+In a narrow window the bar shows only the connection count, leaving room for the time and Hold.
 
 **The map.** The world across the page's column, inset like everything else, with a line arching from here to each
 country a connection goes to: thicker with more connections, the country's name and its count tied to the

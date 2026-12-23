@@ -81,3 +81,18 @@ assert.equal(state.chosenId, 2, "only foot holds foo");
 model.step(1);
 assert.equal(state.chosenId, 2, "the end of what was found");
 state.query = "";
+
+// Names change only in the window and only for the system processes they describe.
+const raw = [{...a, name: "niri", kind: "desktop"}, {...b, name: "Takumi", kind: "desktop"},
+    {id: 2, name: "Linux", kind: "kernel"}, {id: 40, name: "niri", kind: "mine"}];
+const reading = {programs: raw, cpu: 30};
+model.take(reading);
+assert.deepEqual(state.programs.map(p => p.name), ["Window manager", "Desktop shell", "System", "niri"]);
+assert.deepEqual(reading.programs.map(p => p.name), ["niri", "Takumi", "Linux", "niri"]);
+assert.equal(state.titles[a.id], "Window manager");
+state.query = "manager";
+model.step(1);
+assert.equal(state.chosen.id, a.id);
+const attempts = sent.length;
+model.quit(a.id, true);
+assert.equal(sent.length, attempts);

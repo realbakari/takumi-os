@@ -152,7 +152,7 @@ ShellRoot {
                 Centred {
                     width: parent.width
                     text: Words.tr("Use a pen, a finger or the mouse, and hold still at the end of a line, a box or a circle to straighten it. Every sketch is kept, in Pictures.")
-                    color: Theme.withAlpha(Theme.codeInk, 0.5)
+                    color: Theme.withAlpha(Theme.codeInk, Theme.highContrast ? 1 : 0.66)
                     font.pixelSize: Style.caption
                 }
             }

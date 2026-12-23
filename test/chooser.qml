@@ -11,6 +11,7 @@ Rectangle {
     readonly property bool confirming: dialog.confirming
     readonly property int selectedFormat: dialog.formatIndex
     readonly property bool valid: dialog.valid
+    readonly property string folder: model.folder
     readonly property string visibleNames: dialog.visibleItems.map(i => i.name).join("|")
     readonly property string markedNames: dialog.marked.map(i => i.name).join("|")
     readonly property string acceptText: dialog.children.length ? acceptLabel() : ""

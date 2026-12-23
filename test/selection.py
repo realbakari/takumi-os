@@ -452,6 +452,24 @@ def check_chooser(folder):
     QTest.keyClick(view, Qt.Key_Down)
     QTest.keyClick(view, Qt.Key_A, Qt.ControlModifier)
     assert root.property("markedNames") == "a.png|b.pdf|c.mp4", root.property("markedNames")
+    # The narrow chooser can leave an unrelated folder without climbing to the filesystem root.
+    def shortcuts(item):
+        if not item.isVisible():
+            return
+        name = item.property("accessibleName")
+        if name in ("Home", "Downloads"):
+            yield name, item.mapRectToScene(item.boundingRect())
+        for child in item.childItems():
+            yield from shortcuts(child)
+
+    root.setProperty("response", "")
+    for name in ("Home", "Downloads"):
+        target = dict(shortcuts(root))[name]
+        assert 0 <= target.left() < target.right() <= root.width()
+        QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, target.center().toPoint())
+        QTest.qWait(50)
+        assert root.property("folder") == "/" + name
+        assert not root.property("response") and not root.property("markedNames")
     view.close()
     print("Files chooser confirmation, Escape, keyboard save, MIME and glob changes, filtered upload and several files passed")
 

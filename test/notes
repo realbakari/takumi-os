@@ -233,7 +233,7 @@ fi
 
 # --- The order the window does things in, under node ---
 if [[ -n "$node" ]]; then
-  { sed '/^\.pragma/d' shell/apps/Notes/Desk.js; echo 'module.exports = { searching, rowIndex, remember, positionFor, blank, make, moving, keeping, keep, leave, go, again, fresh, quit, takeOut, pin, files, next, done };'; } > "$t/Desk.cjs"
+  { sed '/^\.pragma/d' shell/apps/Notes/Desk.js; echo 'module.exports = { startInEditor, searching, rowIndex, remember, positionFor, blank, make, moving, keeping, keep, leave, go, again, fresh, quit, takeOut, pin, files, next, done };'; } > "$t/Desk.cjs"
   cat > "$t/desk.js" <<'JS'
 const D = require(process.argv[2]), bad = [];
 const is = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(what + ": " + JSON.stringify(got)); };
@@ -241,6 +241,11 @@ const kept = (id, seen) => JSON.stringify({ id: id, seen: seen, title: "T", word
 const shown = (id, text) => JSON.stringify({ id: id, seen: "9-9", text: text, title: "T", words: 2, pinned: true });
 const sent = step => step ? [step.argv.join(" "), step.input ? JSON.parse(step.input) : null] : null;
 let d, s, e;
+
+is("narrow startup waits for the list, opens an empty notebook for writing and preserves a draft", [
+  D.startInEditor(false, 0, false), D.startInEditor(true, 4, false),
+  D.startInEditor(true, 0, false), D.startInEditor(true, 4, true)
+], [false, false, true, true]);
 
 is("Return waits for the debounce and the matching search", [
   D.searching(false, false, "", "", ""),

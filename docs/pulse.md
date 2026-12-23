@@ -85,7 +85,8 @@ what a process took of the processor is the ticks it gained between them, over a
 its parents until the next one up is the desktop itself (the session, the compositor, the shell), the
 computer's first process, or a command line's shell. So a browser's helpers are the browser, a shell
 belongs to its terminal, and what you run in a terminal is itself. The kernel's threads are one line,
-"Linux". A program is named by the desktop entry whose command it is, a window of Takumi's own by the title
+"Linux" in command output and "System" in the window. The window labels the compositor
+"Window manager" and Takumi's main shell "Desktop shell". A program is named by the desktop entry whose command it is, a window of Takumi's own by the title
 in the file it runs, and otherwise by what `/proc` calls it. `/proc` keeps 15 letters of a name, so a name
 that long is read whole from the program's own first word ("gnome-control-center", not "gnome-control-c"),
 when that word goes on from the 15 letters.

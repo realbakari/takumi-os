@@ -22,3 +22,24 @@ assert.equal(state.shownId, "other");
 assert.equal(state.shown, "example");
 api.hide();
 assert.equal(state.shown, "");
+
+// Leaving manual entry discards the entire draft, including the site and user of a previous code.
+const source = require("node:fs").readFileSync("shell/apps/Vault/VaultPage.qml", "utf8");
+const forms = source.slice(source.indexOf("    function discardDraft()"), source.indexOf("    Connections {"));
+const page = {form: null, addingCode: false, askId: "", store: api, search: {visible: false}, mode: "codes"};
+const editor = new Function("page", "with(page){" + forms + "return {switchPage,back,discardDraft};}")(page);
+const code = ["codeText", "codeSite", "codeAccount"];
+const login = ["nameField", "userField", "passField", "urlField", "seedField", "notesField"];
+for (const fields of [code, login]) {
+    for (const exit of [() => editor.back(), () => editor.switchPage("copy"), () => editor.discardDraft()]) {
+        page.addingCode = fields === code;
+        page.form = fields === login ? {id: "example"} : null;
+        page.dropCode = fields === login;
+        for (const field of fields) page[field] = {text: field, clear() { this.text = ""; }};
+        exit();
+        assert.equal(page.form, null);
+        assert.equal(page.addingCode, false);
+        assert.equal(page.dropCode, false);
+        for (const field of fields) assert.equal(page[field].text, "");
+    }
+}

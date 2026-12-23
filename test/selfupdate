@@ -13,6 +13,20 @@ export TAKUMI_REPO=$t/upstream.git TAKUMI_SOURCE=$HOME/.local/share/takumi TAKUM
 export PATH="$repo/bin:$PATH" TAKUMI_COMMANDS="$repo/commands"
 mkdir -p "$HOME"
 git config --file "$GIT_CONFIG_GLOBAL" init.defaultBranch main
+# Exercise the actual install manifest without writing to the host.
+stage_libraries() (
+  TAKUMI_PATH=$repo
+  sudo() {
+    [[ $1 == install && $2 == -Dm644 && $4 == /usr/share/takumi/lib/* ]] || exit 1
+    mkdir -p "$t/stage${4%/*}" && cp "$3" "$t/stage$4" || exit 1
+  }
+  . install/libraries.sh
+  for file in lib/*.sh lib/*/*.py; do
+    cmp "$file" "$t/stage/usr/share/takumi/$file" || exit 1
+  done
+)
+check "room installs include every app engine under its own name" 'grep -q "install/libraries.sh" install/steps/20-system.sh && stage_libraries'
+
 # The stand-in for GitHub: a bare repository with a tree that looks like Takumi's.
 git init -q "$t/work"; mkdir -p "$t/work/install/steps"; echo 0.1.0 > "$t/work/version"; echo one > "$t/work/install/steps/20-system.sh"
 git -C "$t/work" add -A; git -C "$t/work" commit -qm one
@@ -157,7 +171,7 @@ check "both rollback and update refresh the same phase" '[[ $(wc -l < "$HOME/ren
 
 # A download alone never counts as a successful desktop launch.
 printf '#!/bin/sh\nshift; exec "$@"\n' > "$t/bin/timeout"
-printf '#!/bin/sh\necho "$LIVE"\n' > "$t/bin/qs"
+printf '#!/bin/sh\n[ "$LC_ALL" = C.UTF-8 ] || echo "Qt locale warning"\necho "$LIVE"\n' > "$t/bin/qs"
 printf '#!/bin/sh\nexit 1\n' > "$t/bin/findmnt"
 printf '#!/bin/sh\necho "$*" >> "$HOME/reports"\n' > "$t/commands/notice/main"
 chmod +x "$t/bin/timeout" "$t/bin/findmnt"
@@ -171,7 +185,7 @@ check "manual check distinguishes the running desktop from the installation" '[[
 
 # The final result alone must distinguish a matching, missing and stale Core.
 printf '#!/bin/sh\nexit 2\n' > "$t/bin/checkupdates"
-out=$(LIVE=$third TAKUMI_CORE=1 takumi update check | tail -n 1)
+out=$(LC_ALL=C LIVE=$third TAKUMI_CORE=1 takumi update check | tail -n 1)
 check "matching build survives replacement of progress notes ($out)" '[[ "$out" == "done Desktop running ${third:0:7} · Takumi is up to date" ]]'
 out=$(LIVE='' TAKUMI_CORE=1 takumi update check | tail -n 1)
 check "no IPC answer does not claim a verified desktop ($out)" '[[ "$out" == "done Installed ${third:0:7} · Running desktop unverified" ]]'

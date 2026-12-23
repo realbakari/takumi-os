@@ -260,6 +260,7 @@ check "Pillow draws as the window draws: the same highlighter and arrow" 'grep -
 
 # --- The window keeps parts by themselves, not by where they were (Ink.js's side runs under node) ---
 W=shell/apps/Sketch/Writing.qml M=shell/apps/Sketch/SketchModel.qml B=shell/apps/Sketch/Board.qml S=shell/apps/sketch.qml
+check "empty canvas instructions use full ink in high contrast" 'grep -A1 "Use a pen, a finger" "$S" | grep -qF "Theme.withAlpha(Theme.codeInk, Theme.highContrast ? 1 : 0.66)"'
 check "words being written are kept before another sketch opens, a new one, undo and redo" '[[ $(grep -c "^        leaving();" "$M") == 4 ]] && grep -q "function onLeaving() { words.keep(); }" "$W"'
 check "words written again are held as their part and found again when kept" 'grep -q "Ink.rewritten(model.items, part, t)" "$W" && ! grep -q "property int index" "$W" && grep -q "property var editing: null" "$B"'
 check "a press with Words keeps the words being written before it looks for the words under it" 'grep -q "if (mode !== \"\" && wordsField.visible) wordsField.keep();" "$S" && grep -q "signal wordsAt(real x, real y, var part)" "$B"'

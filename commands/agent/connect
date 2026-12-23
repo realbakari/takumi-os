@@ -22,6 +22,7 @@ declare -F core_confirm >/dev/null || { echo "takumi: the Takumi libraries are m
 tool() { python3 -I "$l/workshop/connect.py" "$@"; }
 here() { command -v "$1" >/dev/null || [[ -x "$HOME/.local/bin/$1" || -d "$HOME/.$1" ]]; }
 if [[ "${1:-}" == --list ]]; then
+  undo_nothing
   for a in claude codex gemini; do
     here "$a" || continue
     printf '%s\t%s\t%s\n' "$a" "$(agents_label "$a")" "$(tool state "$a" 2>/dev/null | grep -xE 'on|off' || echo unread)"

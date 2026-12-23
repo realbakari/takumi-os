@@ -1,4 +1,4 @@
-// No assistant yet: instead of a request that fails, one clear way on, "Set up the assistant" (takumi intent
+// No assistant yet: instead of a request that fails, one clear way on, "Use Claude for the assistant" (takumi intent
 // setup: Claude through Claude Code and your Claude account), and the two keys and a model on this computer as
 // quieter choices. The setup
 // talks here as it would in the Core: its notes under the buttons, its questions in the field below. Nothing is
@@ -21,7 +21,7 @@ Column {
         const row = name => ({ row: Words.tr(name) });
         if (w === "" || is("The assistant is not set up. Type assistant in the Palette to choose Claude, OpenAI or a model on this computer.")) return "";
         if (is("Claude Code is not installed. Choose “{row}” in the Palette.", row("Use Claude for the assistant")))
-            return Words.tr("Claude Code is not on this computer yet. Set up the assistant installs it and signs you in with your Claude account.");
+            return Words.tr("Claude Code is not on this computer yet. Choose “{row}” to install it and sign in with your Claude account.", row("Use Claude for the assistant"));
         const noKey = "The assistant has no {provider} key yet. Choose “{row}” in the Palette.";
         if (is(noKey, { provider: "Anthropic", row: Words.tr("Use an Anthropic API key for the assistant") })) return Words.tr("There is no Anthropic key yet. Choose Use an Anthropic key below.");
         if (is(noKey, { provider: "OpenAI", row: Words.tr("Use OpenAI for the assistant") })) return Words.tr("There is no OpenAI key yet. Choose Use an OpenAI key below.");
@@ -50,10 +50,10 @@ Column {
     }
     AskButton {
         anchors.horizontalCenter: parent.horizontalCenter
-        text: Words.tr("Set up the assistant")
+        text: Words.tr("Use Claude for the assistant")
         primary: true
         enabled: !(panel.talk && panel.talk.live)
-        onClicked: panel.setUp("")
+        onClicked: panel.setUp("claude")
     }
     // Side by side when they fit; one above the other when a longer language makes them wider than the panel.
     Grid {

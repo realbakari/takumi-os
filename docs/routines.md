@@ -98,7 +98,7 @@ the field's right; while Intent works it is **Stop**.
 
 With no engine set up, or when Intent answers that it is not set up (exit 3:
 no key, Claude Code missing), the page does not fail: it says why and offers
-**Set up the assistant** (`takumi intent setup`, Claude through Claude Code),
+**Use Claude for the assistant** (`takumi intent setup claude`, through Claude Code),
 with **Use an Anthropic key** and **Use an OpenAI key** beside it. The setup
 talks in the window as it would in the Core.
 

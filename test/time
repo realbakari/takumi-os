@@ -413,6 +413,7 @@ check "a short window keeps the timer and the stopwatch whole: the dial shrinks 
 
 check "Clock saves an independent ordered city list and keeps unreadable data intact" 'python3 test/clock-cities.py'
 if command -v node >/dev/null; then check "stopwatch laps use press time and exclude pauses" 'node test/clock-stopwatch.js'; fi
+if command -v node >/dev/null; then check "nearby cities keep their lines clear of each other's times" 'node test/clock-pins.js'; fi
 
 # What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
 . test/goes-back.sh

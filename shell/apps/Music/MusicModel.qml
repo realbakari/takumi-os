@@ -46,7 +46,8 @@ Item {
     }
     // 41 min, or 2 h 14 min.
     function span(s) {
-        const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60);
+        const minutes = Math.round(s / 60);
+        const h = Math.floor(minutes / 60), m = minutes % 60;
         return h > 0 ? Words.tr("{h} h {m} min", { h: h, m: m }) : Words.tr("{m} min", { m: m });
     }
 
