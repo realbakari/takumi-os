@@ -1,164 +1,28 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Check Wi-Fi, sound, space, updates, services, the clock and the battery; fix what is safe and say what was done
+summary: Check Wi-Fi, sound, space, updates, services, the clock, the battery and more, and say what needs you; changes nothing
+usage: [--json]
 risk: 0
 title: Check this computer
 words: doctor something wrong fix broken diagnose check slow help problem
 glyph: pulse
 ABOUT
 set -euo pipefail
-# A conversation in the Core (or plain lines at a terminal): one note per check, then one sentence. Safe
-# fixes happen by themselves (Wi-Fi switched back on, the sound service restarted, the clock set to
-# follow the network, the package cache trimmed when space is short); anything else is said in words,
-# with where to go next. The report is kept in ~/.local/state/takumi/doctor.txt (docs/doctor.md).
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; . "$l/power.sh"; . "$l/rooms.sh"; . "$l/wifi.sh"; break; }; done
-declare -F core_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
-report="$HOME/.local/state/takumi/doctor.txt"; mkdir -p "${report%/*}"
-fixed=() needs=() lines=()
-ok()   { lines+=("ok    $1"); core_note "$1"; }
-fix()  { fixed+=("$1"); lines+=("fixed $1"); core_note "$1"; }
-need() { needs+=("$1"); lines+=("needs $1"); core_note "$1"; }
-
-# The internet.
-if command -v nmcli >/dev/null; then
-  conn=$(wifi_connectivity)
-  if [[ "$conn" != full && "$(LC_ALL=C nmcli radio wifi 2>/dev/null || true)" == disabled ]]; then
-    nmcli radio wifi on >/dev/null 2>&1 || true; sleep "${TAKUMI_DOCTOR_WAIT:-4}"
-    conn=$(wifi_connectivity)
-    fix "Wi-Fi was off; it is on again"
-  fi
-  case "$conn" in
-    full) ok "Online" ;;
-    portal) need "A sign-in page is in the way: Wi-Fi in Quick settings opens it" ;;
-    limited|none) need "Connected, but the internet does not answer: try another network, or restart the router" ;;
-    *) need "Not connected to a network: choose one in Quick settings, Wi-Fi" ;;
-  esac
+# A conversation in the Core (or plain lines at a terminal): one note per check, then one sentence. It only looks:
+# takumi doctor fix mends what is safe, takumi doctor explain says more about one finding (docs/doctor.md). --json
+# prints the findings for a program, or a model: nothing private is in them. Exit status: 0 it looked, whatever it
+# found · 1 a library or jq is missing · 2 usage.
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/doctor.sh" ]] && { for f in core power rooms wifi hardware security doctor; do . "$l/$f.sh"; done; break; }; done
+declare -F doctor_look >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "takumi doctor needs jq" >&2; exit 1; }
+[[ $# == 0 || ( $# == 1 && "$1" == --json ) ]] || { echo "usage: takumi doctor [--json] (takumi doctor fix mends what is safe)" >&2; exit 2; }
+doctor_look; doctor_counts; doctor_summary; doctor_keep
+# What a model reads of a tool ends at 4000 bytes, so the most pressing dozen are printed, and how many more there are.
+if [[ "${1:-}" == --json ]]; then
+  jq -c '.findings |= (map(del(.fingerprint)) | sort_by({needs: 0, unsure: 1, know: 2}[.state])) | .more = ([(.findings | length) - 10, 0] | max) | .findings |= .[:10]' <<< "$doctor_found"
+  exit 0
 fi
-
-# Sound: an output to play on.
-if command -v wpctl >/dev/null; then
-  if ! wpctl inspect @DEFAULT_AUDIO_SINK@ >/dev/null 2>&1; then
-    systemctl --user restart wireplumber pipewire pipewire-pulse >/dev/null 2>&1 || true; sleep "${TAKUMI_DOCTOR_WAIT:-2}"
-    if wpctl inspect @DEFAULT_AUDIO_SINK@ >/dev/null 2>&1; then fix "Sound had stopped; it is running again"
-    else need 'No sound output: plug in speakers or headphones, or choose one with "sound"'; fi
-  # PipeWire's stand-in when it found no sound card: it takes the sound and plays it nowhere.
-  elif [[ "$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null || true)" == *'node.name = "auto_null"'* ]]; then
-    need 'No sound card found: sound plays into nothing. "takumi hardware" shows what this computer has'
-  elif [[ "$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || true)" == *MUTED* ]]; then
-    need "Sound works but is muted: the speaker mark in the Core, right button"
-  else ok "Sound works"; fi
-fi
-
-# Space on the disk.
-free_gib() { df -Pk "$1" 2>/dev/null | awk 'NR == 2 { printf "%d", $4 / 1048576 }'; }
-free=$(free_gib /); free=${free:-0}
-if (( free < 5 )); then
-  if core_sudo "Making room on the disk needs your password" pacman -Sc --noconfirm >/dev/null 2>&1; then
-    after=$(free_gib /); fix "$(words "Space was short; old downloaded packages were removed ({n} GB free now)" n="${after:-$free}")"
-    free=${after:-$free}
-  fi
-  if (( free < 5 )); then
-    need "$(words 'Only {n} GB free: "Free up space" removes old downloads, older systems and old logs, and empties the Trash if you say so' n="$free")"
-  fi
-else ok "$(words "{n} GB free" n="$free")"; fi
-
-# The last update (rooms_updated in lib/rooms.sh: the room in use, or pacman's log).
-last=$(rooms_updated "${TAKUMI_PACMAN_LOG:-/var/log/pacman.log}")
-if [[ -n "$last" ]]; then
-  days=$(rooms_days "$last")
-  if (( days > 30 )); then need "$(words 'Last updated {n} days ago: "update" brings it up to date, in a new room' n="$days")"
-  elif (( days <= 0 )); then ok "Updated today"
-  elif (( days == 1 )); then ok "Updated yesterday"
-  else ok "$(words "Updated {n} days ago" n="$days")"; fi
-fi
-
-# Services that failed.
-failed=$( { systemctl --failed --plain --no-legend 2>/dev/null; systemctl --user --failed --plain --no-legend 2>/dev/null; } | awk '{print $1}' | sed 's/\.service$//' | sort -u | paste -sd ' ' - || true)
-# Services that keep starting again: one that fails at once and restarts is "activating", never failed, and
-# spends the battery for as long as it goes on.
-again=$( { for scope in --system --user; do
-    units=$(systemctl "$scope" list-units --type=service --plain --no-legend 2>/dev/null | awk '{print $1}')
-    [[ -n "$units" ]] || continue
-    # shellcheck disable=SC2086  # one unit name per word
-    systemctl "$scope" show -p Id -p NRestarts $units 2>/dev/null
-  done; } | awk -F= '$1 == "Id" { id = $2 } $1 == "NRestarts" && $2 + 0 >= 10 { print id }' | sed 's/\.service$//' | sort -u | paste -sd ' ' - || true)
-if [[ -n "$failed" ]]; then
-  need "$(words "These stopped working: {names} (journalctl -u <name> says why)" names="$failed")"
-elif [[ -n "$again" ]]; then
-  need "$(words "These keep starting again: {names} (journalctl --user -u <name> says why)" names="$again")"
-else ok "Every service is running"; fi
-# A phone paired in a system that had KDE Connect, now started in one without it (an older room).
-if systemctl --user is-enabled --quiet takumi-phone.service 2>/dev/null && ! command -v kdeconnectd >/dev/null; then
-  need "$(words 'Your phone is paired, but KDE Connect is not in this system: "takumi phone pair" puts it back')"
-fi
-
-# The clock.
-if command -v timedatectl >/dev/null; then
-  if [[ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null || echo yes)" != yes ]]; then
-    if core_sudo "Setting the clock from the network needs your password" timedatectl set-ntp true >/dev/null 2>&1; then fix "The clock now follows the network"
-    else need "The clock is not set from the network"; fi
-  else ok "The clock is right"; fi
-fi
-
-# The batteries' health: each one, named by its place when the laptop has two.
-bats=()
-for b in "${TAKUMI_POWER_SUPPLY:-/sys/class/power_supply}"/BAT*; do
-  [[ -r "$b/energy_full" && -r "$b/energy_full_design" ]] || [[ -r "$b/charge_full" && -r "$b/charge_full_design" ]] || continue
-  [[ "$(cat "$b/present" 2>/dev/null || echo 1)" != 0 ]] || continue
-  bats+=("$b")
-done
-nth=0
-for b in ${bats[@]+"${bats[@]}"}; do
-  nth=$(( nth + 1 ))
-  full=$(cat "$b/energy_full" 2>/dev/null || cat "$b/charge_full"); design=$(cat "$b/energy_full_design" 2>/dev/null || cat "$b/charge_full_design")
-  (( design > 0 )) || continue
-  health=$(( full * 100 / design ))
-  which=one
-  if (( ${#bats[@]} > 1 )); then if (( nth == 1 )); then which=first; else which=second; fi; fi
-  if (( health < 70 )); then
-    case $which in
-      one) words -v said "The battery holds {percent}% of what it did when new: it lasts less, and can be replaced" percent="$health" ;;
-      first) words -v said "The first battery holds {percent}% of what it did when new: it lasts less, and can be replaced" percent="$health" ;;
-      *) words -v said "The second battery holds {percent}% of what it did when new: it lasts less, and can be replaced" percent="$health" ;;
-    esac
-    need "$said"
-  else
-    case $which in
-      one) words -v said "The battery holds {percent}% of what it did when new" percent="$health" ;;
-      first) words -v said "The first battery holds {percent}% of what it did when new" percent="$health" ;;
-      *) words -v said "The second battery holds {percent}% of what it did when new" percent="$health" ;;
-    esac
-    ok "$said"
-  fi
-done
-
-# Unmerged package configuration files (*.pacnew / *.pacsave) left behind by pacman updates.
-etc_dir=${TAKUMI_ETC:-/etc}
-if [[ -d "$etc_dir" ]]; then
-  # find fails on the folders in /etc only root may read; that must not end the check (pipefail).
-  pac_count=$( (find "$etc_dir" -maxdepth 4 \( -name '*.pacnew' -o -name '*.pacsave' \) 2>/dev/null || true) | wc -l | tr -d ' ')
-  if (( pac_count > 0 )); then
-    need "$(words_n "$pac_count" "{n} system settings file(s) updated (*.pacnew): review with pacdiff" "{n} system settings file(s) updated (*.pacnew): review with pacdiff")"
-  fi
-fi
-
-# This computer's fixes, and firmware the kernel looked for and did not find (docs/hardware.md).
-if [[ -f "$l/hardware.sh" ]] && . "$l/hardware.sh" && declare -F hw_doctor >/dev/null; then
-  while IFS=$'\t' read -r kind text; do case "$kind" in ok) ok "$text" ;; needs) need "$text" ;; esac; done < <(hw_doctor 2>/dev/null || true)
-fi
-
-# Secure Boot, and modules built on this computer under it (docs/security.md).
-if [[ -f "$l/security.sh" ]] && . "$l/security.sh" && declare -F security_doctor >/dev/null; then
-  while IFS=$'\t' read -r kind text; do case "$kind" in ok) ok "$text" ;; needs) need "$text" ;; esac; done < <(security_doctor 2>/dev/null || true)
-fi
-
-{ printf 'takumi doctor, %s\n' "$(date '+%Y-%m-%d %H:%M')"; printf '%s\n' "${lines[@]}"; } > "$report"
-summary="All fine"
-if (( ${#needs[@]} )); then
-  first=${needs[0]}
-  if (( ${#fixed[@]} )); then words_n -v summary "${#needs[@]}" "Fixed {fixed}; {n} need you: {first}" "Fixed {fixed}; {n} need you: {first}" fixed="${#fixed[@]}" first="$first"
-  else words_n -v summary "${#needs[@]}" "{n} need you: {first}" "{n} need you: {first}" first="$first"; fi
-elif (( ${#fixed[@]} )); then words -v summary "Fixed {n}; the rest is fine" n="${#fixed[@]}"
-else summary="All fine: online, sound, space, updates, services and the clock"; fi
-core_done "$summary"
+doctor_tell
+(( doc_fixable == 0 )) || core_note '"takumi doctor fix" can mend some of this'
+core_done "$doc_said"
 exit 0

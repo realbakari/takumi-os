@@ -173,7 +173,7 @@ fold() {
   echo; echo "## what drawing the desktop has cost"; drawing
   echo; echo "## last crash or closed to free memory"; takumi debug crash 2>&1 || true
   echo; echo "## doctor"
-  # The doctor mends what it can, so it is not run for a report: the last one, and whether things may have changed since.
+  # The last check, not a new one, so the report shows what you were told: and whether things may have changed since.
   if [[ -n "$(find "$state/doctor.txt" -mmin -1440 2>/dev/null)" ]]; then
     [[ -n "$(find "$state/doctor.txt" -mmin -60)" ]] || echo "(from more than an hour before this report: what has changed since is not in it)"
     cat "$state/doctor.txt"

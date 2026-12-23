@@ -47,12 +47,17 @@ for w in doctor wrong fix broken diagnose check slow problem help trouble repair
   if [[ ${#q} -ge 3 && ( "$q" == *"$w"* || "$w" == "$q"* ) ]]; then match=yes; fi
 done
 [[ $match == yes ]] || exit 0
-jq -cn '{id:"doctor:run", title:"Check this computer", subtitle:"Wi-Fi, sound, space, updates, services and the clock; fixes what is safe", glyph:"pulse", kind:"Doctor",
+jq -cn '{id:"doctor:run", title:"Check this computer", subtitle:"Wi-Fi, sound, space, updates, services, the clock and more; changes nothing", glyph:"pulse", kind:"Doctor",
   keywords:"doctor something wrong fix broken diagnose check", converse:true, run:["takumi", "doctor"], score:0.97}'
+# What the last check found that Takumi can mend by itself.
+if jq -e 'any(.findings[]; .fix and .state == "needs" and (.ignored | not))' "$HOME/.local/state/takumi/doctor.json" >/dev/null 2>&1; then
+  jq -cn '{id:"doctor:fix", title:"Fix what is safe", subtitle:"What the last check found and Takumi can mend; it checks again after", glyph:"pulse", kind:"Doctor",
+    converse:true, risk:1, run:["takumi", "doctor", "fix"], score:0.96}'
+fi
 r="$HOME/.local/state/takumi/doctor.txt"
 if [[ -s "$r" ]]; then
   when=$(head -n 1 "$r" | sed 's/^takumi doctor, //'); needs=$(grep -c '^needs ' "$r" || true)
-  if [[ "$needs" == 0 ]]; then words -v said "Last check: all fine"; else words_n -v said "$needs" "Last check: {n} needed you" "Last check: {n} needed you"; fi
+  if [[ "$needs" == 0 ]]; then words -v said "Last check: all fine"; else words_n -v said "$needs" "Last check: {n} thing needed you" "Last check: {n} needed you"; fi
   jq -cn --arg t "$said" --arg s "$(words "{when} · Enter shows the report" when="$when")" '{id:"doctor:last", title:$t, subtitle:$s, glyph:"pulse", kind:"Doctor", run:["gio", "open", (env.HOME + "/.local/state/takumi/doctor.txt")], score:0.6}'
 fi
 # The last check wrote in the person's language, so its sentence about space is looked for in that language: what

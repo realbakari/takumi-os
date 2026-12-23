@@ -489,7 +489,7 @@ echo Y > "$T/sys/module/module/parameters/sig_enforce"; echo "[none] integrity" 
 check "module.sig_enforce=1 is the same" '[[ "$(doc)" == *"|needs	This kernel loads only modules"* ]]'
 efivar SecureBoot 0; touch "$TAKUMI_SECURE_BOOT_MARK"; rm -rf "$T/dkms-built"
 check "set up here but off in the firmware: said as a need" '[[ "$(doc)" == "needs	Secure Boot was set up with this computer'"'"'s keys but the firmware has it off: turn it on in the firmware settings|" ]]'
-check "takumi doctor reads it" 'grep -q "security_doctor" commands/doctor/main'
+check "takumi doctor reads it" 'grep -q "security_doctor" lib/doctor.sh'
 
 # --- takumi disk tpm and its rows
 reset

@@ -587,11 +587,12 @@ hw_firmware_missing() {
   done
 }
 
-# hw_doctor [data-dir]: what takumi doctor says about the hardware, one line each: "ok<tab>words" or
-# "needs<tab>words". Fixes this computer needs that this system lacks come first, then missing firmware.
+# hw_doctor [data-dir]: what takumi doctor says about the hardware, one line each: "ok<tab>words",
+# "needs<tab>words", "know<tab>words" (a known problem with no fix) or "unsure<tab>words" (it could not look). Fixes this computer needs that this system lacks come first, then missing firmware.
 hw_doctor() {
   local rows todo pkgs file pkg part said=no
   rows=$(hw_rows "${1:-}" 2>/dev/null || true)
+  [[ -n "$rows" ]] || { printf 'unsure\t%s\n' "What this computer's parts need could not be checked"; return 0; }
   todo=$(jq -r 'select(.id == "hw:pending") | .subtitle | sub(" · Enter.*$"; "")' <<< "$rows" 2>/dev/null || true)
   pkgs=$(jq -r 'select(.id == "hw:pending") | .packages[]?' <<< "$rows" 2>/dev/null || true)
   if [[ -n "$todo" ]]; then
@@ -610,6 +611,6 @@ hw_doctor() {
   # Each fix's status in words: a known problem with no fix, a part that needs only its firmware, a fix this
   # kernel or firmware no longer needs.
   jq -r '.states[]? | select(.status == "retired" or (.kind == "note" and .works != "yes") or (.kind == "firmware" and .status == "applied"))
-    | "ok\t\(.title): \(.words)"' <<< "$rows" 2>/dev/null | awk '!seen[$0]++' || true
+    | (if .status != "retired" and .kind == "note" then "know" else "ok" end) + "\t\(.title): \(.words)"' <<< "$rows" 2>/dev/null | awk '!seen[$0]++' || true
   [[ $said == yes ]] || printf 'ok\t%s\n' "Takumi's fixes for this computer are in place, and no firmware is missing"
 }

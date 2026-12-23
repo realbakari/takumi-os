@@ -2,41 +2,86 @@
 
 "Something is wrong" is a sentence people type. `takumi doctor` (the Palette
 row "Check this computer", found by "doctor", "fix", "broken", "slow",
-"something is wrong") checks what usually is, fixes what is safe to fix, and
-says what it did in one sentence. In the Core it is a conversation: one note
-per check while it works, then the sentence; at a terminal it prints the same
-lines.
+"something is wrong") looks at what usually is, and says what needs you. In the
+Core it is a conversation: one note per check, then one sentence; at a terminal
+it prints the same lines.
 
 ![Something is wrong](screens/doctor.jpg)
 
-| Check | Fine | Fixed by itself | Said to you |
-|---|---|---|---|
-| Internet | "Online" | Wi-Fi left off is switched on | a sign-in page in the way, a network that does not answer, no network |
-| Sound | "Sound works" | a stopped sound service is restarted | no output at all, sound muted |
-| Space | "50 GB free" | under 5 GB: old downloaded packages are removed (asks for the password in the Core) | still under 5 GB: "Free up space" ([updates.md](updates.md)) |
-| Updates | "Updated 3 days ago" | | more than 30 days: "update" brings it up to date |
-| Services | "Every service is running" | | the ones that stopped, by name; then the ones that keep starting again (ten restarts or more: a service that fails at once and restarts is never "failed"), by name |
-| Phone | | | paired, but KDE Connect is not in this system (a room older than the pairing): "takumi phone pair" puts it back |
-| Clock | "The clock is right" | set to follow the network (asks for the password) | |
-| Battery | "The battery holds 80% of what it did when new" (each one, "The first battery…", when there are two) | | under 70%: it lasts less and can be replaced |
-| This computer | "Takumi's fixes for this computer are in place, and no firmware is missing" | | fixes this room lacks ("update" sets them up), firmware the kernel looked for ([hardware.md](hardware.md)) |
-| Secure Boot (only when it is on, or was set up here) | "Secure Boot is on: each system starts as one image signed with this computer's own key"; the modules built on this computer by name, signed or not, and that the kernel loads them | | set up here but off in the firmware; a kernel that loads only modules signed with its own key, so the ones built here do not load ([security.md](security.md#secure-boot)) |
+| Command | Does |
+|---|---|
+| `takumi doctor` | looks, and changes nothing |
+| `takumi doctor fix` | mends what is safe, looks again, and says "fixed" only of what the second look finds mended |
+| `takumi doctor explain [id]` | since when, what may be behind it, what to do; without an id, lists them |
+| `takumi doctor ignore [id] [--stop]` | hides a finding until it changes; without an id, lists the hidden ones |
+| `takumi doctor --json` | the same for a program |
 
-The sentence is "All fine: …", "Fixed 1; the rest is fine", or "2 need you:"
-and the first of them. The report is kept in `~/.local/state/takumi/doctor.txt`
-(one line per check: ok, fixed or needs), and the Palette's "Last check" row
-opens it.
+Each check answers with one of four: **fine**, **worth knowing** (nothing you
+have to do), **needs you**, or **could not be checked**. The last is never told
+as fine: "Nothing wrong was found, but 1 check could not run".
+
+| Check (its id) | Needs you | Worth knowing | `fix` tries |
+|---|---|---|---|
+| Internet (`internet`) | Wi-Fi off, a sign-in page, a network that does not answer, no network | | switches Wi-Fi on |
+| Sound (`sound`) | no output, no sound card | muted | restarts the sound service |
+| Space (`storage`) | under 8 GB on the emptier of the system's disk and your home's: an update needs that much | filled by 2 GB and 3% of the disk or more in about a week (`storage-week`) | removes old downloaded packages (password) |
+| The disk itself (`disk-errors`) | Btrfs counted errors | | |
+| Updates (`updates`) | more than 30 days ago | | |
+| A restart (`restart`) | the running kernel's modules are gone | | |
+| Services (`service:<system or user>:<name>`) | each one that failed, and each that restarted ten times or more and has not held for ten minutes since | | |
+| Phone (`phone`) | paired, but KDE Connect is not in this system | | |
+| Clock (`clock`) | not set to follow the internet | follows it, and has not heard from it yet | sets it to (password) |
+| Battery (`battery:<name>`) | under 70% of new | | |
+| Memory (`memory`) | under a tenth left and programs waiting for it | | |
+| Settings files (`settings-files`) | new versions an update left beside yours (`.pacnew`) | | |
+| The desktop (`desktop`) | | its engine was made for another version of Qt | |
+| Backups (`backups`) | the last one failed, or is over a week old | off, or none yet | |
+| This computer (`hardware`) | fixes this room lacks, missing firmware ([hardware.md](hardware.md)) | a known problem with no fix yet | |
+| Secure Boot (`secure-boot`) | set up here but off, or modules that cannot load ([security.md](security.md#secure-boot)) | | |
+
+The sentence names the most pressing first: what can cost you files, then what is
+in the way, then the rest.
+
+## What it remembers
+
+Everything stays on this computer, in `~/.local/state/takumi`: the last report
+(`doctor.txt`, which the Palette's "Last check" opens; `doctor.json`, with when
+each finding was first seen) and `disk-history.tsv`, a line a day of how full the
+disk is (written by `takumi health watch`, the last 200 kept). The disk is
+compared with the day nearest a week ago. It makes no guess of when the disk will
+be full.
+
+**What changed shortly before.** For a service that failed, it looks for one thing:
+the package it belongs to changed after the service last started well, and at most a
+day before it first failed. Then it says so, and that it may be a coincidence. An
+update counts from the first start of the room it was made in. In any doubt it
+says nothing, and it never says "because".
+
+**What you hid** is in `~/.config/takumi/doctor-ignored`, and each check says how
+many there are. A finding comes back by itself when it changes: another file,
+another error, a battery five points lower. Too little space is never hidden. Only
+you can hide one: no model is offered it, and an agent or a routine that runs it is
+refused. That is a guard against mistakes, not a wall: a program running as you can
+write that file.
+
+## For a program
+
+`takumi doctor --json` prints one object: `version` (1), `now`, `summary`, how many
+`needs`, `worthKnowing`, `unsure` and `ignored`, the ids that are `fine`, and up to
+ten `findings`, with `more` for how many were left out. A finding has `id`, `state`
+(`needs`, `know`, `unsure`), `sentence`, `firstSeen`, `fix` (whether `takumi doctor
+fix` can try), `ignored`, `evidence` and `relatedChange` (`package` and `when`, or
+null). Network names, file names and what follows the `@` of a service's name are
+left out. Exit status: 0 it looked, whatever it found · 1 jq or a library is
+missing · 2 usage.
 
 ## In Computer Health
 
-[Computer Health](health.md) is the same check as a picture: every part of the
-computer with its state in words and its numbers. When something there needs
-you, its one prominent action, **Fix what’s safe**, runs `takumi doctor` in
-the window as a conversation, listing each note as a step and ending on the
-same sentence; a password it needs is asked by the Core. The window reads
-every part again when it ends. `takumi doctor`'s thresholds are Computer
-Health's too: under 5 GB free, more than 30 days without an update and a
-battery under 70% of new all wait on you in both.
+[Computer Health](health.md) shows every part of the computer with its state in words
+and its numbers. When something there needs you, its one prominent action, **Fix
+what’s safe**, runs `takumi doctor fix` in the window as a conversation, listing each
+note as a step and ending on the same sentence; a password it needs is asked by the
+Core. The window reads every part again when it ends.
 
 ## Restarting one thing
 
@@ -79,7 +124,9 @@ Palette shows it as "Last speed test: …"; Enter tests again. Exit status:
 
 ## Testing
 
-`test/doctor` runs every case against a fake computer: the checks, the four
+`test/doctor` runs every case against a fake computer: the checks, that looking
+changes nothing, that what could not be looked at is never fine, that a fix which
+did not help is not called one, what is remembered, linked and hidden, the
 restarts against a fake `/sys/class/net` (`TAKUMI_NET_SYS`), sudo, modprobe,
 NetworkManager, BlueZ and PipeWire, and the speed test against a fake curl
 (`TAKUMI_SPEED_URL`, `TAKUMI_SPEED_SECONDS`).

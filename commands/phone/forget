@@ -16,7 +16,16 @@ here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/share.sh" ]] && { . "$l/share.sh"; break; }; done
 declare -F phone_pick >/dev/null || { echo "takumi: the sharing library is missing" >&2; exit 1; }
 to=""; if [[ "${1:-}" == --to ]]; then to=${2:-}; fi
-phone_have && phone_start || { echo "No phone is paired"; exit 0; }
+# Without KDE Connect nobody can say what was paired; its service still waiting to start is turned off all the same.
+if ! phone_have; then
+  if systemctl --user is-enabled --quiet "$phone_unit" 2>/dev/null; then
+    systemctl --user disable "$phone_unit" >/dev/null 2>&1 || { echo "KDE Connect could not be turned off"; exit 1; }
+    rm -f "$share_scripts/Send to phone"
+    echo "KDE Connect is not in this system, and no longer waits to start. Unpair on the phone too"
+  else echo "KDE Connect is not in this system: nothing to forget here"; fi
+  exit 0
+fi
+phone_start || { echo "No phone is paired"; exit 0; }
 phone_pick "$to" || { echo "No phone is paired"; exit 0; }
 kdeconnect-cli -d "$phone_id" --unpair >/dev/null 2>&1 || { words "{name} could not be forgotten" name="$phone_name"; exit 1; }
 if [[ -z "$(phone_devices | awk -F'\t' '$3 == 1')" ]]; then

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Contract checks for takumi doctor (commands/doctor/main, the Palette's doctor rows) against a fake
-# computer: all fine says so in one sentence, Wi-Fi left off is switched back on, and what needs a person
-# is said in words, first thing first.
+# computer: all fine says so in one sentence, looking changes nothing, takumi doctor fix mends what is safe and
+# says so only when it helped, and what needs a person is said in words, the most pressing first.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; doctor checks skipped)"; exit 0; }
@@ -9,20 +9,33 @@ repo=$PWD; status=0; n=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-doctor.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 export HOME=$t FAKE=$t/state TAKUMI_DOCTOR_WAIT=0 TAKUMI_POWER_SUPPLY=$t/ps TAKUMI_PACMAN_LOG=$t/pacman.log TAKUMI_STATE=$t/rooms
 export TAKUMI_HW_LSPCI=/dev/null TAKUMI_HW_LSUSB=/dev/null TAKUMI_HW_SYS=$t/none TAKUMI_HW_KERNEL_LOG=/dev/null TAKUMI_HW_CPUINFO=/dev/null
-export PATH="$t/bin:$repo/bin:$PATH"; mkdir -p "$t/bin" "$FAKE" "$t/ps/BAT0"
+export PATH="$t/bin:$repo/bin:$PATH"; mkdir -p "$t/bin" "$FAKE" "$t/ps/BAT0" "$t/btrfs/x/devinfo/1" "$t/proc/pressure" "$t/etc"
+export TAKUMI_BTRFS_SYS=$t/btrfs TAKUMI_PROC=$t/proc TAKUMI_ETC=$t/etc TAKUMI_MODULES_DIR=$t/no-modules TAKUMI_PACMAN_DB=$t/pacdb
 export TAKUMI_COMMANDS="$t/commands:$repo/commands"; mkdir -p "$t/commands/notice"   # fake takumi commands go in front of the real ones
 echo 40000 > "$t/ps/BAT0/energy_full"; echo 50000 > "$t/ps/BAT0/energy_full_design"
 fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
 fake nmcli 'case "$*" in *CONNECTIVITY*) cat "$FAKE/conn" ;; "radio wifi") cat "$FAKE/radio" ;; "radio wifi on") echo enabled > "$FAKE/radio"; echo full > "$FAKE/conn" ;; esac'
-fake wpctl 'case "$1" in inspect) [[ -f "$FAKE/dummy" ]] && echo "  * node.name = \"auto_null\""; exit 0 ;; get-volume) cat "$FAKE/vol" ;; esac'
+fake wpctl 'case "$1" in inspect) [[ -f "$FAKE/nosink" ]] && exit 1; [[ -f "$FAKE/dummy" ]] && echo "  * node.name = \"auto_null\""; exit 0 ;; get-volume) cat "$FAKE/vol" ;; esac'
 fake df 'printf "Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/x 100000000 60000000 %s 60%% /\n" "$(cat "$FAKE/free")"'
-fake systemctl 'echo "systemctl $*" >> "$FAKE/calls"; case "$*" in *--failed*) cat "$FAKE/failed" 2>/dev/null ;; "--user list-units"*) cat "$FAKE/units" 2>/dev/null ;; "--user show -p Id -p NRestarts"*) cat "$FAKE/restarts" 2>/dev/null ;; "--user is-enabled --quiet takumi-phone.service") [[ -f "$FAKE/phone-paired" ]] || exit 1 ;; "--user cat takumi-shell.service") [[ -f "$FAKE/shell-unit" ]] || exit 1 ;; esac; exit 0'
-fake timedatectl 'echo yes'
+fake systemctl 'echo "systemctl $*" >> "$FAKE/calls"; case "$*" in *--failed*) [[ -f "$FAKE/no-systemd" ]] && exit 1; [[ "$*" == --user* ]] || cat "$FAKE/failed" 2>/dev/null ;; "--user restart wireplumber"*) [[ -f "$FAKE/sound-stays" ]] || rm -f "$FAKE/nosink" ;; *FragmentPath*) echo /usr/lib/systemd/system/bluetooth.service ;; "--user list-units"*) cat "$FAKE/units" 2>/dev/null ;; "--user show -p Id -p NRestarts"*) cat "$FAKE/restarts" 2>/dev/null ;; "--user is-enabled --quiet takumi-phone.service") [[ -f "$FAKE/phone-paired" ]] || exit 1 ;; "--user cat takumi-shell.service") [[ -f "$FAKE/shell-unit" ]] || exit 1 ;; esac; exit 0'
+fake timedatectl '[[ -f "$FAKE/no-clock" ]] && exit 1; [[ "$1" == set-ntp ]] && { [[ -f "$FAKE/ntp-stays" ]] || printf "NTP=yes\nNTPSynchronized=no\n" > "$FAKE/clock"; exit 0; }; cat "$FAKE/clock"'
+fake quickshell 'cat "$FAKE/qt" 2>/dev/null || true'
+fake sudo 'echo "sudo $*" >> "$FAKE/calls"; [[ $1 == -A ]] && shift; exec "$@"'
+fake pacman 'echo "pacman $*" >> "$FAKE/calls"; case "$1" in -Sc) [[ -f "$FAKE/space-stays" ]] || echo 52428800 > "$FAKE/free" ;; -Qoq) echo bluez ;; -Q) echo "bluez 5.80-1" ;; esac'
+fake journalctl 'cat "$FAKE/journal" 2>/dev/null || true'
+fake findmnt 'exit 1'
+fake timeout 'shift; exec "$@"'   # not on a Mac
+mkdir -p "$t/commands/backup"; printf '#!/bin/sh\ncat "$FAKE/backup"\n' > "$t/commands/backup/status"; chmod +x "$t/commands/backup/status"
 printf '#!/bin/sh\nexit 0\n' > "$t/commands/notice/main"; chmod +x "$t/commands/notice/main"
-reset() { echo full > "$FAKE/conn"; echo enabled > "$FAKE/radio"; echo "Volume: 0.40" > "$FAKE/vol"; echo 52428800 > "$FAKE/free"; : > "$FAKE/failed"
+reset() { echo full > "$FAKE/conn"; echo enabled > "$FAKE/radio"; echo "Volume: 0.40" > "$FAKE/vol"; echo 52428800 > "$FAKE/free"; : > "$FAKE/failed"; : > "$FAKE/calls"
+  rm -f "$FAKE"/{nosink,sound-stays,no-systemd,no-clock,ntp-stays,space-stays,qt,journal,units,restarts,dummy,phone-paired} "$t"/etc/*.pacnew "$t/.config/takumi/doctor-ignored"
+  printf 'NTP=yes\nNTPSynchronized=yes\n' > "$FAKE/clock"; echo '{"setup":true,"state":"ok","when":'"$(date +%s)"'}' > "$FAKE/backup"
+  echo "write_io_errs 0" > "$t/btrfs/x/devinfo/1/error_stats"; printf 'MemTotal: 1000 kB\nMemAvailable: 500 kB\n' > "$t/proc/meminfo"; echo "some avg10=0.00 avg60=0.00 avg300=0.00 total=0" > "$t/proc/pressure/memory"
   printf '[%s] [PACMAN] starting full system upgrade\n' "$(date -v-3d +%Y-%m-%dT%H:%M:%S%z 2>/dev/null || date -d '3 days ago' +%Y-%m-%dT%H:%M:%S%z)" > "$TAKUMI_PACMAN_LOG"; }
 check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
-run() { TAKUMI_CORE=1 takumi doctor < /dev/null 2>&1; }
+run() { TAKUMI_CORE=1 takumi doctor "$@" < /dev/null 2>&1; }
+last() { tail -n 1 <<< "$out"; }
+found() { jq -r --arg i "$1" "first(.findings[] | select(.id == \$i)) | $2" "$HOME/.local/state/takumi/doctor.json"; }
 
 reset; out=$(run)
 check "all fine says so in one sentence" '[[ "$(tail -n 1 <<< "$out")" == "done All fine: online, sound, space, updates, services and the clock" ]]'
@@ -31,26 +44,105 @@ check "the battery's health is told" 'grep -q "^note The battery holds 80% of wh
 check "the report is kept" 'grep -q "^ok    Online$" "$HOME/.local/state/takumi/doctor.txt"'
 
 reset; echo disabled > "$FAKE/radio"; echo none > "$FAKE/conn"; out=$(run)
+check "looking switches nothing on, and says what can" '[[ "$(cat "$FAKE/radio")" == disabled && "$(last)" == "done 1 needs you: Wi-Fi is off" ]] && grep -q "takumi doctor fix" <<< "$out"'
+check "the Palette offers the mending while there is some" 'takumi palette doctor fix | jq -e "select(.id == \"doctor:fix\") | .risk == 1 and .run == [\"takumi\",\"doctor\",\"fix\"]" >/dev/null'
+out=$(run fix)
 check "Wi-Fi left off is switched back on" 'grep -q "^note Wi-Fi was off; it is on again$" <<< "$out" && [[ "$(tail -n 1 <<< "$out")" == "done Fixed 1; the rest is fine" ]]'
 
 reset; : > "$FAKE/dummy"; out=$(run); rm -f "${FAKE:?}/dummy"
 check "only PipeWire's Dummy Output: not said to work ($out)" '[[ "$out" == *"No sound card found: sound plays into nothing"* && "$out" != *"Sound works"* ]]'
 reset; echo "Volume: 0.40 [MUTED]" > "$FAKE/vol"; printf '[2020-01-01T09:00:00+0000] [PACMAN] starting full system upgrade\n' > "$TAKUMI_PACMAN_LOG"
 echo "bluetooth.service loaded failed failed Bluetooth service" > "$FAKE/failed"; out=$(run)
-check "what needs you is counted, the first said" '[[ "$(tail -n 1 <<< "$out")" == "done 3 need you: Sound works but is muted: the speaker mark in the Core, right button" ]]'
+check "what needs you is counted, the first said" '[[ "$(tail -n 1 <<< "$out")" == "done 2 need you: bluetooth stopped working: \"takumi system service bluetooth\" says why" ]]'
 check "an old update is told in days" 'grep -qE "^note Last updated [0-9]+ days ago" <<< "$out"'
-check "a failed service is named" 'grep -q "^note These stopped working: bluetooth " <<< "$out"'
+check "a failed service is named" '[[ "$(found service:system:bluetooth .state)" == needs ]]'
 
 rows=$(takumi palette doctor "something is wrong")
 check "something is wrong finds the check, run in the Core" '[[ "$(jq -c "select(.id==\"doctor:run\") | [.converse, (.run[0:2] | join(\" \"))]" <<< "$rows")" == "[true,\"takumi doctor\"]" ]]'
-check "the last check is offered" 'jq -r .title <<< "$rows" | grep -q "^Last check: 3 needed you$"'
+check "the last check is offered" 'jq -r .title <<< "$rows" | grep -q "^Last check: 2 needed you$"'
 
 reset; echo "takumi-screensaver.service loaded activating auto-restart Takumi: apps that keep the screen awake" > "$FAKE/units"
-printf 'Id=takumi-screensaver.service\nNRestarts=915\n' > "$FAKE/restarts"; out=$(run)
-check "a service that keeps starting again is named, not counted as running" 'grep -q "^note These keep starting again: takumi-screensaver " <<< "$out" && ! grep -q "Every service is running" <<< "$out"'
+printf 'NRestarts=915\nId=takumi-screensaver.service\nActiveState=activating\n' > "$FAKE/restarts"; out=$(run)
+check "a service that keeps starting again is named, not counted as running" 'grep -q "^note takumi-screensaver keeps stopping and starting again" <<< "$out" && ! grep -q "No service has failed" <<< "$out"'
+echo "cups.service loaded failed failed Printing" > "$FAKE/failed"; out=$(run)
+check "one that failed does not hide one that keeps starting again" 'grep -q "^note cups stopped" <<< "$out" && grep -q "^note takumi-screensaver keeps" <<< "$out"'
 reset; : > "$FAKE/units"; touch "$FAKE/phone-paired"; out=$(run)
-check "a paired phone in a system without KDE Connect: told how to put it back" 'grep -q "^note Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back$" <<< "$out"'
+check "pairing once begun, no phone ever paired: nothing said" '! grep -qi phone <<< "$out"'
+mkdir -p "$HOME/.config/kdeconnect"; echo "[abc123]" > "$HOME/.config/kdeconnect/trusted_devices"; out=$(run); rm -rf "${HOME:?}/.config/kdeconnect"
+check "a paired phone in a system without KDE Connect: told how to put it back" 'grep -q "^note Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back, " <<< "$out"'
 rm -f "$FAKE/phone-paired" "$FAKE/restarts"
+
+# --- What could not be looked at is never told as fine.
+reset; touch "$FAKE/no-systemd" "$FAKE/no-clock"; echo unknown > "$FAKE/conn"; rm "$TAKUMI_PACMAN_LOG"; : > "$FAKE/free"; out=$(run)
+check "nothing answers: five checks could not run, and none is fine ($(last))" '[[ "$(last)" == "done Nothing wrong was found, but 5 checks could not run" ]] && ! grep -qE "Online|No service|set from|GB free" <<< "$out" && ! grep -q "sudo\|-Sc" "$FAKE/calls"'
+reset; echo none > "$FAKE/conn"; out=$(run); check "no network joined: choose one, not the router" '[[ "$(last)" == *"Not connected to a network"* ]]'
+reset; echo limited > "$FAKE/conn"; out=$(run); check "joined, no answer: the router" '[[ "$(last)" == *"restart the router" ]]'
+
+# --- Looking changes nothing, whatever it finds; mending is said only when it helped.
+broken() { reset; echo disabled > "$FAKE/radio"; echo none > "$FAKE/conn"; echo 1048576 > "$FAKE/free"; touch "$FAKE/nosink"; printf 'NTP=no\nNTPSynchronized=no\n' > "$FAKE/clock"; }
+broken; out=$(run)
+check "looking runs no sudo, no restart, no change ($(last))" '! grep -qE "^sudo|restart|pacman -Sc" "$FAKE/calls" && [[ "$(cat "$FAKE/radio")" == disabled && "$(last)" == "done 4 need you: Only 1 GB free"* ]]'
+out=$(run fix)
+check "fix mends the four ($(last))" '[[ "$(last)" == "done Fixed 4; the rest is fine" ]] && grep -q "^note Space was short; old downloaded packages were removed (50 GB free now)" <<< "$out"'
+check "a clock just told to follow: waits, not said to be right" 'grep -q "has not heard from it yet" <<< "$out" && ! grep -q "set from the internet$" <<< "$out"'
+broken; touch "$FAKE/sound-stays" "$FAKE/ntp-stays" "$FAKE/space-stays"; out=$(run fix)
+check "what did not help is not said to be fixed ($(last))" '[[ "$(last)" == "done Fixed 1; 3 need you: Only 1 GB free"* ]] && ! grep -qE "Sound had stopped|clock now follows|Space was short" <<< "$out"'
+for a in fix-it --help-me "--json x"; do takumi doctor $a >/dev/null 2>&1 && rc=0 || rc=$?; check "any other word is usage, never a run ($a: $rc)" '[[ $rc == 2 ]]'; done
+reset; echo 6291456 > "$FAKE/free"; out=$(run); check "6 GB free: too little for an update" '[[ "$(last)" == *"Only 6 GB free"* ]]'
+
+# --- What it did not notice before.
+reset; echo "Qt: 6.12.1 (built against 6.12.0)" > "$FAKE/qt"; out=$(run)
+check "a desktop made for another Qt: worth knowing, not a need ($(last))" '[[ "$(last)" == "done All fine. Worth knowing: The desktop was made for another version"* && "$(found desktop .evidence.madeFor)" == 6.12.0 ]]'
+reset; echo "corruption_errs 3" > "$t/btrfs/x/devinfo/1/error_stats"; echo "cups.service loaded failed failed x" > "$FAKE/failed"; out=$(run)
+check "disk errors come first" '[[ "$(last)" == "done 2 need you: The disk made mistakes"* ]]'
+reset; printf 'MemTotal: 1000 kB\nMemAvailable: 50 kB\n' > "$t/proc/meminfo"; out=$(run); check "little memory left, nothing waiting for it: no alarm" '[[ "$(last)" == "done All fine: "* ]]'
+echo "some avg10=30.00 avg60=25.10 avg300=9.00 total=9" > "$t/proc/pressure/memory"; out=$(run); check "programs waiting for memory: said" '[[ "$(last)" == *"Memory is nearly full"* ]]'
+reset; echo '{"setup":true,"state":"x","problem":"disk full"}' > "$FAKE/backup"; out=$(run); check "a backup that failed" '[[ "$(last)" == *"The last backup did not finish"* ]]'
+reset; mkdir -p "$t/modules"; out=$(TAKUMI_MODULES_DIR=$t/modules run); check "the running kernel's modules are gone (in a container nothing is said)" 'systemd-detect-virt -cq 2>/dev/null || [[ "$(last)" == *"Restart to finish the last update"* ]]'
+
+# --- A week ago, and since when.
+now=$(date +%s); h=$HOME/.local/state/takumi/disk-history.tsv
+reset; printf '%s\t100000000\t%s\t1\n' $((now - 604800)) 50000000 > "$h"; out=$(run); check "10 GB more since a week ago: said" 'grep -q "^note The disk has filled by 9 GB since " <<< "$out"'
+printf '%s\t100000000\t%s\t1\n' $((now - 604800)) 59000000 > "$h"; out=$(run); check "1 GB more: not worth a word" '! grep -q "has filled" <<< "$out"'
+printf '%s\t100000000\t%s\t1\n' $((now - 172800)) 50000000 > "$h"; out=$(run); check "only two days known: no word about a week" '! grep -q "has filled" <<< "$out"'
+rm -f "$h"; for _ in 1 2; do ( . lib/core.sh; . lib/doctor.sh; doctor_remember ); done
+check "the history: one line a day" '[[ $(wc -l < "$h") -eq 1 && "$(cut -f 2-4 "$h")" == "100000000	60000000	52428800" ]]'; rm -f "$h"
+
+# --- What changed shortly before: said only when the package changed between the last good start and the first failure.
+ev() { printf '{"__REALTIME_TIMESTAMP":"%s000000","MESSAGE_ID":"%s"}\n' "$1" "$2"; }; good=39f53479d3a045ac8e11786248231fbf bad=d9b373ed55a64feb8242e02dbe79a49c
+mkdir -p "$t/pacdb/bluez-5.80-1"; printf '%%INSTALLDATE%%\n%s\n' $((now - 5000)) > "$t/pacdb/bluez-5.80-1/desc"
+after() { reset; echo "bluetooth.service loaded failed failed x" > "$FAKE/failed"; cat > "$FAKE/journal"; out=$(run); }
+after < <(ev $((now - 9000)) $good; ev $((now - 4000)) $bad)
+check "worked, updated, failed: the update is named, as a coincidence" 'grep -q "within a day of an update to bluez. That may be a coincidence" <<< "$out" && [[ "$(found service:system:bluetooth .relatedChange.package)" == bluez ]]'
+after < <(ev $((now - 9000)) $good; ev $((now - 8000)) $bad; ev $((now - 4000)) $bad); check "it failed before the update: silent" '! grep -q coincidence <<< "$out"'
+after < <(ev $((now - 4500)) $good; ev $((now - 4000)) $bad); check "it started well after the update: silent" '! grep -q coincidence <<< "$out"'
+after < <(ev $((now - 4000)) $bad); check "never seen working: silent" '! grep -q coincidence <<< "$out"'
+
+# --- For a program, and a model: ids, no private name, whole within 4000 bytes, nothing else printed.
+reset; echo "wg-quick@acme-hq.service loaded failed failed x" > "$FAKE/failed"; j=$(takumi doctor --json 2>&1)
+check "--json: one object, and a VPN's name nowhere in it" 'jq -e ".version == 1 and .needs == 1 and (.fine | index(\"internet\"))" <<< "$j" >/dev/null && ! grep -q acme <<< "$j" && ! grep -q acme "$HOME/.local/state/takumi/doctor.json"'
+for i in $(seq 1 30); do echo "broken-service-$i.service loaded failed failed x"; done > "$FAKE/failed"; j=$(takumi doctor --json 2>&1)
+check "thirty failures: cut short whole, and how many more (${#j} bytes)" '(( ${#j} < 4000 )) && [[ "$(jq .more <<< "$j")" == 20 ]]'
+reset; echo "cups.service loaded failed failed x" > "$FAKE/failed"; run > /dev/null
+f=$HOME/.local/state/takumi/doctor.json; jq '.findings[0].firstSeen = 1000' "$f" > "$f.x"; mv "$f.x" "$f"; run > /dev/null
+check "since when is remembered" '[[ "$(found service:system:cups .firstSeen)" == 1000 ]]'
+check "explain: what to run" 'grep -q "takumi system restart cups --system" <<< "$(takumi doctor explain service:system:cups)"'
+takumi doctor explain nothing-such >/dev/null && rc=0 || rc=$?; check "explain: no such finding is 3" '[[ $rc == 3 ]]'
+
+# --- Hidden by you, until it changes.
+reset; echo a > "$t/etc/pacman.conf.pacnew"; run > /dev/null
+check "a model is not given the files' names" 'grep -q pacman.conf <<< "$(takumi doctor explain settings-files)" && ! grep -q pacman.conf <<< "$(TAKUMI_READER=model takumi doctor explain settings-files)"'
+for who in TAKUMI_AGENT=claude TAKUMI_READER=model TAKUMI_ROUTINE=x; do env "$who" takumi doctor ignore settings-files >/dev/null && rc=0 || rc=$?; check "only you hide one ($who: $rc)" '[[ $rc == 3 && ! -e "$HOME/.config/takumi/doctor-ignored" ]]'; done
+check "no model is offered it" '! takumi --manifest | jq -e "any(.[]; .group == \"doctor\" and .name == \"ignore\")" >/dev/null'
+. test/goes-back.sh
+goes_back doctor ignore settings-files
+takumi doctor ignore settings-files > /dev/null; out=$(run)
+check "hidden: not counted, and that something is hidden is said" '[[ "$(last)" == "done All fine: "* ]] && grep -q "^note 1 hidden by you" <<< "$out"'
+echo b > "$t/etc/ssh.pacnew"; out=$(run); check "another file: told again" '[[ "$(last)" == *"2 new settings files wait"* ]]'
+reset; echo 1048576 > "$FAKE/free"; run > /dev/null; mkdir -p "$HOME/.config/takumi"; printf 'storage\tlow\t1\n' > "$HOME/.config/takumi/doctor-ignored"; out=$(run)
+takumi doctor ignore storage > /dev/null && rc=0 || rc=$?
+check "too little space is never hidden, whatever the file says" '[[ $rc == 3 && "$(last)" == *"Only 1 GB free"* ]]'
+reset; run > /dev/null
 check "other searches leave it quiet" '[[ -z "$(takumi palette doctor firefox)" ]]'
 
 # Fix-it rows: takumi doctor restart <wifi|bluetooth|sound|desktop>, against a fake /sys/class/net, sudo,

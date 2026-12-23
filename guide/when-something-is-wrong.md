@@ -8,9 +8,10 @@ section says so.
 
 `Super+Space`, type `something is wrong`, and press Enter on **Check this
 computer**. It checks the internet, sound, free space, updates, the services
-that keep the desktop running, the clock and the battery. It fixes what is
-safe to fix and says what it did in one sentence: "All fine", "Fixed 1; the
-rest is fine", or what still needs you.
+that keep the desktop running, the clock, the battery, your backups and more.
+It only looks, and says what it found in one sentence: "All fine", or what
+needs you, the most pressing first. When Takumi can mend some of it, **Fix what
+is safe** appears beside it: it tries, checks again, and says what it fixed.
 
 ![Something is wrong](../docs/screens/doctor.jpg)
 
@@ -27,16 +28,16 @@ what is using memory and the processor right now, and the disks. Grey is
 fine, amber waits on you, and red means something failed. Each part has
 what to do about it: **Free up space**, **Back up now**, **Turn on**.
 
-When something needs you, **Fix what's safe** does what **Check this
-computer** does, in the window, one step at a time.
+When something needs you, **Fix what's safe** mends what Takumi
+can, in the window, one step at a time.
 
 `battery health` opens it at the battery, with a line of how much it held
 over the months; `what's slow` at what is using the computer.
 
 ## The internet does not work
 
-- Run **Check this computer** first. Wi-Fi left off is switched on by
-  itself, and a hotel or café sign-in page in the way is named.
+- Run **Check this computer** first. If Wi-Fi was left off, **Fix what is
+  safe** switches it on, and a hotel or café sign-in page in the way is named.
 - Type `wifi not working` and press Enter on **Restart Wi-Fi**. It restarts
   the wireless card and joins your network again. It asks for your password.
 - Type `speed` and press Enter on **Test the internet speed** to see whether
@@ -101,8 +102,8 @@ undoes itself. To change only the text, type `text bigger`. More in
 
 ## The computer is slow or the disk is full
 
-- **Check this computer** says how much space is free and removes old
-  downloaded updates when space is short.
+- **Check this computer** says how much space is free; when it is short,
+  **Fix what is safe** removes old downloaded updates.
 - Type `free up space` for **Free up space**. It removes old downloaded
   updates, older systems and old logs, and empties the Trash only if you
   say so. It asks once before it starts, and your files are not touched.
