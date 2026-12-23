@@ -138,6 +138,8 @@ check "changed since by Ask: yours waits for that one" '[[ "$(at Lamp .detail)" 
 
 # --- Asking what would put it back never does it.
 . lib/changes.sh
+check "without Bash's fractional clock, successive changes still have ordered IDs" \
+  '(unset EPOCHREALTIME; first=$(changes_time); second=$(changes_time); [[ "$first" == *.* && "$second" == *.* ]] && jq -en --arg a "$first" --arg b "$second" "([\$a,\$b] | map(tonumber)) | .[0] < .[1]" >/dev/null)'
 fresh; takumi lamp set 3 >/dev/null
 check "asked, a command answers and changes nothing" '[[ "$(changes_ask "takumi lamp set 1")" == "takumi lamp set 3" && "$(cat "$FAKE/lamp")" == 3 ]]'
 rc=0; changes_ask "takumi lamp both 1" >/dev/null || rc=$?
@@ -186,7 +188,8 @@ check "another word shows nothing" '[[ -z "$(takumi palette undo underline)" ]]'
 fresh; takumi lamp set 3 >/dev/null
 old=$(( $(date +%s) - 15 * 86400 )); { jq -cn --argjson t "$old" '{id: "\($t).1", t: $t, who: "you", ran: "takumi lamp set 1", undo: "takumi lamp set 0", stays: "", after: ""}'; echo "not json"; cat "$file"; } > "$file.x"; mv "$file.x" "$file"
 takumi switch dnd off >/dev/null 2>&1; takumi lamp set 4 >/dev/null
-check "after 14 days a change is let go; a broken line does no harm" '! grep -q "$old" "$file" && [[ "$(at Lamp .title)" == "Lamp · 4" ]]'
+check "after 14 days a change is let go ($(cat "$file"))" '! grep -q "$old" "$file"'
+check "a broken line does no harm ($(list))" '[[ "$(at Lamp .title)" == "Lamp · 4" ]]'
 check "backups leave the list out" 'grep -q "changes.jsonl" lib/backup.sh'
 takumi undo forget >/dev/null
 check "forgotten: your list is gone, what an agent did stays in its own, and what was changed stays" '[[ ! -e "$file" && "$(list | jq -r "map(.kind) | join(\" \")")" == agent && "$(cat "$FAKE/lamp")" == 4 ]] && rm -f "$agents_ledger" && [[ "$(takumi undo)" == "Nothing was changed today" ]]'
