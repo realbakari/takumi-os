@@ -190,7 +190,7 @@ Item {
             }
             Ground {
                 id: pill
-                width: labelText.implicitWidth + Style.space(24)
+                width: labelText.width + Style.space(24)
                 height: labelText.implicitHeight + Style.space(10)
                 radius: height / 2
                 x: drawing.clamp(l.px - width / 2, drawing.margin, drawing.width - width - drawing.margin)

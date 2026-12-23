@@ -183,8 +183,13 @@ and, when you say yes, puts it on GitHub as a secret gist under your own
 account (`gh`, signed in by `takumi dev git`): only people with the link can
 read it, and you can delete it at gist.github.com. The copy that goes has
 your user name and the computer's name taken out (whole words only), with
-hardware addresses, IPv6 addresses, the ids of disks and partitions, serial
-numbers and what you named your Bluetooth things, on top of the lines with a password, token or key that every report leaves out.
+hardware addresses, internet addresses (IPv6, and IPv4 but for a home
+network's), the ids of disks and partitions, serial numbers, what you named
+your Bluetooth things, the names of your Wi-Fi networks, email addresses and
+the names of files in your own folders, on top of the lines with a password,
+token or key that every report leaves out. An app can still have written
+something private in its own words, so before it asks it names the exact copy
+that would go, to read first.
 Takumi uses no anonymous paste site, because what goes there cannot be taken
 back. Nothing leaves without a yes: in the Core it asks, at a terminal only a
 typed yes counts, not Enter alone. The last line is the link, copied. Exit
@@ -217,8 +222,9 @@ lines at warning level or worse for this boot (the firewall's are counted, not
 listed), and the last 200 of your own journal. Lines that say the same thing
 again are one line with how often and when last, so a timer that runs every two
 minutes pushes nothing out. A line that holds `password=`, `passphrase=`, `token=`,
-`key=`, `secret=`, `psk=` or `Authorization:` is replaced whole by a line
-saying it was left out. Nothing is uploaded: the file stays until you send
+`key=`, `secret=` or `psk=` (or the same with a colon, or as JSON),
+`Authorization:` or a bearer token is replaced whole by a line saying it was
+left out, and a name and password inside an address go from it. Nothing is uploaded: the file stays until you send
 it.
 
 Its kernel part answers what a driver question starts with: the kernel's own

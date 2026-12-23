@@ -14,22 +14,27 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do
 done
 command -v jq >/dev/null || exit 0
 
-wifi="" ssid=""
-# A computer with no Wi-Fi card reports "": its radio switch reads "enabled" all the same.
-if command -v nmcli >/dev/null && grep -qx wifi <<< "$(nmcli -t -f TYPE device 2>/dev/null || true)"; then
-  wifi=$([[ "$(nmcli radio wifi 2>/dev/null || true)" == enabled ]] && echo on || echo off)
-  ssid=$( (nmcli -t -f ACTIVE,SSID device wifi list --rescan no 2>/dev/null || true) | sed -n 's/^yes://p' | head -n 1)
-fi
-
-bt="" btdev="" btcount=0
-if declare -F bt_ctl >/dev/null && command -v bluetoothctl >/dev/null && systemctl is-active --quiet bluetooth 2>/dev/null; then
-  adapter=$(bt_ctl show 2>/dev/null || true)   # with a time limit: nothing said is a service that does not answer
-  if [[ -n "$adapter" ]]; then
-    bt=$([[ "$adapter" == *"Powered: yes"* ]] && echo on || echo off)
-    connected=$( (bt_ctl devices Connected 2>/dev/null || true) | sed -n 's/^Device [0-9A-Fa-f:]* //p')
-    btdev=$(head -n 1 <<< "$connected"); btcount=$(grep -c . <<< "$connected" || true)
+# The quick panel waits for this, so what other programs have to be asked is asked of them all at once, and each
+# answer is read below when its turn comes.
+wifi_now() {   # on or off and the network's name, each ended by a zero byte
+  local on
+  # A computer with no Wi-Fi card reports "": its radio switch reads "enabled" all the same.
+  if command -v nmcli >/dev/null && grep -qx wifi <<< "$(nmcli -t -f TYPE device 2>/dev/null || true)"; then
+    on=$([[ "$(nmcli radio wifi 2>/dev/null || true)" == enabled ]] && echo on || echo off)
+    printf '%s\0%s\0' "$on" "$( (nmcli -t -f ACTIVE,SSID device wifi list --rescan no 2>/dev/null || true) | sed -n 's/^yes://p' | head -n 1)"
   fi
-fi
+}
+bt_now() {   # on or off, what is connected, one to a line, each ended by a zero byte
+  local adapter
+  if declare -F bt_ctl >/dev/null && command -v bluetoothctl >/dev/null && systemctl is-active --quiet bluetooth 2>/dev/null; then
+    adapter=$(bt_ctl show 2>/dev/null || true)   # with a time limit: nothing said is a service that does not answer
+    if [[ -n "$adapter" ]]; then
+      printf '%s\0%s\0' "$([[ "$adapter" == *"Powered: yes"* ]] && echo on || echo off)" \
+        "$( (bt_ctl devices Connected 2>/dev/null || true) | sed -n 's/^Device [0-9A-Fa-f:]* //p')"
+    fi
+  fi
+}
+exec 5< <(wifi_now) 6< <(bt_now) 7< <(takumi audio state 2>/dev/null || true) 8< <(niri msg --json outputs 2>/dev/null || true)
 
 dnd=$([[ -e "$HOME/.local/state/takumi/dnd" ]] && echo on || echo off)
 
@@ -46,8 +51,11 @@ if declare -F power_held_words >/dev/null; then held=$(power_held_words); fi
 
 profile="" profiles=""
 if declare -F power_profiles >/dev/null; then
-  profile=$(power_profile_now)
-  profiles=$( (power_profiles || true) | tr -d '*' | paste -sd ' ' -)
+  offered=$(power_profiles || true)   # one per line, the one in use marked with "*"
+  while IFS= read -r p; do
+    [[ "$p" != "*"* ]] || { p=${p#?}; profile=$p; }
+    profiles="${profiles:+$profiles }$p"
+  done <<< "$offered"
 fi
 
 bright=-1
@@ -61,15 +69,23 @@ if declare -F power_battery >/dev/null && line=$(power_battery) && [[ -n "$line"
 
 # takumi audio state: "<percent> <muted yes|no> <the output's plain name…> <microphone in use yes|no>"
 output=""
-if state=$(takumi audio state 2>/dev/null); then
+if state=$(cat <&7) && [[ -n "$state" ]]; then
   output=$(awk '{ $1 = ""; $2 = ""; $NF = ""; gsub(/^ +| +$/, ""); print }' <<< "$state")
   [[ "$output" == "No output" ]] && output=""
+fi
+
+wifi="" ssid=""
+IFS= read -r -d '' wifi <&5 && IFS= read -r -d '' ssid <&5 || true
+bt="" btdev="" btcount=0
+if IFS= read -r -d '' bt <&6; then
+  IFS= read -r -d '' connected <&6 || true
+  btdev=${connected%%$'\n'*}; btcount=$(grep -c . <<< "$connected" || true)
 fi
 
 # Screens, for the Mirror switch: how many are on, and whether the built-in one is shown on the others.
 screens=1 mirror=off
 if command -v niri >/dev/null && [[ -n "${NIRI_SOCKET:-}" ]]; then
-  screens=$(niri msg --json outputs 2>/dev/null | jq '[.[] | select(.current_mode != null)] | length' 2>/dev/null || echo 1)
+  screens=$(jq '[.[] | select(.current_mode != null)] | length' <&8 2>/dev/null || echo 1)
   [[ "$screens" =~ ^[0-9]+$ ]] || screens=1
   (( screens > 1 )) && mirror=$(takumi display mirror status 2>/dev/null | awk '{print $1}' || echo off)
 fi

@@ -697,8 +697,11 @@ theme_folders() {
     "$inherit" "$dirs" "$sections" > "$new/index.theme"
   printf '%s\n' "$stamp" > "$new/.takumi"
   rm -rf "$theme_icon_dir.old"
-  [[ -d "$theme_icon_dir" ]] && mv "$theme_icon_dir" "$theme_icon_dir.old"
-  if ! mv "$new" "$theme_icon_dir"; then
+  # The two change places in one step where mv can (GNU coreutils 9.5): between two steps an app reading its icon
+  # would find none, and show none until the next theme.
+  if [[ -d "$theme_icon_dir" ]] && mv --exchange -T "$new" "$theme_icon_dir" 2>/dev/null; then mv "$new" "$theme_icon_dir.old"
+  elif [[ -d "$theme_icon_dir" ]]; then mv "$theme_icon_dir" "$theme_icon_dir.old"; fi
+  if [[ -d "$new" ]] && ! mv "$new" "$theme_icon_dir"; then
     [[ ! -d "$theme_icon_dir.old" ]] || mv "$theme_icon_dir.old" "$theme_icon_dir"
     rm -rf "$new"; return 1
   fi

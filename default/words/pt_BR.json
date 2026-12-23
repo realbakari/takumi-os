@@ -1,19 +1,5 @@
 {
   "_review": {
-    "Stop the agents again": "New, by Claude: not yet read by a native speaker.",
-    "What they were in the middle of is lost": "New, by Claude: not yet read by a native speaker.",
-    "Stop every agent": "New, by Claude: not yet read by a native speaker.",
-    "Every agent is stopped · press to let them go on": "New, by Claude: not yet read by a native speaker.",
-    "Every agent is stopped": "New, by Claude: not yet read by a native speaker.",
-    "Go on or end them: type agent in the Core": "New, by Claude: not yet read by a native speaker.",
-    "The agents go on": "New, by Claude: not yet read by a native speaker.",
-    "Let the agents go on": "New, by Claude: not yet read by a native speaker.",
-    "End every agent": "New, by Claude: not yet read by a native speaker.",
-    "End every agent? What they were in the middle of is lost, even an install halfway.": "New, by Claude: not yet read by a native speaker.",
-    "Every agent has ended": "New, by Claude: not yet read by a native speaker.",
-    "Some agents may still run": "New, by Claude: not yet read by a native speaker.",
-    "Close their windows to be sure": "New, by Claude: not yet read by a native speaker.",
-    "stopped": "New, by Claude: not yet read by a native speaker.",
     "Earlier": "App name and heading; \"Antes\" chosen as the plain word, check it reads well as an app name",
     "Open Earlier": "\"Abrir Antes\": the app name Earlier as \"Antes\"",
     "This computer is not using rooms, so the update happens in place and cannot be undone.": "\"rooms\" (Takumi's system slots) given as \"salas\"; no settled word",
@@ -106,7 +92,21 @@
     "On · Enter to ask for the password at every start": "Masculine: said of the switch; the disk row it sits under is \"O disco abre sozinho\".",
     "Talk freely": "\"Talk freely\" (Hands listens without a key): \"Falar livremente\".",
     "Holds when full": "A figure's name beside 27.9 of 38 Wh: is Guarda com carga cheia right?",
-    "{n} days old": "A system last updated so long ago: De 40 dias atrás?"
+    "{n} days old": "A system last updated so long ago: De 40 dias atrás?",
+    "Stop the agents again": "New, by Claude: not yet read by a native speaker.",
+    "What they were in the middle of is lost": "New, by Claude: not yet read by a native speaker.",
+    "Stop every agent": "New, by Claude: not yet read by a native speaker.",
+    "Every agent is stopped · press to let them go on": "New, by Claude: not yet read by a native speaker.",
+    "Every agent is stopped": "New, by Claude: not yet read by a native speaker.",
+    "Go on or end them: type agent in the Core": "New, by Claude: not yet read by a native speaker.",
+    "The agents go on": "New, by Claude: not yet read by a native speaker.",
+    "Let the agents go on": "New, by Claude: not yet read by a native speaker.",
+    "End every agent": "New, by Claude: not yet read by a native speaker.",
+    "End every agent? What they were in the middle of is lost, even an install halfway.": "New, by Claude: not yet read by a native speaker.",
+    "Every agent has ended": "New, by Claude: not yet read by a native speaker.",
+    "Some agents may still run": "New, by Claude: not yet read by a native speaker.",
+    "Close their windows to be sure": "New, by Claude: not yet read by a native speaker.",
+    "stopped": "New, by Claude: not yet read by a native speaker."
   },
   "Too many wrong tries: wait a few minutes": "Tentativas erradas demais: espere alguns minutos",
   "Wrong password. Try again": "Senha errada. Tente de novo",
@@ -2659,9 +2659,9 @@
     "one": "{fixed} corrigido(s); {n} precisa de você: {first}",
     "other": "{fixed} corrigido(s); {n} precisam de você: {first}"
   },
-  "{n} system settings file(s) updated (*.pacnew): review with pacdiff": {
-    "one": "{n} arquivo de configurações do sistema atualizado (*.pacnew): revise com pacdiff",
-    "other": "{n} arquivos de configurações do sistema atualizados (*.pacnew): revise com pacdiff"
+  "Updates left another version beside {n} settings files, {file} first: pacdiff shows each pair and asks which to keep": {
+    "one": "Uma atualização deixou outra versão ao lado de {file}: o pacdiff mostra as duas e pergunta qual manter",
+    "other": "As atualizações deixaram outra versão ao lado de {n} arquivos de configurações, o primeiro {file}: o pacdiff mostra cada par e pergunta qual manter"
   },
   "The firewall knows no app called {name}": "O firewall não conhece nenhum app chamado {name}",
   "The firewall does not know {app} on this computer yet": "O firewall ainda não conhece {app} neste computador",
@@ -3185,7 +3185,8 @@
   "Choose as you go": "Escolher no caminho",
   "Starts empty": "Começa vazio",
   "These keep starting again: {names} (journalctl --user -u <name> says why)": "Estes ficam reiniciando: {names} (journalctl --user -u <name> diz por quê)",
-  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back": "Seu celular está pareado, mas o KDE Connect não está neste sistema: \"takumi phone pair\" o coloca de volta",
+  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back, \"takumi phone forget\" stops using it": "Seu celular está pareado, mas o KDE Connect não está neste sistema: \"takumi phone pair\" o coloca de volta, \"takumi phone forget\" deixa de usá-lo",
+  "Your phone is forgotten: KDE Connect is not in this system": "Seu celular foi esquecido: o KDE Connect não está neste sistema",
   "Open {n} file": {
     "one": "Abrir {n} arquivo",
     "other": "Abrir {n} arquivos"
@@ -6399,7 +6400,7 @@
   "Interface font: {name}": "Fonte da interface: {name}",
   "Code font: {name}": "Fonte do código: {name}",
   "GTK apps now, the rest as they next start": "apps GTK agora, os outros na próxima abertura",
-  "the Core and apps now, the terminal from its next window": "o Core e os apps agora, o terminal a partir da próxima janela",
+  "the Core, apps and the terminal": "o Core, os apps e o terminal",
   "{name} waits for your permission": "{name} aguarda sua permissão",
   "Enter allows it": "Enter permite",
   "Assistant preview off": "Prévia do assistente desligada",
@@ -7496,6 +7497,11 @@
   "{name} is kept off by your own niri config": "Sua própria configuração do niri mantém {name} desligado",
   "A monitor stays blank": "Um monitor continua sem imagem",
   "Look for the monitor again, then try sizes until you see a picture": "Procurar o monitor de novo e testar tamanhos até você ver uma imagem",
+  "Disconnecting…": "Desconectando…",
+  "Copy link": "Copiar link",
+  "Select all": "Selecionar tudo",
+  "Put the report on GitHub as a secret gist? Only people with the link can read it, and you can delete it. Names, addresses, networks, disk ids and serial numbers are taken out, but a message from an app can still hold something private.": "Colocar o relatório no GitHub como gist secreto? Só quem tem o link pode ler, e você pode apagá-lo. Nomes, endereços, redes, identificadores de disco e números de série são retirados, mas a mensagem de um app ainda pode conter algo particular.",
+  "What would go, to read first: {path}": "O que seria enviado, para ler antes: {path}",
   "Stop the agents again": "Pare os agentes de novo",
   "What they were in the middle of is lost": "O que estavam fazendo se perde",
   "Stop every agent": "Parar todos os agentes",

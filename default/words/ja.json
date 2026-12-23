@@ -1,19 +1,5 @@
 {
   "_review": {
-    "Stop the agents again": "New, by Claude: not yet read by a native speaker.",
-    "What they were in the middle of is lost": "New, by Claude: not yet read by a native speaker.",
-    "Stop every agent": "New, by Claude: not yet read by a native speaker.",
-    "Every agent is stopped · press to let them go on": "New, by Claude: not yet read by a native speaker.",
-    "Every agent is stopped": "New, by Claude: not yet read by a native speaker.",
-    "Go on or end them: type agent in the Core": "New, by Claude: not yet read by a native speaker.",
-    "The agents go on": "New, by Claude: not yet read by a native speaker.",
-    "Let the agents go on": "New, by Claude: not yet read by a native speaker.",
-    "End every agent": "New, by Claude: not yet read by a native speaker.",
-    "End every agent? What they were in the middle of is lost, even an install halfway.": "New, by Claude: not yet read by a native speaker.",
-    "Every agent has ended": "New, by Claude: not yet read by a native speaker.",
-    "Some agents may still run": "New, by Claude: not yet read by a native speaker.",
-    "Close their windows to be sure": "New, by Claude: not yet read by a native speaker.",
-    "stopped": "New, by Claude: not yet read by a native speaker.",
     "Capsule at the top": "A setting's title as \"カプセルを上に\" (put the capsule at the top); check it reads as a setting, not an order.",
     "Phase {phase}. Open the themes": "\"Phase\" rendered as 現在は{phase}; check it reads well with phase names",
     "This computer is not using rooms, so the update happens in place and cannot be undone.": "\"rooms\" kept as ルーム; no settled Japanese term",
@@ -112,7 +98,21 @@
     "{n} hours in": "\"{n}時間経過\" for time spent at the computer so far, before \"この後 {n}件\"; check it reads naturally.",
     "You are here": "Marks the workspace you are on, 現在地 as on a map; check it reads well with a time after it.",
     "Holds when full": "A figure's name beside 27.9 / 38 Wh: is 満充電時の容量 right?",
-    "{n} days old": "A system last updated so long ago: 40 日前のまま?"
+    "{n} days old": "A system last updated so long ago: 40 日前のまま?",
+    "Stop the agents again": "New, by Claude: not yet read by a native speaker.",
+    "What they were in the middle of is lost": "New, by Claude: not yet read by a native speaker.",
+    "Stop every agent": "New, by Claude: not yet read by a native speaker.",
+    "Every agent is stopped · press to let them go on": "New, by Claude: not yet read by a native speaker.",
+    "Every agent is stopped": "New, by Claude: not yet read by a native speaker.",
+    "Go on or end them: type agent in the Core": "New, by Claude: not yet read by a native speaker.",
+    "The agents go on": "New, by Claude: not yet read by a native speaker.",
+    "Let the agents go on": "New, by Claude: not yet read by a native speaker.",
+    "End every agent": "New, by Claude: not yet read by a native speaker.",
+    "End every agent? What they were in the middle of is lost, even an install halfway.": "New, by Claude: not yet read by a native speaker.",
+    "Every agent has ended": "New, by Claude: not yet read by a native speaker.",
+    "Some agents may still run": "New, by Claude: not yet read by a native speaker.",
+    "Close their windows to be sure": "New, by Claude: not yet read by a native speaker.",
+    "stopped": "New, by Claude: not yet read by a native speaker."
   },
   "Too many wrong tries: wait a few minutes": "試行回数が多すぎます。数分待ってください",
   "Wrong password. Try again": "パスワードが違います。もう一度お試しください",
@@ -2626,8 +2626,8 @@
   "Fixed {fixed}; {n} need you: {first}": {
     "other": "{fixed} 件を直しました。{n} 件の対応が必要です:{first}"
   },
-  "{n} system settings file(s) updated (*.pacnew): review with pacdiff": {
-    "other": "システム設定ファイルが {n} 個更新されました(*.pacnew)。pacdiff で確認してください"
+  "Updates left another version beside {n} settings files, {file} first: pacdiff shows each pair and asks which to keep": {
+    "other": "更新により {n} 個の設定ファイルの横に別の版が残りました(最初は {file})。pacdiff が両方を表示し、どちらを残すか尋ねます"
   },
   "The firewall knows no app called {name}": "ファイアウォールは {name} というアプリを知りません",
   "The firewall does not know {app} on this computer yet": "ファイアウォールはこのコンピューターの {app} をまだ知りません",
@@ -3127,7 +3127,8 @@
   "Choose as you go": "あとで選ぶ",
   "Starts empty": "最初は空です",
   "These keep starting again: {names} (journalctl --user -u <name> says why)": "これらは何度も再起動しています: {names}（理由は journalctl --user -u <name>）",
-  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back": "電話はペアリング済みですが、このシステムに KDE Connect がありません: \"takumi phone pair\" で戻せます",
+  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back, \"takumi phone forget\" stops using it": "電話はペアリング済みですが、このシステムに KDE Connect がありません: \"takumi phone pair\" で戻せます。\"takumi phone forget\" で使用をやめます",
+  "Your phone is forgotten: KDE Connect is not in this system": "電話の登録を解除しました。このシステムに KDE Connect はありません",
   "Open {n} file": {
     "other": "{n} 個のファイルを開く"
   },
@@ -6230,7 +6231,7 @@
   "Interface font: {name}": "画面のフォント: {name}",
   "Code font: {name}": "コードのフォント: {name}",
   "GTK apps now, the rest as they next start": "GTK アプリは今すぐ、ほかは次に起動したときから",
-  "the Core and apps now, the terminal from its next window": "Core とアプリは今すぐ、ターミナルは次のウインドウから",
+  "the Core, apps and the terminal": "コア、アプリ、ターミナル",
   "{name} waits for your permission": "{name} が許可を待っています",
   "Enter allows it": "Enter で許可します",
   "Assistant preview off": "アシスタントのプレビューオフ",
@@ -7322,6 +7323,11 @@
   "{name} is kept off by your own niri config": "{name} はご自身の niri の設定でオフになっています",
   "A monitor stays blank": "モニターが映らない",
   "Look for the monitor again, then try sizes until you see a picture": "モニターをもう一度探し、画面が映るまでサイズを試します",
+  "Disconnecting…": "切断中…",
+  "Copy link": "リンクをコピー",
+  "Select all": "すべて選択",
+  "Put the report on GitHub as a secret gist? Only people with the link can read it, and you can delete it. Names, addresses, networks, disk ids and serial numbers are taken out, but a message from an app can still hold something private.": "レポートを秘密の Gist として GitHub に置きますか?リンクを知っている人だけが読むことができ、あとで削除できます。名前、アドレス、ネットワーク、ディスクの ID、シリアル番号は取り除かれますが、アプリのメッセージに個人的な内容が残っている場合があります。",
+  "What would go, to read first: {path}": "送信される内容です。先に確認できます: {path}",
   "Stop the agents again": "エージェントをもう一度停止してください",
   "What they were in the middle of is lost": "途中の作業は失われます",
   "Stop every agent": "すべてのエージェントを停止",

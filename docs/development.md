@@ -81,8 +81,8 @@ octocat: git uses it to push" (`gh auth setup-git`). At a terminal, `gh`
 signs you in right there. On an encrypted disk `gh` keeps the sign-in in its
 own file in your home (`--insecure-storage`, `~/.config/gh/hosts.yml`), for
 the reason the SSH key below has no passphrase: the disk opens only with your
-password, and the login keyring is locked after the one-password start until
-the Lock is first unlocked ([encryption.md](encryption.md)), where `gh` would
+password, and the login keyring can still be locked after a start (a recovery
+code opened the disk, [security.md](security.md#the-login-keyring)), where `gh` would
 wait on a password request nothing shows and save nothing. Elsewhere it uses
 the keyring. A sign-in still waiting after fifteen minutes says it did not
 finish.

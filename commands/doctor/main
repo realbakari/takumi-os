@@ -87,9 +87,11 @@ if [[ -n "$failed" ]]; then
 elif [[ -n "$again" ]]; then
   need "$(words "These keep starting again: {names} (journalctl --user -u <name> says why)" names="$again")"
 else ok "Every service is running"; fi
-# A phone paired in a system that had KDE Connect, now started in one without it (an older room).
-if systemctl --user is-enabled --quiet takumi-phone.service 2>/dev/null && ! command -v kdeconnectd >/dev/null; then
-  need "$(words 'Your phone is paired, but KDE Connect is not in this system: "takumi phone pair" puts it back')"
+# A phone paired in a system that had KDE Connect, now started in one without it (an older room, or KDE Connect removed).
+# The service alone is not a pairing: KDE Connect writes each paired device down, a [section] of its own.
+if ! command -v kdeconnectd >/dev/null && grep -qs '^\[' "${XDG_CONFIG_HOME:-$HOME/.config}/kdeconnect/trusted_devices" &&
+   systemctl --user is-enabled --quiet takumi-phone.service 2>/dev/null; then
+  need "$(words 'Your phone is paired, but KDE Connect is not in this system: "takumi phone pair" puts it back, "takumi phone forget" stops using it')"
 fi
 
 # The clock.
@@ -136,9 +138,12 @@ done
 etc_dir=${TAKUMI_ETC:-/etc}
 if [[ -d "$etc_dir" ]]; then
   # find fails on the folders in /etc only root may read; that must not end the check (pipefail).
-  pac_count=$( (find "$etc_dir" -maxdepth 4 \( -name '*.pacnew' -o -name '*.pacsave' \) 2>/dev/null || true) | wc -l | tr -d ' ')
-  if (( pac_count > 0 )); then
-    need "$(words_n "$pac_count" "{n} system settings file(s) updated (*.pacnew): review with pacdiff" "{n} system settings file(s) updated (*.pacnew): review with pacdiff")"
+  pac=$( (find "$etc_dir" -maxdepth 4 \( -name '*.pacnew' -o -name '*.pacsave' \) 2>/dev/null || true) | sort)
+  if [[ -n "$pac" ]]; then
+    first=$(head -n 1 <<< "$pac"); first=${first%.pac*}
+    words_n -v said "$(grep -c . <<< "$pac")" "An update left another version beside {file}: pacdiff shows the two and asks which to keep" \
+      "Updates left another version beside {n} settings files, {file} first: pacdiff shows each pair and asks which to keep" file="$first"
+    need "$said"
   fi
 fi
 
@@ -156,8 +161,8 @@ fi
 summary="All fine"
 if (( ${#needs[@]} )); then
   first=${needs[0]}
-  if (( ${#fixed[@]} )); then words_n -v summary "${#needs[@]}" "Fixed {fixed}; {n} need you: {first}" "Fixed {fixed}; {n} need you: {first}" fixed="${#fixed[@]}" first="$first"
-  else words_n -v summary "${#needs[@]}" "{n} need you: {first}" "{n} need you: {first}" first="$first"; fi
+  if (( ${#fixed[@]} )); then words_n -v summary "${#needs[@]}" "Fixed {fixed}; {n} needs you: {first}" "Fixed {fixed}; {n} need you: {first}" fixed="${#fixed[@]}" first="$first"
+  else words_n -v summary "${#needs[@]}" "{n} needs you: {first}" "{n} need you: {first}" first="$first"; fi
 elif (( ${#fixed[@]} )); then words -v summary "Fixed {n}; the rest is fine" n="${#fixed[@]}"
 else summary="All fine: online, sound, space, updates, services and the clock"; fi
 core_done "$summary"

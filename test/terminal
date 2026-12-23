@@ -138,6 +138,7 @@ if [[ -n "$qmake" ]] && command -v make >/dev/null && command -v c++ >/dev/null;
   cp -a native/terminal "$t/engine-src"
   rm -rf "${t:?}/engine-src/Takumi" "$t/engine-src/build"
   check "the engine's own checks build and pass" '(cd "$t/engine-src/test" && "$qmake" engine_test.pro >/dev/null && make -j4 >/dev/null 2>&1 && ./engine_test >/dev/null)'
+  check "the view's own checks build and pass: fingers, links, a new width, closing" '(cd "$t/engine-src/test" && "$qmake" -o Makefile.view view_test.pro >/dev/null && make -f Makefile.view -j4 >/dev/null 2>&1 && QT_QPA_PLATFORM=offscreen ./view_test >/dev/null)'
   check "the module builds" '(cd "$t/engine-src" && "$qmake" terminal.pro >/dev/null && make -j4 >/dev/null 2>&1 && [[ -f Takumi/Terminal/libtakumiterminal.so && -f Takumi/Terminal/qmldir ]])'
 else
   echo "   (qmake6 or a compiler not here: the engine is not built)"

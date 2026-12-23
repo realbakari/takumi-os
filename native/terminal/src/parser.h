@@ -29,6 +29,8 @@ private:
     void escDispatch(unsigned char final);
     void csiDispatch(unsigned char final);
     void oscDispatch();
+    void dcsDispatch();
+    void modeAsked(int mode, bool priv);
     void sgr();
     void setMode(bool on);
     int param(int i, int def) const;

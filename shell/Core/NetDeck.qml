@@ -79,6 +79,9 @@ FocusScope {
         stdout: SplitParser { onRead: line => { try { btProc.buf.push(JSON.parse(line)); } catch (e) {} } }
         onExited: net.btRows = btProc.buf.filter(r => r.kind === "Bluetooth" && r.id !== "bt:off" && r.id !== "bt:on").slice(0, 4)
     }
+    // A device takes seconds to answer: its row says so from the press until the command ends.
+    property string trying: ""
+    Process { id: btDoer; onExited: { net.trying = ""; net.refreshAll(); net.poll.refresh(); } }
     Timer { id: settle; interval: 800; onTriggered: { net.refreshAll(); net.poll.refresh(); } }
 
     Keys.onPressed: event => {
@@ -171,12 +174,13 @@ FocusScope {
                             required property var modelData
                             required property int index
                             readonly property bool isOn: String(modelData.subtitle ?? "").startsWith("Connected")   // words: reads the Palette row's English, not shown
+                            readonly property bool busy: btDoer.running && net.trying === modelData.id
                             height: Style.rowHeight
                             current: isOn
                             accessibleName: (modelData.title ?? "") + ". " + (modelData.subtitle ?? "")
                             onClicked: {
                                 if (bRow.modelData.converse) net.core.search("bluetooth");
-                                else if (bRow.modelData.run) { Quickshell.execDetached(bRow.modelData.run); settle.restart(); }
+                                else if (bRow.modelData.run && !btDoer.running) { net.trying = bRow.modelData.id; btDoer.command = bRow.modelData.run; btDoer.running = true; }
                             }
                             Icon {
                                 id: bIc; x: Style.stepGroup; anchors.verticalCenter: parent.verticalCenter
@@ -186,7 +190,7 @@ FocusScope {
                             Column {
                                 anchors { left: bIc.right; leftMargin: Style.space(10); right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
                                 Label { width: parent.width; text: bRow.modelData.title ?? ""; font.weight: bRow.isOn ? Font.DemiBold : Font.Medium }
-                                Label { width: parent.width; text: bRow.modelData.subtitle ?? ""; font.pixelSize: Style.caption; dim: Style.textDim }
+                                Label { width: parent.width; text: bRow.busy ? (bRow.isOn ? Words.tr("Disconnecting…") : Words.tr("Connecting…")) : bRow.modelData.subtitle ?? ""; font.pixelSize: Style.caption; dim: Style.textDim }
                             }
                         }
                     }

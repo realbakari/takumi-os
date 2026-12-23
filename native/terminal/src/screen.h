@@ -3,6 +3,7 @@
 // (parser.h) calls it; the view (view.h) reads it. QtCore only, so test/terminal drives it without a window.
 #pragma once
 
+#include <QHash>
 #include <QString>
 #include <QVector>
 #include <QByteArray>
@@ -29,11 +30,12 @@ struct Color {
 enum Attr : quint16 {
     Bold = 1 << 0, Dim = 1 << 1, Italic = 1 << 2, Underline = 1 << 3, Blink = 1 << 4, Inverse = 1 << 5,
     Hidden = 1 << 6, Strike = 1 << 7, DoubleUnderline = 1 << 8, Overline = 1 << 9, CurlyUnderline = 1 << 10,
+    Pad = 1 << 11,         // the last column left empty because a wide character did not fit: not a space anyone wrote
 };
 
 struct Cell {
     char32_t ch = U' ';
-    char32_t mark = 0;     // one combining mark on the character, if any
+    char32_t mark = 0;     // what joins the character: one mark, or from Clusters on a number in the screen's table
     Color fg, bg;
     quint16 attr = 0;
     quint8 width = 1;      // 1, 2 for the left half of a wide character, 0 for its right half
@@ -54,6 +56,7 @@ struct Block {
     QString command;
     QDateTime started, finished;
     int exit = -1;          // -1 while it runs or when the shell did not say
+    bool cut = false;       // it cleared the screen: end is where its lines stopped then, and what follows has no command
     bool running() const { return output >= 0 && !finished.isValid(); }
 };
 
@@ -63,7 +66,10 @@ public:
 
     int cols() const { return m_cols; }
     int rows() const { return m_rows; }
+    // A new size. A line too long for it goes on in the next one and comes back whole when there is room again; the
+    // command being typed is left to its shell, which draws it anew at every size.
     void resize(int cols, int rows);
+    qint64 follow = -1;                      // a line to keep track of through a resize (the view's top while scrolled back)
 
     // What the parser does.
     void print(char32_t c);
@@ -95,6 +101,7 @@ public:
     void saveCursor();
     void restoreCursor();
     void reset();
+    void softReset();                        // DECSTR: the modes as they start, what is on the screen left alone
     void alignmentTest();                    // DECALN: the screen full of E
 
     // Character sets: G0 and G1, each ASCII or the DEC line drawing set, and which one prints.
@@ -110,6 +117,13 @@ public:
          bracketedPaste = false, focusEvents = false, syncOutput = false, reverseVideo = false, newlineMode = false;
     enum Mouse { MouseOff = 0, MouseClick = 1000, MouseDrag = 1002, MouseMotion = 1003 } mouse = MouseOff;
     bool mouseSgr = false;
+    // kitty's keyboard protocol (https://sw.kovidgoyal.net/kitty/keyboard-protocol/), its first step alone: keys that
+    // legacy bytes cannot tell apart are said in full. Each screen keeps its own stack, as the protocol asks.
+    enum { KeysDisambiguate = 1 };
+    int keyFlags() const { return m_keys[m_alt].isEmpty() ? 0 : m_keys[m_alt].last(); }
+    void pushKeys(int flags) { auto &k = m_keys[m_alt]; if (k.size() >= 32) k.removeFirst(); k.append(flags & KeysDisambiguate); }
+    void popKeys(int n) { auto &k = m_keys[m_alt]; while (n-- > 0 && !k.isEmpty()) k.removeLast(); }
+    void setKeys(int flags, int how);
     int cursorShape = 0;                     // DECSCUSR: 0 or 1 block blinking, 2 block, 3/4 underline, 5/6 bar
     void setOriginMode(bool on) { m_originMode = on; moveTo(0, 0); }
     bool originMode() const { return m_originMode; }
@@ -128,7 +142,8 @@ public:
     qint64 firstKept() const { return m_dropped; }
     qint64 absoluteOfRow(int r) const { return m_dropped + scrollbackCount() + r; }
     int indexOfAbsolute(qint64 a) const { return int(a - m_dropped); }   // into lineAt; negative when dropped
-    QString lineText(int i, int from = 0, int to = -1) const;   // a line as text, trailing blanks left out
+    QString lineText(int i, int from = 0, int to = -1, bool whole = false) const;   // a line as text, trailing blanks left out unless whole
+    QString glyph(const Cell &c) const;      // the character with everything joined to it
     QString text(int fromLine, int fromCol, int toLine, int toCol) const;   // a stretch, wrapped lines joined
     quint64 version() const { return m_version; }
     quint64 bells() const { return m_bells; }
@@ -144,6 +159,13 @@ public:
     std::function<void()> onBlocksChanged;
 
 private:
+    enum : char32_t { Clusters = 0x110000 };
+    void join(Cell &cell, char32_t c);
+    bool joinsBefore(char32_t c, int w);
+    void widen(int x);
+    void reflow(QVector<Line> &lines, int &cx, int &cy, bool &pending, int cols, int rows, qint64 held);
+    void cleared();
+    void clearHalves(Line &l, int from, int to);
     Line blankLine() const;
     Cell blankCell() const;
     void scrollRegionUp(int top, int bottom, int n);
@@ -165,6 +187,11 @@ private:
     int m_gl = 0;
     QVector<bool> m_tabs;
     struct Saved { int cx = 0, cy = 0; Cell pen; bool originMode = false, pendingWrap = false; char charset[2] = {'B', 'B'}; int gl = 0; } m_saved, m_altSaved;
+    bool m_altSavedCursor = false;
+    struct { int cx = 0, cy = 0; bool pending = false; } m_main;   // where the main screen's cursor waits under a full-screen program
+    QVector<QString> m_clusters;             // marks past the first, by number; it only grows
+    QHash<QString, int> m_clusterAt;
+    QVector<int> m_keys[2];
     quint64 m_version = 0, m_bells = 0;
 };
 

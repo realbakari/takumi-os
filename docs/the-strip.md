@@ -7,7 +7,7 @@ Every niri setting named here is in niri's own wiki
 
 ## Switching windows
 
-Tap Alt+Tab or Super+Tab to switch directly. Hold the modifier for 200 ms
+Tap Alt+Tab or Super+Tab to switch directly. Hold the modifier for 120 ms
 to see [recent windows](https://github.com/niri-wm/niri/blob/v26.04/docs/wiki/Configuration%3A-Recent-Windows.md).
 Previews occupy at most 24% of the output height and at most 180 logical
 pixels, with 10 pixels of highlight padding. Tab advances, Shift+Tab goes

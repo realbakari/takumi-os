@@ -17,7 +17,7 @@ awk '
     for (i=1; i<=NR; i++) {
       if (i == insert) {
         print "    // Keep a tap invisible. A hold shows a compact row of live previews."
-        print "    open-delay-ms 200"
+        print "    open-delay-ms 120"
         print "    highlight {"
         print "        padding 10"
         print "        corner-radius 14"

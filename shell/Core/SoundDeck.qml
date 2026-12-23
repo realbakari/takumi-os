@@ -22,7 +22,7 @@ FocusScope {
     // Keep the same delegates across polls so focus and a grabbed slider survive
     // volume updates. Never swap the target underneath a press.
     function busy() {
-        if (settle.running) return true;
+        if (settle.running || doer.running) return true;
         for (const rows of [outputs, streams, inputs]) {
             for (let i = 0; i < rows.count; i++) {
                 const row = rows.itemAt(i);
@@ -41,9 +41,27 @@ FocusScope {
         const args = ["takumi", "audio", verb, String(node.id)];
         if (value !== undefined) args.push(String(value));
         if (node.serial !== undefined) args.push(String(node.serial));
-        Quickshell.execDetached(args);
-        settle.restart();
+        // Shown at once, then done: the mark moves under the finger, and the next reading says what is so.
+        const next = JSON.parse(JSON.stringify(audio)), rows = next[verb === "app" ? "streams" : verb + "s"] ?? [];
+        for (const row of rows) {
+            const it = row.id === node.id;
+            if (verb !== "app") row.default = it;
+            else if (it && typeof value === "number") row.percent = value;
+            else if (it) row.muted = value === "mute";
+        }
+        audio = next;
+        // One at a time, in order. A slider's later value takes the place of one still waiting.
+        waiting = waiting.filter(w => w[2] !== verb || (verb === "app" && (w[3] !== args[3] || typeof value !== "number"))).concat([args]);
+        doNext();
     }
+    property var waiting: []
+    function doNext() {
+        if (doer.running) return;
+        if (waiting.length === 0) { settle.restart(); return; }
+        doer.command = waiting[0]; waiting = waiting.slice(1);
+        doer.running = true;
+    }
+    Process { id: doer; onExited: Qt.callLater(deck.doNext) }
     Process {
         id: reader
         command: ["takumi", "audio", "state", "--json"]
@@ -64,7 +82,7 @@ FocusScope {
         command: ["takumi", "audio", "level", "--mic"]
         stdout: SplitParser { onRead: line => { const v = Number(String(line).split(" ")[1]); if (isFinite(v)) deck.micLevel = v; } }
     }
-    Timer { id: settle; interval: 450; onTriggered: { deck.read(); deck.poll.refresh(); } }
+    Timer { id: settle; interval: 150; onTriggered: { deck.read(); deck.poll.refresh(); } }
 
     Keys.onPressed: event => {
         if (scroll.key(event)) event.accepted = true;

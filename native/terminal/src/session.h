@@ -126,6 +126,7 @@ private:
     int m_exit = -1;
     std::unique_ptr<QSocketNotifier> m_readN, m_writeN, m_childN;
     int m_pidfd = -1;          // the shell, watched for its end (pidfd_open): a job left holding the terminal no longer hides it
+    bool m_isProgram = false;  // started with a command instead of a shell: it is itself what closing would stop
     bool m_reaped = false, m_finished = false, m_confined = false;
     QByteArray m_pending;
     QTimer m_frame;            // coalesces what the program writes into one change a frame
