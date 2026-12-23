@@ -627,6 +627,16 @@ kata_records() {  # [m]: every run kept, the newest first; with a word, only tho
   local f end=${1-m?}
   for f in "$kata_state"/*.json; do f=${f##*/}; if [[ "$f" =~ ^[0-9]+-[0-9]+${end}[.]json$ ]]; then printf '%s\n' "$f"; fi; done | sort -t - -k 1,1nr -k 2,2nr
 }
+# kata_next: the id of a run about to start, asked for while it holds the lock: the time, then a number, always after the
+# newest one kept, also within one second or after the clock went back. Never a process number: those start over, and
+# Undo would then take the run before for the last one.
+kata_next() {
+  local t n=1 last; t=$(date +%s)
+  IFS= read -r last < <(kata_records) || last=""
+  last=${last%.json}; last=${last%m}
+  if [[ -n "$last" ]] && (( ${last%%-*} >= t )); then t=${last%%-*}; n=$((${last#*-} + 1)); fi
+  printf '%s-%s' "$t" "$n"
+}
 kata_prune() { local f n m; for m in "" m; do n=0; while IFS= read -r f; do n=$((n + 1)); if (( n > kata_runs )); then rm -f "${kata_state:?}/${f:?}"; fi; done < <(kata_records "$m"); done; }
 kata_last() {  # [file]: the newest run with something left to put back, its record; nothing when there is none
   local f

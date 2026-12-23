@@ -113,8 +113,8 @@ fi
 hold="${XDG_RUNTIME_DIR:-$kata_state}/takumi-kata.lock"; mkdir -p "${hold%/*}" "$kata_state"
 kata_lock "$hold" 2 || end 7 "$(words "A kata is running already")"
 lock=$hold
-id="$(date +%s)-$$$(jq -r 'if all(.[]; .group == "kata") then "m" else "" end' <<< "$steps")"; rec=$kata_state/$id.json
-( umask 077; jq -cn --arg id "$id" --arg f "$file" --arg n "$name" --arg w "${agent:-you}" --arg a "$(__undo_line "${again[@]}")" '{id: $id, t: ($id | split("-")[0] | tonumber), file: $f, name: $n, who: $w, again: $a, state: "running", steps: []}' > "$rec" )
+id="$(kata_next)$(jq -r 'if all(.[]; .group == "kata") then "m" else "" end' <<< "$steps")"; rec=$kata_state/$id.json
+( umask 077; jq -cn --arg id "$id" --arg f "$file" --arg n "$name" --arg w "${agent:-you}" --arg a "$(__undo_line "${again[@]}")" '{id: $id, t: (now | floor), file: $f, name: $n, who: $w, again: $a, state: "running", steps: []}' > "$rec" )
 halted=no; trap 'halted=yes' INT TERM HUP
 say_step() { if [[ $json == yes ]]; then [[ -z "${2:-}" ]] || printf '{"at":%s}\n' "$2"; else core_note "$1"; fi; }
 
