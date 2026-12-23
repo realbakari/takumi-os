@@ -37,8 +37,13 @@ follows an update from start to end (`shell/apps/updates.qml`,
 - **Ready.** Restart now, and what is in the new system.
 - **Did not finish.** Why, in its sentence (below, "When an update fails"),
   Try again, Free up space when that is the cause, and the log.
-- **Up to date.** When it last looked, Look now (`takumi update check`, said
-  on its own line while it looks), and what the last update brought.
+- **No updates waiting.** A successful check in the last day found no
+  updates. **Look now** checks both packages and Takumi again. Only the
+  command's final message confirms which desktop is running.
+- **Not checked yet**, **Check again** or **Check failed**. A missing,
+  outdated or failed check cannot confirm that nothing is waiting. **Try
+  again** after a failed check only checks for updates. A failed installation
+  has a separate retry action.
 
 Waiting, the line under Prepare says what happens: built beside the system
 you use, where rooms are in use (`takumi room enabled`); in place and not to
@@ -125,8 +130,8 @@ Type "update" in the Palette. The rows come from `commands/palette/time`:
 | updates are waiting | See what the update changes · Takumi itself, your apps and the system, each with its versions | `takumi update open` |
 | none are, after an update | What the last update brought | `takumi update open` |
 | updates are waiting | Update Takumi · 42 waiting · Firefox and the Takumi kernel among them · yours is not touched until you restart | `takumi update` (asks first) |
-| none are | No updates waiting · Looked at 09:12 · Enter to verify the desktop | `takumi update check` |
-| it never looked | Update Takumi, and Look for updates | either |
+| a successful check in the last day found none | No updates waiting · Looked at 09:12 · Enter to verify the desktop | `takumi update check` |
+| no recent result or a failed check with no known updates | Update Takumi, and Look for updates | either |
 | a new system is ready | Restart to use the update · the one you use now stays one restart away | restart (asks first) |
 | preparing is possible here | Prepare updates on the charger · Off · builds the next system while plugged in | turns it on (asks first) |
 | it is on | Prepare updates on the charger: on · Ready · restart to use it | turns it off |
@@ -157,7 +162,7 @@ the computer changes, no password is asked, and it also checks the Takumi reposi
 {"count": 42, "checked": 1794218400, "important": ["Firefox", "the Takumi kernel"], "ready": false, "room": "20261101-201512", "source": "1e90190b709dacfc818ec550303b1988f19e11e8"}
 ```
 
-`checked` is when it last looked (seconds), `ready` is true while a new system
+`checked` is when both checks last succeeded (seconds), `ready` is true while a new system
 is staged for the next start, and `room` is the system that was running when it
 counted. When the running system is not that one (an update was used, or
 undone), the count is stale and set back to 0 until the next look.
@@ -175,8 +180,11 @@ The Palette uses the cached update count without making an IPC request.
 
 The last remote commit is stored in `source`. A local recount compares it
 with the installed commit so pending desktop updates survive a login.
-If the repository check fails, Takumi retains the last list, clears
-`checked` to allow a retry and reports the failure on a manual check.
+When a check fails, Takumi keeps the last complete list and stores the
+failure in `checkError` (`mirrors`, `repository` or `tool`). The next
+eligible timer tick retries even after a recent success. A local recount
+cannot clear a failure. Both checks must succeed before automatic
+preparation can resume.
 
 After login, `takumi room report` asks the running Core for its revision.
 Once per change, **Desktop loaded** shows the short revision when it matches

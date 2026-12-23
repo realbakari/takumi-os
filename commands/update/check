@@ -42,16 +42,26 @@ important() {
 keep_list() { mkdir -p "$state"; printf '%s\n' "$1" > "$state/updates-list.txt.tmp" && mv "$state/updates-list.txt.tmp" "$state/updates-list.txt"; }
 write() {  # <count> <important as JSON> <checked>
   mkdir -p "$state"
-  jq -cn --argjson count "$1" --argjson important "$2" --argjson checked "$3" --argjson ready "$ready" --arg room "$cur" --arg source "$remote" \
-    '{count: $count, checked: $checked, important: $important, ready: $ready, room: $room, source: $source}' > "$updates_file.tmp"
+  jq -cn --argjson count "$1" --argjson important "$2" --argjson checked "$3" --argjson ready "$ready" --arg room "$cur" --arg source "$remote" --arg error "$failure" \
+    '{count: $count, checked: $checked, important: $important, ready: $ready, room: $room, source: $source, checkError: $error}' > "$updates_file.tmp"
   mv "$updates_file.tmp" "$updates_file"
 }
+failed() {
+  failure=$1
+  write "$count" "$imp" "$checked"
+  [[ $mode == auto ]] && exit 0
+  core_fail 1 "$2"
+}
+failure=$(updates_get checkError)
 remote=$(updates_get source)
-count=$(updates_get count); count=${count:-0}
+count=$(updates_get count)
 checked=$(updates_get checked); checked=${checked:-0}
+[[ "$count" =~ ^(0|[1-9][0-9]{0,9})$ ]] || { count=0; checked=0; }
+[[ "$checked" =~ ^[1-9][0-9]{0,10}$ ]] || checked=0
 imp=$(jq -c '.important // []' "$updates_file" 2>/dev/null || echo '[]')
+imp=${imp:-'[]'}
 # The running room is not the one counted against: an update was used or undone, so the count is stale.
-if [[ -n "$(updates_get room)" && "$(updates_get room)" != "$cur" ]]; then count=0; checked=0; remote=''; imp='[]'; rm -f "$state/updates-list.txt"; fi
+if [[ -n "$(updates_get room)" && "$(updates_get room)" != "$cur" ]]; then count=0; checked=0; remote=''; failure=''; imp='[]'; rm -f "$state/updates-list.txt"; fi
 
 if [[ $mode == local ]]; then
   # Recounted against the package lists the last look fetched (checkupdates --nosync, no network): after an
@@ -75,38 +85,36 @@ if [[ $mode == local ]]; then
   write "$count" "$imp" "$checked"; exit 0
 fi
 if [[ $mode == auto ]]; then
-  if (( now - checked < 72000 )) || ! updates_online || updates_metered || ! command -v checkupdates >/dev/null; then
+  if { updates_fresh "$checked" "$failure" "$now" && (( now - checked < 72000 )); } || ! updates_online || updates_metered || ! command -v checkupdates >/dev/null; then
     [[ -s "$updates_file" ]] && write "$count" "$imp" "$checked"
     exit 0
   fi
   mkdir -p "$clock_cache"; exec 8> "$clock_cache/takumi-update-check.lock"
   command -v flock >/dev/null && { flock -n 8 || exit 0; }
 else
-  command -v checkupdates >/dev/null || core_fail 1 "Looking for updates needs pacman-contrib"
+  command -v checkupdates >/dev/null || failed tool "Looking for updates needs pacman-contrib"
   core_note "Looking for updates…"
 fi
 rc=0; out=$(checkupdates 2>/dev/null) || rc=$?
 case $rc in
   0|2) ;;
-  *) [[ $mode == auto ]] && exit 0; core_fail 1 "The package mirrors did not answer: try again when the internet works" ;;
+  *) failed mirrors "The package mirrors did not answer: try again when the internet works" ;;
 esac
 list=$(grep -e ' -> ' <<< "$out" || true)
 n=$(grep -c . <<< "$list" || true)
-keep_list "$list"
 # Takumi itself: a commit the system in use was not installed from counts as one update, named first
 # (takumi update fetch --check asks the repository and changes nothing).
 rc=0; result=$(takumi update fetch --check 2>/dev/null) || rc=$?
 if [[ ! "$rc $result" =~ ^(0\ new|4\ same)\ [0-9a-f]{40}$ ]]; then
-  # Keep the last known list, but retry at the next timer tick.
-  write "$count" "$imp" 0
-  [[ $mode == auto ]] && exit 0
-  core_fail 1 "Could not check the Takumi repository. Try again later."
+  failed repository "Could not check the Takumi repository. Try again later."
 fi
 remote=${result#* }
 imp=$(important <<< "$list")
 if (( rc == 0 )); then
   n=$((n + 1)); imp=$(jq -c '["Takumi itself"] + .' <<< "$imp")
 fi
+failure=""
+keep_list "$list"
 write "$n" "$imp" "$now"
 
 if [[ $mode == manual ]]; then

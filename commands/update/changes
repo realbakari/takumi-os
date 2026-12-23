@@ -121,8 +121,14 @@ draw=0; if [[ -t 1 ]] && view_can; then draw=1; view_inks; view_size; fi
 b=""; d=""; o=""
 count=$(jq -r '.count' <<< "$data")
 if (( count == 0 )); then
-  if (( draw )); then words -v s "Nothing is waiting: Takumi is up to date"; printf '\n  %s%s%s\n' "$v_b$v_fg" "$s" "$v_o"; exit 0; fi
-  words "Nothing is waiting: Takumi is up to date"; echo
+  if (( last )); then words -v s "No changes recorded"
+  elif [[ "$(updates_get count)" == 0 && ( -z "$(updates_get room)" || "$(updates_get room)" == "$(rooms_current 2>/dev/null || true)" ) ]] &&
+       updates_fresh "$(updates_get checked)" "$(updates_get checkError)" "$(clock_now)"; then
+    words -v s "No updates waiting"
+  else
+    words -v s "Check for updates with takumi update check"
+  fi
+  if (( draw )); then printf '\n  %s%s%s\n' "$v_b$v_fg" "$s" "$v_o"; else printf '%s\n' "$s"; fi
   exit 0
 fi
 if (( last )); then

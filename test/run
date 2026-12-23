@@ -10,6 +10,8 @@ unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
 export TAKUMI_LANGUAGE=en
 # What they change is not a person's, and is not written down (lib/changes.sh); test/changes asks for it.
 export TAKUMI_WHO=takumi
+parallel=no
+if [[ "${1:-}" == --parallel ]]; then parallel=yes; shift; fi
 every="lint call router themes templates qml parts rooms-model logic boot splash wifi intent undo changes approvals keyring pinentry screencast privacy bluetooth sound display blank power earlier doctor firmware iso setup palette appmenu security system capture voice companion keys language hardware time updates selfupdate recovery notices a11y apps appadd dev agent-stop backup share firewall vpn printer drives look avatar window pdf video earlier-app horizon studio routines kata movein health phone focus sketch vault people notes grid workshop calendar connections deck pulse drop radio music models files terminal words hands hands-act hands-shell"
 if (( $# )); then suites="$*"; else suites=$every; fi
 # Which suites a part holds is worked out here, never listed: longest first, each to the part with the least to do,
@@ -28,17 +30,48 @@ if [[ "${1:-}" == --part ]]; then
       longest = 0; for (i = 1; i <= n; i++) if (!(i in given) && (!longest || takes[suite[i]] > takes[suite[longest]])) longest = i
       least = 1; for (k = 2; k <= parts; k++) if (load[k] + 0 < load[least] + 0) least = k
       given[longest] = least; load[least] += takes[suite[longest]]
+      if (least == which) printf "%s ", suite[longest]
     }
-    for (i = 1; i <= n; i++) if (given[i] == which) printf "%s ", suite[i]
   }')
   if [[ -n "$only" ]]; then printf '%s\n' "$suites"; exit 0; fi
   printf 'part %s: %s\n' "$part" "$suites"
+fi
+# Start the longer suites first. Each worker uses the same serial runner (including its timeout and trace).
+# xargs keeps scheduling after a failed suite and returns nonzero if either worker ever failed. Bash 3.2
+# has no wait -n. Keep the three loopback servers together so they never compete for a port.
+if [[ "$parallel" == yes ]]; then
+  servers=()
+  work=()
+  for s in $suites; do
+    s=${s#test/}
+    [[ " $every " == *" $s "* ]] || { echo "no suite named $s" >&2; exit 2; }
+    case "$s" in
+      drop|models|radio) servers+=("$s") ;;
+      *) work+=("$s") ;;
+    esac
+  done
+  if [[ -n "${servers[*]:-}" ]]; then work=("${servers[*]}" ${work[@]+"${work[@]}"}); fi
+  [[ -n "${work[*]:-}" ]] || { echo "no suites selected" >&2; exit 2; }
+  # Collect each worker's output in a file. A background child of a test could hold a pipe open past timeout.
+  printf '%s\0' "${work[@]}" | xargs -0 -P 2 -n 1 bash -c '
+    set -euo pipefail
+    read -r -a names <<< "$1"
+    log=$(mktemp)
+    trap "rm -f -- \"\$log\"" EXIT
+    echo "Starting $1"
+    rc=0
+    ./test/run "${names[@]}" >"$log" 2>&1 || rc=$?
+    sed "s|^|[$1] |" "$log"
+    exit "$rc"
+  ' worker
+  exit 0
 fi
 fail=0
 for s in $suites; do
   s=${s#test/}
   [[ " $every " == *" $s "* ]] || { printf 'no suite named %s; the suites: %s\n' "$s" "$every" >&2; exit 2; }
   printf '\n== test/%s\n' "$s"
+  started=$SECONDS
   # A suite that waits forever fails by name after ten minutes, and the rest still run. TAKUMI_TEST_TRACE names
   # suites to trace (bash -x, its stderr to a file: bash 3.2 has no other place for the trace); when one runs out
   # of time or fails, the last lines it ran say where. Its checks still say what failed, on stdout.
@@ -50,7 +83,7 @@ for s in $suites; do
   else
     ${limit[@]+"${limit[@]}"} bash "test/$s" || rc=$?
   fi
-  if (( rc == 0 )); then printf '   ok\n'; elif (( rc == 124 )); then printf '   FAILED: still running after ten minutes\n'; fail=1
+  if (( rc == 0 )); then printf '   ok (%ds)\n' "$((SECONDS - started))"; elif (( rc == 124 )); then printf '   FAILED: still running after ten minutes\n'; fail=1
   else printf '   FAILED (exit %s)\n' "$rc"; fail=1; fi
   if [[ -n "$trace" ]]; then
     (( rc == 0 )) || { echo "   the last it ran:"; grep '^+' "$trace" | tail -n 40 | cut -c1-300 | sed 's/^/     /'; }

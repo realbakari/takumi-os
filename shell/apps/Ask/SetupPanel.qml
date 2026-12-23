@@ -39,7 +39,7 @@ Column {
 
     Centred {
         width: panel.width
-        text: Words.tr("Set up the assistant first")
+        text: Words.tr("Choose an assistant")
         font.pixelSize: Style.heading
         font.weight: Font.DemiBold
     }

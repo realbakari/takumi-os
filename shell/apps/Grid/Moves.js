@@ -16,6 +16,19 @@ function areaName(a) {
 }
 function holds(a, r, c) { return r >= a[0] && r <= a[2] && c >= a[1] && c <= a[3]; }
 
+// The command tells us exactly which rows or columns changed. A deleted cell,
+// a sort or a rewrite without a single known shift needs the writer's decision.
+function destination(r, c, came) {
+    if (!came.moves) return [r, c];
+    const s = came.shift;
+    if (!s || typeof s.down !== "boolean" || !Number.isInteger(s.at) || s.at < 0 || !Number.isInteger(s.delta)) return null;
+    const index = s.down ? r : c;
+    if (index < s.at) return [r, c];
+    const next = index + s.delta;
+    if (next < s.at || next >= (s.down ? ROWS : COLS)) return null;
+    return s.down ? [next, c] : [r, next];
+}
+
 // jump: Ctrl and an arrow. To the end of what is filled, or over the empty to the next that is; last is how far the
 // table is in use, so it ends there and not at row 20,000.
 function jump(filled, r, c, dr, dc, last) {

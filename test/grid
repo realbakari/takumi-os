@@ -30,6 +30,11 @@ if [[ -n "$node" ]]; then
 const bad = []; let seen = 0;
 const is = (what, got, want) => { seen++; if (JSON.stringify(got) !== JSON.stringify(want)) bad.push("   FAIL: " + what + ": " + JSON.stringify(got) + ", not " + JSON.stringify(want)); };
 is("columns by letter", [0, 25, 26, 701].map(letters), ["A", "Z", "AA", "ZZ"]);
+const shifted = (down, at, delta) => destination(2, 1, { moves: true, shift: { down, at, delta } });
+is("a second Pens entry at B3 follows the row inserted above it to B4", shifted(true, 1, 1), [3, 1]);
+is("columns inserted and deleted before an entry", [shifted(false, 1, 3), shifted(false, 0, -1)], [[2, 4], [2, 0]]);
+is("a change below the draft or to another value keeps the address", [shifted(true, 3, -2), destination(2, 1, { moves: false })], [[2, 1], [2, 1]]);
+is("a deleted draft, sort, or shift beyond the edge needs a decision", [shifted(true, 1, -2), shifted(false, 1, -1), destination(2, 1, { moves: true }), shifted(true, 1, ROWS)], [null, null, null, null]);
 is("areas by name", [[1, 1, 1, 1], [1, 1, 3, 2], [0, 2, ROWS - 1, 2], [4, 0, 5, COLS - 1]].map(areaName), ["B2", "B2:C4", "C:C", "5:6"]);
 is("an area from two corners either way round", areaOf(5, 3, 1, 4), [1, 3, 5, 4]);
 const full = new Set(["1,1", "2,1", "3,1", "7,1"]), filled = (r, c) => full.has(r + "," + c), last = [9, 3];
@@ -48,6 +53,7 @@ if (bad.length) { console.log(bad.join("\n")); process.exit(1); }
 console.log("   " + seen + " of the window's own rules");
 JS
   "$node" "$t/moves.js" || status=1
+  "$node" test/grid-window.js || status=1
 else echo "   (node not installed; the window's own logic not run)"; fi
 
 # --- The commands ---

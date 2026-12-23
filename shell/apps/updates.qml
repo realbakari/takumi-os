@@ -36,8 +36,31 @@ ShellRoot {
         return m >= 60 ? Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0") + ":" + String(r).padStart(2, "0")
                        : m + ":" + String(r).padStart(2, "0");
     }
-    function lookedAt() {
-        return store.checked > 0 ? Words.tr("looked at {time}", { time: Style.formatTime(new Date(store.checked * 1000)) }) : "";
+    readonly property string checkTitle: {
+        switch (store.mode) {
+        case "checking": return Words.tr("Looking for updates");
+        case "checkFailed": return Words.tr("Check failed");
+        case "current": return Words.tr("No updates waiting");
+        case "unlisted": return Words.n(store.status.count, "{n} update", "{n} updates");
+        case "stale": return Words.tr("Check again");
+        default: return store.loaded && !store.readFailed ? Words.tr("Not checked yet") : "";
+        }
+    }
+    function checkDetail() {
+        if (store.mode === "checkFailed") {
+            if (store.checkFailed && store.talk.said) return store.talk.said;
+            switch (store.status.checkError) {
+            case "mirrors": return Words.tr("The package mirrors did not answer: try again when the internet works");
+            case "repository": return Words.tr("Could not check the Takumi repository. Try again later.");
+            case "tool": return Words.tr("Looking for updates needs pacman-contrib");
+            default: return Words.tr("The last update check failed. Try again.");
+            }
+        }
+        if (store.mode === "current" && store.talk.ended && !store.talk.failed && store.talk.said) return store.talk.said;
+        if (store.mode === "checking") return "";
+        if (!store.checked) return Words.tr("Look for updates to see what is available.");
+        const date = new Date(store.checked * 1000);
+        return Words.tr("Looked at {time}", { time: Words.date(date, "d MMMM") + " · " + Style.formatTime(date) });
     }
     // "Takumi itself · 2 apps · the kernel · 31 libraries and tools": what is in it, in the words of its groups.
     function inIt(c) {
@@ -71,7 +94,7 @@ ShellRoot {
             if (!store.talk.live) Qt.quit();
         }
         Connections { target: store.talk; function onFinished(code) { if (!win.visible) Qt.quit(); } }
-        sentenceFailed: store.mode === "failed"
+        sentenceFailed: store.mode === "failed" || store.mode === "checkFailed"
         sentence: {
             switch (store.mode) {
             case "preparing":
@@ -81,8 +104,7 @@ ShellRoot {
             case "ready": return Words.tr("Ready · restart to use it");
             case "failed": return Words.tr("Did not finish");
             case "waiting": return store.checked > 0 ? Words.tr("Looked at {time}", { time: Style.formatTime(new Date(store.checked * 1000)) }) : "";   // how many is the page's own first line
-            case "unlisted": return Words.n(store.status.count, "{n} update", "{n} updates");
-            default: return store.loaded ? Words.tr("Up to date") : "";
+            default: return root.checkTitle;
             }
         }
 
@@ -300,29 +322,34 @@ ShellRoot {
                         }
                     }
 
-                    // Up to date.
+                    // Checking and retrying never start an installation.
                     Item {
-                        visible: store.loaded && (store.mode === "current" || store.mode === "unlisted")
+                        visible: store.loaded && !store.readFailed && ["current", "unlisted", "unknown", "stale", "checking", "checkFailed"].includes(store.mode)
                         width: parent.width; height: Math.max(current.implicitHeight, look.height)
                         Column {
                             id: current
+                            width: Math.max(0, parent.width - look.width - Style.stepGroup)
                             anchors.verticalCenter: parent.verticalCenter
                             Label {
-                                text: store.mode === "unlisted" ? store.status.count + " " + Words.n(store.status.count, "update waiting", "updates waiting") : Words.tr("Up to date")
+                                width: parent.width
+                                text: root.checkTitle
+                                wrapMode: Text.Wrap
                                 font.pixelSize: Style.heading
                             }
                             Label {
-                                text: store.talk.live ? (store.talk.steps.length ? store.talk.steps[store.talk.steps.length - 1] : Words.tr("Looking for updates"))
-                                    : store.talk.ended && store.talk.said ? store.talk.said : root.lookedAt()
+                                width: parent.width
+                                text: root.checkDetail()
+                                visible: text !== ""
+                                wrapMode: Text.Wrap
                                 font.pixelSize: Style.caption
-                                color: store.talk.failed ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
+                                color: store.mode === "checkFailed" ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
                             }
                         }
                         Act {
                             id: look
                             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                             enabled: !store.talk.live
-                            words: Words.tr("Look now")
+                            words: store.mode === "checkFailed" ? Words.tr("Try again") : Words.tr("Look now")
                             onClicked: store.look()
                         }
                     }

@@ -260,7 +260,9 @@ assistant's tools: a model never downloads or deletes models.
 
 **Ask's Models page** (Ctrl+3, or `takumi ask open --models`) gives each
 model in the list a lane: its name and readings at the left, its buttons at
-the right, and between them one scale of gigabytes shared by every lane. The
+the right, and between them one scale of gigabytes shared by every lane.
+In a narrow window or at larger type sizes, the details wrap and the scale
+runs below each model, with ticks showing the computer’s limits. The
 scale is logarithmic (1, 10, 100 GB), so a 3 GB computer and a 70 GB model
 are both readable. Three lines cross the scale, and only the scale, where
 this computer's limits are: the graphics card's own memory, a model's room

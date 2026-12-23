@@ -19,7 +19,6 @@ ShellRoot {
         id: gridModel
         // What was typed is kept before the window goes; if it cannot be, the window comes back and says so.
         onLeft: Qt.quit()
-        onHeld: win.visible = true
     }
 
     IpcHandler {
@@ -38,7 +37,8 @@ ShellRoot {
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
         color: Theme.background
-        onVisibleChanged: if (!visible) page.close()
+        decidesClose: true
+        onClosing: event => { event.accepted = false; page.close(); }
         sentence: page.said()
         sentenceFailed: page.bad
         actions: page.barActions

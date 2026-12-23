@@ -12,7 +12,15 @@ command and an agent can all work in one table at once.
 **This week**…, newest first) and the open table at the right; in a narrow one
 there is one of them at a time. **New table** starts one, **Start from a
 budget** makes a small one with sums in it already. The bar says the table's
-name, its rows and **Keeping…** or **Kept**; there is nothing to save. Hold or
+name and the number of rows. While you type, it identifies the cell being
+edited. **Keeping…** means a write is pending. **Kept** means it finished.
+Ctrl+S commits the current cell immediately. If a write fails, Grid stays
+open with **Try again**, **Make a copy** and **Discard…**. Only confirming
+**Discard and close** abandons a failed write.
+
+Ctrl+O searches table names and the text or formula entered in every cell.
+Switching tables keeps undo and redo for up to 16 other tables for this
+session. An outside change to a closed file invalidates its history. Hold or
 right-click a table in the list to copy it, name it, show its file in Files or
 move it to the Trash, where **Put it back** (or Ctrl+Z) brings it back.
 
@@ -58,7 +66,11 @@ Rows and columns can be added, taken out, sorted by.
 through the commands, an editor, a sync folder), the cells they changed are
 marked in violet and the line under the sheet says who changed how many. Their
 change is one step of the window's Undo. What you are typing at that moment
-stays yours, and follows its row if rows were added above it. When the open
+follows the cell through a single verified row or column insertion or
+deletion. If the edited cell disappeared, was overwritten or cannot be
+located reliably after a sort or a batch of edits, the draft stays visible.
+Check the proposed address before choosing **Replace** or **Cancel edit**.
+When the open
 file is renamed the window goes with it; when it is deleted, or something else
 is written in its place, nothing is written over that: the line says so, and
 **Make a copy** keeps what the window holds.
@@ -70,6 +82,7 @@ is written in its place, nothing is written over that: the line says so, and
 | arrows, Page Up, Page Down, Home, End | go; with Shift, choose; with Ctrl, to the end of what is filled |
 | Enter, F2 | into the cell; Enter again keeps it and goes down, Shift+Enter up, Tab right |
 | Escape | leaves the cell as it was; closes a menu; clears the outline of what was copied |
+| Ctrl+S | commit the current edit and retry a pending write |
 | Ctrl+Z, Ctrl+Shift+Z | undo, redo |
 | Ctrl+C, Ctrl+X, Ctrl+V | copy, cut, paste, to and from other programs too |
 | Ctrl+D, Ctrl+R | carry the first row down, the first column right |

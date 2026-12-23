@@ -46,14 +46,14 @@ jobs:
       - name: Tools on macOS (jq, timeout; bash stays the shipped 3.2)
         if: runner.os == 'macOS'
         run: |
-          brew install jq coreutils
-          mkdir -p "$HOME/.local/timeout-only" && ln -sf "$(brew --prefix)/bin/gtimeout" "$HOME/.local/timeout-only/timeout"
+          if ! command -v jq >/dev/null || ! command -v gtimeout >/dev/null; then brew install jq coreutils; fi
+          mkdir -p "$HOME/.local/timeout-only" && ln -sf "$(command -v gtimeout)" "$HOME/.local/timeout-only/timeout"
           echo "$HOME/.local/timeout-only" >> "$GITHUB_PATH"
       - name: Versions
         run: bash --version | head -n 1; jq --version; node --version; command -v shellcheck || true
       # test/lint, in one of the parts, runs bash -n on every script and shellcheck where it is installed.
-      - name: ./test/run --part
-        run: ./test/run --part ${{ matrix.part }}
+      - name: ./test/run --parallel --part
+        run: ./test/run --parallel --part ${{ matrix.part }}
         # The firewall and Vault suites have waited forever on this macOS and nowhere else, and Drop has stopped short: traced, so a failure says where.
         env:
           TAKUMI_TEST_TRACE: ${{ runner.os == 'macOS' && 'firewall vault drop' || '' }}

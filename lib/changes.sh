@@ -19,8 +19,14 @@ changes_file="$HOME/.local/state/takumi/changes.jsonl"
 changes_days=14
 changes_most=800          # lines, before the oldest are let go
 
-# changes_time: now, with a fraction where bash keeps one.
-changes_time() { if [[ -n "${EPOCHREALTIME:-}" ]]; then printf '%s\n' "${EPOCHREALTIME/,/.}"; else printf '%s.%05d\n' "$(date +%s)" "$(( $$ % 100000 ))"; fi; }
+# Undo sorts by this number. A process ID can wrap during the same second,
+# or stay the same across several changes. Bash 3.2 can use jq's clock.
+changes_time() {
+  if [[ -n "${EPOCHREALTIME:-}" ]]; then printf '%s\n' "${EPOCHREALTIME/,/.}"
+  elif command -v jq >/dev/null; then jq -nr 'now | tostring | if contains(".") then . else . + ".0" end'
+  else date +%s.0   # without jq the command still runs, but changes_keep saves no record
+  fi
+}
 
 # changes_who: whose change this is. Ask, Hands and the agents say so (TAKUMI_WHO) and wait for the way back in a file;
 # with that file gone, it is only what a window they opened inherited, and you are the one in it.

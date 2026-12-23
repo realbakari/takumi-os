@@ -37,11 +37,17 @@ Item {
     readonly property bool unlisted: loaded && !(waiting.count > 0) && (status.count || 0) > 0
     property bool lookedAgain: false
     onUnlistedChanged: if (unlisted && !lookedAgain && !talk.live && !preparing && !ready) { lookedAgain = true; look(); }
-    // waiting · preparing · ready · failed · unlisted · current
+    property real now: Date.now() / 1000
+    readonly property real checked: Number.isInteger(status.checked) && status.checked > 0 && status.checked <= now ? status.checked : 0
+    readonly property bool current: status.count === 0 && checked > 0 && now - checked < 86400
+    // Failure to check is distinct from a failed installation. Retry the check
+    // without ever offering to install a cached list as if it were fresh.
+    property bool checkFailed: false
     readonly property string mode: preparing ? "preparing" : ready ? "ready" : end === "failed" ? "failed"
-        : waiting.count > 0 ? "waiting" : unlisted ? "unlisted" : "current"
+        : talk.live ? "checking" : checkFailed || status.checkError ? "checkFailed"
+        : !loaded || readFailed ? "unknown" : waiting.count > 0 ? "waiting" : unlisted ? "unlisted"
+        : current ? "current" : checked > 0 ? "stale" : "unknown"
     readonly property bool inPlace: watch.room === "in place"
-    readonly property int checked: status.checked || 0
 
     function reload() {
         waitingProc.running = false; waitingProc.running = true;
@@ -57,7 +63,11 @@ Item {
         talk.start(["takumi", "update"], Words.tr("Preparing the update"));
         poller.restart();
     }
-    function look() { if (!talk.live) talk.start(["takumi", "update", "check"], Words.tr("Looking for updates")); }
+    function look() {
+        if (talk.live) return;
+        checkFailed = false;
+        talk.start(["takumi", "update", "check"], Words.tr("Looking for updates"));
+    }
     function restart() {
         if (talk.question) talk.reply("yes");
         else Quickshell.execDetached(["takumi", "power", "restart"]);
@@ -72,7 +82,11 @@ Item {
             const q = talk.question;
             if (q && q.kind === "confirm" && !q.careful && (q.prompt === Words.tr("Prepare it?") || q.prompt === "Prepare it?")) talk.reply("yes");
         }
-        function onFinished(code) { store.updating = false; store.reload(); }
+        function onFinished(code) {
+            store.checkFailed = !store.updating && code !== 0;
+            store.updating = false;
+            store.reload();
+        }
     }
     Conversation { id: talk }
 
@@ -94,10 +108,21 @@ Item {
     }
     FileView {
         id: statusFile
+        printErrors: false
         path: store.stateDir + "/updates.json"
         watchChanges: true
-        onFileChanged: reload()
-        onLoaded: { try { store.status = JSON.parse(text()); } catch (e) { store.status = {}; } }
+        onFileChanged: {
+            // A retry from Computer Health, the timer or a terminal can supersede
+            // this window's previous error while the window stays open.
+            store.checkFailed = false;
+            reload();
+            if (!talk.live && !waitingProc.running) waitingProc.running = true;
+        }
+        onLoaded: {
+            store.now = Date.now() / 1000;
+            try { store.status = JSON.parse(text()) || {}; } catch (e) { store.status = {}; }
+        }
+        onLoadFailed: store.status = ({})
     }
     Process {
         id: watchProc
@@ -121,7 +146,10 @@ Item {
         running: true
         repeat: true
         triggeredOnStart: true
-        onTriggered: if (!watchProc.running) watchProc.running = true
+        onTriggered: {
+            store.now = Date.now() / 1000;
+            if (!watchProc.running) watchProc.running = true;
+        }
     }
     Process {
         id: roomsProc

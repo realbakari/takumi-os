@@ -205,7 +205,12 @@ health_updates() {
       prev=$(health_previous_room "$cur"); [[ -n "$prev" ]] && prevl=$(rooms_when "$prev" 2>/dev/null || echo "$prev")
     fi
   fi
-  local lastw=""
+  local lastw="" failure="" counted=""
+  if [[ -s "$f" ]]; then
+    failure=$(updates_get checkError)
+    counted=$(updates_get room)
+    if [[ -n "$counted" && "$counted" != "$cur" ]]; then count=""; checked=""; failure=""; fi
+  fi
   if (( days == 0 )); then words -v lastw "today"; elif (( days == 1 )); then words -v lastw "yesterday"
   elif (( days > 1 )); then words_n -v lastw "$days" "{n} day ago" "{n} days ago"; fi
   if [[ $ready == true ]]; then st=waits; words -v word "Ready to restart"; words -v line "A new system is ready: it starts the next time you restart"
@@ -213,19 +218,26 @@ health_updates() {
   elif (( days > 30 )); then st=waits; words_n -v word "$days" "{n} day old" "{n} days old"
     words_n -v line "$days" "Last updated {n} day ago: updating brings fixes and keeps it safe" "Last updated {n} days ago: updating brings fixes and keeps it safe"
     verbs+="$(health_verb "Update" down true takumi update)"$'\n'
-  elif [[ "$count" =~ ^[0-9]+$ ]] && (( count > 0 )); then
+  elif [[ -n "$failure" ]]; then
+    st=waits; words -v word "Check failed"; words -v line "The last update check failed. Try again."
+  elif [[ "$count" =~ ^[1-9][0-9]{0,9}$ ]]; then
     words_n -v word "$count" "{n} waiting" "{n} waiting"
     if [[ -n "$important" ]]; then
       words_n -v line "$count" "{n} waiting, {names}; your system is not touched until you restart" "{n} waiting, {names} among them; your system is not touched until you restart" names="$important"
     else words_n -v line "$count" "{n} waiting; your system is not touched until you restart" "{n} waiting; your system is not touched until you restart"; fi
     verbs+="$(health_verb "Update" down true takumi update)"$'\n'
+  elif [[ "$count" == 0 ]] && updates_fresh "$checked" "$failure" "$(health_now)"; then
+    words -v word "No updates waiting"
+    words -v line "Nothing is waiting to be updated"
   else
-    words -v word "Up to date"
-    if [[ -n "$lastw" ]]; then words -v line "Up to date: last updated {when}" when="$lastw"; else words -v line "Nothing is waiting to be updated"; fi
+    if [[ "$checked" =~ ^[1-9][0-9]{0,10}$ ]]; then words -v word "Check again"; else words -v word "Not checked yet"; fi
+    words -v line "Look for updates to see what is available."
   fi
-  [[ "$count" =~ ^[0-9]+$ ]] && figs+="$(health_fig Waiting "$count" "")"$'\n'
+  if [[ "$count" =~ ^[1-9][0-9]{0,9}$ ]] || { [[ "$count" == 0 ]] && updates_fresh "$checked" "$failure" "$(health_now)"; }; then
+    figs+="$(health_fig Waiting "$count" "")"$'\n'
+  fi
   if (( days > 1 )); then figs+="$(health_figsaid "Last updated" "$days" "$lastw")"$'\n'; elif [[ -n "$lastw" ]]; then figs+="$(health_fig "Last updated" "$lastw" "")"$'\n'; fi
-  [[ "$checked" =~ ^[0-9]+$ ]] && figs+="$(health_fig "Last looked" "$(health_ago "$checked")" "")"$'\n'
+  [[ "$checked" =~ ^[1-9][0-9]{0,10}$ ]] && (( checked <= $(health_now) )) && figs+="$(health_fig "Last looked" "$(health_ago "$checked")" "")"$'\n'
   verbs+="$(health_verb "Look for updates" search true takumi update check)"$'\n'
   if [[ -n "$prev" ]]; then verbs+="$(health_verb "Go back" history true takumi rollback)"$'\n'; fi
   local here back=""

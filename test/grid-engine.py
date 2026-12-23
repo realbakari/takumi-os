@@ -282,6 +282,71 @@ with tempfile.TemporaryDirectory() as home:
     w.end(); same(w.p.returncode, 0, "it ends with the window")
     group("the window and an agent work in one table, and nothing is lost")
 
+    w = Window()
+    same(w.ask("new", name="Prices")["info"]["heading"], True, "a blank table starts with headings")
+    v = w.ask("set", at=[0, 0], rows=[["Price", "Count", "Cost"], ["125", "5", "=Price*Count"]])
+    same(v["cells"]["1,2"]["t"], "625", "the example works without a trip to the menu")
+    same(w.ask("save")["ok"] and w.rest()["kept"], True, "save waits for the write")
+    w.ask("set", at=[2, 0], rows=[[s] for s in "a b c d e f g h Bluebérry".split()])
+    w.ask("new", name="Second"); w.rest()
+    same(w.ask("search", word="BLUEBERRY")["matches"], ["Prices.grid"], "find a later cell even in a closed table")
+    same(w.ask("search", word="price*count")["matches"], ["Prices.grid"], "find a formula by its input")
+    same(w.ask("search", word="second")["matches"], ["Second.grid"], "find a blank table by name")
+    same(w.ask("open", id="Prices.grid")["info"]["back"], True, "the other table kept its undo")
+    same("10,0" in w.ask("undo")["gone"], True, "undo after switching"); w.rest()
+    w.ask("open", id="Second.grid")
+    same(w.ask("open", id="Prices.grid")["info"]["again"], True, "redo survives switching too")
+    same(w.ask("redo")["cells"]["10,0"]["t"], "Bluebérry", "redo after switching"); w.rest()
+    w.ask("open", id="Second.grid"); run("set", "Prices", "A11", "Pear")
+    same(w.ask("open", id="Prices.grid")["info"]["back"], False, "an external change invalidates saved history")
+    w.ask("undo")
+    same(run("show", "Prices")[1]["json"]["cells"]["A11"]["shows"], "Pear", "stale undo never touches the new file")
+    if os.geteuid():
+        os.chmod(home + "/T", 0o500)
+        try:
+            w.ask("set", at=[11, 0], rows=[["Recovered"]])
+            same(w.rest()["kept"], False, "write failure reported")
+            for action in ("close", "new", "import", "open", "save"):
+                same(w.ask(action, id="Second.grid")["ok"], False, "blocked after a failed write: " + action)
+        finally: os.chmod(home + "/T", 0o700)
+        same(w.ask("save")["ok"], True, "retry the same edit without typing again")
+        w.ask("open", id="Second.grid")
+        same(w.ask("open", id="Prices.grid")["cells"]["11,0"]["t"], "Recovered", "recovered value survives reopening")
+        w.kept.clear()
+        os.chmod(home + "/T", 0o500)
+        try:
+            w.ask("set", at=[11, 0], rows=[["Discard me"]])
+            same(w.rest()["kept"], False, "another write failure reported")
+        finally: os.chmod(home + "/T", 0o700)
+        w.ask("look"); w.ask("list")
+        same(w.ask("close", leave=True).get("shut"), True, "explicit discard can close the table")
+        same(w.ask("open", id="Prices.grid")["cells"]["11,0"]["t"], "Recovered", "a poll or discard never retries a failed edit")
+    w.end()
+    group("new table headings, full search, retained history and recovery from a failed save")
+
+    w = Window()
+    run("new", "Stock", "What | Count", "Pens | 10", "Pens | 20", "Folders | 30")
+    before = w.ask("open", id="Stock.grid")["info"]["revision"]
+    run("insert", "Stock", "2")
+    refresh = w.ask("look")
+    same(refresh["came"]["shift"], {"down": True, "at": 1, "delta": 1}, "exact displacement even for duplicate row labels")
+    same(w.ask("set", revision=before, at=[2, 1], rows=[["25"]]).get("missed"), True, "a stale draft is refused even after a refresh")
+    w.ask("set", revision=refresh["info"]["revision"], at=[3, 1], rows=[["25"]]); w.rest()
+    stock = run("show", "Stock")[1]["json"]["cells"]
+    same((stock["B3"]["shows"], stock["B4"]["shows"]), ("10", "25"), "only the second Pens count changed")
+    run("delete", "Stock", "4")
+    same(w.ask("look")["came"]["shift"], {"down": True, "at": 3, "delta": -1}, "the window knows the draft's row was deleted")
+    run("insert", "Stock", "B", "2")
+    same(w.ask("look")["came"]["shift"], {"down": False, "at": 1, "delta": 2}, "the exact columns inserted")
+    run("sort", "Stock", "What")
+    moved = w.ask("look")["came"]
+    same((moved["moves"], moved["shift"]), (True, None), "a sort cannot be guessed from the labels")
+    run("insert", "Stock", "2"); run("set", "Stock", "D4", "101")
+    moved = w.ask("look")["came"]
+    same((moved["moves"], moved["shift"]), (True, None), "a batch needs a decision")
+    w.end()
+    group("a draft follows the exact command, and changes that race the editor are rejected")
+
     # A file that is not what the window last saw
     T_ = home + "/T/"
     def write(name, cells, **more): Path(T_ + name + ".grid").write_text(json.dumps({"takumi": "table", "version": 1, "heading": True, "cells": cells, **more}))

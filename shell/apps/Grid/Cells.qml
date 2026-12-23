@@ -114,40 +114,61 @@ FocusScope {
 
     // --- Typing in a cell ---
     function typed() { return store.typed(row, col); }
-    property var beside: null                   // what stands in the row and the column of the cell being typed in
-    function rowWords(r) { const all = []; for (let c = 0; c < (store.info.cols ?? 0); c++) if (c !== col) all.push(store.typed(r, c)); return all.join("\t"); }
-    function colWords(c) { const all = []; for (let r = 0; r < Math.min(200, store.info.rows ?? 0); r++) if (r !== row) all.push(store.typed(r, c)); return all.join("\t"); }
-    function remember() { beside = { row: rowWords(row), col: colWords(col) }; }
-    // Another hand put rows or columns in, or took some out, over a cell being typed in: the typing goes along with its row.
-    function stay() {
-        if (!editing || beside === null) return;
-        const only = (n, same) => { let at = -1; for (let i = 0; i < n; i++) if (same(i)) { if (at >= 0) return -1; at = i; } return at; };
-        if (beside.row.trim() !== "" && rowWords(row) !== beside.row) { const r = only(store.info.rows ?? 0, i => rowWords(i) === beside.row); if (r >= 0) row = endRow = r; }
-        if (beside.col.trim() !== "" && colWords(col) !== beside.col) { const c = only(store.info.cols ?? 0, i => colWords(i) === beside.col); if (c >= 0) col = endCol = c; }
-        remember();
+    property string original: ""
+    property bool conflict: false
+    function remember() { original = typed(); }
+    // Labels need not be unique. Never infer identity from the neighbouring text.
+    function stay(came) {
+        if (!editing || conflict) return;
+        const target = Moves.destination(row, col, came);
+        if (target === null) { conflict = true; return; }
+        if (came.moves) {
+            tabbedFrom = -1; pointing = null;
+            go(target[0], target[1], false); sketch();
+        }
+        if (original !== typed()) conflict = true;
     }
-    Connections { target: sheet.store; function onCameChanged() { if (sheet.store.came !== null) sheet.stay(); } }
+    Connections { target: sheet.store; function onCameChanged() { if (sheet.store.came !== null) sheet.stay(sheet.store.came); } }
     function begin(text) {
         line.text = text; line.cursorPosition = text.length;
         swift = false; editing = true;
         remember(); show(row, col); sketch();
     }
-    function end() { editing = false; swift = false; pointing = null; draft = null; beside = null; line.text = ""; }
+    // Rejections can arrive after the next cell is already being typed. Finish
+    // that cell first, then require a decision for each interrupted draft.
+    property var rejected: []
+    function end() {
+        editing = false; conflict = false; swift = false; pointing = null; draft = null; line.text = "";
+        if (rejected.length) {
+            const next = rejected.shift();
+            go(next.r, next.c, false);
+            begin(next.text);
+            conflict = true;
+        }
+    }
+    function applyHere() { if (conflict) { conflict = false; commit(0, 0); } }
     // What could not be taken is not lost: it stands in its cell again, to be put right, on its row if the rows moved.
-    function giveBack(r, c, text, near) {
-        if (editing) return;
-        row = endRow = r; col = endCol = c;
+    function giveBack(r, c, text, was, reply) {
+        if (editing) {
+            const to = reply.came ? Moves.destination(r, c, reply.came) : null;
+            rejected.push({ r: to ? to[0] : r, c: to ? to[1] : c, text: text });
+            return;
+        }
+        go(r, c, false);
         begin(text);
-        beside = near; stay();
+        original = was;
+        if (reply.came) stay(reply.came);
+        else if (reply.missed || typed() !== was) conflict = true;
     }
     function commit(dr, dc) {
+        if (conflict) return;
         if (editing) {
             const now = line.text;
-            const was = typed(), r = row, c = col, near = beside;
+            const was = typed(), r = row, c = col;
             end();
-            if (now !== was) store.put(r, c, now, v => { if (!v.ok || v.missed) giveBack(r, c, now, near); });
+            if (now !== was) store.put(r, c, now, v => { if (!v.ok || v.missed) giveBack(r, c, now, was, v); });
         }
-        if (dr !== 0 || dc !== 0) after(dr, dc);
+        if (!editing && (dr !== 0 || dc !== 0)) after(dr, dc);
     }
     // Return after a run of Tab goes back under where the run began; in a choice of cells both stay inside it.
     function after(dr, dc) {
@@ -194,6 +215,7 @@ FocusScope {
         const k = event.key, shift = !!(event.modifiers & Qt.ShiftModifier), ctrl = !!(event.modifiers & Qt.ControlModifier);
         const dr = k === Qt.Key_Down ? 1 : k === Qt.Key_Up ? -1 : 0, dc = k === Qt.Key_Right ? 1 : k === Qt.Key_Left ? -1 : 0;
         if (editing) {
+            if (ctrl && k === Qt.Key_S) { event.accepted = false; return; }
             if (offers.open && !ctrl) {
                 if (dr !== 0) { offers.walk(dr); event.accepted = true; return; }
                 if (k === Qt.Key_Tab) { take(offers.offers[offers.at]); event.accepted = true; return; }
@@ -230,9 +252,11 @@ FocusScope {
     property string pull: ""                    // what a drag is doing: cells, columns, rows, carry, point
     property var carry: null
     function pressAt(x, y, mods, what) {
+        if (conflict) return;
         const r = rowAt(y), c = colAt(x);
         if (canPoint && what !== "rows") { pull = what === "columns" ? "pointcolumns" : "point"; point(r, c, r, c, pointing === null, what === "columns"); return; }
         if (editing) commit(0, 0);
+        if (editing) return;
         drop(); tabbedFrom = -1; pull = what;
         const shift = !!(mods & Qt.ShiftModifier), ctrl = !!(mods & Qt.ControlModifier);
         if (what === "columns") { if (shift) { row = 0; endRow = Moves.ROWS - 1; endCol = c; } else { more = ctrl ? areas : []; row = 0; col = c; endRow = Moves.ROWS - 1; endCol = c; } }
@@ -298,8 +322,10 @@ FocusScope {
         onCanceled: sheet.letGo()
         onClicked: mouse => { if (finger && mouse.button === Qt.LeftButton) { const p = at(mouse); sheet.pressAt(p.x, p.y, 0, what); sheet.letGo(); } }
         onAsked: (x, y) => {
+            if (sheet.conflict) return;
             const p = mapToItem(view, x, y), r = sheet.rowAt(p.y), c = sheet.colAt(p.x);
             if (sheet.editing) sheet.commit(0, 0);
+            if (sheet.editing) return;
             if (!sheet.areas.some(a => Moves.holds(a, what === "columns" ? a[0] : r, what === "rows" ? a[1] : c))) { sheet.pressAt(p.x, p.y, 0, what); sheet.letGo(); }
             sheet.asked(p.x + view.x, p.y + view.y, false);
         }
@@ -566,7 +592,11 @@ FocusScope {
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
         Rectangle { anchors.right: parent.right; width: Style.hairline; height: parent.height; color: Theme.tint(Style.lineHair) }
     }
-    function all() { if (editing) commit(0, 0); drop(); choose([0, 0, Math.max(0, (store.info.rows ?? 1) - 1), Math.max(0, (store.info.cols ?? 1) - 1)], false); }
+    function all() {
+        if (editing) commit(0, 0);
+        if (editing) return;
+        drop(); choose([0, 0, Math.max(0, (store.info.rows ?? 1) - 1), Math.max(0, (store.info.cols ?? 1) - 1)], false);
+    }
 
     Offers {
         id: offers
