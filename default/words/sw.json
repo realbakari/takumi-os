@@ -214,7 +214,17 @@
     "Every agent has ended": "New, by Claude: not yet read by a native speaker.",
     "Some agents may still run": "New, by Claude: not yet read by a native speaker.",
     "Close their windows to be sure": "New, by Claude: not yet read by a native speaker.",
-    "stopped": "New, by Claude: not yet read by a native speaker."
+    "stopped": "New, by Claude: not yet read by a native speaker.",
+    "Agents stopped": "New, by Claude: not yet read by a native speaker.",
+    "Stop every agent at once, Hands too: nothing they started runs until you let them go on": "New, by Claude: not yet read by a native speaker.",
+    "No agent is running": "New, by Claude: not yet read by a native speaker.",
+    "Some agents may still run. Close their windows to be sure": "New, by Claude: not yet read by a native speaker.",
+    "Let the agents you stopped go on from where they were": "New, by Claude: not yet read by a native speaker.",
+    "No agent is stopped": "New, by Claude: not yet read by a native speaker.",
+    "Only you can let the agents go on": "New, by Claude: not yet read by a native speaker.",
+    "The agents could not go on. Try again in a moment.": "New, by Claude: not yet read by a native speaker.",
+    "End every agent for good, with all they started": "New, by Claude: not yet read by a native speaker.",
+    "Only you can end the agents": "New, by Claude: not yet read by a native speaker."
   },
   "Too many wrong tries: wait a few minutes": "Umejaribu vibaya mara nyingi mno: subiri dakika chache",
   "Wrong password. Try again": "Nenosiri si sahihi. Jaribu tena",
@@ -7623,5 +7633,15 @@
   "Every agent has ended": "Mawakala wote wamekomeshwa",
   "Some agents may still run": "Baadhi ya mawakala huenda bado wanaendesha",
   "Close their windows to be sure": "Funga madirisha yao ili kuwa na uhakika",
-  "stopped": "amesimamishwa"
+  "stopped": "amesimamishwa",
+  "Agents stopped": "Mawakala wamesimamishwa",
+  "Stop every agent at once, Hands too: nothing they started runs until you let them go on": "Simamisha mawakala wote kwa mara moja, Hands pia: hakuna walichoanzisha kinachoendeshwa hadi uwaache waendelee",
+  "No agent is running": "Hakuna wakala anayeendesha",
+  "Some agents may still run. Close their windows to be sure": "Baadhi ya mawakala huenda bado wanaendesha. Funga madirisha yao ili kuwa na uhakika",
+  "Let the agents you stopped go on from where they were": "Waache mawakala uliowasimamisha waendelee kutoka walipokuwa",
+  "No agent is stopped": "Hakuna wakala aliyesimamishwa",
+  "Only you can let the agents go on": "Ni wewe tu unayeweza kuwaacha mawakala waendelee",
+  "The agents could not go on. Try again in a moment.": "Mawakala hawakuweza kuendelea. Jaribu tena baada ya muda mfupi.",
+  "End every agent for good, with all they started": "Komesha mawakala wote kabisa, pamoja na yote waliyoanzisha",
+  "Only you can end the agents": "Ni wewe tu unayeweza kuwakomesha mawakala"
 }

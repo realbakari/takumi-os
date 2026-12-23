@@ -267,8 +267,13 @@ asks the agent, its model or the network. The slice is inside `app.slice`, so
 the memory limits of your apps still hold ([tuning.md](tuning.md)).
 
 **Ones you started yourself** (`claude` typed at a terminal) are found by name,
-`claude`, `codex` and `opencode`, and moved into the slice as you stop. One that
-systemd will not move is stopped by a signal instead.
+`claude`, `codex` and `opencode`, and moved into the slice as you stop. What
+Claude Code or Codex started and let go, such as a server left running, is found
+by what they put in the environment of each command they run, and moved too. One
+that systemd will not move is stopped by a signal instead.
+
+**While they are stopped** the Core says "Agents stopped" beside the mark, in
+the colour of what waits on you.
 
 **What ends with the stop.** A question an agent was asking you is answered no,
 and what you let it do without asking ends. `takumi agent run` starts no agent
@@ -282,7 +287,8 @@ What it does not do:
 - Call back what was already sent.
 - Hold an agent that means to get away. Outside the Pen it runs as you, so it
   could start a program outside the slice through systemd. The Pen closes that.
-- Know every agent: one by another name, which Takumi did not open, is not found.
+- Know every agent: one by another name, which Takumi did not open, is not found,
+  nor is what OpenCode started and let go when you started it yourself.
 - End gently. `end` can cut an install halfway, and its question says so. A
   stopped connection may also have timed out by the time you go on.
 

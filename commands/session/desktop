@@ -43,4 +43,7 @@ if [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
     mkdir -p "$QML_DISK_CACHE_PATH"
   fi
 fi
+# The dock watches files in this folder (the agents' rings, minimised windows). A folder made after it started is never
+# seen, so it is here first.
+[[ -z "${XDG_RUNTIME_DIR:-}" ]] || mkdir -p "$XDG_RUNTIME_DIR/takumi"
 exec qs -c takumi

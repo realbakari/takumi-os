@@ -112,7 +112,17 @@
     "Every agent has ended": "New, by Claude: not yet read by a native speaker.",
     "Some agents may still run": "New, by Claude: not yet read by a native speaker.",
     "Close their windows to be sure": "New, by Claude: not yet read by a native speaker.",
-    "stopped": "New, by Claude: not yet read by a native speaker."
+    "stopped": "New, by Claude: not yet read by a native speaker.",
+    "Agents stopped": "New, by Claude: not yet read by a native speaker.",
+    "Stop every agent at once, Hands too: nothing they started runs until you let them go on": "New, by Claude: not yet read by a native speaker.",
+    "No agent is running": "New, by Claude: not yet read by a native speaker.",
+    "Some agents may still run. Close their windows to be sure": "New, by Claude: not yet read by a native speaker.",
+    "Let the agents you stopped go on from where they were": "New, by Claude: not yet read by a native speaker.",
+    "No agent is stopped": "New, by Claude: not yet read by a native speaker.",
+    "Only you can let the agents go on": "New, by Claude: not yet read by a native speaker.",
+    "The agents could not go on. Try again in a moment.": "New, by Claude: not yet read by a native speaker.",
+    "End every agent for good, with all they started": "New, by Claude: not yet read by a native speaker.",
+    "Only you can end the agents": "New, by Claude: not yet read by a native speaker."
   },
   "Too many wrong tries: wait a few minutes": "試行回数が多すぎます。数分待ってください",
   "Wrong password. Try again": "パスワードが違います。もう一度お試しください",
@@ -7341,5 +7351,15 @@
   "Every agent has ended": "すべてのエージェントが終了しました",
   "Some agents may still run": "一部のエージェントがまだ動いている可能性があります",
   "Close their windows to be sure": "念のためウィンドウを閉じてください",
-  "stopped": "停止中"
+  "stopped": "停止中",
+  "Agents stopped": "エージェント停止中",
+  "Stop every agent at once, Hands too: nothing they started runs until you let them go on": "Hands も含めてすべてのエージェントを一度に停止します。再開するまで、エージェントが起動したものは何も動きません",
+  "No agent is running": "動いているエージェントはありません",
+  "Some agents may still run. Close their windows to be sure": "一部のエージェントがまだ動いている可能性があります。念のためウィンドウを閉じてください",
+  "Let the agents you stopped go on from where they were": "停止したエージェントを、止めたところから再開します",
+  "No agent is stopped": "停止中のエージェントはありません",
+  "Only you can let the agents go on": "エージェントを再開できるのはあなただけです",
+  "The agents could not go on. Try again in a moment.": "エージェントを再開できませんでした。少し待ってからもう一度お試しください。",
+  "End every agent for good, with all they started": "すべてのエージェントを、起動したものも含めて完全に終了します",
+  "Only you can end the agents": "エージェントを終了できるのはあなただけです"
 }

@@ -113,7 +113,17 @@
     "Every agent has ended": "New, by Claude: not yet read by a native speaker.",
     "Some agents may still run": "New, by Claude: not yet read by a native speaker.",
     "Close their windows to be sure": "New, by Claude: not yet read by a native speaker.",
-    "stopped": "New, by Claude: not yet read by a native speaker."
+    "stopped": "New, by Claude: not yet read by a native speaker.",
+    "Agents stopped": "New, by Claude: not yet read by a native speaker.",
+    "Stop every agent at once, Hands too: nothing they started runs until you let them go on": "New, by Claude: not yet read by a native speaker.",
+    "No agent is running": "New, by Claude: not yet read by a native speaker.",
+    "Some agents may still run. Close their windows to be sure": "New, by Claude: not yet read by a native speaker.",
+    "Let the agents you stopped go on from where they were": "New, by Claude: not yet read by a native speaker.",
+    "No agent is stopped": "New, by Claude: not yet read by a native speaker.",
+    "Only you can let the agents go on": "New, by Claude: not yet read by a native speaker.",
+    "The agents could not go on. Try again in a moment.": "New, by Claude: not yet read by a native speaker.",
+    "End every agent for good, with all they started": "New, by Claude: not yet read by a native speaker.",
+    "Only you can end the agents": "New, by Claude: not yet read by a native speaker."
   },
   "Too many wrong tries: wait a few minutes": "Trop d’essais incorrects : patientez quelques minutes",
   "Wrong password. Try again": "Mot de passe incorrect. Réessayez",
@@ -7522,5 +7532,15 @@
   "Every agent has ended": "Tous les agents sont terminés",
   "Some agents may still run": "Certains agents tournent peut-être encore",
   "Close their windows to be sure": "Fermez leurs fenêtres pour en être sûr",
-  "stopped": "arrêté"
+  "stopped": "arrêté",
+  "Agents stopped": "Agents arrêtés",
+  "Stop every agent at once, Hands too: nothing they started runs until you let them go on": "Arrêter tous les agents d’un coup, Hands aussi : rien de ce qu’ils ont lancé ne tourne tant que vous ne les laissez pas continuer",
+  "No agent is running": "Aucun agent en cours",
+  "Some agents may still run. Close their windows to be sure": "Certains agents tournent peut-être encore. Fermez leurs fenêtres pour en être sûr",
+  "Let the agents you stopped go on from where they were": "Laisser les agents arrêtés reprendre là où ils en étaient",
+  "No agent is stopped": "Aucun agent n’est arrêté",
+  "Only you can let the agents go on": "Vous seul pouvez laisser les agents continuer",
+  "The agents could not go on. Try again in a moment.": "Les agents n’ont pas pu continuer. Réessayez dans un instant.",
+  "End every agent for good, with all they started": "Terminer tous les agents pour de bon, avec tout ce qu’ils ont lancé",
+  "Only you can end the agents": "Vous seul pouvez terminer les agents"
 }

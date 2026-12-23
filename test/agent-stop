@@ -7,7 +7,7 @@ command -v jq >/dev/null || { echo "   (jq not installed; agent stop checks skip
 repo=$PWD; status=0; count=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-agent-stop.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 unset XDG_CONFIG_HOME XDG_DATA_HOME TAKUMI_CORE TAKUMI_AGENT TAKUMI_AGENT_SESSION TAKUMI_AGENT_SLICE TAKUMI_AGENT_NAMES
-export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_CGROUPS=$t/cg TAKUMI_LANGUAGE=en TAKUMI_WHO=takumi
+export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_CGROUPS=$t/cg TAKUMI_PROC=$t/proc TAKUMI_LANGUAGE=en TAKUMI_WHO=takumi
 export TAKUMI_COMMANDS="$t/commands:$repo/commands" PATH="$t/bin:$repo/bin:$PATH"
 g=$t/cg/agents
 mkdir -p "$FAKE" "$HOME" "$XDG_RUNTIME_DIR/takumi" "$t/bin" "$g" "$t/commands/notice"
@@ -22,7 +22,7 @@ fake "$t/bin/ps" <<'F'
 #!/bin/sh
 case "$*" in
   *" -p "*) for p; do :; done; awk -v p="$p" '$1 == p { print $3 }' "$FAKE/ps" ;;
-  *) sed "s/ME/$(cat "$FAKE/me" 2>/dev/null || echo 1)/" "$FAKE/ps" ;;
+  *) sed "s/ME/$(cat "$FAKE/me" 2>/dev/null || echo 1)/" "$FAKE/ps" | awk '{ $2 = $2 " " ($1 == 4000199 ? "Z" : "S") } 1' ;;   # 4000199 has ended
 esac
 F
 # systemd moving processes: each pid it is given is in the slice from then on, unless it refuses.
@@ -30,14 +30,16 @@ fake "$t/bin/busctl" <<'F'
 #!/bin/sh
 echo "$*" >> "$FAKE/moved"; [ ! -f "$FAKE/refuses" ] || exit 1
 pids=$(echo "$*" | sed 's/.* PIDs au [0-9]* //; s/ 0$//')
+for p in $pids; do ! grep -qx "$p" "$FAKE/ended" 2>/dev/null || exit 1; done   # as systemd: one has ended, none is moved
 for p in $pids; do awk -v p="$p" '$1 == p { $3 = "0::/app-agents.slice/x.scope" } { print }' "$FAKE/ps" > "$FAKE/ps.new"; mv "$FAKE/ps.new" "$FAKE/ps"; done
 printf 'populated 1\nfrozen 1\n' > "$TAKUMI_CGROUPS/agents/cgroup.events"
 F
 printf '#!/bin/sh\necho "$*" >> "$FAKE/shell"\n' | fake "$t/bin/qs"
 printf '#!/usr/bin/env bash\n: <<'"'ABOUT'"'\nsummary: x\nrisk: 0\nABOUT\nprintf "%%s|" "$@" >> "$FAKE/notices"\n' | fake "$t/commands/notice/main"
-sleep 60 & live=$!; trap 'kill "$live" 2>/dev/null || true; rm -rf "${t:?}"' EXIT
+sleep 60 & live=$!; disown "$live"; trap 'kill "$live" 2>/dev/null || true; rm -rf "${t:?}"' EXIT
+marked() { local p=$1; shift; mkdir -p "$TAKUMI_PROC/$p"; printf '%s\0' PATH=/usr/bin "$@" HOME=/h > "$TAKUMI_PROC/$p/environ"; }
 reset() {
-  rm -rf "${FAKE:?}"/* "$XDG_RUNTIME_DIR/takumi" "$HOME/.config" "$HOME/.local"; mkdir -p "$XDG_RUNTIME_DIR/takumi/agents"
+  rm -rf "${FAKE:?}"/* "${TAKUMI_PROC:?}" "$XDG_RUNTIME_DIR/takumi" "$HOME/.config" "$HOME/.local"; mkdir -p "$XDG_RUNTIME_DIR/takumi/agents"
   printf '0\n' > "$g/cgroup.freeze"; : > "$g/cgroup.kill"; printf 'populated 0\nfrozen 0\n' > "$g/cgroup.events"; : > "$FAKE/moved"
   printf '1 0 0::/init systemd systemd\n' > "$FAKE/ps"
 }
@@ -87,6 +89,37 @@ P
 res=$(run stop)
 check "by hand: found and moved with what they started, each its own scope ($res)" '[[ "$res" == "0|Every agent is stopped" ]] && grep -q "takumi-agent-claude-.* Slice s app-agents.slice .* PIDs au 3 4000101 4000102 4000103 0$" "$FAKE/moved" && grep -q "takumi-agent-codex-.* PIDs au 1 4000200 0$" "$FAKE/moved"'
 check "by hand: the terminal, an editor and a browser are left alone" '! grep -qE "4000100|4000300|4000400" "$FAKE/moved"'
+
+# What an agent started and let go: its parent is no longer the agent, its environment still says whose it is.
+reset
+cat >> "$FAKE/ps" <<'P'
+4000101 1 0::/a.scope claude claude
+4000110 1 0::/a.scope node node server.js
+4000111 4000110 0::/a.scope esbuild esbuild
+4000120 1 0::/a.scope python3 python3 watch.py
+4000130 1 0::/e.scope bash bash
+4000140 1 0::/s.service quickshell quickshell -c takumi
+4000141 4000140 0::/s.service cava cava
+P
+marked 4000110 CLAUDECODE=1 CLAUDE_CODE_CHILD_SESSION=1; marked 4000111 CLAUDE_CODE_CHILD_SESSION=1; marked 4000120 CODEX_THREAD_ID=abc
+marked 4000130 CLAUDECODE=1; marked 4000140 CLAUDE_CODE_CHILD_SESSION=1; marked 4000141 CLAUDE_CODE_CHILD_SESSION=1
+res=$(run stop)
+check "left running: a server and a watcher whose agent is no longer their parent are held too ($res)" '[[ "$res" == "0|Every agent is stopped" ]] && grep -q "takumi-agent-claude-.* PIDs au 2 4000110 4000111 0$" "$FAKE/moved" && grep -q "takumi-agent-codex-.* PIDs au 1 4000120 0$" "$FAKE/moved"'
+check "left running: a terminal inside an editor, where you type, and the desktop go on" '! grep -qE "4000130|4000140|4000141" "$FAKE/moved"'
+check "left running: a ring for the agent, none for what it left" '[[ -z "$(ls "$XDG_RUNTIME_DIR/takumi/agents" | grep -E "found-40001[1-4]" || true)" ]]'
+
+# One of its commands ends as the list is made: systemd then refuses the whole list.
+reset
+cat >> "$FAKE/ps" <<'P'
+4000101 1 0::/a.scope claude claude
+4000102 4000101 0::/a.scope bash bash
+4000103 4000102 0::/a.scope sleep sleep 1
+4000199 4000102 0::/a.scope sleep sleep 1
+P
+echo 4000103 > "$FAKE/ended"
+( for _ in $(seq 1 100); do [[ "$(wc -l < "$FAKE/moved")" -lt 4 ]] || { grep -v "^4000103 " "$FAKE/ps" > "$FAKE/ps.two"; cat "$FAKE/ps.two" > "$FAKE/ps"; break; }; sleep 0.02; done ) &
+res=$(run stop); wait $!
+check "a command that ends meanwhile: the others are moved one at a time, not held by a signal ($res)" '[[ "$res" == "0|Every agent is stopped" && ! -s "$stopped" ]] && grep -q "PIDs au 1 4000101 0$" "$FAKE/moved" && grep -q "PIDs au 1 4000102 0$" "$FAKE/moved" && ! grep -q 4000199 "$FAKE/moved"'
 
 reset; printf '4000101 1 0::/a.scope claude claude\n' >> "$FAKE/ps"; touch "$FAKE/refuses"; res=$(run stop)
 check "one it can neither move nor stop: it says so, never that all is stopped ($res)" '[[ "$res" == "1|Some agents may still run"* ]] && grep -q "^warn|Some agents may still run" "$FAKE/notices"'

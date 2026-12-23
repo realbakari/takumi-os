@@ -339,6 +339,15 @@ tool() { printf '%s' "$1" | TAKUMI_AGENT_SESSION=s2 takumi agent report tool; }
 for i in 1 2 3; do tool "{\"tool_name\":\"TaskCreate\",\"tool_input\":{\"subject\":\"Step $i\",\"activeForm\":\"Doing $i\"},\"tool_response\":{\"task\":{\"id\":\"$i\"}}}" & done
 for j in $(jobs -p); do [[ "$j" == "$live" ]] || wait "$j"; done
 check "steps: three made at once are all kept, in order ($(s2 "[.plan[].text] | join(\", \")"))" '[[ "$(s2 "[.plan[] | .text + \"/\" + .now + \"/\" + .state] | join(\"|\")")" == "Step 1/Doing 1/pending|Step 2/Doing 2/pending|Step 3/Doing 3/pending" ]]'
+# A writer that takes its time (a slow computer) is waited for, and one that was killed holds nobody up.
+printf 'start\n' > "$t/written"
+adds() { bash -c '. lib/agents.sh; add() { local was; was=$(cat "$1"); sleep "$3"; printf "%s\n%s\n" "$was" "$2" > "$1"; }; agents_locked add "$@"' _ "$t/written" "$@"; }
+adds slow 3 & slow=$!; sleep 0.5; adds second 0 & second=$!; sleep 0.1; adds third 0 & third=$!; wait "$slow" "$second" "$third"
+check "a slow writer: nobody writes over it, and none is lost ($(paste -sd ' ' "$t/written"))" '[[ "$(sort "$t/written" | paste -sd " " -)" == "second slow start third" ]]'
+bash -c '. lib/agents.sh; hold() { : > "$1"; sleep 30; }; agents_locked hold "$1"' _ "$t/held" & held=$!
+for _ in $(seq 1 60); do [[ -e "$t/held" ]] && break; sleep 0.05; done
+kill -9 "$held"; wait "$held" 2>/dev/null || true; began=$(date +%s); adds after 0
+check "a writer killed as it wrote: the next one goes on ($(( $(date +%s) - began )) s)" '(( $(date +%s) - began <= 3 )) && grep -qx after "$t/written"'
 tool '{"tool_name":"TaskUpdate","tool_input":{"taskId":"1","status":"completed"}}'; tool '{"tool_name":"TaskUpdate","tool_input":{"taskId":"2","status":"in_progress"}}'
 tool '{"tool_name":"TaskUpdate","tool_input":{"taskId":"3","status":"deleted"}}'; tool '{"tool_name":"TaskUpdate","tool_input":{"taskId":"9","status":"completed"}}'
 check "steps: done, under way and taken away" '[[ "$(s2 "[.plan[].state] | join(\"|\")")" == "completed|in_progress" ]]'

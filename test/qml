@@ -247,5 +247,11 @@ for f in shell/Sky/*.qml; do
   [[ -z "$both" ]] || { echo "$f gives an id and a property one name, and the id wins: $both"; status=1; }
 done
 
+# A line on the dock that shows only once it has a width is measured by Whole, never by its own implicitWidth, which Qt
+# leaves at nothing when the words arrive after it was cut to none: they would never come.
+for id in $(awk '/^ *Label \{/ { id = "" } /^ *id: / { id = $2 } /visible: .*width > 0/ && id != "" { print id; id = "" }' shell/Core/Rest.qml); do
+  if grep -qE "\b$id\.implicitWidth" shell/Core/Rest.qml; then echo "shell/Core/Rest.qml measures $id by its implicitWidth: use Whole"; status=1; fi
+done
+
 echo "   $(echo "$qml" | wc -l | tr -d ' ') shell files, $(echo "$used" | wc -w | tr -d ' ') icons, $(echo "$glyphs" | wc -w | tr -d ' ') row glyphs, tokens checked"
 exit $status
