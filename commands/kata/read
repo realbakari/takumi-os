@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What an app written in Kata shows now, as JSON: battery, brightness, wifi and the rest
+usage: <reading...>
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/kata.sh" ]] && { . "$l/kata.sh"; break; }; done
+declare -F kata_now >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# For Kata's window (docs/kata.md): {"night light": "off", …}, "" for what cannot be told. Exit status: 0 · 2 usage.
+(( $# )) || { echo "usage: takumi kata read <reading...>" >&2; exit 2; }
+for r in "$@"; do printf '%s\n%s\n' "$r" "$(kata_now "$r" || true)"; done | jq -Rnc '[inputs] | [range(0; length; 2) as $i | {(.[$i]): .[$i + 1]}] | add'

@@ -4,6 +4,7 @@ summary: Choose power saver, balanced or performance; remembered for battery and
 usage: <power-saver|balanced|performance>
 example: takumi power profile power-saver
 risk: 0
+touches: power
 thing: Power mode
 undo: said
 says: first

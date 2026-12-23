@@ -5,6 +5,7 @@ usage: [<app> [--restart]]
 example: takumi app quit Spotify
 example: takumi app quit firefox --restart
 risk: 1
+touches: apps
 undo: -: nothing
 undo: never · Work you had not saved is gone
 glyph: cross

@@ -4,6 +4,7 @@ summary: Glass: the terminal and apps let the sky show through, softly blurred, 
 usage: [on|off]
 example: takumi switch glass on
 risk: 0
+touches: theme
 undo: said
 says: first
 title: Glass windows

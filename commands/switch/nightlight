@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Warm the screen for the evening, or turn it back
 risk: 0
+touches: display
 undo: said
 says: first
 title: Night light

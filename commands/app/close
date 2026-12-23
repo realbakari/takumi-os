@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Close an app's windows, as their close buttons would: an app with unsaved work asks about it and stays
+usage: <app>
+example: takumi app close browser
+example: takumi app close Spotify
+risk: 1
+touches: apps
+undo: hand · Open it again
+glyph: cross
+ABOUT
+set -euo pipefail
+# The gentle one: takumi app quit makes a stuck app stop, and what it had not saved is gone. Here niri asks each window
+# of the app to close (niri msg action close-window --id). The app is a kind (browser, mail, music…: the one you chose
+# for it, takumi app default), a window's app id, or a name. Exit status: 0 closed, or it was not open · 2 usage ·
+# 3 niri is not running · 5 a window stayed: the app is asking about unsaved work.
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; . "$l/undo.sh"; break; }; done
+declare -F apps_default >/dev/null || { echo "takumi: the apps library is missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "takumi: jq is missing" >&2; exit 1; }
+[[ $# == 1 && -n "$1" ]] || { echo "usage: takumi app close <app>" >&2; exit 2; }
+wait_secs=${TAKUMI_CLOSE_WAIT:-5}
+name=$1 id=$1 class=""
+if apps_kind_ok "$1"; then id=$(apps_default "$1") || { words "No app opens {what}" what="$(apps_kind_what "$1")"; exit 0; }; fi
+id=${id%.desktop}
+if path=$(apps_path "$id"); then name=$(apps_name "$id"); class=$(sed -n 's/^StartupWMClass=//p' "$path" | head -n 1); fi
+open() {  # its windows, by id
+  niri msg --json windows 2>/dev/null | jq -r --arg a "$id" --arg b "${id##*.}" --arg c "$class" --arg n "$name" '
+    [$a, $b, $c, $n] | map(select(. != "") | ascii_downcase) as $its
+    | input | .[] | select((.app_id // "" | ascii_downcase) as $x | $its | index([$x]) != null) | .id' --null-input
+}
+niri msg --json windows >/dev/null 2>&1 || { words "The desktop is unavailable" >&2; exit 3; }
+ids=$(open)
+if [[ -z "$ids" ]]; then undo_nothing; words "{name} is not open" name="$name"; exit 0; fi
+while IFS= read -r w; do niri msg action close-window --id "$w" >/dev/null 2>&1 || true; done <<< "$ids"
+for _ in $(seq 1 $(( wait_secs * 4 + 1 ))); do
+  [[ -n "$(open)" ]] || { words "{name} is closed" name="$name"; exit 0; }
+  sleep 0.25
+done
+words "{name} is still open: it may be asking about unsaved work" name="$name" >&2
+exit 5

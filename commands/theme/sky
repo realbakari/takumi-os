@@ -4,6 +4,7 @@ summary: Show the theme's next picture on the sky, or the one before, the painte
 usage: [next|previous|painted|reset|list|<picture>]
 example: takumi theme sky next
 risk: 0
+touches: theme
 thing: Picture on the sky
 undo: said
 says: first

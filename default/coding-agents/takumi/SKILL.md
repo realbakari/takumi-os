@@ -25,7 +25,8 @@ command, tell the person what it will do and wait for a yes.
 
 - Do not run sudo for something a takumi command does. Commands that need root ask for the password
   in the Core, where the person sees what it is for.
-- Do not edit /etc, /usr or ~/.config/takumi by hand. `takumi settings reset` puts settings back.
+- Do not edit /etc, /usr or ~/.config/takumi by hand, but for katas in
+  ~/.config/takumi/kata (below). `takumi settings reset` puts settings back.
 - The system lives in rooms (Btrfs snapshots). `takumi room list` shows them; `takumi rollback` goes
   back to the room before the last update or change.
 - Keys and window rules the person adds go in ~/.config/niri/takumi/overrides.kdl; the other files in
@@ -34,3 +35,10 @@ command, tell the person what it will do and wait for a yes.
 - Another agent or tool can get the same commands as tools from Takumi's MCP server:
   `takumi mcp serve` over stdio. Risk 0 runs; risk 1 and 2 are asked in the Core.
 - Say in plain words what you changed, the way the command itself does.
+
+## Several changes together, or a small app
+
+When the person wants a few settings changed at once and put back at once, or a small window of sliders,
+switches and buttons, write a kata: a file in Takumi's own small language that says what it may touch, is
+checked before it runs and goes back in one go. The takumi-kata skill teaches it; `takumi kata words` and
+`takumi kata check` are the short way. Running one asks the person in the Core every time.

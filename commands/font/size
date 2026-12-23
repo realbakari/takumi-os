@@ -5,6 +5,7 @@ usage: <10-20|bigger|smaller>
 example: takumi font size 15
 example: takumi font size bigger
 risk: 0
+touches: theme
 thing: Text size
 undo: said
 says: first

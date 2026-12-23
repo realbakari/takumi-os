@@ -1,0 +1,10 @@
+# A plan: everything it changes goes back with one undo.
+plan "Movie night" from agent
+  may change display, sound, focus
+
+  brightness 60
+  night light off
+  volume 70
+  do not disturb on
+
+  if a step fails, undo all

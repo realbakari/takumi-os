@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Put a kata of yours in the Palette, beside your apps
+usage: <name>
+example: takumi kata pin evening
+risk: 0
+undo: kata unpin {1}
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/kata.sh" ]] && { . "$l/core.sh"; . "$l/kata.sh"; break; }; done
+declare -F kata_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# See docs/kata.md. An app entry of its own (~/.local/share/applications/takumi-kata-<name>.desktop) that opens it in Kata's
+# window, where a plan still waits for your press. Exit status: 0 · 2 usage · 3 no such kata · 5 it has a mistake.
+[[ $# == 1 && -n "$1" ]] || { echo "usage: takumi kata pin <name>" >&2; exit 2; }
+kata_begin; trap kata_end EXIT
+file=$(kata_file "$1") || { words "There is no kata called {name}" name="$1" >&2; exit 3; }
+kata_read "$file"; name=$(jq -r .name <<< "$kata_json" | tr -d '\000-\037')
+[[ $kata_ok == yes ]] || { words "It has a mistake: takumi kata check {name}" name="$1" >&2; exit 5; }
+id=$(basename "$file" .kata); [[ "$id" =~ ^[a-z0-9-]+$ && "$file" == "$(kata_file "$id" || true)" ]] || { words "Keep it with your katas first: takumi kata new" >&2; exit 3; }
+to="$HOME/.local/share/applications/takumi-kata-$id.desktop"
+[[ ! -e "$to" ]] || undo_nothing
+mkdir -p "${to%/*}"
+printf '[Desktop Entry]\nType=Application\nName=%s\nComment=A kata of yours\nExec=takumi kata open %s\nIcon=takumi-kata\nTerminal=false\nCategories=Utility;\nKeywords=kata;\nStartupNotify=false\n' "${name//\\/\\\\}" "$id" > "$to"
+words "{name} is in the Palette" name="$name"

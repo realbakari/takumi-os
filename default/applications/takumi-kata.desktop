@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Kata
+GenericName=Plans and small apps in plain lines
+Comment=Write it in plain lines: it runs, or becomes an app
+Exec=takumi kata open
+Icon=takumi-kata
+Terminal=false
+Categories=Utility;
+Keywords=kata;language;plan;automate;make an app;script;steps;
+StartupNotify=false

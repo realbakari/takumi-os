@@ -4,6 +4,7 @@ summary: Turn animations off or on: windows, workspaces and the Core appear and 
 usage: [on|off]
 example: takumi switch motion off
 risk: 0
+touches: theme
 undo: said
 says: first
 title: Animations

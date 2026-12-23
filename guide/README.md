@@ -80,6 +80,11 @@ morning, a message, the app you had open.
   assistant in a window, approving each step, and keeping what worked to run
   again every morning, at login or when you plug in.
 
+## Kata
+
+- [Make your own](the-assistant.md#make-your-own-with-kata): write what you
+  want in plain lines, and it becomes a plan to run or a small app.
+
 ## Moving in
 
 - [Moving in from your old computer](moving-in.md): your files, bookmarks

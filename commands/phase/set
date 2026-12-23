@@ -4,6 +4,7 @@ summary: Pin a phase, or auto to follow the clock
 usage: <dawn|day|dusk|night|auto>
 example: takumi phase set night
 risk: 0
+touches: theme
 thing: Time of day on the sky
 undo: said
 says: first

@@ -215,3 +215,33 @@ On your own computer, Intent keeps notes of each request in
 service and model, each command it ran and how it ended, what you were
 asked and your answer, and its last words. Never a key, and never what a
 command printed. A Will run preview writes nothing.
+
+## Make your own with Kata
+
+Kata is Takumi's own small language: plain lines in a file. Type `kata` in the
+Palette, press **Make it yours** on an example, and change a line in the editor
+that opens. The window beside it follows each time you save.
+
+```
+app "Evening corner"
+  may change display
+
+  slider brightness
+  button "Read"
+    brightness 30
+    night light on
+  button "Put it back"
+    undo
+```
+
+- The line `may change` is a promise. A kata that would touch anything else is
+  not run, and the window says which line and why.
+- A **plan** runs its steps in order; an **app** is a window you keep using.
+- **Undo** puts back everything the last run changed. What cannot be taken back
+  says so before you press.
+- An app can **remember**: open **To do** or **Water** in Kata's list for a list to
+  tick and a count to add to. What you type stays on this computer, and Undo works
+  on it too.
+- An agent can write one for you, and you see every step before it runs.
+
+Everything Kata can say is in [docs/kata.md](../docs/kata.md).

@@ -37,6 +37,7 @@ default/words/<code>.json       /usr/share/takumi/default/words/            Taku
 default/keyring/                /usr/share/takumi/keyring/                  the keyring's password and an SSH key's passphrase asked in the Core, in place of gcr-prompter (docs/approvals.md)
 default/portal/                 /usr/share/takumi/portal/                   the portal backend for what the Core asks for apps: sharing the screen, the camera, your location, which app opens a file, screenshots, a colour, a picture for the sky (docs/approvals.md)
 default/coding-agents/takumi/   /usr/share/takumi/coding-agents/takumi/     the skill Claude Code reads (linked into ~/.claude/skills)
+default/coding-agents/takumi-kata/   /usr/share/takumi/coding-agents/takumi-kata/   the skill for Kata, its errors and examples (docs/kata.md)
 default/shell/title.*          /usr/share/takumi/default/shell/            terminal titles follow the running program, and the marks the terminal reads (docs/the-strip.md)
 default/keyd/default.conf       /usr/share/takumi/default/keyd/             Harmony's layer, for turning it back on
 default/systemd/system/*        /usr/lib/systemd/system/                    a new room's health check and acceptance, the first start of a computer nobody owns yet, Wi-Fi following the time zone's country (takumi-wifi-country.path), the charge limit at each start (takumi-charge-limit) and back after charging to full once (takumi-charge-once)
@@ -127,7 +128,7 @@ such folder, an install step you can read sets it and says so.
 ~/.local/share/nautilus/scripts/   the right-click acts Files offers when they are there: Send to…, Send to phone, Make smaller to send, Write to a USB stick
 ~/.local/share/takumi/voice/    dictation's speech model
 ~/.local/share/takumi/signature.png   your signature for PDFs, drawn or typed once (docs/documents.md)
-~/.claude/skills/takumi         a link to Takumi's skill, when Claude is the assistant
+~/.claude/skills/takumi, takumi-kata   links to Takumi's skills, when Claude is the assistant
 
 ~/.cache/takumi/words/<code>.sh the language's catalogue compiled for the commands, made again when it changes
 ~/.local/state/takumi/          what Takumi works out for you
@@ -211,6 +212,21 @@ default/applications/*.desktop        /usr/share/applications/           Takumi'
 ```
 
 See [routines.md](routines.md).
+
+### Kata
+
+```
+lib/kata.sh, commands/kata/                                              the language and its commands
+shell/apps/kata.qml, shell/apps/Kata/ /usr/share/takumi/shell/apps/      its window
+default/kata/*.kata                   /usr/share/takumi/default/kata/    the examples
+~/.config/takumi/kata/<name>.kata                                        your katas
+~/.local/share/takumi/kata/<name>.json                                   what an app remembers
+~/.local/state/takumi/kata/<run>.json                                    a run: its steps and how each goes back; the last 40
+~/.local/share/applications/takumi-kata-<name>.desktop                   one you put in the Palette
+$XDG_RUNTIME_DIR/takumi-kata.lock     held while one runs
+```
+
+See [kata.md](kata.md).
 
 ## Move in
 

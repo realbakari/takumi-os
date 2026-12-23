@@ -6,6 +6,8 @@ example: takumi app open browser
 example: takumi app open --focus files
 example: takumi app open terminal btop
 risk: 0
+touches: apps
+undo: nothing
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done

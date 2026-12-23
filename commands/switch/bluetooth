@@ -4,6 +4,7 @@ summary: Turn Bluetooth on or off
 usage: [on|off]
 example: takumi switch bluetooth off
 risk: 0
+touches: bluetooth
 undo: said
 says: first
 title: Bluetooth

@@ -5,6 +5,7 @@ usage: <name|id|next> [serial]
 example: takumi audio input "Headset microphone"
 example: takumi audio input next
 risk: 0
+touches: sound
 thing: Microphone
 undo: said
 says: first

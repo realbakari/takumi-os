@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Start a kata of your own: a plan, an app, or a copy of one there is
+usage: <name> [--app | --from <kata>]
+example: takumi kata new "Movie night"
+example: takumi kata new "My corner" --from evening
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/kata.sh" ]] && { . "$l/core.sh"; . "$l/kata.sh"; break; }; done
+declare -F kata_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# See docs/kata.md. Writes ~/.config/takumi/kata/<name>.kata and prints where; a file that is there is never written over.
+# Exit status: 0 · 1 there is one by that name · 2 usage · 3 none to copy.
+name="" from="" app=no
+while (( $# )); do case "$1" in --app) app=yes ;; --from) from=${2:-}; shift ;; -*) name=""; break ;; *) name=${name:+$name }$1 ;; esac; shift || break; done
+name=${name//\"/}; slug=$(kata_slug "$name") || { echo "usage: takumi kata new <name> [--app | --from <kata>]" >&2; exit 2; }
+to=$kata_dir/$slug.kata
+[[ ! -e "$to" ]] || { words "There is a kata called {name} already" name="$slug" >&2; exit 1; }
+if [[ -n "$from" ]]; then src=$(kata_file "$from") || { words "There is no kata called {name}" name="$from" >&2; exit 3; }; fi
+mkdir -p "$kata_dir"; tmp=$(mktemp "$kata_dir/.new.XXXXXX"); trap 'rm -f "$tmp"' EXIT
+if [[ -n "$from" ]]; then N=$name awk '!d && /^(plan|app)[ \t]+"/ { d = 1; match($0, /"[^"]*"/); $0 = substr($0, 1, RSTART) ENVIRON["N"] substr($0, RSTART + RLENGTH - 1) } { print }' "$src" > "$tmp"
+elif [[ $app == yes ]]; then printf 'app "%s"\n  may change display\n\n  show battery\n  slider brightness\n  button "Read"\n    brightness 30\n    night light on\n  button "Put it back"\n    undo\n' "$name" > "$tmp"
+else printf 'plan "%s"\n  may change display\n\n  brightness 40\n  night light on\n\n  if a step fails, undo all\n' "$name" > "$tmp"; fi
+ln "$tmp" "$to" 2>/dev/null || { words "There is a kata called {name} already" name="$slug" >&2; exit 1; }
+printf '%s\n' "$to"

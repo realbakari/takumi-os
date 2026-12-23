@@ -5,13 +5,17 @@ usage: <0-100|up|down|mute|unmute> [--fine|--max|--min|--on]
 example: takumi audio volume 30
 example: takumi audio volume up --fine
 risk: 0
+touches: sound
+undo: said
+says: first
+record: no
 ABOUT
 set -euo pipefail
 # The volume keys run this (Alt for --fine, Shift for --max and --min), so it asks wpctl and never reads the
 # whole graph. Any change of level also unmutes: a person who turns it up wants to hear it. mute turns muting
 # over (the mute key, the Palette); mute --on only mutes, for a window that says what it wants rather than what
 # it last read. Exit 1 when sound is not running, 2 for words it does not know.
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; . "$l/words.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; . "$l/words.sh"; . "$l/undo.sh"; break; }; done
 declare -F audio_level >/dev/null || { echo "takumi: the sound library is missing" >&2; exit 1; }
 usage() { echo "usage: takumi audio volume <0-100|up|down|mute|unmute> [--fine|--max|--min|--on]" >&2; exit 2; }
 what=${1:-}; how=${2:-}
@@ -65,6 +69,20 @@ balanced() {
   wpctl set-mute "$sink" 0 >/dev/null 2>&1 || true
   shown=$(( (target * 100 + 32768) / 65536 ))
 }
+# The way back (lib/undo.sh), read only when somebody will keep it. A new level also unmutes, so from silence it is
+# the silence that comes back, and the level it had does not.
+if [[ -n "${TAKUMI_UNDO_FILE:-}" ]] && had=$(audio_level sink); then
+  read -r was off <<< "$had"
+  case "$what:$off" in
+    mute:no) undo_note audio volume unmute ;;
+    mute:yes) [[ $how == --on ]] || undo_note audio volume mute --on ;;
+    unmute:yes) undo_note audio volume mute --on ;;
+    unmute:no) ;;
+    *:yes) undo_part "The level it had before stays changed" audio volume mute --on ;;
+    *) if (( was > 100 )); then undo_part "It was louder than 100%" audio volume 100
+       elif [[ "$what" != "$was" ]]; then undo_note audio volume "$was"; fi ;;
+  esac
+fi
 case "$what" in
   up | down)
     if [[ $how == --max ]]; then level=100% way=max

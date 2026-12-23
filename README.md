@@ -154,6 +154,7 @@ Design and internals live in [`docs/`](docs/). Start with
 - [docs/harmony-keys.md](docs/harmony-keys.md): the universal Command key
 - [docs/phase-themes.md](docs/phase-themes.md): themes that move with the clock
 - [docs/intent.md](docs/intent.md): the assistant on Claude or OpenAI, its permission model, and `takumi mcp serve` for agents
+- [docs/kata.md](docs/kata.md): Kata, Takumi's own small language: plans and small apps in plain lines
 - [docs/commands.md](docs/commands.md): how `takumi` finds and documents commands
 - [docs/install-process.md](docs/install-process.md): the installer, step by step
 - [docs/migrations.md](docs/migrations.md): per-user migrations

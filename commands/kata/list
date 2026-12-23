@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Your katas, and the examples Takumi comes with
+usage: [--json]
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/kata.sh" ]] && { . "$l/core.sh"; . "$l/kata.sh"; break; }; done
+declare -F kata_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# See docs/kata.md. --json: [{id, name, kind, file, yours, pinned}], yours first.
+command -v jq >/dev/null || { echo "Kata needs jq" >&2; exit 1; }
+rows() {  # <folder> <true|false>
+  local f line k n
+  for f in "$1"/*.kata; do
+    [[ -f "$f" ]] || continue
+    line=$(sed -nE 's/^(plan|app)[[:space:]]+"([^"]+)".*$/\1 \2/p' "$f" | head -n 1); k=${line%% *} n=${line#* }; f=${f##*/}
+    [[ $2 == true || ! -f "$kata_dir/$f" ]] || continue
+    jq -cn --arg id "${f%.kata}" --arg n "${n:-${f%.kata}}" --arg k "$k" --arg f "$1/$f" --argjson y "$2" --argjson p "$([[ -f "$HOME/.local/share/applications/takumi-kata-${f%.kata}.desktop" ]] && echo true || echo false)" '{id: $id, name: $n, kind: $k, file: $f, yours: $y, pinned: $p}'
+  done
+}
+all=$( { rows "$kata_dir" true; if d=$(kata_examples); then rows "$d" false; fi; } | jq -sc .)
+if [[ "${1:-}" == --json ]]; then printf '%s\n' "$all"; exit 0; fi
+words -v ex "example"
+jq -r --arg e "$ex" '.[] | "\(.id)\t\(.name)\(if .yours then "" else "  · " + $e end)"' <<< "$all" | while IFS=$'\t' read -r i n; do printf '%-16s %s\n' "$i" "$n"; done

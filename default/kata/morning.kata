@@ -1,0 +1,14 @@
+# A bright start.
+plan "Good morning"
+  may change display, wifi, focus, apps
+
+  night light off
+  if on battery
+    brightness 70
+  otherwise
+    brightness 100
+  wifi on
+  do not disturb off
+  open browser
+
+  if a step fails, undo all

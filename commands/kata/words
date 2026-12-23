@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The words Kata knows, what each does and what it touches
+usage: [--json]
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/kata.sh" ]] && { . "$l/core.sh"; . "$l/kata.sh"; break; }; done
+declare -F kata_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# See docs/kata.md. What each touches is read from the command it runs, never from a list of its own.
+kata_begin; trap kata_end EXIT
+# shellcheck disable=SC2046  # names of commands
+m=$(takumi --manifest $(jq -r '.[] | select(.run != []) | .run[0:2] | join("/")' <<< "$kata_words"))
+rows=$(jq -r --argjson m "$m" '.[] | . as $d | (.ex | ltrimstr($d.w) | ltrimstr(" ")) as $v | (first($m[] | select(.group == $d.run[0] and .name == $d.run[1])) // {touches: []}) as $c
+  | [.w, (if .v == "minutes" then ($v | split(" ")[0]) else $v end), .ex, ($c.touches | join(" "))] | join("\u001f")' <<< "$kata_words")
+while IFS=$'\x1f' read -r w v ex t; do
+  if [[ "$w" == takumi ]]; then words -v say "Any other Takumi command that says what it changes"; a=""
+  else kata_say say "$w" "$v" "" ""; # shellcheck disable=SC2086
+    kata_areas_said a $t; fi
+  printf '%s\x1f%s\x1f%s\n' "$ex" "$say" "$a"
+done <<< "$rows" > "$kata_tmp/words"
+if [[ "${1:-}" == --json ]]; then jq -Rsc 'split("\n") | map(select(. != "") | split("\u001f") | {write: .[0], does: .[1], touches: .[2]})' < "$kata_tmp/words"; exit 0; fi
+while IFS=$'\x1f' read -r ex say a; do printf '%-24s %s%s\n' "$ex" "$say" "${a:+  ($a)}"; done < "$kata_tmp/words"
+echo
+printf '%s\n' 'if battery below 40 · if plugged in · if on battery · if wifi is on · if time is after 18:00' 'otherwise' 'if a step fails, undo all' 'to dim to {level}' 'text "…" · show battery · slider brightness · switch wifi · button "…"' 'remember glasses as 0 · remember name as "Ada" · remember tasks as a list' 'text "{glasses} of 8" · progress glasses of 8 · field "What needs doing?" into tasks · list tasks' 'add 1 to glasses · take 1 from glasses · set glasses to 0 · clear tasks · clear ticked tasks · if glasses is above 7'

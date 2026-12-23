@@ -1,0 +1,16 @@
+# An app: a window that stays, and follows the file as it is saved.
+app "Desk" from agent
+  may change display, sound, wifi
+  never files
+
+  text "Everything for the desk in one place."
+  show battery
+  slider brightness
+  slider volume
+  switch wifi
+
+  button "A call"
+    brightness 80
+    volume 60
+  button "Put it back"
+    undo
