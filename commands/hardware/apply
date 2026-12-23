@@ -71,7 +71,8 @@ prev='{}'
 [[ -f "$record" ]] && prev=$(jq -c --arg r "$room" --arg p "$parent" '.rooms[$r] // (if $p != "" then .rooms[$p] else null end) // {}' "$record" 2>/dev/null || echo '{}')
 all=$( { printf '%s\n' "$facts"; printf '%s\n' "$prev"; printf '%s\n' "${matches:-}" | jq -sc .; printf '%s\n' "$fixes" | jq -sc .; } |
   jq -nc "$hw_jq_common"' input as $F | input as $P | input as $M | input as $X | hw_with_kept($F; $M; $X; $P)[] | select(hw_acts)')
-jq -r --argjson f "$facts" 'select(.retired != null) | "\(.title): \(.retired | if . == "firmware_below" then "no longer needed with linux-firmware \($f.firmware)"
+# The versions alone: the facts hold the kernel's log, and Linux takes no argument over 128 KB.
+jq -r --argjson f "$(jq -c '{firmware, kernels}' <<< "$facts")" 'select(.retired != null) | "\(.title): \(.retired | if . == "firmware_below" then "no longer needed with linux-firmware \($f.firmware)"
   elif . == "kernel_below" then "no longer needed with Linux \($f.kernels | join(", "))" else "for a newer kernel than Linux \($f.kernels | join(", "))" end); not set up"' \
   <<< "$all" | while IFS= read -r line; do say "$line"; done
 wanted=$(jq -c 'select(.retired == null)' <<< "$all")
