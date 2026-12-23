@@ -96,6 +96,7 @@ calls() { grep -c "^$1" "$FAKE/calls" || true; }
 reset
 
 # ---- Looking
+check "a missing check does not count as zero" '[[ "$(takumi update changes)" == *"takumi update check"* ]]'
 out=$(last takumi update check)
 check "the count and the names a person knows ($out)" '[[ "$out" == "3 updates are waiting, Firefox and the Takumi kernel among them · Installed 0000000 · Running desktop unverified" ]] && [[ "$(json "[.count, .important, .ready, .room, .checked]")" == "[3,[\"Firefox\",\"the Takumi kernel\"],false,\"20261101-000000\",$now]" ]]'
 check "the update row says how many and what (asks twice: it updates)" '[[ "$(row update update:main)" == "Update Takumi|3 waiting · Firefox and the Takumi kernel among them · yours is not touched until you restart|2|true|takumi update" ]]'
@@ -105,8 +106,13 @@ check "nothing new ($out)" '[[ "$out" == "Installed 0000000 · Running desktop u
 check "the row then offers to look again" '[[ "$(row updates update:main)" == "No updates waiting|Looked at 10:00 · Enter to verify the desktop|0|true|takumi update check" ]]'
 echo 1 > "$FAKE/checkupdates-rc"; rc=0; out=$(last takumi update check) || rc=$?
 check "no answer from the mirrors: 1, in words, and what was known stays ($out)" '[[ $rc -eq 1 && "$out" == "The package mirrors did not answer: try again when the internet works" && "$(json .checked)" == "$now" ]]'
+takumi update check --local
+check "failed look survives a login and supersedes a cached zero" '[[ "$(jq -r .checkError "$state/updates.json")" == mirrors && "$(row updates update:main)" != "No updates waiting"* && "$(takumi update changes)" == *"takumi update check"* ]]'
 echo 2 > "$FAKE/checkupdates-rc"; touch "$FAKE/offline"; rc=0; out=$(last takumi update check) || rc=$?
-check "a repository failure never says current ($out)" '[[ $rc == 1 && "$out" == *"repository"* && "$(json .checked)" == 0 ]]'
+check "a repository failure never says current ($out)" '[[ $rc == 1 && "$out" == *"repository"* && "$(jq -r .checkError "$state/updates.json")" == repository && "$(takumi update changes)" == *"takumi update check"* ]]'
+rm "$FAKE/offline"; TAKUMI_NOW=$((now + 10)) takumi update check --auto
+check "retry on the next timer tick clears the failure" '[[ "$(json .checked)" == "$((now + 10))" && "$(jq -r .checkError "$state/updates.json")" == "" && "$(TAKUMI_NOW=$((now + 10)) takumi update changes)" == "No updates waiting" ]]'
+check "a day-old zero asks for another check" '[[ "$(TAKUMI_NOW=$((now + 86410)) takumi update changes)" == *"takumi update check"* ]]'
 reset; mv "$t/bin/checkupdates" "$t/checkupdates"; rc=0; out=$(last takumi update check) || rc=$?; mv "$t/checkupdates" "$t/bin/checkupdates"
 check "without pacman-contrib: 1, in words ($out)" '[[ $rc -eq 1 && "$out" == "Looking for updates needs pacman-contrib" ]]'
 check "never looked: update, or look first" '[[ "$(row update update:main | cut -d"|" -f1,3)" == "Update Takumi|2" && "$(row update update:check | cut -d"|" -f1,5)" == "Look for updates|takumi update check" ]]'

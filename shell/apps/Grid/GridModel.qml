@@ -27,10 +27,12 @@ Scope {
     property string binned: ""               // the table just put in the Trash, for as long as it can be put back at once
     property bool leaving: false
     property bool stuck: false               // the file could not be written, and the person was told
+    property string writeError: ""
+    property var afterEdit: null
+    property bool switching: false
     signal opened(bool made)
     signal changed(var area)                 // undo, redo or a paste: the cells it touched
     signal left()                            // everything is kept: the window may go
-    signal held()                            // closing was stopped: something could not be kept
 
     function at(r, c) { return cells[r + "," + c]; }
     function filled(r, c) { const v = cells[r + "," + c]; return v !== undefined && v.t !== ""; }
@@ -57,7 +59,7 @@ Scope {
         onExited: {
             if (store.leaving) { store.left(); return; }
             // It fell over: the file has all but the last moment's typing. The table is opened again, once in a while.
-            store.asked = ({}); store.waiting = null;
+            store.asked = ({}); store.waiting = null; store.afterEdit = null; store.switching = false;
             if (falls.running) { store.problem = (engineErr.text || "").trim().split("\n").pop() || Words.tr("Grid stopped working"); return; }
             falls.restart();
             const id = store.openId;
@@ -67,14 +69,17 @@ Scope {
         }
     }
     Timer { id: falls; interval: Sizes.poll }
-    function retry() { problem = ""; list(); if (openId !== "") { const id = openId; openId = ""; open(id); } }
+    function retry() { problem = ""; list(); if (openId !== "") visit({ do: "open", id: openId }); }
 
     function hear(line) {
         let v = null;
         try { v = JSON.parse(line); } catch (e) { return; }
         if (v.kept !== undefined) {
             unkept = !v.kept; stuck = !v.kept;
-            if (v.kept) list(); else say(v, true);
+            if (v.kept) {
+                if (writeError !== "") { said = ""; failed = false; writeError = ""; }
+                list();
+            } else { say(v, true); writeError = said; }
         }
         if (v.n !== undefined && v.n !== null) {
             const then = asked[v.n];
@@ -83,14 +88,19 @@ Scope {
             if (!v.ok) say(v, true); else if (v.say) say(v, false);
             take(v);
             if (then) then(v);
+            if (afterEdit && waiting === null) {
+                const next = afterEdit;
+                afterEdit = null;
+                next();
+            }
         } else take(v);
     }
     function take(v) {
         if (v.binned) binned = v.binned; else if (v.whole) { if (binned !== "") hush(); binned = ""; }
-        if (v.shut) { openId = ""; info = ({}); cells = ({}); came = null; copied = null; turn++; list(); return; }
+        if (v.shut) { stuck = false; writeError = ""; unkept = false; openId = ""; info = ({}); cells = ({}); came = null; copied = null; turn++; list(); return; }
         if (v.binned) list();
         if (!v.info) return;
-        if (v.whole) { cells = v.cells; came = null; copied = null; stuck = false; unkept = false; if (!v.say) { said = ""; failed = false; } }
+        if (v.whole) { cells = v.cells; came = null; copied = null; stuck = false; writeError = ""; unkept = false; if (!v.say) { said = ""; failed = false; } }
         else {
             for (const k in v.cells) cells[k] = v.cells[k];
             for (const k of v.gone) delete cells[k];
@@ -99,7 +109,7 @@ Scope {
         turn++;
         if (v.whole) { openId = v.info.id; opened(v.made === true); list(); }
         else if (v.renamed || v.info.id !== openId) { openId = v.info.id; list(); }      // named anew here, or by another hand
-        if (v.came && v.came.count > 0) { came = v.came; marked.restart(); }
+        if (v.came && (v.came.count > 0 || v.came.moves)) { came = v.came; marked.restart(); }
     }
     Timer { id: marked; interval: Sizes.shown; onTriggered: store.came = null }
 
@@ -119,26 +129,44 @@ Scope {
             loaded = true; problem = "";
         });
     }
-    function open(id, keepBin) { if (id !== openId) { const bin = keepBin ? binned : ""; ask({ do: "open", id: id, leave: stuck }, v => { if (v.ok) binned = bin; }); } }
-    function fresh(start) { ask(Object.assign({ do: "new", leave: stuck, name: Words.tr("Table") }, start ?? {})); }
-    function bring(file) { ask({ do: "import", file: file, leave: stuck }); }
-    function change(request, then) { hush(); came = null; binned = ""; if (request.do !== "paste" || (copied !== null && copied.cut)) copied = null; unkept = true; ask(request, v => { if (!v.ok || v.missed) unkept = stuck; if (then) then(v); }); }
+    // A rejected cell edit returns to the editor. Do not queue a switch behind it in the engine.
+    function visit(request, then) {
+        if (switching || leaving) return;
+        if (waiting) { afterEdit = () => visit(request, then); return; }
+        switching = true;
+        ask(request, v => {
+            switching = false;
+            if (v.ok && then) then();
+        });
+    }
+    function save() { visit({ do: "save" }, () => unkept = false); }
+    function open(id, keepBin) {
+        if (id === openId) return;
+        const bin = keepBin ? binned : "";
+        visit({ do: "open", id: id }, () => binned = bin);
+    }
+    function fresh(start) { visit(Object.assign({ do: "new", name: Words.tr("Table") }, start ?? {})); }
+    function bring(file) { visit({ do: "import", file: file }); }
+    function change(request, then) { hush(); came = null; binned = ""; if (request.do !== "paste" || (copied !== null && copied.cut)) copied = null; unkept = true; ask(request, v => { if (!v.ok || v.missed || v.owed === false) unkept = stuck; if (then) then(v); }); }
     function put(r, c, text, then) {
         waiting = { key: r + "," + c, t: text, n: count + 1 };
         turn++;
-        change({ do: "set", at: [r, c], rows: [[text]] }, then);
+        change({ do: "set", revision: info.revision, at: [r, c], rows: [[text]] }, v => {
+            if (!v.ok || v.missed) afterEdit = null;
+            if (then) then(v);
+        });
     }
     function turnBack(back) { if (back ? info.back : info.again) change({ do: back ? "undo" : "redo" }, v => { if (v.area) changed(v.area); }); }
     function rename(name) { ask({ do: "rename", name: name }); }
-    function remove(id) { ask({ do: "remove", id: id, leave: true }); }
-    function putBack() { if (binned !== "") ask({ do: "unremove", leave: stuck }); }
-    function duplicate(id) { ask({ do: "duplicate", id: id, leave: stuck }); }
+    function remove(id) { visit({ do: "remove", id: id }); }
+    function putBack() { if (binned !== "") visit({ do: "unremove" }); }
+    function duplicate(id) { visit({ do: "duplicate", id: id }); }
     function send(file) { ask({ do: "export", file: file }); }
     function copy(area, cut, then) { ask({ do: "copy", area: area, cut: cut }, v => { if (v.ok) { copied = { area: area, cut: cut }; clip.value = v.copied; clip.running = true; if (then) then(); } }); }
-    function quit() {
+    function quit(discard) {
         if (leaving) return;
         if (!engine.running) { left(); return; }
-        ask({ do: "close", leave: stuck }, v => { if (!v.ok) { held(); return; } leaving = true; engine.stdinEnabled = false; giveUp.start(); });
+        visit({ do: "close", leave: discard === true }, () => { leaving = true; engine.stdinEnabled = false; giveUp.start(); });
     }
     // The engine ends when its input does; a window never waits long for it.
     Timer { id: giveUp; interval: 1500; onTriggered: store.left() }

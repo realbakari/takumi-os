@@ -292,7 +292,7 @@ Column {
                 elide: Text.ElideNone
                 Accessible.ignored: true
                 text: composer.recording ? Words.tr("Esc to cancel")
-                    : !composer.ready ? Words.tr("Set up the assistant to ask it something")
+                    : !composer.ready ? Words.tr("Choose a provider above")
                     : composer.waitingCard ? ((composer.waitingCard.risk ?? 0) >= 2 ? Words.tr("Shift+Enter approves the big change · Esc skips it") : Words.tr("Enter approves · Esc skips"))
                     : composer.question && composer.question.kind === "confirm" ? (composer.question.careful ? Words.tr("Shift+Enter for yes · Esc for no") : Words.tr("Enter for yes · Esc for no"))
                     : composer.question ? (composer.question.kind === "secret" ? Words.tr("Type it; it is never shown or sent to the assistant") : Words.tr("Type the answer, then Enter"))

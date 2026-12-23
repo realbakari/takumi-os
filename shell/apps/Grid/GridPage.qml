@@ -13,6 +13,7 @@ import "Moves.js" as Moves
 FocusScope {
     id: page
     property GridModel store
+    enabled: !store || (!store.switching && !store.leaving && !store.afterEdit)
     readonly property bool wide: width >= Sizes.wideAbove
     readonly property bool broken: store !== null && store.problem !== ""
     readonly property bool some: store !== null && store.openId !== ""
@@ -25,12 +26,34 @@ FocusScope {
     property bool first: true
 
     // --- The list ---
-    readonly property var kept: {
-        if (!store) return [];
-        const words = plain(search.text);
-        return store.tables.filter(t => words === "" || plain(t.name).includes(words) || plain(t.excerpt).includes(words));
+    property var matches: []
+    property int queryNumber: 0
+    property bool searching: false
+    property bool acceptWhenReady: false
+    readonly property var kept: !store ? [] : search.text.trim() === "" ? store.tables
+        : store.tables.filter(t => matches.includes(t.id))
+    function filterTables() {
+        queryNumber++;
+        searching = search.text.trim() !== "";
+        if (searching) filterPause.restart();
+        else { filterPause.stop(); cursorId = store ? store.openId : ""; }
     }
-    function plain(s) { return String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); }
+    Timer {
+        id: filterPause
+        interval: Sizes.findPause
+        onTriggered: {
+            const n = page.queryNumber;
+            page.store.ask({ do: "search", word: search.text.trim() }, v => {
+                if (n !== page.queryNumber) return;
+                page.matches = v.matches ?? [];
+                page.searching = false;
+                page.cursorId = page.kept.length ? page.kept[0].id : "";
+                const accept = page.acceptWhenReady && search.active;
+                page.acceptWhenReady = false;
+                if (accept) page.accept();
+            });
+        }
+    }
     readonly property var listed: {
         const rows = [], now = new Date(), from = (days) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - days);
         let last = "";
@@ -42,16 +65,28 @@ FocusScope {
         }
         return rows;
     }
-    function open(id) { if (sheet.editing) sheet.commit(0, 0); cursorId = id; atTable = true; if (id !== store.openId) store.open(id); else sheet.forceActiveFocus(); }
+    function finishEdit() {
+        if (sheet.editing) sheet.commit(0, 0);
+        return !sheet.editing;
+    }
+    function open(id) { if (!finishEdit()) return; cursorId = id; atTable = true; if (id !== store.openId) store.open(id); else sheet.forceActiveFocus(); }
     function move(by) {
         if (kept.length === 0) return;
         const at = kept.findIndex(t => t.id === cursorId);
         cursorId = kept[at < 0 ? 0 : Math.max(0, Math.min(kept.length - 1, at + by))].id;
         rowFollow.row(listed.findIndex(r => r.table !== null && r.table.id === cursorId));
     }
-    function accept() { const t = kept.find(k => k.id === cursorId) ?? kept[0]; if (t) open(t.id); }
-    function look() { atTable = false; search.take(); search.selectAll(); }
-    function fresh() { if (sheet.editing) sheet.commit(0, 0); store.fresh(); }
+    function accept() { if (searching) { acceptWhenReady = true; return; } const t = kept.find(k => k.id === cursorId) ?? kept[0]; if (t) open(t.id); }
+    function look() {
+        if (!finishEdit()) return;
+        asking = "";
+        sheet.found = [];
+        atTable = false;
+        store.list();
+        search.take();
+        search.selectAll();
+    }
+    function fresh() { if (finishEdit()) store.fresh(); }
     // A first table that shows what a table does: each row works itself out, and the total under them.
     function budget() {
         const item = Words.tr("What"), price = Words.tr("Price"), count = Words.tr("Count"), cost = Words.tr("Cost");
@@ -64,16 +99,28 @@ FocusScope {
 
     // Asked for from outside (takumi grid open <table>), or at the start: the one last worked in.
     function reveal(id) { if (id !== "") { first = false; open(id); } }
-    function settle() { if (tableShown && asking === "") sheet.forceActiveFocus(); else if (listShown) search.take(); }
+    function settle() {
+        if (sheet.editing) sheet.forceActiveFocus();
+        else if (tableShown && asking === "find") word.take();
+        else if (tableShown && asking === "name") title.take();
+        else if (listShown && (!tableShown || search.active)) search.take();
+        else if (tableShown) sheet.forceActiveFocus();
+    }
     onListShownChanged: Qt.callLater(page.settle)
     onTableShownChanged: Qt.callLater(page.settle)
-    function close() { if (sheet.editing) sheet.commit(0, 0); store.quit(); }
+    function close() { if (finishEdit()) store.quit(false); }
+    function save() { if (finishEdit()) store.save(); }
 
     Connections {
         target: page.store
-        function onOpenIdChanged() { if (page.store.openId === "" && page.after !== "") { const id = page.after; page.after = ""; page.store.open(id, true); } }
-        function onOpened(made) { page.cursorId = page.store.openId; page.asking = ""; page.atTable = true; sheet.open(); if (page.naming) page.named(); else Qt.callLater(page.settle); }
-        function onTablesChanged() { if (page.first && page.store.tables.length > 0) { page.first = false; if (page.store.openId === "" && page.wide) page.store.open(page.store.tables[0].id); } }
+        function onOpenIdChanged() {
+            if (page.store.openId !== "" || page.after === "") return;
+            const id = page.after;
+            page.after = "";
+            Qt.callLater(() => page.store.open(id, true));
+        }
+        function onOpened(made) { page.cursorId = page.store.openId; page.asking = ""; page.atTable = true; sheet.open(); if (page.naming) page.named(); else Qt.callLater(() => sheet.forceActiveFocus()); }
+        function onTablesChanged() { if (search.text.trim() !== "") page.filterTables(); if (page.first && page.store.tables.length > 0) { page.first = false; if (page.store.openId === "" && page.wide) page.store.open(page.store.tables[0].id); } }
         function onChanged(area) { sheet.choose([Math.min(area[0], Moves.ROWS - 1), area[1], area[2], area[3]], false); sheet.show(area[0], area[1]); }
         function onTurnChanged() { page.sum(); }
     }
@@ -116,8 +163,9 @@ FocusScope {
         else store.change({ do: "fill", from: from, to: a });
     }
     // Under the choice, or for one cell of the numbers over it. From the figures under the sheet, the menu and Alt+=.
-    function total(name) { if (sheet.editing) sheet.commit(0, 0); store.change({ do: "total", area: sheet.area, name: name }, v => { if (v.area) { sheet.choose(v.area, false); sheet.show(v.area[0], v.area[1]); } }); }
+    function total(name) { if (!finishEdit()) return; store.change({ do: "total", area: sheet.area, name: name }, v => { if (v.area) { sheet.choose(v.area, false); sheet.show(v.area[0], v.area[1]); } }); }
     function remove(id) {
+        if (!finishEdit()) return;
         const at = store.tables.findIndex(t => t.id === id), next = store.tables[at + 1] ?? store.tables[at - 1], open = id === store.openId;
         store.remove(id);
         if (open && next && wide) { after = next.id; }
@@ -125,7 +173,7 @@ FocusScope {
     property string after: ""                         // the table to show once the one in the Trash has gone
     function listMenu(id, x, y) {
         menu.show(x, y, [
-            { words: Words.tr("Make a copy"), act: () => { if (sheet.editing) sheet.commit(0, 0); store.duplicate(id); } },
+            { words: Words.tr("Make a copy"), act: () => { if (page.finishEdit()) store.duplicate(id); } },
             { words: Words.tr("Give it another name"), act: () => { open(id); naming = true; if (store.openId === id) named(); } },
             { words: Words.tr("Show its file"), act: () => showFile(id) }, null,
             { words: Words.tr("Move it to the Trash"), act: () => remove(id) }], false);
@@ -158,7 +206,7 @@ FocusScope {
     }
     function columnName(c) { const h = store.info.heading && store.info.heads ? store.info.heads[c] : ""; return h ? h.replace(/^\[|\]$/g, "") : Words.tr("Column {letter}", { letter: Moves.letters(c) }); }
     function ask(what) {
-        if (sheet.editing) sheet.commit(0, 0);
+        if (!finishEdit()) return;
         asking = what;
         if (what === "find") { word.take(); word.selectAll(); seek.restart(); }
         else if (what === "name") { title.text = store.info.name; title.take(); title.selectAll(); }
@@ -189,19 +237,19 @@ FocusScope {
     readonly property var moreActs: [
         { words: Words.tr("Find in this table"), act: () => page.ask("find") },
         { words: Words.tr("Give it another name"), act: () => page.ask("name") },
-        { words: Words.tr("Make a copy"), act: () => { if (sheet.editing) sheet.commit(0, 0); page.store.duplicate(page.store.openId); } },
+        { words: Words.tr("Make a copy"), act: () => { if (page.finishEdit()) page.store.duplicate(page.store.openId); } },
         { words: store && store.info.heading ? Words.tr("The first row is a row like the others") : Words.tr("The first row names the columns"), act: () => page.heading(!store.info.heading) },
         { words: Words.tr("Copy it to a spreadsheet file"), act: () => page.sendTo("ods") },
         { words: Words.tr("Copy its values to a CSV file"), act: () => page.sendTo("csv") },
         { words: Words.tr("Make a table from a file"), act: () => bringing.running = true },
         { words: Words.tr("Show its file"), act: () => page.showFile(page.store.openId) },
         { words: Words.tr("Move it to the Trash"), act: () => page.remove(page.store.openId) }]
-    function sendTo(end) { if (sheet.editing) sheet.commit(0, 0); store.send(Quickshell.env("HOME") + "/Downloads/" + store.info.name + "." + end); }
+    function sendTo(end) { if (!finishEdit()) return; store.send(Quickshell.env("HOME") + "/Downloads/" + store.info.name + "." + end); }
     // Takumi's own chooser (takumi files choose); it prints the path, or nothing when it was put away.
     Process {
         id: bringing
         command: ["takumi", "files", "choose", "--title", Words.tr("Make a table from a file"), "--type", Words.tr("Values"), "csv,tsv,txt,grid"]
-        stdout: StdioCollector { onStreamFinished: { const f = this.text.trim(); if (f !== "") page.store.bring(f); } }
+        stdout: StdioCollector { onStreamFinished: { const f = this.text.trim(); if (f !== "" && page.finishEdit()) page.store.bring(f); } }
     }
 
     // The keys that are not a cell's own (Cells.qml has the arrows).
@@ -231,10 +279,16 @@ FocusScope {
     Keys.onPressed: event => {
         const ctrl = !!(event.modifiers & Qt.ControlModifier);
         if (event.isAutoRepeat && ctrl) return;
+        if (event.key === Qt.Key_Escape && recovery.confirming) {
+            recovery.confirming = false;
+            page.settle();
+            event.accepted = true;
+            return;
+        }
         if (ctrl && event.key === Qt.Key_N) { page.fresh(); event.accepted = true; }
         else if (ctrl && event.key === Qt.Key_O) { page.look(); event.accepted = true; }
         else if (ctrl && event.key === Qt.Key_F) { if (page.tableShown) page.ask("find"); else page.look(); event.accepted = true; }
-        else if (ctrl && event.key === Qt.Key_S) event.accepted = true;      // it is kept as it is typed
+        else if (ctrl && event.key === Qt.Key_S) { page.save(); event.accepted = true; }
         else if (event.key === Qt.Key_Escape && search.active) { if (search.text !== "") search.clear(); else if (page.some) { page.atTable = true; page.settle(); } event.accepted = true; }
     }
 
@@ -245,6 +299,8 @@ FocusScope {
     readonly property bool bad: store !== null && store.failed
     function said() {
         if (!store || broken) return "";
+        if (store.stuck || sheet.conflict) return "";
+        if (sheet.editing) return Words.tr("Editing {cell}", { cell: place.text });
         if (store.said !== "") return store.said;
         if (store.came) {
             const w = who(store.came.who), n = store.came.count;
@@ -259,7 +315,7 @@ FocusScope {
         Row {
             visible: !page.broken && !page.bare
             spacing: Style.stepTight
-            TextAct { visible: page.store !== null && page.store.binned !== ""; text: Words.tr("Put it back"); onClicked: page.store.putBack() }
+            TextAct { visible: page.store !== null && page.store.binned !== ""; text: Words.tr("Put it back"); onClicked: if (page.finishEdit()) page.store.putBack() }
             TextAct { visible: !page.wide && page.tableShown; text: Words.tr("All tables"); onClicked: page.look() }
             TextAct { visible: page.listShown; strong: true; text: Words.tr("New table"); onClicked: page.fresh() }
             TextAct { visible: page.tableShown; icon: "more"; text: Words.tr("More"); onClicked: { over.anchor = this; over.show(activeFocus); } }
@@ -271,7 +327,7 @@ FocusScope {
         visible: page.broken
         title: Words.tr("Grid cannot open its tables")
         why: page.store ? page.store.problem : ""
-        onRetry: page.store.retry()
+        onRetry: if (page.finishEdit()) page.store.retry()
     }
 
     // --- No tables yet ---
@@ -296,17 +352,75 @@ FocusScope {
         }
     }
 
+    // Keep recovery actions and the full error visible even when the title bar has no room.
+    Column {
+        id: recovery
+        visible: sheet.conflict || (page.store !== null && page.store.stuck)
+        anchors { left: parent.left; right: parent.right; margins: Style.stepGroup }
+        topPadding: Style.stepItem
+        bottomPadding: Style.stepItem
+        spacing: Style.stepTight
+        property bool confirming: false
+        onVisibleChanged: confirming = false
+        Label {
+            width: parent.width
+            wrapMode: Text.Wrap
+            elide: Text.ElideNone
+            color: Theme.dangerText
+            text: sheet.conflict ? Words.tr("The table changed. Check the cell before replacing its contents.")
+                : recovery.confirming ? Words.tr("Discard unsaved changes and close this table?") : page.store?.writeError ?? ""
+        }
+        Flow {
+            width: parent.width
+            spacing: Style.stepTight
+            TextAct {
+                visible: sheet.conflict
+                text: Words.tr("Replace {cell}", { cell: place.text })
+                onClicked: { sheet.applyHere(); sheet.forceActiveFocus(); }
+            }
+            TextAct {
+                visible: sheet.conflict
+                text: Words.tr("Cancel edit")
+                onClicked: { sheet.end(); sheet.forceActiveFocus(); }
+            }
+            TextAct {
+                visible: !sheet.conflict && !recovery.confirming
+                text: Words.tr("Try again")
+                strong: true
+                onClicked: page.save()
+            }
+            TextAct {
+                visible: !sheet.conflict && !recovery.confirming
+                text: Words.tr("Make a copy")
+                onClicked: if (page.finishEdit()) page.store.duplicate(page.store.openId)
+            }
+            TextAct {
+                visible: !sheet.conflict && recovery.confirming
+                text: Words.tr("Cancel")
+                onClicked: { recovery.confirming = false; page.settle(); }
+            }
+            TextAct {
+                visible: !sheet.conflict
+                text: recovery.confirming ? Words.tr("Discard and close") : Words.tr("Discard…")
+                onClicked: {
+                    if (!recovery.confirming) recovery.confirming = true;
+                    else { sheet.end(); page.store.quit(true); }
+                }
+            }
+        }
+    }
+
     // --- The list ---
     Item {
         id: listPane
         visible: page.listShown
-        anchors { top: parent.top; topMargin: Style.stepGroup; bottom: parent.bottom; left: parent.left; leftMargin: Sizes.pad }
+        anchors { top: parent.top; topMargin: Style.stepGroup + page.recoveryHeight; bottom: parent.bottom; left: parent.left; leftMargin: Sizes.pad }
         width: page.wide ? Sizes.listWidth : parent.width - Sizes.pad * 2
         FindBox {
             id: search
             anchors { top: parent.top; left: parent.left; right: parent.right }
             hint: Words.tr("Find a table")
-            onTextChanged: page.cursorId = text.trim() === "" ? page.store.openId : page.kept.length ? page.kept[0].id : ""
+            onTextChanged: { page.acceptWhenReady = false; page.matches = []; page.filterTables(); }
             Keys.onUpPressed: page.move(-1)
             Keys.onDownPressed: page.move(1)
             onAccepted: page.accept()
@@ -346,15 +460,16 @@ FocusScope {
         }
         Label {
             anchors { top: rows.top; topMargin: Style.stepGroup; left: parent.left; right: parent.right }
-            visible: page.store !== null && page.store.loaded && page.kept.length === 0
+            visible: page.store !== null && page.store.loaded && !page.searching && page.kept.length === 0
             wrapMode: Text.Wrap; elide: Text.ElideNone
             text: Words.tr("Nothing found for “{words}”", { words: search.text.trim() })
         }
     }
+    readonly property real recoveryHeight: recovery.visible ? recovery.height : 0
     Rectangle {
         id: divide
         visible: page.wide && page.listShown && page.tableShown
-        anchors { top: parent.top; bottom: parent.bottom }
+        anchors { top: parent.top; topMargin: page.recoveryHeight; bottom: parent.bottom }
         x: Sizes.pad + Sizes.listWidth + Style.stepBlock
         width: Style.hairline
         color: Theme.tint(Style.lineHair)
@@ -364,7 +479,7 @@ FocusScope {
     Item {
         id: tablePane
         visible: page.tableShown
-        anchors { top: parent.top; bottom: parent.bottom }
+        anchors { top: parent.top; topMargin: page.recoveryHeight; bottom: parent.bottom }
         x: divide.visible ? divide.x + divide.width : 0
         width: parent.width - x
 
@@ -452,7 +567,7 @@ FocusScope {
                 text: Words.tr("Look")
                 on: lookCard.open
                 onClicked: {
-                    if (sheet.editing) sheet.commit(0, 0);
+                    if (!page.finishEdit()) return;
                     const p = mapToItem(page, width, height);
                     lookCard.show(p.x, p.y + Style.stepTight, activeFocus);
                 }
@@ -465,6 +580,12 @@ FocusScope {
             store: page.store
             shown: page.shown
             anchors { left: parent.left; right: parent.right; top: above.bottom; bottom: reading.top }
+            onEditingChanged: if (editing) {
+                page.asking = "";
+                page.atTable = true;
+                found = [];
+                recovery.confirming = false;
+            }
             onKeyed: event => page.keyed(event)
             onAsked: (x, y, keyed) => page.menuAt(x, y, keyed)
             onMoved: { page.sum(); if (page.store.failed) page.store.hush(); }

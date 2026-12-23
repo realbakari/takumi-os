@@ -226,12 +226,13 @@ def renamed_steps(old, new):
         except OSError: pass
 
 
-def kept_step(name, diff, before, after, who, moves=False, is_=""):
+def kept_step(name, diff, before, after, who, moves, mark, written, shift):
     """Keeps a command's change for `takumi grid back`: sixty of them, fourteen days. moves: it put cells in other places
-    (rows added, taken out, sorted), so it can only go back while the whole table is as it left it, which is_ tells."""
+    (rows added, taken out, sorted), so it can only go back while the whole table is as it left it."""
     folder = os.path.join(STATE, "steps")
     os.makedirs(folder, mode=0o700, exist_ok=True)
-    body = {"table": name, "who": who, "cells": {cell_name(*k): v for k, v in diff.items()}, "before": [before[0], before[1]], "after": [after[0], after[1]], "moves": moves, "is": is_}
+    body = {"table": name, "who": who, "cells": {cell_name(*k): v for k, v in diff.items()}, "before": [before[0], before[1]], "after": [after[0], after[1]],
+            "moves": moves, "mark": mark, "is": hashlib.sha256(written).hexdigest(), "shift": shift}
     data = json.dumps(body, ensure_ascii=False).encode()
     step = hashlib.sha256(data + str(time.time_ns()).encode()).hexdigest()[:10]
     write_whole(os.path.join(folder, step + ".json"), data)
@@ -266,6 +267,7 @@ def change(word, marks, do, moves=False):
     """Runs do(table) on the table of that name, under the lock, and writes it. Answers (name, table, diff, step)."""
     with Lock():
         i = find(word)
+        mark = stamp(path_of(i))
         t = load(path_of(i), marks)
         readable(i, t)
         old, before = dict(t.cells), shape(t)
@@ -273,9 +275,10 @@ def change(word, marks, do, moves=False):
         except Wrong as w: raise Stop(2, w.say, **w.args_)
         diff, after = differs(old, t.cells), shape(t)
         if not diff and before == after: return i, t, {}, None, got
-        step = kept_step(i, diff, before, after, os.environ.get("TAKUMI_WHO", ""), moves, seal(t) if moves else "")
+        data = t.text().encode()
+        step = kept_step(i, diff, before, after, os.environ.get("TAKUMI_WHO", ""), moves, mark, data, got if moves else None)
         way_back("grid", "back", step)
-        try: write_whole(path_of(i), t.text().encode())
+        try: write_whole(path_of(i), data)
         except OSError: raise Stop(1, "{name} cannot be written", name=i[:-len(END)])
         return i, t, diff, step, got
 
@@ -554,8 +557,9 @@ def verb(name, args, marks):
         def do(t):
             down, at = line_of(args[1], t)
             (t.make_room if name == "insert" else t.close_up)(down, at, int(n))
-            return down
-        i, t, diff, step, down = change(args[0], marks, do, True)
+            return {"down": down, "at": at, "delta": int(n) if name == "insert" else -int(n)}
+        i, t, diff, step, shift = change(args[0], marks, do, True)
+        down = shift["down"]
         if not step: return {"say": "It stands that way already"}
         says = {("insert", True): ("{n} row added to {name}", "{n} rows added to {name}"), ("insert", False): ("{n} column added to {name}", "{n} columns added to {name}"),
                 ("delete", True): ("{n} row taken out of {name}", "{n} rows taken out of {name}"), ("delete", False): ("{n} column taken out of {name}", "{n} columns taken out of {name}")}[(name, down)]
@@ -640,6 +644,8 @@ class Desk:
     """The table that is open, its undo, and what the window has been told of it."""
     def __init__(self, marks):
         self.marks = marks
+        self.history = {}      # recent tables in this window, keyed by id and checked against the file on return
+        self.revision = 0      # changes between opening a cell for editing and committing its draft
         self.shut()
         self.heard = {}        # what the list said of a file, by its mark
         self.held = None       # what was copied
@@ -669,14 +675,21 @@ class Desk:
         for _ in range(5):
             now = stamp(p)
             t = load(p, self.marks)
-            if stamp(p) == now: break
-        return t, now
+            if now and stamp(p) == now: return t, now
+        raise Stop(5, "Another change is still being written")
 
     def open(self, i):
         seen = {f for _, f in steps()}
         t, mark = self.stand(i)
+        if self.id and not self.owed and (self.past or self.next):
+            self.history[self.id] = (self.mark, seal(self.t), self.past, self.next)
+            if len(self.history) > 16: del self.history[next(iter(self.history))]
         self.shut()
         self.id, self.t, self.mark, self.seen = i, t, mark, seen
+        self.revision += 1
+        saved = self.history.pop(i, None)
+        if saved and saved[0] == mark and saved[1] == seal(t):
+            self.past, self.next = saved[2:]
         self.base = (dict(t.cells), shape(t))
 
     def look(self):
@@ -696,7 +709,11 @@ class Desk:
         theirs = differs(self.base[0], t.cells)
         new = [f for _, f in steps() if f not in self.seen]
         by = [s for s in (step_of(f) for f in new) if s.get("table") == self.id]
-        if self.owed and theirs and (self.moved or any(s.get("moves") for s in by)):
+        # Only a command that accounts for the entire transition can tell the editor where a row went.
+        # An untracked rewrite or a batch may include a sort, even if the labels are unchanged.
+        known = len(by) == 1 and by[0].get("mark") == list(self.mark) and by[0].get("is") == seal(t)
+        moves = not known or bool(by[0].get("moves"))
+        if self.owed and theirs and (self.moved or moves):
             # Rows moved on one side and cells changed on the other: which cell is which can no longer be told
             raise Stop(5, "{name} was changed elsewhere at the same time. Make a copy to keep what is here", name=self.id[:-len(END)])
         self.seen.update(new)
@@ -709,8 +726,10 @@ class Desk:
         self.mark, self.base = now, (dict(t.cells), shape(t))
         diff = differs(was, self.t.cells)
         if not diff and old == shape(self.t): return None
+        self.revision += 1
         self.past.append((diff, old, shape(self.t))); self.next = []
-        return {"who": by[-1].get("who", "") if by else "", "cells": [list(k) for k in list(theirs)[:4000]], "count": len(theirs), "moves": any(s.get("moves") for s in by)}
+        return {"who": by[-1].get("who", "") if by else "", "cells": [list(k) for k in list(theirs)[:4000]], "count": len(theirs),
+                "moves": moves, "shift": by[0].get("shift") if known and moves else None}
 
     def write(self):
         """The change just made goes to the file, on top of what another made meanwhile."""
@@ -783,7 +802,7 @@ class Desk:
         gone = ["%d,%d" % k for k in self.told if k not in now]
         self.told = now
         last = self.t.last()
-        return {"cells": cells, "gone": gone, "info": {"id": self.id, "name": self.id[:-len(END)], "heading": self.t.heading, "rows": last[0] + 1, "cols": last[1] + 1,
+        return {"cells": cells, "gone": gone, "info": {"id": self.id, "revision": self.revision, "name": self.id[:-len(END)], "heading": self.t.heading, "rows": last[0] + 1, "cols": last[1] + 1,
                                                        "widths": {str(c): w for c, w in self.t.widths.items()}, "heads": {str(c): T.said_head(self.t.bare(self.t.cells[(0, c)][0])) for c in self.t.heads().values()}, "back": bool(self.past), "again": bool(self.next)}}
 
     def list(self):
@@ -797,6 +816,18 @@ class Desk:
             rows.append(r[1])
         self.heard = heard
         return rows
+
+    def search(self, word):
+        """Look beyond the short list excerpt without sending whole tables to the window."""
+        needle, hits = folded(word), []
+        for i, _ in tables():
+            if needle in folded(i[:-len(END)]):
+                hits.append(i)
+                continue
+            try: t = self.t if i == self.id else load(path_of(i), self.marks)
+            except Stop: continue
+            if any(needle in folded(cell[0]) for cell in t.cells.values()): hits.append(i)
+        return hits
 
     # While a formula is typed: what it reads so far, and what could be typed next.
     def draft(self, src, caret, at_):
@@ -855,12 +886,14 @@ class Desk:
         d, t = r.get("do"), self.t
         got = {}
         if d == "list": return {"list": self.list(), "folder": FOLDER}
+        if d == "search": return {"matches": self.search(r["word"])}
         if d == "open":
             self.open(r["id"])
             return {**self.news(), "whole": True}
         if d == "new":
             t = T.Table(self.marks, moment)
-            if r.get("rows"): t.heading = True; t.enter((0, 0), r["rows"])
+            t.heading = True
+            if r.get("rows"): t.enter((0, 0), r["rows"])
             for c, w in (r.get("widths") or {}).items(): t.widths[int(c)] = int(w)
             for a, look in r.get("looks") or []: t.dress([a], look)
             self.open(make(r.get("name") or "Table", t))
@@ -893,6 +926,7 @@ class Desk:
             else: t, _ = self.stand(r["id"]); readable(r["id"], t)
             self.open(make(r["id"][:-len(END)], t))
             return {**self.news(), "whole": True}
+        if d == "save": return {}       # serve flushed the file before accepting this request
         if d == "close": self.shut(); return {"shut": True}
         if t is None: return {}
         if d == "look":
@@ -927,9 +961,9 @@ class Desk:
     def alter(self, d, r, got):
         came, t = self.look(), self.t
         readable(self.id, t)
-        if came and came.get("moves"):
-            # The rows the window meant are elsewhere now: it is shown them, and nothing is done to the wrong ones
-            return {**self.news(), "came": came, "say": "The rows moved a moment ago: do that again", "with": {}, "missed": True}
+        if (came and came.get("moves")) or r.get("revision", self.revision) != self.revision:
+            # A refresh may already have run, but the editor was still committing to the old address.
+            return {**self.news(), "came": came, "say": "The table changed. Review your edit and try again.", "with": {}, "missed": True}
         if d == "set": self.step(lambda: t.enter(tuple(r["at"]), r["rows"]))
         elif d == "clear": self.step(lambda: t.clear(r["areas"]))
         elif d == "total":
@@ -967,7 +1001,7 @@ class Desk:
         elif d in ("undo", "redo"): got["area"] = self.turn(d == "undo")
         else: return {}
         if self.owed and d in ("insert", "delete", "sort", "undo", "redo") or got.pop("moved", False): self.moved = True
-        return {**self.news(), **got, **({"came": came} if came else {})}
+        return {**self.news(), "owed": self.owed, **got, **({"came": came} if came else {})}
 
 
 def serve(marks):
@@ -995,9 +1029,11 @@ def serve(marks):
                 r = json.loads(line)
                 if not isinstance(r, dict): raise ValueError("no request")
                 n = r.get("n")
-                if r.get("do") in ("open", "new", "import", "close", "remove", "rename", "unremove", "duplicate"):
-                    write()
-                    if desk.owed and not r.get("leave") and not (r.get("do") == "duplicate" and r.get("id") == desk.id): raise Stop(1, "{name} cannot be written", name=desk.id[:-len(END)])
+                if r.get("do") in ("open", "new", "import", "close", "remove", "rename", "unremove", "duplicate", "save"):
+                    discard = r.get("do") == "close" and r.get("leave") is True
+                    if not discard: write()
+                    copy = r.get("do") == "duplicate" and r.get("id") == desk.id
+                    if desk.owed and not (discard or copy): raise Stop(1, "{name} cannot be written", name=desk.id[:-len(END)])
                 if r.get("do") in ("open", "rename", "remove", "duplicate") and r.get("id") is not None and not id_ok(r["id"]): raise Stop(2, "{name} is not a table", name=str(r["id"]))
                 say({"n": n, "ok": True, **desk.do(r)})
             except Stop as e: say({"n": n, "ok": False, "code": e.code, "say": e.say, "with": {k: str(v) for k, v in e.with_.items()}})
@@ -1005,8 +1041,9 @@ def serve(marks):
             except Exception as e:        # whatever one request does, the table and the next request stand
                 print("grid: %s: %s" % (type(e).__name__, e), file=sys.stderr)
                 say({"n": n, "ok": False, "say": "That did not work", "with": {}})
-        # Written once nothing more is waiting to be done, so a held key does not write a file each time
-        if desk.owed and (time.monotonic() - desk.since > 1 or not select.select([fd], [], [], 0.05)[0]): write()
+        # A failed write frees the lock. Polling the folder must not then save a draft
+        # while the person is deciding whether to retry, copy it or discard it.
+        if desk.owed and desk.lock is not None and (time.monotonic() - desk.since > 1 or not select.select([fd], [], [], 0.05)[0]): write()
     write()
 
 

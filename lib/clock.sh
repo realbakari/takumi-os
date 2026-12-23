@@ -603,6 +603,11 @@ updates_ready() {
 updates_file="$clock_state/updates.json"
 # updates_get <field>: a field of updates.json ({count, checked, important, ready, room}), or nothing.
 updates_get() { [[ -s "$updates_file" ]] || return 0; jq -r --arg f "$1" '.[$f] // empty | if type == "array" then join(", ") else tostring end' "$updates_file" 2>/dev/null || true; }
+# A zero count is evidence only after a complete look in the last day. Like the
+# Updates window, keep a failed attempt separate from the last successful one.
+updates_fresh() {  # checked, checkError, now
+  [[ -z "$2" && "$1" =~ ^[1-9][0-9]{0,10}$ ]] && (( $1 <= $3 && $3 - $1 < 86400 ))
+}
 # updates_online: connected, with the internet answering (or NetworkManager not checking).
 updates_online() { local s; s=$(LC_ALL=C nmcli -t -f STATE,CONNECTIVITY general 2>/dev/null || true); [[ "$s" == connected:full || "$s" == connected:unknown ]]; }
 # updates_metered: a connection paid by the byte, as set or as NetworkManager guesses (a phone's hotspot):

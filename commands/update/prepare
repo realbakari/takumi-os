@@ -43,6 +43,7 @@ auto() {
   [[ "$(power_source)" == power ]] || exit 0
   if updates_ready >/dev/null; then exit 0; fi
   count=$(updates_get count); checked=$(updates_get checked); now=$(clock_now)
+  [[ -z "$(updates_get checkError)" ]] || exit 0
   (( ${count:-0} > 0 && now - ${checked:-0} < 172800 )) || exit 0
   [[ "$(updates_get room)" == "$(rooms_current)" ]] || exit 0
   updates_online || exit 0

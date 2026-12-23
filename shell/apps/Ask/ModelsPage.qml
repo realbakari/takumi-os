@@ -55,7 +55,15 @@ Item {
     Process {
         id: reader
         command: ["takumi", "model", "--json"]
-        stdout: StdioCollector { onStreamFinished: { try { page.reading = JSON.parse(text); page.readFailed = false; } catch (e) {} } }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const next = JSON.parse(text);
+                    if (JSON.stringify(next) !== JSON.stringify(page.reading)) page.reading = next;
+                    page.readFailed = false;
+                } catch (e) { page.readFailed = !page.reading; }
+            }
+        }
         stderr: StdioCollector { id: readerErr }
         // Never "Reading this computer…" for ever: a failed reading says so, with the reason, and Try again.
         onExited: (code, status) => { if (code !== 0 && !page.reading) { page.readFailed = true; page.readWhy = (readerErr.text || "").trim().split("\n")[0]; } }
@@ -109,8 +117,9 @@ Item {
                 width: parent.width
                 height: scaleTop.height + lanes.height + scaleFoot.height
                 // The scale's column: between the words and the buttons, the same on every lane.
-                readonly property real barLeft: Math.min(AskStyle.modelWords, width * 0.4) + Style.stepRegion
-                readonly property real barWidth: Math.max(0, width - barLeft - AskStyle.modelActions - Style.stepRegion)
+                readonly property bool stacked: width < AskStyle.modelWords + AskStyle.modelActions + Style.space(190)
+                readonly property real barLeft: stacked ? 0 : AskStyle.modelWords + Style.stepRegion
+                readonly property real barWidth: stacked ? width : width - barLeft - AskStyle.modelActions - Style.stepRegion
 
                 // The limits, each named over the scale, its line down through the scale's column only.
                 Item {
@@ -131,7 +140,7 @@ Item {
                             Rectangle {
                                 y: limitWords.y + limitWords.height + Style.stepHair
                                 width: Style.hairline
-                                height: scaleTop.height + lanes.height - y
+                                height: scaleTop.height + (chart.stacked ? 0 : lanes.height) - y
                                 color: Theme.withAlpha(Theme.foreground, limit.modelData.dim * Style.lineHair * 2)
                             }
                             Label {
@@ -162,8 +171,10 @@ Item {
                             readonly property bool going: page.asked === m.name && page.busy && page.talk.progress >= 0
                             readonly property color ink: lit ? Theme.accent
                                 : Theme.withAlpha(Theme.foreground, m.fits === "no" ? Style.textFaint : m.fits === "memory" && !m.quick ? Style.textMicro : Style.textDim)
+                            readonly property real buttonsHeight: actions.implicitHeight > 0 ? actions.implicitHeight + Style.stepSnug : 0
                             width: lanes.width
-                            height: AskStyle.modelLane
+                            height: chart.stacked ? Style.stepGroup * 2 + words.implicitHeight + buttonsHeight + AskStyle.modelBar + Style.stepBlock
+                                : Math.max(AskStyle.modelLane, Math.max(words.implicitHeight, actions.implicitHeight) + Style.stepGroup * 2)
 
                             Rectangle {   // lanes are told apart by a hairline, not by boxes
                                 visible: lane.index > 0
@@ -173,10 +184,11 @@ Item {
 
                             Column {
                                 id: words
-                                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                                width: chart.barLeft - Style.stepRegion
+                                y: chart.stacked ? Style.stepGroup : Math.round((lane.height - height) / 2)
+                                width: chart.stacked ? lane.width : chart.barLeft - Style.stepRegion
                                 spacing: Style.stepHair
-                                Row {
+                                Flow {
+                                    width: parent.width
                                     spacing: Style.stepSnug
                                     Label {
                                         id: name
@@ -184,7 +196,6 @@ Item {
                                         color: lane.m.fits === "no" ? Theme.withAlpha(Theme.foreground, Style.textDim) : Theme.foreground
                                     }
                                     Label {
-                                        anchors.baseline: name.baseline
                                         visible: lane.lit
                                         micro: true
                                         text: lane.m.using ? Words.tr("the assistant uses it") : Words.tr("suggested here")
@@ -195,11 +206,8 @@ Item {
                                     width: parent.width
                                     font.pixelSize: Style.caption
                                     dim: Style.textDim
-                                    wrapMode: Text.WordWrap
-                                    // Three lines at the caption's size still sit inside the lane, so the size
-                                    // to download is never cut off.
-                                    maximumLineCount: 3
-                                    elide: Text.ElideRight
+                                    wrapMode: Text.Wrap
+                                    elide: Text.ElideNone
                                     text: lane.going ? page.talk.note
                                         : [lane.m.fits === "card" ? Words.tr("runs on the graphics card")
                                            : lane.m.fits === "memory" ? (lane.m.quick ? Words.tr("runs in memory") : Words.tr("runs in memory, slowly"))
@@ -216,8 +224,21 @@ Item {
                                 id: track
                                 x: chart.barLeft
                                 width: chart.barWidth
-                                anchors.verticalCenter: parent.verticalCenter
+                                y: chart.stacked ? Style.stepGroup * 2 + words.implicitHeight + lane.buttonsHeight : Math.round((lane.height - height) / 2)
                                 height: AskStyle.modelBar
+                                // In the compact layout a full-height line would cross the text.
+                                Repeater {
+                                    model: chart.stacked && page.pc ? [page.room, page.pc.memory_gb, page.pc.card_gb] : []
+                                    Rectangle {
+                                        required property real modelData
+                                        visible: modelData > 0
+                                        x: page.at(modelData, track.width)
+                                        y: -Style.stepTight
+                                        width: Style.hairline
+                                        height: track.height + 2 * Style.stepTight
+                                        color: Theme.tint(Style.lineHair * 2)
+                                    }
+                                }
                                 readonly property real fit: page.at(Math.min(lane.m.memory_gb, Math.max(page.room, page.pc && page.pc.card !== "" ? page.pc.card_gb : 0)), width)
                                 readonly property real full: page.at(lane.m.memory_gb, width)
                                 Rectangle {   // what fits, solid when it is here, an outline when it is not
@@ -253,9 +274,12 @@ Item {
                             }
 
                             // What can be done with it.
-                            Row {
+                            Flow {
                                 id: actions
-                                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                width: chart.stacked ? lane.width : AskStyle.modelActions
+                                x: lane.width - width
+                                layoutDirection: chart.stacked ? Qt.LeftToRight : Qt.RightToLeft
+                                y: chart.stacked ? words.y + words.height + (height ? Style.stepSnug : 0) : Math.round((lane.height - height) / 2)
                                 spacing: Style.stepTight
                                 AskButton {
                                     visible: !lane.m.installed && lane.m.fits !== "no"
@@ -297,7 +321,7 @@ Item {
                         delegate: Label {
                             required property var modelData
                             y: Style.stepSnug
-                            x: chart.barLeft + page.at(modelData, chart.barWidth) - (modelData === 1 ? 0 : width / 2)
+                            x: Math.min(chart.width - width, chart.barLeft + page.at(modelData, chart.barWidth) - (modelData === 1 ? 0 : width / 2))
                             micro: true
                             font.family: Style.monoFamily
                             dim: Style.textFaint

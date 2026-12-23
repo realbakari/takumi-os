@@ -80,6 +80,13 @@ check "what fills it: biggest first, empty folders left out ($s)" '[[ "$(jq -r "
 # --- Updates ------------------------------------------------------------------------------------------------------
 mkdir -p "$HOME/.local/state/takumi" "$TAKUMI_STATE"
 printf '[2026-11-29T09:00:00+0000] [PACMAN] starting full system upgrade\n' > "$TAKUMI_PACMAN_LOG"
+check "updates: no check yet" '[[ "$(area updates | jq -r .word)" == "Not checked yet" ]]'
+echo '{"count":0,"checked":1795990000,"checkError":"mirrors"}' > "$HOME/.local/state/takumi/updates.json"
+check "updates: a failed check wins over an earlier zero" '[[ "$(area updates | jq -r .word)" == "Check failed" ]]'
+echo '{"count":0,"checked":1795990000}' > "$HOME/.local/state/takumi/updates.json"
+check "updates: fresh zero" '[[ "$(area updates | jq -r .word)" == "No updates waiting" ]]'
+echo '{"count":0,"checked":1795900000}' > "$HOME/.local/state/takumi/updates.json"
+check "updates: an old zero needs another look" '[[ "$(area updates | jq -r .word)" == "Check again" ]]'
 echo '{"count":12,"checked":1795990000,"important":["Firefox","Linux"],"ready":false}' > "$HOME/.local/state/takumi/updates.json"
 printf 'status=good\n' > "$TAKUMI_STATE/20261201-090000"; printf 'status=good\n' > "$TAKUMI_STATE/20261120-080000"; printf 'status=bad\n' > "$TAKUMI_STATE/20261125-080000"
 a=$(area updates)
