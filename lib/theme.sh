@@ -816,6 +816,8 @@ theme_sync_greeter() {
         bg=""
         [[ -n "$theme_dir" ]] && bg=$(theme_sky "$name" "$theme_dir" "$p")
         theme_greeter_copy "$bg" "$g/$p/sky" 2>/dev/null || true
+        # The theme's own picture has its horizon where its theme.toml says: the login screen keeps off it.
+        if [[ -n "$theme_dir" && "$bg" == "$theme_dir/skies/"* ]]; then : > "$g/$p/own"; else rm -f "$g/$p/own"; fi 2>/dev/null || true
       fi
     } &
     made+=($!)

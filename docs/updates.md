@@ -332,11 +332,35 @@ the new system, never the one in use, so going back undoes it.
 
 | When | What happens | Where |
 |---|---|---|
-| The daily look | `takumi update fetch --check` asks the repository for the newest commit of `main` and compares it with `/usr/share/takumi/commit`, the commit the system in use was installed from. A newer one counts as one update, named first: "Takumi itself" | `commands/update/check` |
-| After "Prepare it?" | `takumi update fetch` moves your copy, `~/.local/share/takumi`, to the newest commit: a checkout only forward, and never when you have changed it yourself (local changes or a failed fetch stop the update before package installation). The setup disc leaves a copy that is not a checkout; it is replaced by one (`git clone --filter=blob:none`) and kept as `~/.local/state/takumi/source-before-<time>` | `commands/update/fetch`, `lib/source.sh` |
+| The daily look | `takumi update fetch --check` asks the repository for the version you follow (below) and compares it with `/usr/share/takumi/commit`, the commit the system in use was installed from. A newer one counts as one update, named first: "Takumi itself" | `commands/update/check` |
+| After "Prepare it?" | `takumi update fetch` moves your copy, `~/.local/share/takumi`, to that version: a checkout forward, or back to the tested version when it is ahead only by commits the repository has too, and never when you have changed it yourself (local changes or a failed fetch stop the update before package installation). The setup disc leaves a copy that is not a checkout; it is replaced by one (`git clone --filter=blob:none`) and kept as `~/.local/state/takumi/source-before-<time>` | `commands/update/fetch`, `lib/source.sh` |
 | After the new system is made | `takumi room takumi <room> copy` puts the copy in the room's `/usr/share/takumi/source` and its package lists in `/usr/share/takumi/packages`, so the room's upgrade installs what the new version lists | `commands/room/takumi` |
 | After its packages | `takumi room takumi <room> install` runs the installer's system steps inside the room (20, 25, 27, 30, 40: commands, shell, services, the boot screen and its initramfs, the session), with `TAKUMI_ROOM_BUILD=1` so nothing touches the boot partition; staging the room puts its kernel and initramfs there. A step that fails throws the room away and says the system is as it was | `commands/room/takumi`, `install/steps/30-boot.sh` |
 | The next login | your home's part: the new version's migrations | `commands/session/start` |
+
+### Tested, or the newest
+
+Two branches of the repository carry Takumi. `main` is where every change
+goes; `stable` is the last commit of `main` that passed every test. GitHub
+moves `stable` itself: the last job of `.github/workflows/test.yml` runs only
+on a push to `main`, only when all the other jobs passed, and
+`.github/stable.sh` moves the branch forward, never back and never to a commit
+that is not on `main`.
+
+A computer follows `stable`. `takumi update follow newest`, the switch at the
+foot of the Updates window ("Only versions of Takumi that passed every test")
+or its row in the Palette follows `main` instead; `takumi update follow tested`
+goes back. The choice is one word in `~/.config/takumi/updates`
+(`lib/source.sh`); `TAKUMI_REF` names another branch for one command.
+
+- **The system is never taken back.** Ahead of the tested version, because it
+  followed the newest or came from a fresh disc, it waits until the tests
+  catch up.
+- **No tested version yet** (a new repository, a fork): nothing new is offered
+  and the rest of the update goes on. A first install takes `main` and says so.
+- This covers Takumi's own code. The system's packages come from Arch as
+  always.
+- Not signed: a tested version is trusted because GitHub says so, over https.
 
 Every install records its commit: the system step from `TAKUMI_COMMIT` or the
 checkout, the setup disc from `source/.commit`, written when the disc is
@@ -349,7 +373,8 @@ the new copy after the packages.
 takumi update check [--auto|--local]    look now; --auto as the timer does; --local without the network
 takumi update prepare on|off|status     prepare updates on the charger
 takumi update clean                     free up space
-takumi update fetch [--check]           Takumi's own code: bring your copy to the newest; --check only asks
+takumi update fetch [--check]           Takumi's own code: bring your copy to the version you follow; --check only asks
+takumi update follow [tested|newest]    which versions of Takumi itself come; without a word, says which
 takumi update changes [--last] [--json] [--fetch]   what the waiting update changes, or what the last one brought
 takumi update watch [--json]            the update being prepared: its steps and every package, live
 takumi update open                      the Updates window

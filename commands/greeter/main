@@ -11,6 +11,7 @@ phase=$(takumi phase current 2>/dev/null || echo day)
 [[ -f "$g/$phase/palette.toml" ]] && export TAKUMI_THEME_FILE="$g/$phase/palette.toml"
 if [[ -e "$g/$phase/sky" ]]; then
   export TAKUMI_WALLPAPER="$g/$phase/sky"
+  [[ -e "$g/$phase/own" ]] && export TAKUMI_SKY_OWN=1     # the theme's own picture (lib/theme.sh)
 else
   export TAKUMI_WALLPAPER="$g/sky"
 fi

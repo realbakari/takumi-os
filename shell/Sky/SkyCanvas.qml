@@ -36,6 +36,10 @@ Item {
     readonly property real horizonY: width <= 0 || height <= 0 || !probed || targetWallpaper !== "" ? -1
         : SkyPaint.horizon(width, height, effectiveTheme)
     readonly property real ridgeTop: horizonY < 0 ? -1 : horizonY - 180 * Math.max(width / 1600, height / 1000)
+    // The horizon the Lock and the login screen keep off: the painted one, or the one the theme's own picture has.
+    readonly property bool ownPicture: Theme.horizon > 0 && wallpaper.implicitWidth > 0
+        && (targetWallpaper.indexOf("/themes/" + effectiveTheme + "/skies/") >= 0 || Quickshell.env("TAKUMI_SKY_OWN") === "1")
+    readonly property real groundY: horizonY >= 0 ? horizonY : ownPicture ? dayLine : -1
     // Where the day is drawn (Sky/Horizon.qml): on the horizon the painter drew, or on the one the theme's own picture
     // has, which its theme.toml says ([meta] horizon, a share of the picture's height). Any other picture, and one
     // whose horizon leaves no room over or under it, gets the line three fifths down.
@@ -43,7 +47,7 @@ Item {
         const usual = height * 0.59;
         let y = usual;
         if (targetWallpaper === "") y = horizonY < 0 ? usual : horizonY;
-        else if (Theme.horizon > 0 && targetWallpaper.indexOf("/themes/" + effectiveTheme + "/skies/") >= 0 && wallpaper.implicitWidth > 0) {
+        else if (ownPicture) {
             const s = Math.max(width / wallpaper.implicitWidth, height / wallpaper.implicitHeight), h = wallpaper.implicitHeight * s;
             y = height / 2 + ((height - h) / 2 + Theme.horizon * h - height / 2) * stage.scale;
         }

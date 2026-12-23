@@ -51,6 +51,12 @@ An update brings a new version of Takumi itself too, when there is one: the
 row names "Takumi itself" first, and it arrives in the new system with
 everything else, so going back undoes it.
 
+You get a version of Takumi only after it has passed every test. To have each
+one the moment it is written instead, turn off **Only versions of Takumi that
+passed every test** at the foot of the Updates window, or type `newest` in the
+Palette. Turning it on again never takes your system back: it waits until the
+tested version has caught up.
+
 Run `takumi update` to include desktop changes. Background preparation
 waits when a new version of Takumi is available. If a previous update is
 already prepared, restart to finish it and run `takumi update` again.
