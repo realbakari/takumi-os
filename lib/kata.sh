@@ -590,6 +590,23 @@ kata_agent() {
   elif [[ "${TAKUMI_READER:-}" == model ]]; then printf ask; fi
 }
 
+# kata_lock <folder> <tries, a tenth of a second each>: takes it, or status 1 while another has it. One left by a process
+# that is gone is moved away by one waiter only (the folder made inside it), and only if it is still that process's: a
+# lock taken a moment ago has no number in it yet, and is nobody's to clear before a minute is over.
+kata_lock() {
+  local dir=$1 most=$2 i=0 pid
+  until mkdir "$dir" 2>/dev/null; do
+    pid=$(cat "$dir/pid" 2>/dev/null) || pid=""
+    if { if [[ -n "$pid" ]]; then ! kill -0 "$pid" 2>/dev/null; else [[ -n "$(find "$dir" -prune -mmin +1 2>/dev/null)" ]]; fi; } && mkdir "$dir/clearing" 2>/dev/null; then
+      if [[ "$(cat "$dir/pid" 2>/dev/null)" == "$pid" ]]; then mv "$dir" "$dir.$$" && rm -rf "${dir:?}.$$"; continue; fi
+      rmdir "$dir/clearing" 2>/dev/null || true
+    fi
+    i=$((i + 1)); (( i < most )) || return 1
+    sleep 0.1
+  done
+  echo $$ > "$dir/pid"
+}
+
 # --- Running and putting back ---
 # A run is one file, $kata_state/<id>.json, written after every step, so that what was done can go back even when the run
 # was cut short: {id, t, file, name, who, again, state: running|done|failed|stopped|undone|left, steps: [{say, cmd, undo, stays, after,

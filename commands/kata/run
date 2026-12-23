@@ -111,11 +111,8 @@ fi
 
 # --- One at a time ---
 hold="${XDG_RUNTIME_DIR:-$kata_state}/takumi-kata.lock"; mkdir -p "${hold%/*}" "$kata_state"
-if ! mkdir "$hold" 2>/dev/null; then
-  if [[ -s "$hold/pid" ]] && ! kill -0 "$(cat "$hold/pid")" 2>/dev/null; then rm -rf "${hold:?}"; mkdir "$hold" 2>/dev/null || end 7 "$(words "A kata is running already")"
-  else end 7 "$(words "A kata is running already")"; fi
-fi
-lock=$hold; echo $$ > "$lock/pid"
+kata_lock "$hold" 2 || end 7 "$(words "A kata is running already")"
+lock=$hold
 id="$(date +%s)-$$$(jq -r 'if all(.[]; .group == "kata") then "m" else "" end' <<< "$steps")"; rec=$kata_state/$id.json
 ( umask 077; jq -cn --arg id "$id" --arg f "$file" --arg n "$name" --arg w "${agent:-you}" --arg a "$(__undo_line "${again[@]}")" '{id: $id, t: ($id | split("-")[0] | tonumber), file: $f, name: $n, who: $w, again: $a, state: "running", steps: []}' > "$rec" )
 halted=no; trap 'halted=yes' INT TERM HUP
