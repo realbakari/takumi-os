@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open Kata: your katas, or one of them as the plan or app it is
+usage: [name or file]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/kata.sh" ]] && { . "$l/call.sh"; . "$l/core.sh"; . "$l/kata.sh"; break; }; done
+declare -F kata_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# The window is shell/apps/kata.qml, a Quickshell window of its own: the checkout's tree first, then the installed one.
+# Open already, it comes to the kata asked for and to the front. It only opens: running is a press in it.
+# Exit status: 0 open · 1 Quickshell or the window is missing · 3 no such kata. See docs/kata.md.
+here=$(dirname "$(readlink -f "$0")"); file=""
+if [[ -n "${1:-}" ]]; then file=$(kata_file "$1") || { words "There is no kata called {name}" name="$1" >&2; exit 3; }; fi
+qml=""
+for c in "$here/../../shell/apps/kata.qml" /usr/share/takumi/shell/apps/kata.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/kata.qml; break; }; done
+[[ -n "$qml" ]] || { echo "Kata is not installed (shell/apps/kata.qml)" >&2; exit 1; }
+command -v qs >/dev/null || { echo "Kata needs Quickshell (qs)" >&2; exit 1; }
+if shell_call -p "$qml" kata open "$file" 2>/dev/null; then
+  id=$(niri msg -j windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Kata") | .id) // empty' 2>/dev/null || true)
+  [[ -z "$id" ]] || niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
+  echo "Kata is open"; exit 0
+fi
+[[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
+# What is pressed in the window is yours, whoever opened it: an agent opens it and can press nothing in it.
+unset TAKUMI_AGENT TAKUMI_READER CLAUDECODE CLAUDE_CODE_CHILD_SESSION CODEX_THREAD_ID TAKUMI_CORE TAKUMI_UNDO_FILE
+export TAKUMI_KATA_FILE=$file
+app_start "$qml" "Kata" || exit 1
+echo "Kata is open"

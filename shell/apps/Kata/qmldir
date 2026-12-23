@@ -1,0 +1,11 @@
+singleton Sizes 1.0 Sizes.qml
+KataModel 1.0 KataModel.qml
+KataPage 1.0 KataPage.qml
+Library 1.0 Library.qml
+PlanView 1.0 PlanView.qml
+AppView 1.0 AppView.qml
+Steps 1.0 Steps.qml
+Mistakes 1.0 Mistakes.qml
+Said 1.0 Said.qml
+Slide 1.0 Slide.qml
+Verb 1.0 Verb.qml

@@ -315,7 +315,7 @@ kata_say() {
 # kata_wrong <code> <got> <near> <area> <step> <kind> <example>: sets kata_why, what is wrong, and kata_fix, what to do.
 # Every code has both (test/kata).
 kata_wrong() {
-  local code=$1 got=$2 near=$3 area=$4 step=$5 kind=$6 example=$7 a all=""
+  local code=$1 got=$2 near=$3 area=$4 step=$5 kind=$6 example=$7 a="" all=""
   [[ -z "$area" ]] || kata_area -v a "$area"
   case "$code" in
     no-name) words -v kata_why "A kata starts with what it is and its name"; words -v kata_fix "Write it on the first line, such as: {example}" example='plan "Movie night"' ;;

@@ -334,6 +334,7 @@ left.
 | Phone | your phone upright, a message on its screen, the link to this computer reaching out; green |
 | Computer Health | a computer with a steady pulse across its screen; cyan |
 | Focus | a lamp hung low and the pool of light it makes on the desk: the one place you are working; on slate, the theme's quiet colour, the light in the accent |
+| Kata | three plain lines, each set further in, and the last in the spark: a plan's steps, and the one just done; cyan |
 | Sketch | on a sheet of the theme's paper (its text colour), a loose line and the pen just lifted off it, its shadow further away than anything else's |
 | Windows | an app's window in front, minimise, maximise and close on its title bar, another behind it: your Windows apps, here; one pane each, never anyone's logo; indigo (its own tile, between the theme blue and magenta) |
 | Notes | one sheet with its corner turned down, its first line in the spark, as a note's first line is its title, and two lines of writing under it; blue |

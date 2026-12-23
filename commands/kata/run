@@ -17,7 +17,7 @@ declare -F kata_read >/dev/null || { echo "takumi: the Takumi libraries are miss
 # to it meanwhile gets in. A coding agent's yes is not enough: it is asked in the Core, every time (takumi agent ask).
 # For Kata's window (shell/apps/kata.qml), where the press is the yes: --yes, --sure as well for a step that cannot be
 # taken back, --item <line> for one control or button of an app, --value <0-100|on|off> for what a control was set to,
-# --seen <mark> to run only what was on the screen, --json for what happened as {ok, words, left, id}.
+# --seen <mark> to run only what was on the screen, --json for {at: <step>} as each begins and {ok, words, left, id} at the end.
 # Exit status: 0 done · 1 a step did not work · 2 usage · 3 no such kata · 4 you said no · 5 it has a mistake or nothing to
 # run · 6 it changed since it was shown · 7 one is running already · 130 stopped.
 usage() { echo "usage: takumi kata run <name or file> [--yes]" >&2; exit 2; }
@@ -108,7 +108,7 @@ lock=$hold; echo $$ > "$lock/pid"
 id="$(date +%s)-$$"; rec=$kata_state/$id.json
 ( umask 077; jq -cn --arg id "$id" --arg f "$file" --arg n "$name" --arg w "${agent:-you}" --arg a "$(__undo_line "${again[@]}")" '{id: $id, t: ($id | split("-")[0] | tonumber), file: $f, name: $n, who: $w, again: $a, state: "running", steps: []}' > "$rec" )
 halted=no; trap 'halted=yes' INT TERM HUP
-say_step() { [[ $json == yes ]] || core_note "$1"; }
+say_step() { if [[ $json == yes ]]; then [[ -z "${2:-}" ]] || printf '{"at":%s}\n' "$2"; else core_note "$1"; fi; }
 
 # run_step <the step's words…>: status as the command's. It is answered by nobody and given two minutes; an app that was
 # opened stays, so opening one is done once its command has ended or it has stood for a few seconds.
@@ -129,7 +129,7 @@ while (( i < total )); do
   [[ $halted == no ]] || break
   s=$(jq -c --argjson i "$i" '.[$i]' <<< "$steps"); i=$((i + 1))
   argv=(); while IFS= read -r a; do argv+=("$a"); done < <(jq -r '.group, .name, .args[]' <<< "$s")
-  say=$(jq -r .say <<< "$s"); say_step "$i/$total  $say"
+  say=$(jq -r .say <<< "$s"); say_step "$i/$total  $say" "$i"
   rc=0; run_step "${argv[@]}" || rc=$?
   # What it said of its way back counts, whether it worked or not: it says it before it changes anything.
   about=$(changes_find "${argv[0]}" "${argv[1]}")

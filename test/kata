@@ -91,10 +91,9 @@ check "and a switch" '[[ "$(wrong "app \"A\"\n  may change display\n  switch wif
 check "an example within its limits is right" '[[ -z "$(wrong "plan \"A\"\n  may change display, wifi\n  leave 5\n$own")" ]]'
 
 # --- Every mistake: its line and its code ---
-while IFS='|' read -r want text; do
-  [[ -n "$want" ]] || continue
-  got=$(wrong "$text"); check "$want for: $text (got $got)" '[[ " $got " == *" $want "* ]]'
-done <<'T'
+# Read by one shell beside the rest of the suite, each kata a file; what each said is looked at below.
+mkdir -p "$t/wrong"; i=0
+while IFS='|' read -r want text; do [[ -z "$want" ]] || { i=$((i + 1)); printf '%s|%s\n' "$want" "$text" > "$t/wrong/$i.want"; printf '%b' "$text" > "$t/wrong/$i.kata"; }; done <<'T'
 1:no-name|brightness 4\n
 1:no-name|plan Movie\n  brightness 4\n
 3:two-names|plan "A"\n  may change display\nplan "B"\n
@@ -128,6 +127,7 @@ done <<'T'
 3:undo-alone|app "A"\n  may change display\n  button "x"\n    undo\n    brightness 4\n
 1:no-steps|plan "A"\n  may change display\n
 T
+( . lib/words.sh; . lib/kata.sh; kata_begin; for f in "$t"/wrong/*.kata; do kata_read "$f"; jq -r '.errors | map("\(.line):\(.code)") | join(" ")' <<< "$kata_json" > "${f%.kata}.got"; done; kata_end ) & reading=($!)
 cmd test asks $'summary: fake\nrisk: 1\ntouches: files\nundo: never\nconverse: yes' ':'
 check "a step that would ask you something is refused" '[[ "$(wrong "plan \"A\"\n  may change files\n  takumi test asks\n")" == "3:asks" ]]'
 bomb='plan "A"\n  may change display\n  z9\n'; prev=brightness\ 1; for i in 1 2 3 4 5 6 7 8 9; do bomb+="to z$i\n"; for _ in 1 2 3 4 5 6 7 8 9; do bomb+="  $prev\n"; done; prev=z$i; done
@@ -150,10 +150,11 @@ for i in range(60):
         f.write('plan "Fuzz"\n  may change display, wifi, sound, focus, apps, theme, power, files\n')
         for _ in range(6): f.write("  " + " ".join(random.choice(bits) for _ in range(random.randint(1, 4))) + "\n")
 PY
-  lost=$( . lib/words.sh; . lib/kata.sh; kata_begin; for f in "$t"/fuzz/*.kata; do
-      kata_read "$f" || { echo "$f: not read"; continue; }
-      jq -r --arg f "${f##*/}" '([.steps[].at, .errors[].line] | unique) as $l | range(3; 9) | select(. as $x | $l | index([$x]) == null) | "\($f):\(.)"' <<< "$kata_json"; done; kata_end)
-  check "60 files of nonsense: every line answered for. Lost: $lost" '[[ -z "$lost" ]]'
+  for part in 0 1; do
+    ( . lib/words.sh; . lib/kata.sh; kata_begin
+      for (( k = part; k < 60; k += 2 )); do f=$t/fuzz/$k.kata; kata_read "$f" || { echo "$f: not read"; continue; }
+      jq -r --arg f "${f##*/}" '([.steps[].at, .errors[].line] | unique) as $l | range(3; 9) | select(. as $x | $l | index([$x]) == null) | "\($f):\(.)"' <<< "$kata_json"; done; kata_end ) > "$t/lost.$part" 2>&1 & reading+=($!)
+  done
 fi
 
 # --- A run: shown, asked, done, and back in one go ---
@@ -240,7 +241,7 @@ takumi kata new "My corner" --from evening >/dev/null
 f=$HOME/.config/takumi/kata/my-corner.kata
 at() { grep -n "$1" "$f" | head -n 1 | cut -d: -f1; }
 check "a copy has its own name, and never writes over one" 'grep -q "^app \"My corner\"" "$f" && ! takumi kata new "My corner" >/dev/null 2>&1'
-check "a slider sets what you let go of" '[[ "$(takumi kata run my-corner --yes --item "$(at "slider brightness")" --value 42 --json | jq -c "[.ok, .left]")" == "[true,[]]" && "$(cat "$FAKE/bright")" == 42 ]]'
+check "a slider sets what you let go of" '[[ "$(takumi kata run my-corner --yes --item "$(at "slider brightness")" --value 42 --json | tail -n 1 | jq -c "[.ok, .left]")" == "[true,[]]" && "$(cat "$FAKE/bright")" == 42 ]]'
 check "a switch turns on, and off" 'takumi kata run my-corner --yes --item "$(at "switch do not")" --value on >/dev/null && [[ -f "$HOME/.local/state/takumi/dnd" ]] && takumi kata run my-corner --yes --item "$(at "switch do not")" --value off >/dev/null && [[ ! -f "$HOME/.local/state/takumi/dnd" ]]'
 check "a value a control cannot take runs nothing" '! takumi kata run my-corner --yes --item "$(at "slider brightness")" --value 900 >/dev/null 2>&1; ! takumi kata run my-corner --yes --item "$(at "slider brightness")" --value on >/dev/null 2>&1; [[ "$(cat "$FAKE/bright")" == 42 ]]'
 reset; plan panel <<'K'
@@ -269,14 +270,17 @@ check "a quiet hour ends only itself" '[[ "$(way focus quiet 30)" == "takumi foc
 
 # --- Every promise kept (test/goes-back.sh) ---
 . "$repo/test/goes-back.sh"
-reset; goes_back display brightness 30
+# What a run wrote of itself in the background is gone before anything is compared.
+quiet() { local _; for _ in $(seq 1 100); do compgen -G "$XDG_RUNTIME_DIR/takumi-undo.*" >/dev/null || break; sleep 0.1; done; }
+quiet
+reset; quiet; goes_back display brightness 30
 goes_back audio volume 20
 goes_back --settle --but "takumi-focus|focus[.]|reminders|dnd" focus quiet 30
 takumi focus end >/dev/null 2>&1 || true
-reset; goes_back --settle --but "/kata/[0-9]+-" kata run trip --yes
-takumi kata run trip --yes >/dev/null; id=$(ls "$HOME/.local/state/takumi/kata" | sort -t- -k1,1n -k2,2n | tail -n 1); goes_back --but "/kata/[0-9]+-" kata undo "${id%.json}"
-reset; goes_back kata pin my-corner
-takumi kata pin my-corner >/dev/null; goes_back kata unpin my-corner
+reset; quiet; goes_back --settle --but "/kata/[0-9]+-" kata run trip --yes
+takumi kata run trip --yes >/dev/null; id=$(ls "$HOME/.local/state/takumi/kata" | sort -t- -k1,1n -k2,2n | tail -n 1); quiet; goes_back --but "/kata/[0-9]+-" kata undo "${id%.json}"
+reset; quiet; goes_back kata pin my-corner
+takumi kata pin my-corner >/dev/null; quiet; goes_back kata unpin my-corner
 
 # --- What a command says it touches ---
 areas=" display power wifi bluetooth sound focus theme apps files "
@@ -296,7 +300,67 @@ check "a command that runs another touches what that one touches: $bad" '[[ -z "
 # The checks themselves are checked: with its limits broken, Kata must be caught by them.
 sed 's/elif \$may | index(\[\$a\]) == null then/elif false then/' lib/kata.sh > "$t/broken.sh"
 cmp -s lib/kata.sh "$t/broken.sh" && check "the planted fault was planted" false
-got=$( cp "$t/broken.sh" "$repo/lib/.kata-broken.sh" 2>/dev/null; . lib/words.sh; . "$repo/lib/.kata-broken.sh"; kata_begin; printf 'plan "A"\n  may change display\n  wifi off\n' > "$t/w.kata"; kata_read "$t/w.kata"; echo "$kata_ok"; kata_end); rm -f "$repo/lib/.kata-broken.sh"
+cp -r lib "$t/lib"; cp "$t/broken.sh" "$t/lib/kata.sh"
+got=$( . "$t/lib/words.sh"; . "$t/lib/kata.sh"; kata_begin; printf 'plan "A"\n  may change display\n  wifi off\n' > "$t/w.kata"; kata_read "$t/w.kata"; echo "$kata_ok"; kata_end)
 check "a Kata that forgets its limits does not pass these checks" '[[ "$got" == yes ]]'
+
+# --- The window, off screen, its real files pressed against the stand-ins ---
+if command -v qs >/dev/null; then
+  reset; takumi kata unpin my-corner >/dev/null; mkdir -p "$t/w"; cp -r shell themes default "$t/w/"
+  plan panel <<'K'
+app "Panel"
+  may change display, sound
+  show wifi
+  slider brightness
+  button "Low"
+    brightness 5
+    volume 5
+  button "Back"
+    undo
+K
+  python3 -I - "$t/w/shell/apps/kata.qml" <<'PY'
+import sys
+s = open(sys.argv[1]).read(); i = s.rstrip().rfind("}")
+# Each step waits for the one before it to have happened, then says what the window knows and does the next.
+open(sys.argv[1], "w").write(s[:i] + """
+    Timer {
+        property int step: 0
+        readonly property var steps: [
+            [() => kataModel.shown && kataModel.now.brightness === "85", () => { console.log("T name", kataModel.name, kataModel.now.wifi); kataModel.press(4, "42", false); }],
+            [() => kataModel.now.brightness === "42", () => { console.log("T slid", kataModel.failed); kataModel.press(5, "", false); }],
+            [() => kataModel.now.brightness === "5" && kataModel.shown.last !== "", () => { console.log("T pressed", kataModel.done, kataModel.said); kataModel.press(8, "", false); }],
+            [() => kataModel.now.brightness === "42", () => { console.log("T back", kataModel.said); }],
+            [() => kataModel.mistakes === 1, () => { console.log("T mistake", kataModel.shown.errors[0].code, kataModel.sentence); kataModel.press(5, "", false); console.log("T held", kataModel.busy); Qt.quit(); }]
+        ]
+        interval: 100; repeat: true; running: true
+        onTriggered: if (step < steps.length && kataModel.busy < 0 && steps[step][0]()) steps[step++][1]();
+    }
+}
+""")
+PY
+  TAKUMI_KATA_FILE=$HOME/.config/takumi/kata/panel.kata QT_QPA_PLATFORM=offscreen timeout 60 qs -p "$t/w/shell/apps/kata.qml" > "$t/window" 2>&1 & pid=$!
+  for _ in $(seq 1 400); do grep -q "T back" "$t/window" && break; kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+  sed -i.bak 's/volume 5/wifi off/' "$HOME/.config/takumi/kata/panel.kata"   # saved in an editor, with the window open
+  wait "$pid" || true
+  w=$(sed -n 's/^.*qml.*: T /T /p' "$t/window")
+  check "the window reads, slides, presses, puts back, follows the file and holds a kata with a mistake: $w $(tail -n 3 "$t/window")" '[[ "$w" == "T name Panel on
+T slid false
+T pressed 1 Panel · Low is done"*"
+T back Panel · Low is put back
+T mistake outside-limits 1 mistake
+T held -1" ]]'
+  check "nothing the window loads is missing" '! grep -E "ERROR|TypeError|ReferenceError|is not a type|Unable to assign" "$t/window"'
+else echo "   (Quickshell not installed; Kata's window not opened here)"; fi
+
+# --- What the shells beside this one read ---
+for pid in "${reading[@]}"; do wait "$pid" || check "a reader ended early" false; done
+for f in "$t"/wrong/*.want; do
+  IFS='|' read -r want text < "$f"; got=$(cat "${f%.want}.got" 2>/dev/null || true)
+  check "$want for: $text (got $got)" '[[ " $got " == *" $want "* ]]'
+done
+if [[ -d "$t/fuzz" ]]; then
+  lost=$(cat "$t"/lost.*)
+  check "60 files of nonsense: every line answered for. Lost: $lost" '[[ -z "$lost" ]]'
+fi
 echo "   $n kata checks"
 exit $status
