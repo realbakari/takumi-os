@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Make a table in Grid from a file of values (CSV or TSV); the file itself is left as it is
+usage: <file>
+example: takumi grid import ~/Downloads/orders.csv
+risk: 0
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/grid.sh" ]] && { . "$l/words.sh"; . "$l/grid.sh"; break; }; done
+declare -F grid_run >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# What parts the values, how the letters are kept and whether decimals have a comma are found in the file. What begins with
+# = in it is words, never a formula. Exit status: 0 · 1 it cannot be written · 4 no such file · 6 it is not such a file, or
+# has more cells than a table can hold.
+grid_usage='[--json] <file>'
+json=()
+[[ "${1:-}" != --json ]] || { json=(--json); shift; }
+grid_run ${json[@]+"${json[@]}"} import "$@"

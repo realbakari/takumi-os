@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open Grid: tables that work themselves out; with a name, at that table, and with a file of values, at a table made from it
+usage: [table or file]
+title: Open Grid
+words: grid table spreadsheet sheet csv
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/grid.sh" ]] && { . "$l/words.sh"; . "$l/grid.sh"; break; }; done
+declare -F grid_run >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+. "$l/call.sh"
+# The window is shell/apps/grid.qml, a Quickshell window of its own: the checkout's tree first, then the installed one.
+# Its Palette row is its app entry (default/applications/takumi-grid.desktop). Open already, it goes to the table asked
+# for (qs ipc, "grid table <id>") and comes to the front, found through niri by its title. A file that is not in the
+# tables' folder becomes a new table; it is left as it is itself. Exit status: 0 open · 1 Quickshell or the window is
+# missing · 2 usage · 4 no such table or file · 6 the file cannot be read as values.
+(( $# <= 1 )) || { echo "usage: takumi grid open [table or file]" >&2; exit 2; }
+grid_usage='[table or file]'
+want=""
+if [[ -n "${1:-}" ]]; then
+  file=${1#file://}
+  if [[ "$file" == */* && -f "$file" ]]; then
+    if [[ "$file" == *.grid && "$(cd "$(dirname "$file")" && pwd -P)" == "$(cd "$(grid_folder)" 2>/dev/null && pwd -P)" ]]; then want=$(basename "$file")
+    else want=$(grid_run --json import "$file" | jq -r .id); fi
+  elif [[ "$file" == */* ]]; then words "There is no file {file}" file="$file" >&2; exit 4
+  else want=$(grid_run --json show "$1" A1 | jq -r .id); fi
+fi
+qml=""
+for c in "$here/../../shell/apps/grid.qml" /usr/share/takumi/shell/apps/grid.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/grid.qml; break; }; done
+[[ -n "$qml" ]] || { echo "Grid is not installed (shell/apps/grid.qml)" >&2; exit 1; }
+command -v qs >/dev/null || { echo "Grid needs Quickshell (qs)" >&2; exit 1; }
+
+# Open already: to the table, then to the front. Running without its window, it starts again.
+if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
+  if shell_call -p "$qml" grid table "$want" >/dev/null 2>&1; then
+    id=$(niri msg -j windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Grid") | .id) // empty' 2>/dev/null || true)
+    [[ -n "$id" ]] && niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
+    echo "Grid is open"
+    exit 0
+  fi
+  pkill -u "$(id -u)" -f "qs -p $qml" 2>/dev/null || true
+  sleep 0.3
+fi
+# The window runs takumi for its work: from a checkout, this checkout's.
+[[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
+export TAKUMI_GRID_TABLE=$want
+app_start "$qml" "Grid" || exit 1
+echo "Grid is open"

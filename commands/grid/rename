@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Give a table in Grid another name
+usage: <table> <new name>
+risk: 1
+undo: said
+thing: The name of a table
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/grid.sh" ]] && { . "$l/words.sh"; . "$l/grid.sh"; break; }; done
+declare -F grid_run >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# The name is its file's, so what no file can have in its name is left out, and another table's name gets a number.
+# Exit status: 0 · 1 it cannot be written · 2 usage · 4 no such table.
+grid_usage='<table> <new name>'
+grid_run rename "$@"

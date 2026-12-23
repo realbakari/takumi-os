@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Copy a table from Grid to a file for other programs: .csv for values, .ods for any spreadsheet with its formulas and looks
+usage: <table> <file or folder>
+example: takumi grid export Budget ~/Documents/budget.ods
+risk: 0
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/grid.sh" ]] && { . "$l/words.sh"; . "$l/grid.sh"; break; }; done
+declare -F grid_run >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# The end of the name says which: .csv, .tsv or .ods; in a folder, a .csv. Never over a file that is there. Exit status:
+# 0 · 1 it cannot be written · 2 another ending · 4 no such table or folder · 5 the file is there already.
+grid_usage='<table> <file or folder>'
+grid_run export "$@"

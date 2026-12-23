@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Change how cells of a table in Grid look: bold, italic, fill=green, ink=red, side=right, form=money:€, form=percent, form=date, places=2
+usage: <table> <cells> <look…>
+example: takumi grid style Budget A1:D1 bold fill=blue
+example: takumi grid style Budget Price form=money:€ places=2
+example: takumi grid style Budget A1:D9 plain
+risk: 1
+undo: said
+thing: The look of a table
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/grid.sh" ]] && { . "$l/words.sh"; . "$l/grid.sh"; break; }; done
+declare -F grid_run >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# What is not named stays; =off, =none takes one away, and plain takes all away, before what is said after it. Colours are red, yellow, green, cyan, blue and violet, in the
+# theme's own tones. Exit status: 0 · 1 it cannot be written · 2 no such cells or look · 4 no such table.
+grid_usage='<table> <cells> <look…>'
+grid_run style "$@"

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Write cells of a table in Grid, from one cell on; each argument is a row, its cells parted by |
+usage: <table> <cell> <row…>
+example: takumi grid set Budget B2 "$950"
+example: takumi grid set Budget A5 "Food | $320 | 4 | =Price*Count" "Trips | $80 | 2 | =Price*Count"
+example: takumi grid set Budget D9 "=SUM(Cost)"
+risk: 1
+undo: said
+thing: Cells of a table
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/grid.sh" ]] && { . "$l/words.sh"; . "$l/grid.sh"; break; }; done
+declare -F grid_run >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Read as if typed (takumi grid new says how). An empty cell between two bars empties that one; its look stays. It prints
+# what the formulas written answer, and every cell of the table that has no answer, with why. An open window shows it at
+# once. Exit status: 0 · 1 it cannot be written · 2 no such cell, or too far · 4 no such table.
+grid_usage='<table> <cell> <row…>'
+grid_run set "$@"
