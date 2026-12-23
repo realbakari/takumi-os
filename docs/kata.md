@@ -4,7 +4,8 @@ Kata is Takumi's own small language. You write what you want in plain lines,
 in a file, and it becomes one of two things:
 
 - a **plan**: steps that run in order and go back in one go;
-- an **app**: a window with readings, sliders, switches and buttons.
+- an **app**: a window with readings, sliders, switches and buttons, and a memory
+  of its own: a counter, a tracker, a list.
 
 ```
 # My corner for the evening
@@ -117,6 +118,55 @@ piece of shell.
 | `button "…"` | your words; under it, its steps |
 | `undo` | alone in a button: puts back what this app changed last, a slider let go of included; pressed again, the press before |
 
+### What an app remembers
+
+```
+app "To do"
+  remember tasks as a list
+
+  text "{tasks} left"
+  field "What needs doing?" into tasks
+  list tasks
+  button "Clear what is ticked"
+    clear ticked tasks
+  button "Undo"
+    undo
+```
+
+`remember` goes under the app's name and says what kind of thing it is, by what
+it starts as:
+
+| Line | Holds | Drawn by | Changed by |
+|---|---|---|---|
+| `remember glasses as 0` | a number, 0 to 999999 | `show glasses`, `progress glasses of 8` | `add 1 to glasses`, `take 1 from glasses`, `set glasses to 0` |
+| `remember name as "Ada"` | words, up to 500 letters | `show name` | `set name to "Bo"`, `clear name` |
+| `remember tasks as a list` | up to 500 lines, each ticked or not | `list tasks` | `add "Milk" to tasks`, `clear tasks`, `clear ticked tasks` |
+
+- `field "…" into tasks` is a line to type in: it adds to a list, and sets a
+  number or words. Enter keeps it.
+- `text "{glasses} of 8 glasses"` says it among words. A list is said as how many
+  are not ticked. `{battery}`, `{brightness}`, `{volume}`, `{theme}` and `{time}`
+  work too.
+- `if glasses is 8`, `is above 7`, `is below 8` and `if tasks is empty` ask about
+  it in a button, beside the other questions.
+- **`undo` works on it like on everything else**: a line taken out by mistake
+  comes back with its tick, and a button that changed the screen and a number puts
+  both back.
+- It needs no `may change`, which is for the computer. The window then says
+  "Changes nothing but what it remembers".
+
+It is kept in `~/.local/share/takumi/kata/<name>.json`, in plain JSON, readable by
+you alone. The file also holds the last 40 changes, so something you took out is
+still in it for a while. Your copy of an example goes on where the example was.
+Taking a line out of the kata forgets nothing until something else is kept by the
+same name. A terminal changes it too, and `takumi undo` puts that back:
+
+```
+takumi kata keep to-do tasks add "Buy milk"
+```
+
+### In the Palette
+
 `takumi kata pin evening` puts an app in the Palette beside your others, and
 `takumi kata unpin evening` takes it out.
 
@@ -152,6 +202,7 @@ asks for a newer one is not guessed at.
 | `takumi kata show <kata>` | its steps, what it may touch and what goes back; `--commands` adds the line each runs |
 | `takumi kata run <kata>` | shows it, asks, runs it |
 | `takumi kata undo` | puts back the newest run, or the run you name |
+| `takumi kata keep <kata> <what> <change>` | changes what an app remembers |
 | `takumi kata list`, `words`, `open`, `pin`, `unpin` | as they say |
 
 A kata is a name (`flight`) or a file (`./flight.kata`).
@@ -176,7 +227,8 @@ Get ready for a flight: what could go back is back; this stays:
   Open Music · The app it opened stays open
 ```
 
-The last 40 runs are kept.
+The last 40 runs are kept, and beside them the last 40 presses that changed only
+what an app remembers, so a day of ticks does not push out the way back of a plan.
 
 ## Agents
 
@@ -227,15 +279,21 @@ written here anew for a desktop. No code or text of it is here:
   stays;
 - a skill is generated from the tool's own tables and tested against it, so it
   cannot teach what no longer works;
-- say what a boundary is not, next to what it is (above).
+- say what a boundary is not, next to what it is (above);
+- an app is what it holds, how that is drawn, and what each press changes. In
+  Blood's `ui` you write all three and the way back yourself; Kata draws from the
+  lines and undoes every press;
 - a check is itself checked: with the limits taken out of Kata, its tests must fail.
 
 ## What it does not do yet
 
 - **Start by itself.** Nothing runs on a schedule or when something happens;
   [routines](routines.md) do.
-- **Remember or ask.** There is no text field, no value kept between runs and no
-  sums, so a to-do list or a calculator cannot be written in it.
+- **Reckon.** It adds and takes away; it does not multiply, compare two things it
+  remembers, or put one into another. A calculator cannot be written in it.
+- **Lay things out.** Lines go from top to bottom, and each is always there.
+- **Run anywhere but Takumi.** The same file on a phone or another system would
+  need something there to draw it.
 - **Reach the internet**, or read your files.
 - **More than one window** at a time.
 - The words of the language are English in every language of Takumi. What is said
@@ -252,8 +310,9 @@ lib/kata.sh                              the language: read, check, say, put bac
 default/coding-agents/takumi-kata/       the skill a coding agent reads
 commands/kata/                           the commands above, and read (hidden), what an app shows now
 shell/apps/kata.qml, shell/apps/Kata/    the window
-default/kata/                            the examples: evening, flight, morning
+default/kata/                            the examples: evening, flight, morning, to-do, water
 ~/.config/takumi/kata/<name>.kata        yours
+~/.local/share/takumi/kata/<name>.json   what an app remembers, and its last 40 changes
 ~/.local/state/takumi/kata/<run>.json    a run: its steps and how each goes back
 $XDG_RUNTIME_DIR/takumi-kata.lock        held while one runs
 default/applications/takumi-kata.desktop, default/app-faces/takumi-kata.svg   the app and its icon

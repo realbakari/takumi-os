@@ -28,6 +28,7 @@ Item {
                 spacing: Style.stepTight
                 Label { width: parent.width; visible: !!page.kata && page.kata.from === "agent"; text: Words.tr("Written by an agent"); color: Theme.waitingText; font.pixelSize: Style.caption }
                 Label { width: parent.width; visible: page.names("may") !== ""; text: Words.tr("May change: {list}", { list: page.names("may") }); dim: Style.textDim; font.pixelSize: Style.caption; wrapMode: Text.WordWrap; elide: Text.ElideNone }
+                Label { width: parent.width; visible: !!page.kata && page.kata.ok && page.names("may") === "" && Object.keys(page.kata.memory).length > 0; text: Words.tr("Changes nothing but what it remembers"); dim: Style.textDim; font.pixelSize: Style.caption; wrapMode: Text.WordWrap; elide: Text.ElideNone }
                 Label { width: parent.width; visible: page.names("never") !== ""; text: Words.tr("Never touches: {list}", { list: page.names("never") }); dim: Style.textDim; font.pixelSize: Style.caption; wrapMode: Text.WordWrap; elide: Text.ElideNone }
             }
             Mistakes { width: parent.width; visible: errors.length > 0; errors: page.kata && page.store.file !== "" ? page.kata.errors : [] }

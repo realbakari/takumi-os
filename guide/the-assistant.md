@@ -239,6 +239,9 @@ app "Evening corner"
 - A **plan** runs its steps in order; an **app** is a window you keep using.
 - **Undo** puts back everything the last run changed. What cannot be taken back
   says so before you press.
+- An app can **remember**: open **To do** or **Water** in Kata's list for a list to
+  tick and a count to add to. What you type stays on this computer, and Undo works
+  on it too.
 - An agent can write one for you, and you see every step before it runs.
 
 Everything Kata can say is in [docs/kata.md](../docs/kata.md).

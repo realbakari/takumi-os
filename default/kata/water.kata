@@ -1,0 +1,12 @@
+# Eight glasses a day, counted by you.
+app "Water"
+  remember glasses as 0
+
+  text "{glasses} of 8 glasses"
+  progress glasses of 8
+  button "I had one"
+    add 1 to glasses
+  button "Undo"
+    undo
+  button "A new day"
+    set glasses to 0

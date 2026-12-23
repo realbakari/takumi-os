@@ -22,4 +22,4 @@ done <<< "$rows" > "$kata_tmp/words"
 if [[ "${1:-}" == --json ]]; then jq -Rsc 'split("\n") | map(select(. != "") | split("\u001f") | {write: .[0], does: .[1], touches: .[2]})' < "$kata_tmp/words"; exit 0; fi
 while IFS=$'\x1f' read -r ex say a; do printf '%-24s %s%s\n' "$ex" "$say" "${a:+  ($a)}"; done < "$kata_tmp/words"
 echo
-printf '%s\n' 'if battery below 40 · if plugged in · if on battery · if wifi is on · if time is after 18:00' 'otherwise' 'if a step fails, undo all' 'to dim to {level}' 'text "…" · show battery · slider brightness · switch wifi · button "…"'
+printf '%s\n' 'if battery below 40 · if plugged in · if on battery · if wifi is on · if time is after 18:00' 'otherwise' 'if a step fails, undo all' 'to dim to {level}' 'text "…" · show battery · slider brightness · switch wifi · button "…"' 'remember glasses as 0 · remember name as "Ada" · remember tasks as a list' 'text "{glasses} of 8" · progress glasses of 8 · field "What needs doing?" into tasks · list tasks' 'add 1 to glasses · take 1 from glasses · set glasses to 0 · clear tasks · clear ticked tasks · if glasses is above 7'

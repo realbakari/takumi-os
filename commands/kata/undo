@@ -18,7 +18,7 @@ declare -F kata_read >/dev/null || { echo "takumi: the Takumi libraries are miss
 usage() { echo "usage: takumi kata undo [run]" >&2; exit 2; }
 id="" of="" json=no
 while (( $# )); do
-  case "$1" in --of) of=${2:-}; shift ;; --json) json=yes ;; -*) usage ;; *) [[ -z "$id" && "$1" =~ ^[0-9]+-[0-9]+$ ]] || usage; id=$1 ;; esac
+  case "$1" in --of) of=${2:-}; shift ;; --json) json=yes ;; -*) usage ;; *) [[ -z "$id" && "$1" =~ ^[0-9]+-[0-9]+m?$ ]] || usage; id=$1 ;; esac
   shift || usage
 done
 kata_begin; trap kata_end EXIT

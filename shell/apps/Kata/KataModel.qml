@@ -33,7 +33,7 @@ Scope {
 
     function open(to) {
         if (busy >= 0) return;               // a plan being run keeps the page until it is done
-        file = to; shown = null; now = {}; readFailed = false; hush();
+        file = to; shown = null; now = {}; waiting = []; readFailed = false; hush();
         if (to === "") lister.running = true; else read();
     }
     function hush() { said = ""; remains = []; failed = false; sureOf = -1; }
@@ -77,7 +77,7 @@ Scope {
     }
 
     // --- What is so now ---
-    readonly property var readings: shown && file !== "" && shown.ok ? [...new Set(shown.items.map(i => i.of).filter(o => o))] : []
+    readonly property var readings: shown && file !== "" && shown.ok ? [...new Set(shown.items.reduce((all, i) => all.concat(i.kind === "text" ? i.needs : i.of && !i.memory ? [i.of] : []), []))] : []
     Timer { interval: Sizes.poll; repeat: true; running: store.seen && store.readings.length > 0; onTriggered: store.look() }
     function look() {
         if (looker.running || readings.length === 0) return;
@@ -92,7 +92,25 @@ Scope {
         return of === "battery" || of === "brightness" || of === "volume" ? Words.tr("{n}%", { n: v }) : v;
     }
 
+    // What the app remembers (shown.memory): a list says how many of it are not ticked.
+    readonly property var memory: shown?.memory ?? {}
+    function held(of) { const m = memory[of]; return !m ? "" : m.kind === "text" ? m.value : String(m.n); }
+    function filled(text) { return text.replace(/\{([^}]*)\}/g, (all, of) => memory[of] ? held(of) : reading(of, now[of] ?? "")); }
+
     // --- Doing ---
+    // What is typed in a field or ticked in a list while something runs waits its turn, so none of it is lost.
+    property var waiting: []
+    function keep(line, value) {
+        if (busy >= 0) waiting = waiting.concat([[line, value]]);
+        else press(line, value, false);
+    }
+    function next() {
+        if (busy >= 0 || waiting.length === 0) return;
+        const [line, value] = waiting[0];
+        waiting = failed ? [] : waiting.slice(1);      // after one that did not work the rest is not guessed at
+        if (!failed) press(line, value, false);
+    }
+    signal refused(int line, string value)              // what was typed and could not be kept: the field takes it back
     // line: 0 the plan, else the control or button on that line. A step that cannot be taken back asks for a second press.
     function press(line, value, risky) {
         if (busy >= 0 || !shown || !shown.ok) return;
@@ -130,11 +148,17 @@ Scope {
         busy = -1; at = -1;
         failed = v ? !v.ok : code !== 0;
         remains = v ? v.left : [];
-        // A slider or a switch that did what it was asked shows it; only what did not work is said.
-        said = !failed && asked !== "" ? "" : v ? v.words : (runnerErr.text || "").trim().split("\n").pop() || Words.tr("That did not work");
+        // A slider, a switch or a change to what the app remembers (its run ends in m) shows itself; only what did not
+        // work is said.
+        said = !failed && (asked !== "" || (v?.id ?? "").endsWith("m")) ? "" : v ? v.words : (runnerErr.text || "").trim().split("\n").pop() || Words.tr("That did not work");
         saidBy = line;
+        if (failed && asked !== "") {
+            refused(line, asked);
+            for (const [l, v] of waiting) refused(l, v);
+        }
         look();
         read();
+        Qt.callLater(next);
     }
 
     // --- Making and changing ---
