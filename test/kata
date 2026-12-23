@@ -50,6 +50,29 @@ wrong() {  # <text>: the codes of a kata written so
 }
 reset
 
+# --- The skill an agent reads (default/coding-agents/takumi-kata) says what the language does: its words and its errors are
+# written from the language's own tables by ./test/kata --write, and nothing it teaches is refused. ---
+skill=$repo/default/coding-agents/takumi-kata
+given=$( { grep -oE '(e\(|code: ?|then |else )"[a-z]+(-[a-z]+)+"' lib/kata.sh; grep -oE '"(misplaced|newer|indent|unlabelled|asks)"' lib/kata.sh; } | grep -oE '"[a-z-]+"' | tr -d '"' | grep -vxE 'plugged-in' | LC_ALL=C sort -u)
+skill_words() { echo '| Line | Does | Touches |'; echo '|---|---|---|'; takumi kata words --json | jq -r '.[] | "| `\(.write)` | \(.does) | \(if .touches == "" then "what it says" else .touches end) |"'; }
+skill_errors() {
+  printf '%s\n' '<!-- Written by ./test/kata --write from lib/kata.sh. Change a message there, then run it. -->' '# What takumi kata check says' '' \
+    'With `--json`, `errors` holds `{line, code, message, fix, put}` for each; `put` is the line written right, when there is' 'only one way. The codes stay the same from one Takumi to the next.' '' '| Code | Says | What to do |' '|---|---|---|'
+  ( . lib/words.sh; . lib/kata.sh; for c in $given; do case "$c" in bad-value) set -- brightness "brightness 40" ;; no-quotes) set -- text 'text "Wind down"' ;; unknown-control) set -- slider "" ;; *) set -- show "brightness 40" ;; esac; kata_wrong "$c" "$([[ $c == no-quotes ]] && echo text || echo …)" "" wifi "Turn Wi-Fi off" "$@"; printf '| `%s` | %s | %s |\n' "$c" "$kata_why" "$kata_fix"; done )
+}
+skill_page() { skill_words > "$t/skill.words"; awk -v f="$t/skill.words" '/BEGIN GENERATED: words/ { print; while ((getline l < f) > 0) print l; skip = 1; next } /END GENERATED: words/ { skip = 0 } !skip' "$skill/SKILL.md"; }
+if [[ "${1:-}" == --write ]]; then
+  skill_errors > "$t/errors.md"; skill_page > "$t/SKILL.md"
+  cp "$t/errors.md" "$skill/references/errors.md"; cp "$t/SKILL.md" "$skill/SKILL.md"; echo "Written: $skill"; exit 0
+fi
+check "the skill's words are the language's (./test/kata --write)" 'diff <(skill_page) "$skill/SKILL.md"'
+check "and its errors" 'diff <(skill_errors) "$skill/references/errors.md"'
+for f in "$skill"/examples/*.kata; do check "the skill's own $(basename "$f") has no mistakes, and asks for no more than it uses" '[[ "$(takumi kata check "$f" --json)" == *"\"unused\":[]"* ]] && grep -q "$(basename "$f")" "$skill/SKILL.md"'; done
+for c in $(grep -ohE 'takumi kata [a-z]+' "$skill/SKILL.md" docs/kata.md guide/the-assistant.md | awk '{ print $3 }' | sort -u); do check "what is taught exists: takumi kata $c" '[[ -x "$repo/commands/kata/$c" ]]'; done
+# Whole katas printed in the docs are katas: what a reader copies must work.
+awk -v d="$t/doc" '/^```/ { if (on) { close(f); on = 0 } else { n++; on = 1; f = d n ".kata" } next } on { print > f }' docs/kata.md guide/the-assistant.md
+for f in "$t"/doc*.kata; do grep -qE '^(plan|app) "' "$f" || continue; check "a kata printed in the docs has no mistakes: $(grep -E '^(plan|app) ' "$f")" 'takumi kata check "$f"'; done
+
 # --- What a line becomes ---
 printf 'plan "All"\n  may change power, display, wifi, bluetooth, sound, focus, theme, apps, files\n  Power Saver on\n  brightness 40%%\n  night light off\n  Wi-Fi off\n  bluetooth on\n  volume 20\n  do not disturb on\n  quiet 90 min\n  open music\n  close browser # a remark\n  takumi font size 15\n  empty trash\n' > "$t/all.kata"
 all=$(takumi kata show "$t/all.kata" --json)
@@ -135,10 +158,13 @@ check "a short file cannot unfold without end" '[[ "$(wrong "$bomb")" == *too-lo
 long='plan "A"\n  may change display\n'; for i in 1 2 3 4 5 6 7 8 9 10 11; do long+="  z\n"; done; long+='to z\n'; for i in $(seq 1 20); do long+="  brightness 1\n"; done
 check "nor can a few short words, together" '[[ "$(wrong "$long")" == *too-long* ]]'
 check "the screen is never turned black: brightness begins at 1" '[[ "$(wrong "plan \"A\"\n  may change display\n  brightness 0\n")" == "3:bad-value" ]]'
+fix() { printf 'plan "A"\n  may change display, sound, focus, apps\n  %s\n' "$1" > "$t/w.kata"; takumi kata check "$t/w.kata" --json | jq -r '.errors[0].fix'; }
+check "a value it cannot take says what it can" '[[ "$(fix "volume 500")" == "It takes a number from 0 to 100, such as: volume 20" && "$(fix "quiet 1 hour")" == "It takes minutes, such as: quiet 90 minutes" && "$(fix "close spotify")" == "It takes one of these: browser, mail, terminal, editor, pdf, images, video, music, files" && "$(fix "wifi maybe")" == "It takes one of these: on, off" ]]'
+check "two questions on a line are two lines" '[[ "$(fix "if plugged in and wifi is on")" == "Ask one thing on a line, and put a second if under the first" ]]'
+check "a promise wider than it needs is said, and is no mistake" '[[ "$(printf "plan \"A\"\n  may change display, files\n  brightness 5\n" > "$t/w.kata"; takumi kata check "$t/w.kata" --json | jq -c "[.ok, .unused]")" == "[true,[\"files\"]]" ]]'
 check "a word one letter off is offered, whole" '[[ "$(printf "plan \"A\"\n  may change display\n  brigthness 40\n" > "$t/w.kata"; takumi kata check "$t/w.kata" --json | jq -r ".errors[0].put")" == "brightness 40" ]]'
 check "one far from anything is not guessed at" '[[ "$(printf "plan \"A\"\n  may change display\n  sing a song\n" > "$t/w.kata"; takumi kata check "$t/w.kata" --json | jq -r ".errors[0] | [.code, .put] | tostring")" == "[\"unknown-word\",null]" ]]'
 # Every code the reader can give has its words and what to do about it; none is said that nothing gives.
-given=$( { grep -oE '(e\(|code: ?|then |else )"[a-z]+(-[a-z]+)+"' lib/kata.sh; grep -oE '"(misplaced|newer|indent|unlabelled|asks)"' lib/kata.sh; } | grep -oE '"[a-z-]+"' | tr -d '"' | grep -vxE 'plugged-in' | LC_ALL=C sort -u)
 bare=$( . lib/words.sh; . lib/kata.sh; for c in $given; do kata_wrong "$c" got "" "" step kind example; [[ "$kata_why" != "$c" && -n "$kata_fix" ]] || echo "$c"; done)
 check "each of the $(wc -w <<< "$given") codes says what is wrong and what to do: $bare" '[[ -z "$bare" ]] && (( $(wc -w <<< "$given") >= 32 ))'
 
@@ -258,8 +284,11 @@ app "Panel"
     undo
 K
 check "a button runs its steps, and an undo button puts them back" 'takumi kata run panel --yes --item 3 >/dev/null && [[ "$(now)" == "enabled 5 5 0 loud" ]] && takumi kata run panel --yes --item 6 >/dev/null && [[ "$(now)" == "$before" ]]'
+sed -i.bak '2a\  slider volume' "$HOME/.config/takumi/kata/panel.kata"
+takumi kata run panel --yes --item 4 >/dev/null; takumi kata run panel --yes --item 3 --value 30 >/dev/null
+check "Back puts back the last press, a slider's too, and pressed again the one before" 'takumi kata run panel --yes --item 7 >/dev/null && [[ "$(now)" == "enabled 5 5 0 loud" ]] && takumi kata run panel --yes --item 7 >/dev/null && [[ "$(now)" == "$before" ]]'
 seen=$(takumi kata show panel --json | jq -r .seen); sed -i.bak 's/brightness 5/brightness 6/' "$HOME/.config/takumi/kata/panel.kata"
-rc=0; takumi kata run panel --yes --item 3 --seen "$seen" >/dev/null 2>&1 || rc=$?
+rc=0; takumi kata run panel --yes --item 4 --seen "$seen" >/dev/null 2>&1 || rc=$?
 check "a file that changed since it was shown does not run" '(( rc == 6 )) && [[ "$(now)" == "$before" ]]'
 
 # --- Brightness and volume say their way back; a key press keeps none ---

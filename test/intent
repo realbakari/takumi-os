@@ -497,6 +497,7 @@ rm -rf "${t:?}/commands/terminal" "${t:?}/commands/agent" "${t:?}/commands/scree
 reset; touch "$FAKE/claude.signed-in"; rm -rf "$HOME/.claude"; setup claude > /dev/null
 check "Claude Code gets Takumi's skill, linked into its skills folder" '[[ -L "$HOME/.claude/skills/takumi" ]] && grep -q "^name: takumi" "$HOME/.claude/skills/takumi/SKILL.md"'
 rm "$HOME/.claude/skills/takumi"; mkdir "$HOME/.claude/skills/takumi"; setup claude > /dev/null
+check "and Kata's beside it" '[[ -L "$HOME/.claude/skills/takumi-kata" ]] && grep -q "^name: takumi-kata" "$HOME/.claude/skills/takumi-kata/SKILL.md"'
 check "a skills folder of the same name that is yours is left alone" '[[ -d "$HOME/.claude/skills/takumi" && ! -L "$HOME/.claude/skills/takumi" ]]'
 rows=$(commands/palette/index commands assistant | jq -c 'select(.id | startswith("assistant:"))')
 check "four assistant rows, conversations, the one in use says so" '[[ "$(jq -sc "map([.title, .converse, (.run | join(\" \"))])" <<< "$rows")" == "[[\"Use Claude for the assistant\",true,\"takumi intent setup claude\"],[\"Use an Anthropic API key for the assistant\",true,\"takumi intent setup anthropic\"],[\"Use OpenAI for the assistant\",true,\"takumi intent setup openai\"],[\"Use a model on this computer for the assistant\",true,\"takumi intent setup local\"]]" && "$(jq -sr ".[0].subtitle" <<< "$rows")" == "In use · "* ]]'

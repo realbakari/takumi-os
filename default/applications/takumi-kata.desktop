@@ -2,7 +2,7 @@
 Type=Application
 Name=Kata
 GenericName=Plans and small apps in plain lines
-Comment=Write what you want in plain lines, and it runs, or becomes an app
+Comment=Write it in plain lines: it runs, or becomes an app
 Exec=takumi kata open
 Icon=takumi-kata
 Terminal=false

@@ -331,14 +331,24 @@ kata_wrong() {
     outside-limits) words -v kata_why "“{step}” changes {area}, which this kata may not" step="$step" area="$a"; words -v kata_fix "Take it out, or add {area} to what it may change" area="$area" ;;
     never-touch) words -v kata_why "“{step}” changes {area}, which this kata promises never to touch" step="$step" area="$a"; words -v kata_fix "Take that line out" ;;
     unknown-word) words -v kata_why "Kata does not know “{got}”" got="$got"
-      if [[ -n "$near" ]]; then words -v kata_fix "Did you mean “{near}”?" near="$near"; else words -v kata_fix "Teach it: write “to {got}” at the edge, and its steps under it" got="$got"; fi ;;
+      if [[ -n "$near" ]]; then words -v kata_fix "Did you mean “{near}”?" near="$near"; else words -v kata_fix "takumi kata words lists what it knows. To teach it your own, write “to {got}” at the edge, and its steps under it" got="$got"; fi ;;
     unknown-show | unknown-control) words -v kata_why "An app cannot show “{got}” like that" got="$got"
       if [[ -n "$near" ]]; then words -v kata_fix "Did you mean “{near}”?" near="$near"
       else case "$kind" in slider) all="brightness, volume" ;; switch) all="wifi, bluetooth, night light, do not disturb, power saver" ;; *) all="battery, brightness, volume, wifi, bluetooth, night light, do not disturb, power saver, theme, time" ;; esac
         words -v kata_fix "Choose from: {list}" list="$all"; fi ;;
     bad-value) if [[ -n "$got" ]]; then words -v kata_why "“{word}” cannot take “{got}”" word="$kind" got="$got"; else words -v kata_why "“{word}” needs something after it" word="$kind"; fi
-      if [[ -n "$near" ]]; then words -v kata_fix "Did you mean “{near}”?" near="$near"; else words -v kata_fix "Write it like this: {example}" example="$example"; fi ;;
-    unknown-if) words -v kata_why "Kata cannot ask “{got}”" got="$got"; words -v kata_fix "It can ask: {list}" list="battery below 40, plugged in, on battery, wifi is on, time is after 18:00" ;;
+      if [[ -n "$near" ]]; then words -v kata_fix "Did you mean “{near}”?" near="$near"
+      else case "$kind" in
+        brightness) words -v kata_fix "It takes a number from {least} to 100, such as: {example}" least=1 example="$example" ;;
+        volume) words -v kata_fix "It takes a number from {least} to 100, such as: {example}" least=0 example="$example" ;;
+        quiet) words -v kata_fix "It takes minutes, such as: {example}" example="$example" ;;
+        open | close) words -v kata_fix "It takes one of these: {list}" list="${kata_apps// /, }" ;;
+        theme) words -v kata_fix "It takes a theme you have: takumi theme list" ;;
+        wifi | bluetooth | "night light" | "do not disturb" | "power saver") words -v kata_fix "It takes one of these: {list}" list="on, off" ;;
+        *) words -v kata_fix "Write it like this: {example}" example="$example" ;; esac; fi ;;
+    unknown-if) words -v kata_why "Kata cannot ask “{got}”" got="$got"
+      if [[ " $got " == *" and "* || " $got " == *" or "* || " $got " == *" between "* ]]; then words -v kata_fix "Ask one thing on a line, and put a second if under the first"
+      else words -v kata_fix "It can ask: {list}" list="battery below 40, plugged in, on battery, wifi is on, time is after 18:00"; fi ;;
     otherwise-alone) words -v kata_why "“otherwise” needs an “if” right before it"; words -v kata_fix "Put it straight after the lines of that if, as far in as the if" ;;
     indent) words -v kata_why "The lines under “{got}” cannot belong to it" got="$got"; words -v kata_fix "Start them as far in as the line above" ;;
     empty-block) words -v kata_why "Nothing is written under “{got}”" got="$got"; words -v kata_fix "Write its lines below it, two spaces further in" ;;
@@ -444,6 +454,8 @@ kata_shown() {
     | (.every | map(. as $s | $said[.i] + {cmd, risk, how, via, line, at, touches, runs: runs_now($f), group, name, args, bad})) as $e
     | (.steps | length) as $n
     | {ok: ($errs == []), kind, name, from, seen: $seen, may: ((.may // []) | map({id: ., name: ($a[.] // .)})), never: (.never | map({id: ., name: ($a[.] // .)})), all, words: [.words[].name],
+       # Allowed and never used: right, but a promise wider than it needs to be.
+       unused: (if $errs == [] then [((.may // []) - [.every[].touches[]?])[] | {id: ., name: ($a[.] // .)}] else [] end),
        steps: $e[0:$n],
        items: (reduce .items[] as $it ({at: $n, out: []}; ($it.steps // [] | length) as $k
           | .out += [($it | del(.steps)) + (if $it.of then {label: ($c[$it.of] // $it.of)} else {} end) + (if $it.kind == "button" then {steps: $e[.at:.at + $k], sure: any($e[.at:.at + $k][]; .how == "never" and .runs)} else {} end)] | .at += $k) | .out),

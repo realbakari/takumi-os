@@ -457,15 +457,16 @@ For a client that reads this form (Claude Code's `--mcp-config` does):
 
 ## Claude Code as a coding agent
 
-Choosing Claude for the assistant also links Takumi's skill
-(`default/coding-agents/takumi/SKILL.md`, installed in
-`/usr/share/takumi/coding-agents/`) into `~/.claude/skills/takumi`, where
+Choosing Claude for the assistant also links Takumi's two skills
+(`default/coding-agents/takumi/SKILL.md`, this computer, and `takumi-kata`, its
+small language ([kata.md](kata.md#the-skill)), installed in
+`/usr/share/takumi/coding-agents/`) into `~/.claude/skills/`, where
 Claude Code looks for a person's own skills
 ([Claude Code: skills](https://code.claude.com/docs/en/skills)). A Claude Code
 session you open yourself then knows to change this computer through `takumi`
 commands, to ask before a risk 1 or 2 one, to leave sudo and system files
-alone, and where the rooms and rollback are. A `takumi` folder of your own in
-that place is left as it is.
+alone, and where the rooms and rollback are. A folder of your own by either name
+is left as it is.
 
 ## What is written down
 

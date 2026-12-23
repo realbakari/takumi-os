@@ -7482,7 +7482,6 @@
   "Stopped. What could go back is back; this stays:": "已停止。能恢复的已恢复；以下保留：",
   "Take it out, or add {area} to what it may change": "把它去掉，或把 {area} 加入可更改的内容",
   "Take the line that leads back to it out": "去掉引回它自身的那一行",
-  "Teach it: write “to {got}” at the edge, and its steps under it": "教会它：在行首写“to {got}”，下面写它的步骤",
   "That one is over already": "那一次已经结束",
   "That run is not kept any more": "那次运行的记录已不再保留",
   "The level it had before stays changed": "之前的音量不会恢复",
@@ -7507,7 +7506,7 @@
   "Write its lines below it, two spaces further in": "在下面写它的内容，再缩进两个空格",
   "Write the step once for each time you need it": "需要几次就把这一步写几次",
   "Write what you want in plain lines, and it becomes a plan to run or an app to use. It touches only what its first lines say.": "用简单的几行写下你想要的，它就会变成可运行的计划或可使用的应用。它只触及开头几行说明的内容。",
-  "Write what you want in plain lines, and it runs, or becomes an app": "用简单的几行写下你想要的，它就会运行，或变成应用",
+  "Write it in plain lines: it runs, or becomes an app": "用简单的几行写下你想要的，它就会运行，或变成应用",
   "Written by an agent": "由智能体编写",
   "You were asked and it was not allowed, so nothing ran": "已征求你的意见但未获允许，因此什么都没有运行",
   "changed again since, so left as it is": "之后又有更改，因此保持现状",
@@ -7562,5 +7561,12 @@
   "Open it again": "重新打开它",
   "Start it again": "重新开始",
   "The app it opened stays open": "它打开的应用会保持打开",
-  "Take that line out": "去掉那一行"
+  "Take that line out": "去掉那一行",
+  "It takes a number from {least} to 100, such as: {example}": "可以是 {least} 到 100 的数字，例如：{example}",
+  "It takes minutes, such as: {example}": "以分钟为单位，例如：{example}",
+  "It takes one of these: {list}": "可以是其中之一：{list}",
+  "It takes a theme you have: takumi theme list": "可以是你已有的主题：takumi theme list",
+  "Ask one thing on a line, and put a second if under the first": "每行只问一件事，把第二个 if 写在第一个下面",
+  "takumi kata words lists what it knows. To teach it your own, write “to {got}” at the edge, and its steps under it": "takumi kata words 会列出它认识的词。要教它你自己的词，在行首写“to {got}”，下面写它的步骤",
+  "It may change more than it uses: {list}": "它可以更改的内容多于实际使用的：{list}"
 }

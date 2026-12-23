@@ -61,7 +61,8 @@ plan "Get ready for a flight"
   above 80`, `plugged in`, `on battery`, `wifi is on`, `night light is off`,
   `time is after 18:00`. Questions are answered once, as the plan starts, so a
   plan that turns Wi-Fi off does not change its own mind halfway. A question
-  that cannot be answered (no battery) runs neither half.
+  that cannot be answered (no battery) runs neither half. There is no `and`: a
+  second `if` goes under the first.
 - **`if a step fails, undo all`** puts back what was done when a step fails or
   you press Stop, the last step first. Without it the plan stops where it is and
   `takumi kata undo` puts it back when you say.
@@ -114,7 +115,7 @@ piece of shell.
 | `slider brightness` | a level: brightness, volume. It is set as you let go |
 | `switch wifi` | on and off: wifi, bluetooth, night light, do not disturb, power saver |
 | `button "…"` | your words; under it, its steps |
-| `undo` | alone in a button: puts back what this app changed last |
+| `undo` | alone in a button: puts back what this app changed last, a slider let go of included; pressed again, the press before |
 
 `takumi kata pin evening` puts an app in the Palette beside your others, and
 `takumi kata unpin evening` takes it out.
@@ -132,8 +133,11 @@ Line 4: Kata does not know “brigthness 40”. Did you mean “brightness”?
     [unknown-word]
 ```
 
-`--json` gives `{ok, errors: [{line, code, message, fix, put}]}` for an editor or
-an agent; the codes stay the same from one Takumi to the next. No line is passed
+A promise wider than it needs to be is no mistake, and `check` says so: "It may
+change more than it uses: Files".
+
+`--json` gives `{ok, errors: [{line, code, message, fix, put}], unused}` for an
+editor or an agent; the codes stay the same from one Takumi to the next. No line is passed
 over: what Kata does not understand is a mistake, never skipped.
 
 `kata 1` as the first line says which Kata a file was written for. A file that
@@ -185,17 +189,45 @@ card and is yours to run. An agent can undo only what it ran, and `intent` and
 the MCP server are never offered `kata run` or `kata undo`. `plan "Tidy" from
 agent` makes the window say who wrote it. That is a courtesy, not a proof.
 
+### The skill
+
+`default/coding-agents/takumi-kata/` teaches Kata to a coding agent: how to
+write one, what not to write, the words, every error and three examples. Claude
+Code gets it beside Takumi's own skill when Claude is the assistant
+([intent.md](intent.md#claude-code-as-a-coding-agent)). Its words and errors are
+written from the language by `./test/kata --write`, and the suite fails when the
+two differ, when an example does not check, or when a kata printed on this page
+would not.
+
+## What the limits are, and are not
+
+`may change` is held by Takumi before a step runs, against what each command says
+it touches in its own ABOUT block. It is not a sandbox:
+
+- It is only as good as those labels. The suite checks each against the Takumi
+  commands it calls, not against every program underneath.
+- The file states its own limits. In a kata from somebody else, read those lines
+  first: `may change files` is theirs to write and yours to refuse.
+- An app that is opened does what that app does.
+- Undo puts back settings. It does not bring back an app's unsaved work, a
+  download that Wi-Fi off cut short, or the time.
+
 ## What it learned from
 
 [Blood](https://github.com/anomalyco/blood) is a programming language whose files
-say what they may do. Reading its source shaped these choices, written here anew
-for a desktop:
+say what they may do. Reading its source, guide and tests shaped these choices,
+written here anew for a desktop. No code or text of it is here:
 
 - limits are worked out from what a file really reaches, not from what it calls
   directly, and the refusal names the step;
 - every error carries what to do about it, and a test fails when one does not;
 - a spelling is suggested only when it is close for its length;
-- undoing runs the newest first, and one that fails does not stop the others;
+- undoing runs the newest first. Blood refuses a clean-up that could fail; a
+  desktop cannot promise that, so Kata goes on past one that does and says what
+  stays;
+- a skill is generated from the tool's own tables and tested against it, so it
+  cannot teach what no longer works;
+- say what a boundary is not, next to what it is (above).
 - a check is itself checked: with the limits taken out of Kata, its tests must fail.
 
 ## What it does not do yet
@@ -217,6 +249,7 @@ having a way back, and to touching no less than the commands it calls.
 
 ```
 lib/kata.sh                              the language: read, check, say, put back
+default/coding-agents/takumi-kata/       the skill a coding agent reads
 commands/kata/                           the commands above, and read (hidden), what an app shows now
 shell/apps/kata.qml, shell/apps/Kata/    the window
 default/kata/                            the examples: evening, flight, morning

@@ -7777,7 +7777,6 @@
   "Stopped. What could go back is back; this stays:": "Imesimama. Kilichoweza kurudi kimerudi; hiki kinabaki:",
   "Take it out, or add {area} to what it may change": "Iondoe, au ongeza {area} kwenye inachoweza kubadilisha",
   "Take the line that leads back to it out": "Ondoa mstari unaorudi kwake",
-  "Teach it: write “to {got}” at the edge, and its steps under it": "Ifundishe: andika “to {got}” ukingoni, na hatua zake chini yake",
   "That one is over already": "Hiyo imekwisha tayari",
   "That run is not kept any more": "Uendeshaji huo hauhifadhiwi tena",
   "The level it had before stays changed": "Kiwango cha awali hakirudi",
@@ -7802,7 +7801,7 @@
   "Write its lines below it, two spaces further in": "Andika mistari yake chini yake, nafasi mbili ndani zaidi",
   "Write the step once for each time you need it": "Andika hatua mara moja kwa kila unapoihitaji",
   "Write what you want in plain lines, and it becomes a plan to run or an app to use. It touches only what its first lines say.": "Andika unachotaka kwa mistari rahisi, na huwa mpango wa kuendesha au programu ya kutumia. Hugusa tu kile mistari yake ya kwanza inasema.",
-  "Write what you want in plain lines, and it runs, or becomes an app": "Andika unachotaka kwa mistari rahisi, na huendeshwa, au huwa programu",
+  "Write it in plain lines: it runs, or becomes an app": "Andika unachotaka kwa mistari rahisi, na huendeshwa, au huwa programu",
   "Written by an agent": "Imeandikwa na wakala",
   "You were asked and it was not allowed, so nothing ran": "Uliulizwa na haikuruhusiwa, kwa hiyo hakuna kilichoendeshwa",
   "changed again since, so left as it is": "kimebadilika tena tangu hapo, kwa hiyo kimeachwa kilivyo",
@@ -7858,5 +7857,12 @@
   "Open it again": "Ifungue tena",
   "Start it again": "Ianze tena",
   "The app it opened stays open": "Programu iliyofunguliwa inabaki wazi",
-  "Take that line out": "Ondoa mstari huo"
+  "Take that line out": "Ondoa mstari huo",
+  "It takes a number from {least} to 100, such as: {example}": "Hukubali nambari kutoka {least} hadi 100, kama: {example}",
+  "It takes minutes, such as: {example}": "Hukubali dakika, kama: {example}",
+  "It takes one of these: {list}": "Hukubali mojawapo ya hivi: {list}",
+  "It takes a theme you have: takumi theme list": "Hukubali mandhari uliyo nayo: takumi theme list",
+  "Ask one thing on a line, and put a second if under the first": "Uliza jambo moja kwa mstari, na uweke if ya pili chini ya ya kwanza",
+  "takumi kata words lists what it knows. To teach it your own, write “to {got}” at the edge, and its steps under it": "takumi kata words huorodhesha inachojua. Kuifundisha neno lako, andika “to {got}” ukingoni, na hatua zake chini yake",
+  "It may change more than it uses: {list}": "Inaweza kubadilisha zaidi ya inavyotumia: {list}"
 }

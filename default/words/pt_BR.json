@@ -7669,7 +7669,6 @@
   "Stopped. What could go back is back; this stays:": "Parado. O que podia voltar voltou; isto fica:",
   "Take it out, or add {area} to what it may change": "Tire-o, ou adicione {area} ao que ele pode mudar",
   "Take the line that leads back to it out": "Tire a linha que leva de volta a ela",
-  "Teach it: write “to {got}” at the edge, and its steps under it": "Ensine: escreva “to {got}” na margem e os passos abaixo",
   "That one is over already": "Essa já terminou",
   "That run is not kept any more": "Essa execução não está mais guardada",
   "The level it had before stays changed": "O nível de antes não volta",
@@ -7694,7 +7693,7 @@
   "Write its lines below it, two spaces further in": "Escreva as linhas abaixo, dois espaços mais para dentro",
   "Write the step once for each time you need it": "Escreva o passo uma vez para cada vez que precisar",
   "Write what you want in plain lines, and it becomes a plan to run or an app to use. It touches only what its first lines say.": "Escreva o que quer em linhas simples, e vira um plano para executar ou um app para usar. Só toca no que as primeiras linhas dizem.",
-  "Write what you want in plain lines, and it runs, or becomes an app": "Escreva o que quer em linhas simples, e é executado, ou vira um app",
+  "Write it in plain lines: it runs, or becomes an app": "Escreva o que quer em linhas simples, e é executado, ou vira um app",
   "Written by an agent": "Escrito por um agente",
   "You were asked and it was not allowed, so nothing ran": "Você foi consultado e não permitiu, então nada foi executado",
   "changed again since, so left as it is": "mudou de novo depois, então fica como está",
@@ -7750,5 +7749,12 @@
   "Open it again": "Abra de novo",
   "Start it again": "Comece de novo",
   "The app it opened stays open": "O app que abriu continua aberto",
-  "Take that line out": "Tire essa linha"
+  "Take that line out": "Tire essa linha",
+  "It takes a number from {least} to 100, such as: {example}": "Aceita um número de {least} a 100, por exemplo: {example}",
+  "It takes minutes, such as: {example}": "Aceita minutos, por exemplo: {example}",
+  "It takes one of these: {list}": "Aceita um destes: {list}",
+  "It takes a theme you have: takumi theme list": "Aceita um tema que você tem: takumi theme list",
+  "Ask one thing on a line, and put a second if under the first": "Pergunte uma coisa por linha, e coloque um segundo if abaixo do primeiro",
+  "takumi kata words lists what it knows. To teach it your own, write “to {got}” at the edge, and its steps under it": "takumi kata words lista o que ele conhece. Para ensinar uma palavra sua, escreva “to {got}” na margem e os passos abaixo",
+  "It may change more than it uses: {list}": "Pode mudar mais do que usa: {list}"
 }

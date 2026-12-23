@@ -7493,7 +7493,6 @@
   "Stopped. What could go back is back; this stays:": "停止しました。戻せるものは戻しました。残っているもの:",
   "Take it out, or add {area} to what it may change": "取り除くか、変えてよいものに {area} を加えてください",
   "Take the line that leads back to it out": "自分自身に戻る行を取り除いてください",
-  "Teach it: write “to {got}” at the edge, and its steps under it": "教えてください: 行頭に「to {got}」と書き、その下に手順を書きます",
   "That one is over already": "それはもう終わっています",
   "That run is not kept any more": "その実行の記録はもうありません",
   "The level it had before stays changed": "前の音量には戻りません",
@@ -7518,7 +7517,7 @@
   "Write its lines below it, two spaces further in": "その下に、空白 2 つ分下げて書いてください",
   "Write the step once for each time you need it": "必要な回数だけ手順を書いてください",
   "Write what you want in plain lines, and it becomes a plan to run or an app to use. It touches only what its first lines say.": "やりたいことを簡単な行で書くと、実行できる計画や使えるアプリになります。触れるのは、最初の行に書いたものだけです。",
-  "Write what you want in plain lines, and it runs, or becomes an app": "やりたいことを簡単な行で書くと、実行され、アプリにもなります",
+  "Write it in plain lines: it runs, or becomes an app": "やりたいことを簡単な行で書くと、実行され、アプリにもなります",
   "Written by an agent": "エージェントが書いたものです",
   "You were asked and it was not allowed, so nothing ran": "確認の結果、許可されなかったため、何も実行していません",
   "changed again since, so left as it is": "その後また変更されたため、そのままにしました",
@@ -7573,5 +7572,12 @@
   "Open it again": "もう一度開いてください",
   "Start it again": "もう一度始めてください",
   "The app it opened stays open": "開いたアプリは開いたままです",
-  "Take that line out": "その行を取り除いてください"
+  "Take that line out": "その行を取り除いてください",
+  "It takes a number from {least} to 100, such as: {example}": "{least} から 100 までの数を書きます。例: {example}",
+  "It takes minutes, such as: {example}": "分で書きます。例: {example}",
+  "It takes one of these: {list}": "次のどれかを書きます: {list}",
+  "It takes a theme you have: takumi theme list": "持っているテーマを書きます: takumi theme list",
+  "Ask one thing on a line, and put a second if under the first": "1 行で聞けるのは 1 つです。2 つ目の if は 1 つ目の下に書いてください",
+  "takumi kata words lists what it knows. To teach it your own, write “to {got}” at the edge, and its steps under it": "使える言葉は takumi kata words で確認できます。自分の言葉を教えるには、行頭に「to {got}」と書き、その下に手順を書きます",
+  "It may change more than it uses: {list}": "使わないものまで変えてよいことになっています: {list}"
 }

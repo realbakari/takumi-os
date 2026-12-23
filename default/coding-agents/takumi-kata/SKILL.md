@@ -1,0 +1,100 @@
+---
+name: takumi-kata
+description: Write, check and explain katas, files in Takumi OS's own small language (.kata) that are plans to run or small apps with sliders, switches and buttons. Use when the person wants several settings changed together and put back together, a routine they can press, a small control panel or window of their own, or mentions Kata, a .kata file or a message from takumi kata check.
+---
+
+# Kata
+
+A kata is a text file in plain lines. `plan` runs steps in order and undoes them as one; `app` is a
+window of readings, sliders, switches and buttons. It can only do what its first lines say it may.
+
+## The loop
+
+1. `takumi kata new "Movie night"` (or `--app`, or `--from evening`) writes
+   `~/.config/takumi/kata/movie-night.kata` and prints the path. Edit that file: katas are the one thing in
+   `~/.config/takumi` you write by hand.
+2. `takumi kata check movie-night --json` after every edit, until `ok` is true. Fix the first error first, and
+   use its `put` line as it is when there is one. `unused` lists areas you allowed and never used: take them out.
+   Never tell the person a kata works before this passes.
+3. `takumi kata show movie-night` prints what it will do on this computer now. Read it to the person in short,
+   and name every number you chose for them ("daytime" as 8:00 to 18:00, "dim" as 10%), so they can say otherwise.
+4. The person runs it, in its window (`takumi kata open movie-night`) or with `takumi kata run`. If you run it,
+   Takumi asks them in the Core every time, with every step on the card; no flag of yours changes that. Do not
+   look for a way round it, and take exit 4 as their no.
+5. `takumi kata undo` puts back the newest run. You can undo only what you ran.
+
+A kata is named (`movie-night`) or given as a file (`./movie-night.kata`) in every command.
+
+End the first line of a kata you wrote with `from agent`: `plan "Movie night" from agent`.
+
+## Write this
+
+| Write | Not |
+|---|---|
+| `plan "Movie night"` first, quotes and all | a title without `plan` or `app` |
+| `may change display, sound` right under it, only what the steps need | every area, to be safe |
+| two spaces in for steps, two more under `if` and `button` | braces, `end`, `do` |
+| `otherwise` | `else`, `elif` |
+| `if battery below 40` | `if battery < 40` |
+| one question to an `if`, the second `if` under the first | `and`, `or`, `between` |
+| `quiet 60 minutes` | `quiet 1 hour` |
+| the step again, or a word of your own | `for`, `while`, `repeat` |
+| `to dim to {level}` at the edge, its steps under it | functions, variables, sums |
+| `wifi off` | `nmcli …`, `sudo …`, any program or shell |
+| `empty trash` as the last step | a step after one that cannot be taken back |
+| `undo` alone in a button | `undo` among other steps |
+| `# why` | `//`, `/* */` |
+
+## The words
+
+<!-- BEGIN GENERATED: words (./test/kata --write) -->
+| Line | Does | Touches |
+|---|---|---|
+| `power saver on` | Turn power saver on | Power |
+| `brightness 40` | Set the brightness to 40% | Display |
+| `night light on` | Turn the night light on | Display |
+| `wifi off` | Turn Wi-Fi off | Wi-Fi |
+| `bluetooth off` | Turn Bluetooth off | Bluetooth |
+| `volume 20` | Set the volume to 20% | Sound |
+| `do not disturb on` | Turn do not disturb on | Focus |
+| `quiet 90 minutes` | Hold messages for 90 minutes | Focus |
+| `theme washi` | Change the theme to washi | Theme |
+| `open music` | Open Music | Apps |
+| `close browser` | Close Browser | Apps |
+| `empty trash` | Empty the Trash | Files |
+| `takumi font size 15` | Any other Takumi command that says what it changes | what it says |
+<!-- END GENERATED: words -->
+
+- Values: brightness 1 to 100, volume 0 to 100 (`%` is allowed), quiet 1 to 480 minutes. `open` and `close` take a
+  kind, not an app's name: browser, mail, terminal, editor, pdf, images, video, music, files; each is the app the
+  person chose for it.
+- Areas for `may change` and `never`: display, power, wifi, bluetooth, sound, focus, theme, apps, files. What is not
+  under `may change` is refused already; `never` is the person's promise kept when somebody widens that line later. Add
+  it when they say "never" or "don't touch".
+- Questions: `battery below 40`, `battery above 80`, `plugged in`, `on battery`, `<thing> is on`, `<thing> is off`
+  (wifi, bluetooth, night light, do not disturb, power saver), `time is after 18:00`, `time is before 9:00`. They
+  are answered once, as the run starts.
+- `if a step fails, undo all` in a plan: put it in unless the person wants half a plan left standing.
+- What goes back: everything but `empty trash` (gone, so it must be last), `close` (they open the app again
+  themselves) and `open` (the app stays). `takumi kata show` says it under the step.
+- `undo` in an app puts back its last press, a slider let go of included; pressed again, the one before.
+- App lines: `text "…"`, `show <reading>`, `slider brightness|volume`, `switch <thing>`, `button "…"`. Readings are
+  battery, brightness, volume, the five things above, theme and time.
+- Any other `takumi` command can be a step if its block says `touches:`; `takumi kata check` tells you.
+
+## Examples
+
+`examples/` beside this file, each checked by Takumi's tests: `movie-night.kata` (a plan), `desk.kata` (an app),
+`leaving.kata` (questions and words of your own). `takumi kata list` has the ones Takumi comes with.
+
+## What Kata cannot do
+
+Say so instead of working round it: start by itself or on a schedule (offer `takumi routine`), ask for text, remember
+a value between runs, do sums, use the internet, read or write the person's files, run a program. For a thing of
+that kind, say which part a kata can do, if any, and what would do the rest: Takumi has Notes, Calendar and
+reminders of its own (`takumi --help`).
+
+The limits are the file's own promise, held by Takumi's checker against what each command says it touches. They are
+not a sandbox. A kata from somebody else is read, top lines first, before it is run.
+
+Every error, with what to do: [references/errors.md](references/errors.md).

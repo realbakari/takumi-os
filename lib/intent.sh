@@ -57,16 +57,19 @@ intent_row() {  # the Palette row that sets an engine up, as the Palette says it
 
 # --- Keys: in the keyring through secret-tool (libsecret); with no keyring, in a file only this user reads ---
 
-# Takumi's skill for Claude Code, linked where Claude Code looks for a person's own skills
+# Takumi's skills for Claude Code (this computer, and Kata), linked where Claude Code looks for a person's own skills
 # (https://code.claude.com/docs/en/skills), so every Claude Code session here changes the computer through
 # takumi commands. A folder of the same name that is yours is left alone.
 intent_link_skill() {
-  local src dest="$HOME/.claude/skills/takumi"
-  for src in /usr/share/takumi/coding-agents/takumi "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../default/coding-agents/takumi"; do
-    [[ -f "$src/SKILL.md" ]] || continue
-    [[ -e "$dest" && ! -L "$dest" ]] && return 0
-    mkdir -p "$HOME/.claude/skills" && ln -sfn "$src" "$dest"
-    return 0
+  local name src dest
+  for name in takumi takumi-kata; do
+    dest="$HOME/.claude/skills/$name"
+    [[ ! -e "$dest" || -L "$dest" ]] || continue
+    for src in /usr/share/takumi/coding-agents "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../default/coding-agents"; do
+      [[ -f "$src/$name/SKILL.md" ]] || continue
+      mkdir -p "$HOME/.claude/skills" && ln -sfn "$src/$name" "$dest"
+      break
+    done
   done
   return 0
 }

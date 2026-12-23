@@ -1,0 +1,20 @@
+# Questions about the computer, and words of your own with a blank in them.
+plan "Leaving" from agent
+  may change display, sound, wifi, bluetooth, power
+
+  if battery below 50
+    save power at 20
+  otherwise
+    save power at 40
+  # Two questions are two lines, one under the other.
+  if wifi is on
+    if time is after 18:00
+      go offline
+
+to save power at {level}
+  brightness {level}
+  power saver on
+
+to go offline
+  wifi off
+  bluetooth off
