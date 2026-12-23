@@ -100,7 +100,7 @@ rc=0; out=$(pass "$side") || rc=$?; check "a commit that is not on main never be
 printf '#!/bin/sh\nexit 1\n' > "$TAKUMI_REPO/hooks/pre-receive"; chmod +x "$TAKUMI_REPO/hooks/pre-receive"
 rc=0; out=$(pass "$fifth") || rc=$?; rm "$TAKUMI_REPO/hooks/pre-receive"
 check "a repository that refuses: 1, with the line to do it by hand" '(( rc == 1 )) && [[ "$out" == *"git push origin $fifth:refs/heads/stable"* ]]'
-check "GitHub moves stable only after every other job, on main" 'w=.github/workflows/test.yml; jobs=$(sed -n "s/^  \([a-z]*\):\$/\1/p" $w | grep -v -e stable -e contents | paste -sd, - | sed "s/,/, /g"); [[ -n "$jobs" ]] && grep -qF "needs: [$jobs]" $w && grep -qF "github.ref == '"'refs/heads/main'"'" $w'
+check "GitHub moves stable only after every other job, on main" 'w=.github/workflows/test.yml; jobs=$(sed -n "/^jobs:/,\$ s/^  \([a-z]*\):\$/\1/p" $w | grep -v -e stable -e contents | paste -sd, - | sed "s/,/, /g"); [[ -n "$jobs" ]] && grep -qF "needs: [$jobs]" $w && grep -qF "github.ref == '"'refs/heads/main'"'" $w'
 pass "$fifth" >/dev/null; third=$fifth; rm -f "$HOME/.local/state/takumi/updates.json" "$HOME/.config/takumi/updates"; echo "$second" > "$TAKUMI_COMMIT_FILE"
 
 # No answer from the repository.

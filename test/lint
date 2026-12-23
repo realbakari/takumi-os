@@ -55,6 +55,12 @@ for p in $(grep -rhoE '/usr/share/takumi/[a-z0-9._-]+' commands lib shell defaul
   grep -qF "$p" install/steps/*.sh install/iso/build.sh || { echo "read but never installed: $p"; status=1; }
 done
 
+# GitHub runs the suites in parts, side by side: together the parts its workflow names hold every suite once.
+parts=$(sed -nE 's/^ *part: \[(.*)\]$/\1/p' .github/workflows/test.yml | tr -d ' ' | tr ',' '\n')
+held=$(for p in $parts; do ./test/run --part "$p" --list; done | tr ' ' '\n' | sed '/^$/d' | sort)
+[[ -n "$held" && "$held" == "$(./test/run --part 1/1 --list | tr ' ' '\n' | sed '/^$/d' | sort)" ]] \
+  || { echo "the parts in .github/workflows/test.yml do not hold every suite exactly once: ${parts//$'\n'/ }"; status=1; }
+
 # Every command a script, the shell, a unit or a niri bind runs must exist: `takumi <group> <name>` is
 # commands/<group>/<name>, or the group's main when the word after the group is not a command of its own.
 calls=$( { grep -rhoE '(^|[;&|(`{]|\$\(|sudo |exec |then |do |else |&& |\|\| |Exec(Start)? *= *(/usr/bin/)?|--watch /usr/bin/|command = ")\s*takumi [a-z][a-z0-9-]*( [a-z][a-z0-9-]*)?' bin commands default install etc config lib migrations 2>/dev/null \
