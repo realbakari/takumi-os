@@ -127,7 +127,8 @@ subprocess.Popen([sys.executable, "-c", "import socket, time; s = socket.create_
 PY
   chmod +x "$t/bin/claude"; (cd "$w" && exec claude) & p=$!; pids+=("$p"); sleep 1; echo z > "$TAKUMI_TEMPS/mine"
   now=$(($(date +%s) - 1)); printf '{"session":"claude-2-2","agent":"claude","name":"Claude Code","pid":%s,"dir":"%s","since":%s,"state":"working","changed":%s,"window":null}\n' "$p" "$w" "$now" "$now" > "$agents/claude-2-2.json"
-  takumi workshop watch --once > "$t/watch"; pids+=($(pgrep -P "$p" || true))
+  takumi workshop watch --once > "$t/watch"
+  while read -r child; do pids+=("$child"); done < <(pgrep -P "$p" || true)
   check "a file it holds open is its own ($(out))" '[[ "$(jq -r "select(.k == \"out\") | .list[] | select(.name == \"held.log\") | .s + \" \" + .how + \" \" + (.used | tostring)" "$t/watch")" == "claude-2-2 sure true" ]]'
   check "a program of its with a port is said" '[[ "$(jq -r "select(.k == \"out\") | .list[] | select(.kind == \"app\") | select(.port) | .s" "$t/watch")" == claude-2-2 ]]'
   check "a file nobody's work explains is nobody's" '[[ "$(jq -r "select(.k == \"out\") | .list[] | select(.name == \"mine\") | .how" "$t/watch")" == unknown ]]'
