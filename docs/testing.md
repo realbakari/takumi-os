@@ -97,14 +97,29 @@ boot, log in, the Palette, rooms, and Wi-Fi on simulated radios
 
 ## Continuous integration
 
-`.github/workflows/test.yml` runs `./test/run` on every push and pull
-request, twice: on Linux with bash 5, shellcheck and jq, and on macOS with
-the bash 3.2 macOS ships, jq from Homebrew and `timeout` (a link to
+`.github/workflows/test.yml` runs `./test/run` on every pull request and on
+every push to `main`, twice: on Linux with bash 5, shellcheck and jq, and on
+macOS with the bash 3.2 macOS ships, jq from Homebrew and `timeout` (a link to
 coreutils' `gtimeout`, which Takumi's commands need and every Arch system
-has), so a script that only works in one bash fails there. A job that hangs
-stops after 30 minutes. Both runners have node, so `test/logic` and the
-shell's script checks in `test/qml` run. A second job installs Qt 6's
-`qmllint` (`qt6-declarative-dev-tools`) and runs `./test/run qml`, which
+has), so a script that only works in one bash fails there. A branch with no
+pull request is not tested; opening one starts it, and a newer push to it stops
+the run before. A job that hangs stops after 30 minutes.
+
+On each system four runners share the suites, with `./test/run --part 1/4` to
+`4/4`. Which suites a part holds is worked out from how long each takes
+(`seconds` in `test/run`), so a new suite is in one of them without being
+listed anywhere else, and `test/lint` checks that the parts the workflow names
+hold every suite exactly once. To see one, or to run on your computer what a
+red part ran:
+
+```bash
+./test/run --part 2/4 --list
+./test/run --part 2/4
+```
+
+Both runners have node, so `test/logic` and the shell's script checks in
+`test/qml` run. A second job installs Qt 6's `qmllint`
+(`qt6-declarative-dev-tools`) and runs `./test/run qml`, which
 fails on QML syntax errors only. Given every file at once, qmllint has once
 called a good line wrong, so a file it names is read again by itself before
 the check fails. `test/parts` runs in Arch's container, on the
