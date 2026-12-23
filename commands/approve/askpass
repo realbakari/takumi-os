@@ -68,20 +68,24 @@ if command -v qs >/dev/null; then
   # Core was asked, the Core is told to stop asking, so no answer is written after we stopped listening.
   asked=""
   gone() {
+    local IFS=$' \t\n'                           # stopped inside "IFS= read", which would run the words below together
     rm -f "$fifo"
     [[ -z "$asked" ]] || shell_call -c takumi approvals gone "$fifo" >/dev/null 2>&1 || true
   }
-  rm -f "$fifo"; mkfifo -m 600 "$fifo"; trap gone EXIT; trap 'exit 1' INT TERM HUP
   asked=yes                                      # from here on: stopped while the question is on its way, it is taken back too
+  trap gone EXIT; trap 'exit 1' INT TERM HUP; rm -f "$fifo"; mkfifo -m 600 "$fifo"
+  # Held open, both ways, from before the question: an answer written while this is stopped (takumi agent stop) waits in
+  # it instead of being lost, and this waiting for ever.
+  exec 4<>"$fifo"
   # askFrom names the agent; a shell from before it knows only ask.
   if { [[ -n "$who" ]] && shell_call -c takumi approvals askFrom "$fifo" "$why" "$who" "$what" >/dev/null 2>&1; } ||
      shell_call -c takumi approvals ask "$fifo" "$why" >/dev/null 2>&1; then
-    IFS= read -r answer < "$fifo" || exit 1
+    IFS= read -r -u 4 answer || exit 1
     asked=""                                     # answered: the Core already stopped asking
     [[ -n "$answer" ]] || exit 1                 # Esc in the Core
     printf '%s\n' "$answer"; exit 0
   fi
-  asked=""
+  asked=""; exec 4>&-
 fi
 exec 3</dev/tty 2>/dev/null || exit 1
 prompt=${1:-Password: }

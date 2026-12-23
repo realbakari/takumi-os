@@ -744,6 +744,7 @@ nowms() { python3 -c 'import time; print(int(time.time()*1000))'; }
 echo "$(nowms) press" > "$gd/own"
 for c in "power/off" "power/restart" "power/logout" "power/sleep" "power/hibernate now" "lock/main"; do
   cmd=${c%% *}; arg=""; [[ "$c" == *" "* ]] && arg=${c#* }
+  echo "$(nowms) press" > "$gd/own"   # again each time: on a busy computer the first is old by the sixth
   rc=0; out=$(PATH="$t/guardbin:$PATH" "commands/$cmd" $arg 2>&1 >/dev/null) || rc=$?
   check "Hands just pressed: takumi ${cmd/\// } $arg refuses and runs nothing ($rc)" '[[ $rc == 1 && "$out" == *"Hands does not end your session"* && ! -s "$t/guard.calls" ]]'
 done

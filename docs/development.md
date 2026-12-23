@@ -246,6 +246,60 @@ copy, its branch, how far ahead it is and what is changed; `--done` takes the
 copy away and keeps the branch for you to merge. A copy with changes not
 committed stays.
 
+## Stopping every agent
+
+`Super+Alt+.`, the stop mark beside the agents' rings in the Core, "Stop every
+agent" in the Palette, or `takumi agent stop`. All of them stop at once with
+whatever they started, Hands too, and nothing of theirs runs until you say so.
+It works at the lock screen. The key only stops: pressed again it never lets
+them go on.
+
+| Then | Does |
+|---|---|
+| `takumi agent go`, or the mark again | they go on from where they were; Hands stays off |
+| `takumi agent end` | asks, then ends them as they stand |
+
+**The kernel holds them.** Each agent runs in a scope in one slice of yours,
+`app-agents.slice`, with everything it starts. Stopping writes to the slice's
+`cgroup.freeze`, ending to its `cgroup.kill`
+([cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html)), so neither
+asks the agent, its model or the network. The slice is inside `app.slice`, so
+the memory limits of your apps still hold ([tuning.md](tuning.md)).
+
+**Ones you started yourself** (`claude` typed at a terminal) are found by name,
+`claude`, `codex` and `opencode`, and moved into the slice as you stop. What
+Claude Code or Codex started and let go, such as a server left running, is found
+by what they put in the environment of each command they run, and moved too. One
+that systemd will not move is stopped by a signal instead.
+
+**Your apps go on.** An app with a window that an agent opened for you, such as
+the browser a link started, is neither stopped nor ended, nor is a Flatpak. A
+terminal an agent opened is: what runs in it may be the agent's work.
+
+**While they are stopped** the Core says "Agents stopped" beside the mark, in
+the colour of what waits on you.
+
+**What ends with the stop.** A question an agent was asking you is answered no,
+and what you let it do without asking ends. `takumi agent run` starts no agent
+until you let them go on.
+
+**Yours alone.** `go` and `end` are never offered to a model, and an agent that
+runs them is refused. An agent may run `stop`: it only stops itself too.
+
+What it does not do:
+
+- Call back what was already sent.
+- Hold an agent that means to get away. Outside the Pen it runs as you, so it
+  could start a program outside the slice through systemd. The Pen closes that.
+- Know every agent: one by another name, which Takumi did not open, is not found,
+  nor is what OpenCode started and let go when you started it yourself.
+- Know an app before its window is there. A browser an agent has just started
+  is stopped with the rest, goes on with them, and ends if you end them. So is
+  one opened by an agent when you stop them from outside the desktop, over SSH,
+  where Takumi cannot see the windows.
+- End gently. `end` can cut an install halfway, and its question says so. A
+  stopped connection may also have timed out by the time you go on.
+
 ## Takumi's tools in every agent
 
 Claude Code and Codex opened here also get Takumi's own MCP server,
@@ -271,6 +325,7 @@ takumi agent open --list                    each agent and whether it is here
 takumi agent claude | codex | opencode      the same, as rows of their own
 takumi agent open <agent> [--pen] [--in <folder>]
 takumi agent list [--json]                  the agents running now
+takumi agent stop | go | end                every agent at once: stopped, let go on, ended
 takumi agent ledger [today|all] [--agent <agent>] [--json]
 takumi agent turns [folder]                 each snapshot, newest first
 takumi agent back [number] [folder]         the folder before the last turn, or as snapshot n

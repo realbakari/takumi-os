@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Stop every agent at once, Hands too: nothing they started runs until you let them go on
+example: takumi agent stop
+risk: 0
+title: Stop every agent
+words: agent agents stop halt freeze pause panic emergency enough claude codex opencode hands
+glyph: stop
+converse: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/core.sh"; . "$l/call.sh"; . "$l/agents.sh"; . "$l/hands.sh"; break; }; done
+declare -F agents_halt >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# Super+Alt+. and the stop mark in the Core run this. The kernel holds them (lib/agents.sh, "One stop for every
+# agent"), so it needs no answer from an agent, its model or the network. What they were asking you is answered no, and
+# what you let them do without asking ends. takumi agent go lets them go on; takumi agent end ends them.
+# Exit status: 0 stopped, or none runs · 1 some may still run.
+# Run by an agent it would stop itself halfway: then systemd runs it, outside every agent.
+if [[ -z "${TAKUMI_STOP_APART:-}" ]] && agents_above && command -v systemd-run >/dev/null; then
+  systemd-run --user --quiet --collect --setenv=TAKUMI_STOP_APART=1 --setenv=PATH="$PATH" -- "$(readlink -f "$0")" && exit 0
+fi
+hands=no; ! hands_on || hands=yes
+rc=0; agents_halt || rc=$?
+[[ $hands == no ]] || hands_stop
+if [[ $rc == 3 ]]; then
+  if [[ $hands == yes ]]; then core_done "Hands stopped."; else core_done "No agent is running"; fi
+  exit 0
+fi
+agents_note takumi "$PWD" takumi "takumi agent stop" "$([[ $rc == 0 ]] && echo "every agent stopped" || echo "some may still run")"
+if [[ $rc != 0 ]]; then
+  takumi notice warn "Some agents may still run" "Close their windows to be sure" -1 12 >/dev/null 2>&1 || true
+  core_fail 1 "Some agents may still run. Close their windows to be sure"
+fi
+takumi notice stop "Every agent is stopped" "Go on or end them: type agent in the Core" -1 8 >/dev/null 2>&1 || true
+core_done "Every agent is stopped"

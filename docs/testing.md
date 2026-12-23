@@ -76,6 +76,7 @@ outside the home that a command touches can be pointed elsewhere
 | `test/a11y` | the screen reader, pointer size, sticky keys, high contrast, zoom and animations against fake Orca, gsettings, sudo, keyd and the shell ([accessibility.md](accessibility.md)) |
 | `test/apps` | default apps, web apps, removing apps, Windows programs and games against fakes ([apps.md](apps.md)) |
 | `test/dev` | languages through mise, containers, Git and GitHub, coding agents against fakes ([development.md](development.md)) |
+| `test/agent-stop` | one stop for every agent against a fake process list, systemd and cgroup files: frozen, let go on and ended by the right file, agents started by hand found with what they started, also what they let go, and nothing else, a command that ends meanwhile, a waiting question answered no, grants ended, none started while stopped, an agent refused `go` and `end`, neither offered to a model, and what it says when it cannot be sure ([development.md](development.md#stopping-every-agent)) |
 | `test/backup` | backups against fake restic, rclone, udisks2 and a fake keyring: the key card, the hour, a disk away ([backup.md](backup.md)) |
 | `test/share` | sending nearby and the phone against fake LocalSend and KDE Connect, and making photos and videos smaller ([sharing.md](sharing.md)) |
 | `test/firewall` | the firewall against a fake ufw: allowing an app, the note it keeps, the profiles, remote help opening and closing it ([firewall.md](firewall.md)) |

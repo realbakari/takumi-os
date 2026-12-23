@@ -332,6 +332,9 @@ binds {
     // Hands works the computer with you; pressed again, it stops (docs/hands.md). Once per press: held, it would
     // start and stop forty times a second.
     Mod+Alt+Space repeat=false hotkey-overlay-title="Hands: start or stop" { spawn "takumi" "hands"; }
+    // Stops every agent, Hands too (docs/development.md), at the lock screen as well. Only stops: pressed again it
+    // never lets them go on.
+    Mod+Alt+Period repeat=false allow-when-locked=true hotkey-overlay-title="Stop every agent" { spawn "takumi" "agent" "stop"; }
     // Super+I, the key Windows opens Settings with (Super+A is select all: docs/harmony-keys.md).
     Mod+I hotkey-overlay-title="Quick settings" { spawn "qs" "-c" "takumi" "ipc" "call" "core" "quick"; }
     // Emoji where Windows (Win+. and Win+;) and macOS (Ctrl+Cmd+Space) keep them; clipboard history on Super+P
