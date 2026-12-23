@@ -65,9 +65,9 @@ kata_jq_read='
 def apart($b): explode as $a | ($b | explode) as $b
   | reduce range(0; $a | length) as $i ({p: [], q: [range(0; ($b | length) + 1)]};
       .q as $r | .p as $pp
-      | {p: $r, q: reduce range(0; $b | length) as $j ([$i + 1];
+      | {p: $r, q: (reduce range(0; $b | length) as $j ([$i + 1];
           . + [[.[$j] + 1, $r[$j + 1] + 1, $r[$j] + (if $a[$i] == $b[$j] then 0 else 1 end),
-                (if $i > 0 and $j > 0 and $a[$i] == $b[$j - 1] and $a[$i - 1] == $b[$j] then $pp[$j - 1] + 1 else 99 end)] | min])})
+                (if $i > 0 and $j > 0 and $a[$i] == $b[$j - 1] and $a[$i - 1] == $b[$j] then $pp[$j - 1] + 1 else 99 end)] | min]))})
   | .q[-1];
 # The nearest of a list, when it is near for a word that long; null otherwise. A wrong guess is worse than none.
 def near($list): (.[0:40]) as $w | ($w | length) as $n | (if $n <= 3 then 1 elif $n <= 7 then 2 else 3 end) as $most
@@ -139,7 +139,7 @@ def unknown($x; $s; $words; $app): ($s | low) as $l | ($l | tokens) as $t | ($t[
       ([range(1; ([($t | length), 3] | min) + 1) as $i | ($t[0:$i] | join(" ")) as $head | ($head | near(starts)) as $g | select($g != null) | {i: $i, g: $g, d: ($head | apart($g))}] | min_by(.d)) as $hit
       | ($l | near([$words[] | .tokens | join(" ")])) as $own
       | if $hit != null then (($hit.g + (if $t[$hit.i:] == [] then "" else " " + ($t[$hit.i:] | join(" ")) end)) as $put
-             | ($put | step_of) as $try | e("unknown-word"; {got: $s, near: $hit.g}; (if $try != null and ($try.v | value_ok($try.d)) != null then $put else null end)))
+             | ($put | step_of) as $made | e("unknown-word"; {got: $s, near: $hit.g}; (if $made != null and ($made.v | value_ok($made.d)) != null then $put else null end)))
         elif $own != null then e("unknown-word"; {got: $s, near: $own}; $own)
         else e("unknown-word"; {got: $s}; null) end
     end;
