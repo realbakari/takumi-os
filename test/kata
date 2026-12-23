@@ -53,7 +53,7 @@ reset
 # --- The skill an agent reads (default/coding-agents/takumi-kata) says what the language does: its words and its errors are
 # written from the language's own tables by ./test/kata --write, and nothing it teaches is refused. ---
 skill=$repo/default/coding-agents/takumi-kata
-given=$( { grep -oE '(e\(|code: ?|then |else )"[a-z]+(-[a-z]+)+"' lib/kata.sh; grep -oE '"(misplaced|newer|indent|unlabelled|asks)"' lib/kata.sh; } | grep -oE '"[a-z-]+"' | tr -d '"' | grep -vxE 'plugged-in' | LC_ALL=C sort -u)
+given=$( { grep -oE '(e\(|code: ?|then |else )"[a-z]+(-[a-z]+)+"' lib/kata.sh; grep -oE '"(misplaced|newer|indent|unlabelled|asks)"' lib/kata.sh; } | grep -oE '"[a-z-]+"' | tr -d '"' | grep -vxE 'plugged-in|clear-ticked' | LC_ALL=C sort -u)
 skill_words() { echo '| Line | Does | Touches |'; echo '|---|---|---|'; takumi kata words --json | jq -r '.[] | "| `\(.write)` | \(.does) | \(if .touches == "" then "what it says" else .touches end) |"'; }
 skill_errors() {
   printf '%s\n' '<!-- Written by ./test/kata --write from lib/kata.sh. Change a message there, then run it. -->' '# What takumi kata check says' '' \
@@ -148,6 +148,22 @@ while IFS='|' read -r want text; do [[ -z "$want" ]] || { i=$((i + 1)); printf '
 3:unknown-control|app "A"\n  may change wifi\n  slider wifi\n
 3:no-quotes|app "A"\n  may change display\n  text hello\n
 3:undo-alone|app "A"\n  may change display\n  button "x"\n    undo\n    brightness 4\n
+2:word-taken|app "A"\n  remember battery as 0\n  show battery\n
+2:bad-remember|app "A"\n  remember two words as 0\n  show battery\n
+3:not-remembered|app "A"\n  remember tasks as a list\n  list taks\n
+4:not-remembered|app "A"\n  remember n as 0\n  button "x"\n    add 1 to m\n
+4:wrong-keep|app "A"\n  remember tasks as a list\n  button "x"\n    take 1 from tasks\n
+3:wrong-keep|app "A"\n  remember tasks as a list\n  progress tasks of 8\n
+4:bad-keep|app "A"\n  remember n as 0\n  button "x"\n    add 1\n
+3:no-into|app "A"\n  remember n as 0\n  field "x"\n
+3:bad-progress|app "A"\n  remember n as 0\n  progress n\n
+3:unknown-blank|app "A"\n  remember n as 0\n  text "{m} of 8"\n
+4:unknown-if|app "A"\n  remember n as 0\n  button "x"\n    if m is 8\n      set n to 0\n
+3:step-in-app|app "A"\n  remember n as 0\n  add 1 to n\n
+2:only-in-app|plan "A"\n  remember n as 0\n
+2:only-in-app|plan "A"\n  add 1 to n\n
+2:not-allowed|plan "A"\n  takumi kata keep to-do tasks clear\n
+4:word-taken|app "A"\n  remember n as 0\n  show n\nto add one\n  add 1 to n\n
 1:no-steps|plan "A"\n  may change display\n
 T
 ( . lib/words.sh; . lib/kata.sh; kata_begin; for f in "$t"/wrong/*.kata; do kata_read "$f"; jq -r '.errors | map("\(.line):\(.code)") | join(" ")' <<< "$kata_json" > "${f%.kata}.got"; done; kata_end ) & reading=($!)
@@ -173,7 +189,7 @@ if command -v python3 >/dev/null; then
   python3 -I - "$t/fuzz" <<'PY'
 import os, random, sys
 random.seed(20261223); os.makedirs(sys.argv[1])
-bits = ["brightness", "40", "wifi", "on", "off", "volume", "-1", "101", "quiet", "minutes", "open", "music", "theme", "{x}", "\"", "é", "takumi", "switch", "wifi off", ";", "$(id)", "`id`", "&&", "power saver", "if", "\\", "'", "empty trash", "undo", "%"]
+bits = ["brightness", "40", "wifi", "on", "off", "volume", "-1", "101", "quiet", "minutes", "open", "music", "theme", "{x}", "\"", "é", "takumi", "switch", "wifi off", ";", "$(id)", "`id`", "&&", "power saver", "if", "\\", "'", "empty trash", "undo", "%", "add", "to", "set", "clear", "remember", "as"]
 for i in range(60):
     with open(f"{sys.argv[1]}/{i}.kata", "w") as f:
         f.write('plan "Fuzz"\n  may change display, wifi, sound, focus, apps, theme, power, files\n')
@@ -314,9 +330,60 @@ reset; quiet; goes_back --settle --but "/kata/[0-9]+-" kata run trip --yes
 takumi kata run trip --yes >/dev/null; id=$(ls "$HOME/.local/state/takumi/kata" | sort -t- -k1,1n -k2,2n | tail -n 1); quiet; goes_back --but "/kata/[0-9]+-" kata undo "${id%.json}"
 reset; quiet; goes_back kata pin my-corner
 takumi kata pin my-corner >/dev/null; quiet; goes_back kata unpin my-corner
+takumi kata keep to-do tasks add One >/dev/null; quiet; goes_back --but "share/takumi/kata/" kata keep to-do tasks clear
+check "and what an app remembers is as it was" '[[ "$(jq -c ".values.tasks | map(.text)" "$HOME/.local/share/takumi/kata/to-do.json")" == "[\"One\"]" ]]'
+rm -rf "${HOME:?}/.local/share/takumi/kata"
+
+# --- What an app remembers ---
+export TAKUMI_CORE=0
+memory() { jq -c ".values$1" "$HOME/.local/share/takumi/kata/$2.json"; }
+odd='Buy "milk" & $(touch '$t'/ran) `id` | {tasks} \\ é'
+takumi kata run to-do --yes --item 6 --value "$odd" >/dev/null; takumi kata run to-do --yes --item 6 --value "Two" >/dev/null
+check "what is typed is kept as it was typed, and nothing in it runs" '[[ "$(memory ".tasks | map(.text)" to-do | jq -r ".[0]")" == "$odd" && ! -e "$t/ran" ]]'
+check "only you can read it" '[[ "$(ls -l "$HOME/.local/share/takumi/kata/to-do.json" | cut -c1-10)" == "-rw-------" ]]'
+takumi kata run to-do --yes --item 7 --value tick:1 >/dev/null
+check "a list says how many are not ticked" '[[ "$(takumi kata show to-do)" == *"1 left"*"[x]  Buy "*"[ ]  Two"* ]]'
+takumi kata run to-do --yes --item 8 >/dev/null
+check "clear ticked takes out what is ticked, and only that" '[[ "$(memory ".tasks | map(.text)" to-do)" == "[\"Two\"]" ]]'
+takumi kata run to-do --yes --item 10 >/dev/null; takumi kata run to-do --yes --item 10 >/dev/null
+check "Undo goes back press by press: the line, then its tick" '[[ "$(memory ".tasks | map(.done)" to-do)" == "[false,false]" ]]'
+rc=0; takumi kata run to-do --yes --item 7 --value tick:99 >/dev/null 2>&1 || rc=$?
+check "a line that is not there is nothing to do" '[[ $rc == 5 ]]'
+rc=0; takumi kata run to-do --yes --item 6 --value "$(printf '%0501d' 0)" >/dev/null 2>&1 || rc=$?
+check "words too long to keep are refused, and the list is as it was" '[[ $rc == 1 && "$(memory ".tasks | length" to-do)" == 2 ]]'
+takumi kata run water --yes --item 7 >/dev/null; takumi kata keep water glasses add 4 >/dev/null; rc=0; out=$(takumi kata undo) || rc=$?
+check "what was changed since is left alone, and said" '[[ $rc == 5 && "$out" == *"changed again since"* && "$(memory .glasses water)" == 5 ]]'
+takumi kata keep water glasses take 9 >/dev/null
+check "a number never goes below nothing" '[[ "$(memory .glasses water)" == 0 ]]'
+for i in 1 2 3 4 5 6; do takumi kata keep water glasses add 1 >/dev/null & held[i]=$!; done; for i in "${held[@]}"; do wait "$i"; done
+check "six at once are six: none is lost" '[[ "$(memory .glasses water)" == 6 ]]'
+plan counter <<'K'
+app "Counter"
+  may change display
+  remember n as 7
+  button "Next"
+    if n is above 7
+      brightness 5
+      set n to 0
+    otherwise
+      add 1 to n
+K
+reset; takumi kata run counter --yes --item 4 >/dev/null; one=$(memory .n counter),$(now | cut -d" " -f2); takumi kata run counter --yes --item 4 >/dev/null
+check "a button asks what the app remembers, and changes that and the computer together ($one)" '[[ "$one" == 8,85 && "$(memory .n counter),$(now | cut -d" " -f2)" == 0,5 ]]'
+takumi kata undo >/dev/null; check "and one Undo puts both back" '[[ "$(memory .n counter),$(now | cut -d" " -f2)" == 8,85 ]]'
+sed -i.bak "s/n as 7/n as \"Ada\"/; s/if n is above 7/if n is empty/; s/set n to 0/clear n/; s/add 1 to n/set n to \"Bo\"/" "$HOME/.config/takumi/kata/counter.kata"
+check "a name that now holds another kind starts again" '[[ "$(takumi kata show counter --json | jq -r .memory.n.value)" == Ada ]]'
+echo '{broken' > "$HOME/.local/share/takumi/kata/water.json"; takumi kata show water >/dev/null; takumi kata keep water glasses add 1 >/dev/null
+check "a memory that cannot be read is set aside, never written over" '[[ "$(cat "$HOME/.local/share/takumi/kata/water.json.broken")" == "{broken" && "$(memory .glasses water)" == 1 ]]'
+rc=0; takumi kata keep water cups add 1 >/dev/null 2>&1 || rc=$?; check "only what the app says it remembers can be changed" '[[ $rc == 3 ]]'
+id=$(basename "$(ls "$HOME"/.local/state/takumi/kata/*m.json | head -n 1)" .json)
+for i in $(seq 1 45); do cp "$HOME/.local/state/takumi/kata/$id.json" "$HOME/.local/state/takumi/kata/${i}-1m.json"; done
+( . lib/words.sh; . lib/kata.sh; kata_prune )
+check "a day of ticks never pushes out the way back of a plan" '(( $(ls "$HOME"/.local/state/takumi/kata/*m.json | wc -l) == 40 )) && ls "$HOME"/.local/state/takumi/kata/*[0-9].json >/dev/null'
+unset TAKUMI_CORE
 
 # --- What a command says it touches ---
-areas=" display power wifi bluetooth sound focus theme apps files "
+areas=" display power wifi bluetooth sound focus theme apps files itself "    # itself: only what an app remembers
 bad=$(for c in $(grep -lE '^touches: ' commands/*/*); do
   a=$(sed -n '/^ABOUT$/q; s/^touches: //p' "$c"); for x in $a; do [[ "$areas" == *" $x "* ]] || echo "$c: $x"; done
   sed -n '/^ABOUT$/q;p' "$c" | grep -q '^undo: ' || echo "$c: no undo"
@@ -383,6 +450,39 @@ T back Panel · Low is put back
 T mistake outside-limits 1 mistake
 T held -1" ]]'
   check "nothing the window loads is missing" '! grep -E "ERROR|TypeError|ReferenceError|is not a type|Unable to assign" "$t/window"'
+  # An app that remembers, with three things pressed before the first is done.
+  cp shell/apps/kata.qml "$t/w/shell/apps/kata.qml"; rm -rf "${HOME:?}/.local/share/takumi/kata"
+  python3 -I - "$t/w/shell/apps/kata.qml" <<'PY'
+import sys
+s = open(sys.argv[1]).read(); i = s.rstrip().rfind("}")
+open(sys.argv[1], "w").write(s[:i] + """
+    Timer {
+        property int step: 0
+        function find(at, name) { if (at.objectName === name) return at; for (const c of at.children) { const f = find(c, name); if (f) return f; } return null; }
+        function tasks() { return (kataModel.memory.tasks?.value ?? []).map(t => (t.done ? "x " : "") + t.text).join(", "); }
+        readonly property var steps: [
+            [() => !!kataModel.shown && !!find(win.contentItem, "field-6"), () => { console.log("T field", find(win.contentItem, "field-6").hint, "[" + find(win.contentItem, "field-6").text + "]"); kataModel.keep(6, "One"); kataModel.keep(6, "Two"); kataModel.keep(6, "Three"); }],
+            [() => tasks() === "One, Two, Three", () => { console.log("T kept", kataModel.filled("{tasks} left"), "[" + kataModel.said + "]"); kataModel.keep(7, "tick:1"); }],
+            [() => tasks() === "x One, Two, Three", () => { console.log("T ticked", kataModel.filled("{tasks} left")); kataModel.press(8, "", false); }],
+            [() => tasks() === "Two, Three", () => { console.log("T cleared"); kataModel.press(10, "", false); }],
+            [() => tasks() === "x One, Two, Three", () => { console.log("T back"); kataModel.keep(6, "z".repeat(600)); }],
+            [() => kataModel.failed, () => { console.log("T refused", kataModel.said); Qt.quit(); }]
+        ]
+        interval: 50; repeat: true; running: true
+        onTriggered: if (step < steps.length && kataModel.busy < 0 && kataModel.waiting.length === 0 && steps[step][0]()) steps[step++][1]();
+    }
+}
+""")
+PY
+  TAKUMI_KATA_FILE=$repo/default/kata/to-do.kata QT_QPA_PLATFORM=offscreen timeout 60 qs -p "$t/w/shell/apps/kata.qml" > "$t/window" 2>&1 || true
+  w=$(sed -n 's/^.*qml.*: T /T /p' "$t/window")
+  check "a to-do list in the window: quick presses wait their turn, a tick, a clear, Undo: $w $(tail -n 3 "$t/window")" '[[ "$w" == "T field What needs doing? []
+T kept 3 left []
+T ticked 2 left
+T cleared
+T back
+T refused "*"500 letters at most"* ]]'
+  check "and nothing it loads is missing" '! grep -E "ERROR|TypeError|ReferenceError|is not a type|Unable to assign" "$t/window"'
 else echo "   (Quickshell not installed; Kata's window not opened here)"; fi
 
 # --- What the shells beside this one read ---

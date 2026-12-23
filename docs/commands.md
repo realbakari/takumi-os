@@ -52,7 +52,7 @@ file's place in `commands/`, so they are never written down twice.
 | `says` | no | `first`: a `said` command that says its way back before it changes anything, so it can be asked what would put a thing back without doing it ([undo.md](undo.md#only-while-it-still-stands)) |
 | `thing` | no | what a change of it is called in the list of the day's changes: `thing: Text size`; the title when left out |
 | `record` | no | `no` keeps its runs out of that list: the commands that put things back |
-| `touches` | no | what a kata may be kept away from: `display`, `power`, `wifi`, `bluetooth`, `sound`, `focus`, `theme`, `apps`, `files`. A command with it can be a step in Kata, so it must say how it goes back and answer without asking ([kata.md](kata.md)) |
+| `touches` | no | what a kata may be kept away from: `display`, `power`, `wifi`, `bluetooth`, `sound`, `focus`, `theme`, `apps`, `files`, or `itself` when it changes only what a kata's own app remembers. A command with it can be a step in Kata, so it must say how it goes back and answer without asking ([kata.md](kata.md)) |
 | `secret` | no | `yes` when it prints a password, a key or a code meant for you alone (`vault key`, `wifi share`): it is never a tool for the assistant, Hands or an agent |
 
 A file without an ABOUT block, a `summary` or a `risk` is not a command, nor is
@@ -184,7 +184,7 @@ and `faces` (the face finder): [capture.md](capture.md#capture-studio).
 
 | Group | For |
 |---|---|
-| `kata` | Takumi's own small language, plans and small apps in plain lines: `new`, `check`, `show`, `run`, `undo`, `list`, `words`, `pin`, `unpin`, `open` and `read` (hidden): [kata.md](kata.md). `run` and `undo` are never tools for a model |
+| `kata` | Takumi's own small language, plans and small apps in plain lines: `new`, `check`, `show`, `run`, `undo`, `list`, `words`, `keep` (what an app remembers), `pin`, `unpin`, `open` and `read` (hidden): [kata.md](kata.md). `run` and `undo` are never tools for a model |
 
 ## Move in
 

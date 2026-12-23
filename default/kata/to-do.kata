@@ -1,0 +1,11 @@
+# A list that remembers. Type a line and press Enter; tick what is done.
+app "To do"
+  remember tasks as a list
+
+  text "{tasks} left"
+  field "What needs doing?" into tasks
+  list tasks
+  button "Clear what is ticked"
+    clear ticked tasks
+  button "Undo"
+    undo

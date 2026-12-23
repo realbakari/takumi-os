@@ -16,7 +16,8 @@ declare -F kata_read >/dev/null || { echo "takumi: the Takumi libraries are miss
 # See docs/kata.md. The file is read once, checked, shown and asked about, and that reading is what runs: nothing written
 # to it meanwhile gets in. A coding agent's yes is not enough: it is asked in the Core, every time (takumi agent ask).
 # For Kata's window (shell/apps/kata.qml), where the press is the yes: --yes, --sure as well for a step that cannot be
-# taken back, --item <line> for one control or button of an app, --value <0-100|on|off> for what a control was set to,
+# taken back, --item <line> for one control or button of an app, --value for what a control was set to (0 to 100, on or off,
+# what was typed in a field, tick:3, untick:3 or drop:3 in a list),
 # --seen <mark> to run only what was on the screen, --json for {at: <step>} as each begins and {ok, words, left, id} at the end.
 # Exit status: 0 done · 1 a step did not work · 2 usage · 3 no such kata · 4 you said no · 5 it has a mistake or nothing to
 # run · 6 it changed since it was shown · 7 one is running already · 130 stopped.
@@ -26,7 +27,7 @@ while (( $# )); do
   case "$1" in
     --yes) yes=yes ;; --sure) sure=yes ;; --json) json=yes ;;
     --item) item=${2:-}; shift; [[ "$item" =~ ^[0-9]+$ ]] || usage ;;
-    --value) value=${2:-}; shift; [[ "$value" =~ ^(on|off|[0-9]{1,3})$ ]] || usage ;;
+    --value) value=${2:-}; shift; (( ${#value} <= 2000 )) || usage ;;
     --seen) seen=${2:-}; shift ;;
     -*) usage ;;
     *) [[ -z "$what" ]] || usage; what=$1 ;;
@@ -53,10 +54,19 @@ if [[ -n "$item" ]]; then
   again+=(--item "$item")
   # A slider at its end never turns the screen black (least).
   # A control set to a value is that word with that value; the command is the one the check looked at.
-  kata_json=$(jq -c --argjson n "$item" --arg v "$value" --argjson known "$kata_words" '
+  if [[ "$kata_json" != *'"memory":[]'* ]]; then kata_hold "$file" "$(jq -c .memory <<< "$kata_json")"; fi
+  kata_json=$(jq -c --argjson n "$item" --arg v "$value" --argjson known "$kata_words" --argjson held "$kata_held" '
     (.steps | length) as $s | (reduce .items[] as $it ({at: $s}; if .is then . elif $it.line == $n then .is = $it | .len = ($it.steps // [] | length) else .at += ($it.steps // [] | length) end)) as $f
-    | if $f.is == null or ($f.is.kind | IN("slider", "switch", "button") | not) then .every = [] else .every = .every[$f.at:$f.at + $f.len] | .button = $f.is
-        | if $f.is.kind == "button" then . else
+    | if $f.is == null or ($f.is.kind | IN("slider", "switch", "button", "field", "list") | not) then .every = [] else .every = .every[$f.at:$f.at + $f.len] | .button = $f.is
+        | def keep($w; $say; $args): .every[0] |= (.w = $w | .v = ($say + "\u001e" + $f.is.of) | .args = .args[:2] + $args | .cmd = (["takumi", .group, .name] + (.args | map(@json)) | join(" ")));
+          if $f.is.kind == "button" then .
+          elif $f.is.kind == "field" then ($v | gsub("[\u0000-\u001f\u007f]"; " ") | sub("^ +"; "") | sub(" +$"; "")) as $t
+            | if ($t == "" and $f.is.holds != "text") or ($f.is.holds == "number" and ($t | test("^[0-9]{1,6}$") | not)) then .every = []
+              else (if $f.is.holds == "list" then "add" else "set" end) as $op | keep("keep " + $op + " " + $f.is.holds; $t; [$op, $t]) end
+          elif $f.is.kind == "list" then ($v | capture("^(?<op>tick|untick|drop):(?<id>[0-9]{1,6})$") // null) as $d
+            | ([$held[$f.is.of].value[] | select($d != null and .id == ($d.id | tonumber))][0]) as $line
+            | if $line == null then .every = [] else keep("keep " + $d.op + " list"; $line.text; [$d.op, $d.id]) end
+          else
             (first($known[] | select(.w == $f.is.of))) as $d
             | (if $f.is.kind == "slider" then (if ($v | test("^[0-9]+$")) and ($v | tonumber) <= 100 then ([$v | tonumber, ($d.least // 0)] | max | tostring) else null end) elif $v == "on" then ($d.on // "on") elif $v == "off" then ($d.off // "off") else null end) as $a
             | if $a == null then .every = [] else .every[0] |= (.v = $v | .args = .args[:-1] + [$a] | .cmd = (["takumi", .group, .name] + .args | join(" "))) end end end
@@ -106,7 +116,7 @@ if ! mkdir "$hold" 2>/dev/null; then
   else end 7 "$(words "A kata is running already")"; fi
 fi
 lock=$hold; echo $$ > "$lock/pid"
-id="$(date +%s)-$$"; rec=$kata_state/$id.json
+id="$(date +%s)-$$$(jq -r 'if all(.[]; .group == "kata") then "m" else "" end' <<< "$steps")"; rec=$kata_state/$id.json
 ( umask 077; jq -cn --arg id "$id" --arg f "$file" --arg n "$name" --arg w "${agent:-you}" --arg a "$(__undo_line "${again[@]}")" '{id: $id, t: ($id | split("-")[0] | tonumber), file: $f, name: $n, who: $w, again: $a, state: "running", steps: []}' > "$rec" )
 halted=no; trap 'halted=yes' INT TERM HUP
 say_step() { if [[ $json == yes ]]; then [[ -z "${2:-}" ]] || printf '{"at":%s}\n' "$2"; else core_note "$1"; fi; }
@@ -136,7 +146,8 @@ while (( i < total )); do
   about=$(changes_find "${argv[0]}" "${argv[1]}")
   undo_read "$(changes_call "$(changes_label "$about")" "${argv[@]:2}")" "$kata_tmp/undo"; after="" state="done"
   if (( rc != 0 )); then state=failed; [[ -s "$kata_tmp/undo" ]] || { undo_is=nothing undo_stays=""; }; fi
-  if [[ "$undo_is" == "takumi "* ]]; then after=$(changes_stands "$(changes_same "$undo_is")" "$(changes_same "$(__undo_line "${argv[@]}")")") || after=""; fi
+  # What an app remembers looks after this itself: back <number> refuses what was changed since.
+  if [[ "$undo_is" == "takumi "* && "${argv[0]} ${argv[1]}" != "kata keep" ]]; then after=$(changes_stands "$(changes_same "$undo_is")" "$(changes_same "$(__undo_line "${argv[@]}")")") || after=""; fi
   if [[ "${argv[0]} ${argv[1]}" == "app open" ]]; then undo_stays=$(jq -r .stays <<< "$s"); (( rc == 0 )) || undo_stays=""; fi
   kata_write "$rec" '.steps += [{say: $s, cmd: $c, undo: $u, stays: $k, after: $a, state: $st}]' --arg s "$say" --arg c "$(jq -r .cmd <<< "$s")" --arg u "$undo_is" --arg k "$undo_stays" --arg a "$after" --arg st "$state"
   if (( rc != 0 )); then

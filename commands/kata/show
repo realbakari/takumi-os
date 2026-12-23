@@ -16,6 +16,7 @@ for a in "$@"; do case "$a" in --json) json=yes ;; --commands) cmds=yes ;; -*) w
 kata_begin; trap kata_end EXIT
 file=$(kata_file "$what") || { words "There is no kata called {name}" name="$what" >&2; exit 3; }
 kata_read "$file"; shown=$(kata_shown)
+kata_held=$(jq -c .memory <<< "$shown")
 if [[ $json == yes ]]; then
   last=$(kata_last "$file") && last=$(jq -r .id "$last") || last=""
   jq -c --arg f "$file" --arg l "$last" --argjson y "$([[ "$file" == "$kata_dir/"* ]] && echo true || echo false)" '. + {file: $f, yours: $y, last: $l}' <<< "$shown"
@@ -42,8 +43,12 @@ field='map([.say, (.runs | tostring), .when, .how, .stays, .cmd] | join("\u001f"
 if [[ "$(jq -r .kind <<< "$shown")" == app ]]; then
   while IFS= read -r it; do
     case "$(jq -r .kind <<< "$it")" in
-      text) jq -r .text <<< "$it" ;;
-      show) printf '%s: %s\n' "$(jq -r .label <<< "$it")" "$(kata_now "$(jq -r .of <<< "$it")")" ;;
+      text) line=$(jq -r --argjson h "$kata_held" '.text as $t | reduce ($h | to_entries[]) as $e ($t; split("{" + $e.key + "}") | join(if $e.value.kind == "text" then $e.value.value else ($e.value.n | tostring) end))' <<< "$it")
+        while IFS= read -r r; do [[ -z "$r" ]] || line=${line//"{$r}"/"$(kata_now "$r")"}; done < <(jq -r '.needs[]' <<< "$it"); printf '%s\n' "$line" ;;
+      show | progress) if [[ "$(jq -r '.memory // false' <<< "$it")" == true ]]; then jq -r --argjson h "$kata_held" '$h[.of] as $m | "\(.label): \(if $m.kind == "text" then $m.value else $m.n end)\(if .most then " / \(.most)" else "" end)"' <<< "$it"
+        else printf '%s: %s\n' "$(jq -r .label <<< "$it")" "$(kata_now "$(jq -r .of <<< "$it")")"; fi ;;
+      field) jq -r '"[ \(.text) ]"' <<< "$it" ;;
+      list) jq -r --argjson h "$kata_held" '$h[.of].value[] | "[\(if .done then "x" else " " end)]  \(.text)"' <<< "$it" ;;
       slider | switch) printf '[%s]  %s\n' "$(jq -r .label <<< "$it")" "$(kata_now "$(jq -r .of <<< "$it")")" ;;
       button) printf '( %s )\n' "$(jq -r .text <<< "$it")"
         if [[ "$(jq -r '.undo // false' <<< "$it")" == true ]]; then printf '    '; words "Puts back what this app changed last"; else rows "  " < <(jq -r ".steps | $field" <<< "$it"); fi ;;

@@ -220,6 +220,7 @@ lib/kata.sh, commands/kata/                                              the lan
 shell/apps/kata.qml, shell/apps/Kata/ /usr/share/takumi/shell/apps/      its window
 default/kata/*.kata                   /usr/share/takumi/default/kata/    the examples
 ~/.config/takumi/kata/<name>.kata                                        your katas
+~/.local/share/takumi/kata/<name>.json                                   what an app remembers
 ~/.local/state/takumi/kata/<run>.json                                    a run: its steps and how each goes back; the last 40
 ~/.local/share/applications/takumi-kata-<name>.desktop                   one you put in the Palette
 $XDG_RUNTIME_DIR/takumi-kata.lock     held while one runs

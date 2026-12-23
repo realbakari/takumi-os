@@ -1,12 +1,12 @@
 ---
 name: takumi-kata
-description: Write, check and explain katas, files in Takumi OS's own small language (.kata) that are plans to run or small apps with sliders, switches and buttons. Use when the person wants several settings changed together and put back together, a routine they can press, a small control panel or window of their own, or mentions Kata, a .kata file or a message from takumi kata check.
+description: Write, check and explain katas, files in Takumi OS's own small language (.kata) that are plans to run or small apps with sliders, switches, buttons, fields, lists and a memory. Use when the person wants several settings changed together and put back together, a routine they can press, a small control panel or window of their own, a counter, tracker or checklist, or mentions Kata, a .kata file or a message from takumi kata check.
 ---
 
 # Kata
 
 A kata is a text file in plain lines. `plan` runs steps in order and undoes them as one; `app` is a
-window of readings, sliders, switches and buttons. It can only do what its first lines say it may.
+window of readings, sliders, switches, buttons, and what it remembers. It can only do what its first lines say it may.
 
 ## The loop
 
@@ -43,6 +43,9 @@ End the first line of a kata you wrote with `from agent`: `plan "Movie night" fr
 | `wifi off` | `nmcli …`, `sudo …`, any program or shell |
 | `empty trash` as the last step | a step after one that cannot be taken back |
 | `undo` alone in a button | `undo` among other steps |
+| `remember glasses as 0` under the app's name, one line for each thing | `let`, `var`, `glasses = 0` |
+| `add 1 to glasses`, `set glasses to 0` | `glasses += 1` |
+| `field "What needs doing?" into tasks` | `input`, a field that goes nowhere |
 | `# why` | `//`, `/* */` |
 
 ## The words
@@ -82,15 +85,33 @@ End the first line of a kata you wrote with `from agent`: `plan "Movie night" fr
   battery, brightness, volume, the five things above, theme and time.
 - Any other `takumi` command can be a step if its block says `touches:`; `takumi kata check` tells you.
 
+## An app that remembers
+
+`remember` goes under the app's name and says what kind it is: `as 0` a number, `as "Ada"` words, `as a list`.
+
+| Holds | Lines | Steps |
+|---|---|---|
+| a number, 0 to 999999 | `show glasses`, `progress glasses of 8`, `field "…" into glasses` | `add 1 to glasses`, `take 1 from glasses`, `set glasses to 0` |
+| words | `show name`, `field "…" into name` | `set name to "Ada"`, `clear name` |
+| a list, each line with a tick and a cross | `list tasks`, `field "…" into tasks` | `add "Milk" to tasks`, `clear tasks`, `clear ticked tasks` |
+
+- `text "{glasses} of 8 glasses"` says it in a line; a list is said as how many are not ticked. `{battery}`,
+  `{brightness}`, `{volume}`, `{theme}` and `{time}` work there too.
+- `if glasses is 8`, `is above 7`, `is below 8` and `if tasks is empty` ask about it in a button.
+- It needs no `may change`: that is for the computer. Give the app an `undo` button; it works on what it remembers.
+- `takumi kata keep to-do tasks add "Buy milk"` changes it from outside the window. It is the person's own data: tell
+  them and wait for a yes, as for any risk 1 command.
+
 ## Examples
 
 `examples/` beside this file, each checked by Takumi's tests: `movie-night.kata` (a plan), `desk.kata` (an app),
+`books.kata` (an app that remembers),
 `leaving.kata` (questions and words of your own). `takumi kata list` has the ones Takumi comes with.
 
 ## What Kata cannot do
 
-Say so instead of working round it: start by itself or on a schedule (offer `takumi routine`), ask for text, remember
-a value between runs, do sums, use the internet, read or write the person's files, run a program. For a thing of
+Say so instead of working round it: start by itself or on a schedule (offer `takumi routine`), do sums
+beyond adding and taking away, show a line only sometimes, draw or lay things out side by side, use the internet, read or write the person's files, run a program. For a thing of
 that kind, say which part a kata can do, if any, and what would do the rest: Takumi has Notes, Calendar and
 reminders of its own (`takumi --help`).
 

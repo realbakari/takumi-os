@@ -1,0 +1,17 @@
+# What to read next, and how far this year has got.
+app "Books" from agent
+  remember books as a list
+  remember read as 0
+  remember now as ""
+
+  field "Reading now" into now
+  text "{read} read this year"
+  progress read of 12
+  button "I finished one"
+    add 1 to read
+    clear now
+
+  field "Read next" into books
+  list books
+  button "Undo"
+    undo

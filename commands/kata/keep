@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Change what an app written in Kata remembers
+usage: <name or file> <what> <add|take|set|clear|clear-ticked|tick|untick|drop> [value]
+example: takumi kata keep to-do tasks add "Buy milk"
+risk: 1
+touches: itself
+undo: said
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/kata.sh" ]] && { . "$l/core.sh"; . "$l/kata.sh"; break; }; done
+declare -F kata_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# See docs/kata.md. The steps of an app that change its memory run this, and so can you. tick, untick and drop take the
+# number of a line in a list. back <number> puts one change back, and only while nobody has changed that thing since.
+# Numbers stay between 0 and 999999, words under 500 letters, a list under 500 lines.
+# Exit status: 0 · 1 it cannot be kept · 2 usage · 3 no such kata, or it remembers nothing by that name · 5 changed since.
+usage() { echo "usage: takumi kata keep <name or file> <what> <add|take|set|clear|clear-ticked|tick|untick|drop> [value]" >&2; exit 2; }
+(( $# >= 3 && $# <= 4 )) || usage
+name=$2 op=$3 value=${4:-}
+file=$(kata_file "$1") || { words "There is no kata called {name}" name="$1" >&2; exit 3; }
+about=$(head -c 200000 "$file" | jq -Rsc --arg n "$name" "$kata_jq_line"' split("\n") | map(bare | trim | select(test("^remember\\b"; "i")) | remembered | select(. != null and .name == $n)) | .[0] // empty')
+[[ -n "$about" ]] || { words "This app remembers nothing called “{got}”" got="$name" >&2; exit 3; }
+kept=$(kata_kept_in "$file"); umask 077; mkdir -p "${kept%/*}"
+# One change at a time, the window's and a terminal's: each reads, changes and writes with nobody between.
+hold=$kept.lock i=0
+until mkdir "$hold" 2>/dev/null; do
+  i=$((i + 1))
+  if (( i >= 50 )); then
+    if [[ -s "$hold/pid" ]] && kill -0 "$(cat "$hold/pid")" 2>/dev/null; then words "Something else is changing it. Try again in a moment" >&2; exit 1; fi
+    rm -rf "${hold:?}"; i=0
+  fi
+  sleep 0.1
+done
+trap 'rm -rf "${hold:?}"' EXIT
+echo $$ > "$hold/pid"
+if [[ -s "$kept" ]] && ! jq -e 'type == "object"' "$kept" >/dev/null 2>&1; then
+  mv "$kept" "$kept.broken"                     # never written over: what is in it may still be read by hand
+fi
+now='{}'; [[ ! -s "$kept" ]] || now=$(cat "$kept")
+next=$(jq -c --argjson m "$about" --arg op "$op" --arg v "$value" '
+  def whole: if test("^[0-9]{1,6}$") then tonumber else null end;
+  def no($why): {why: $why};
+  def line: ($v | whole) as $i | [.[] | select(.id == $i)][0];
+  (.values // {}) as $all | (.n // 0) as $n | ($v | gsub("[\u0000-\u001f\u007f]"; " ") | sub("^ +"; "") | sub(" +$"; "")) as $text
+  | ($all[$m.name] // null) as $had
+  | (if $had != null and ($had | type) == ({number: "number", text: "string", list: "array"}[$m.kind]) then $had else $m.start end) as $old
+  | (if $op == "back" then (first((.was // [])[] | select(.id == ($v | whole) and .name == $m.name)) // null) as $w
+        | if $w == null then no("gone") elif $w.new != $old then no("since") else {new: $w.old} end
+      elif $m.kind == "number" then ($v | whole) as $x
+        | if $x == null then no("usage") elif $op == "add" then {new: ([$old + $x, 999999] | min)} elif $op == "take" then {new: ([$old - $x, 0] | max)} elif $op == "set" then {new: $x} else no("usage") end
+      elif $m.kind == "text" then if $op == "set" and ($text | length) <= 500 then {new: $text} elif $op == "clear" then {new: ""} elif $op == "set" then no("long") else no("usage") end
+      elif $op == "add" then if $text == "" then no("usage") elif ($text | length) > 500 then no("long") elif ($old | length) >= 500 then no("full") else {new: ($old + [{id: ($n + 1), text: $text, done: false}])} end
+      elif $op == "clear" then {new: []}
+      elif $op == "clear-ticked" then {new: [$old[] | select(.done | not)]}
+      elif $op == "tick" or $op == "untick" or $op == "drop" then ($old | line) as $l | if $l == null then no("gone")
+        elif $op == "drop" then {new: [$old[] | select(.id != $l.id)]} else {new: [$old[] | if .id == $l.id then .done = ($op == "tick") else . end]} end
+      else no("usage") end) as $r
+  | if $r.why then $r elif $r.new == $old then {same: true}
+    else {id: ($n + 1), file: {v: 1, n: ($n + 1), values: ($all + {($m.name): $r.new}), was: ((.was // []) + [{id: ($n + 1), name: $m.name, old: $old, new: $r.new}] | .[-40:])}} end' <<< "$now")
+case "$(jq -r '.why // ""' <<< "$next")" in
+  usage) usage ;;
+  since) words "changed again since, so left as it is" >&2; exit 5 ;;
+  gone) words "That is not there any more" >&2; exit 5 ;;
+  long) words "That is too long to keep: 500 letters at most" >&2; exit 1 ;;
+  full) words "The list is full: 500 lines at most" >&2; exit 1 ;;
+esac
+if [[ "$(jq -r '.same // false' <<< "$next")" == true ]]; then undo_nothing; exit 0; fi
+undo_note kata keep "$file" "$name" back "$(jq -r .id <<< "$next")"
+jq -c .file <<< "$next" > "$kept.new" && mv -f "$kept.new" "$kept"
+if [[ "${TAKUMI_CORE:-}" != 0 ]]; then core_done "$(words "Kept")"; fi
