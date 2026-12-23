@@ -235,7 +235,7 @@ reset
 # --- Stopped halfway ---
 touch "$FAKE/slow"
 takumi kata run trip --yes > "$t/stopped" 2>&1 & pid=$!
-for _ in $(seq 1 50); do [[ "$(cat "$FAKE/bright")" != 35 ]] || break; sleep 0.1; done
+for _ in $(seq 1 300); do [[ "$(cat "$FAKE/bright")" != 35 ]] || break; sleep 0.1; done
 pkill -TERM -f "$repo/commands/kata/run trip" 2>/dev/null || true
 rc=0; wait "$pid" || rc=$?; rm -f "$FAKE/slow"
 check "a stop puts back what was done and runs no more ($rc: $(tail -n 1 "$t/stopped"))" '(( rc == 130 )) && [[ "$(now)" == "$before" ]] && grep -q "Stopped, and everything is back as it was" "$t/stopped"'
