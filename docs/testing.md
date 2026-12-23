@@ -6,7 +6,7 @@ suites named. It needs bash, and optionally `shellcheck`, `jq`, `node`,
 Where `timeout` is installed, a suite still running after ten minutes fails
 by name and the rest go on. `TAKUMI_TEST_TRACE="firewall"` traces the suites it
 names (`bash -x`, into a file), and one that runs out of time prints the last
-forty lines it ran; CI traces the firewall suite on macOS that way. Each
+forty lines it ran. CI traces firewall, Vault and Drop on macOS. Each
 suite makes a home of its own and clears the `XDG_*` folder variables, so
 nothing it writes reaches yours. The suites also pass inside an installed Takumi
 (the VM): a check that takes a fake away to test "not installed" first hides
@@ -106,8 +106,12 @@ has), so a script that only works in one bash fails there. A branch with no
 pull request is not tested; opening one starts it, and a newer push to it stops
 the run before. A job that hangs stops after 30 minutes.
 
-On each system four runners share the suites, with `./test/run --part 1/4` to
-`4/4`. Which suites a part holds is worked out from how long each takes
+On each system four runners share the suites, with `./test/run --parallel --part 1/4`
+through `4/4`. Each runner starts up to two suites at a time, longest first.
+Drop, Models and Radio share one worker when in the same part because they
+open local test servers. A failure still lets the remaining suites run and
+fails the job. Omit `--parallel` for a serial run with live output.
+Which suites a part holds is worked out from how long each takes
 (`seconds` in `test/run`), so a new suite is in one of them without being
 listed anywhere else, and `test/lint` checks that the parts the workflow names
 hold every suite exactly once. To see one, or to run on your computer what a
@@ -115,7 +119,7 @@ red part ran:
 
 ```bash
 ./test/run --part 2/4 --list
-./test/run --part 2/4
+./test/run --parallel --part 2/4
 ```
 
 Both runners have node, so `test/logic` and the shell's script checks in

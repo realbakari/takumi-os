@@ -60,6 +60,19 @@ parts=$(sed -nE 's/^ *part: \[(.*)\]$/\1/p' .github/workflows/test.yml | tr -d '
 held=$(for p in $parts; do ./test/run --part "$p" --list; done | tr ' ' '\n' | sed '/^$/d' | sort)
 [[ -n "$held" && "$held" == "$(./test/run --part 1/1 --list | tr ' ' '\n' | sed '/^$/d' | sort)" ]] \
   || { echo "the parts in .github/workflows/test.yml do not hold every suite exactly once: ${parts//$'\n'/ }"; status=1; }
+# Exercise the actual workers with short stand-ins. Both the loopback group and ordinary jobs must
+# finish, even after a failure, and the outer run must report that failure.
+fixture=$(mktemp -d); trap 'rm -rf "${fixture:?}"' EXIT
+mkdir "$fixture/test"; cp test/run "$fixture/test/"
+for s in models drop radio logic router; do
+  printf 'echo %s >> runs\n' "$s" > "$fixture/test/$s"
+done
+echo 'exit 1' >> "$fixture/test/models"
+if "$fixture/test/run" --parallel models drop radio logic router > "$fixture/result" 2>&1 ||
+   ! grep -q 'FAILED (exit 1)' "$fixture/result" ||
+   [[ "$(sort "$fixture/runs")" != "$(printf '%s\n' drop logic models radio router | sort)" ]]; then
+  echo "a failed suite must fail the parallel job and still run every suite once"; cat "$fixture/result"; status=1
+fi
 
 # Every command a script, the shell, a unit or a niri bind runs must exist: `takumi <group> <name>` is
 # commands/<group>/<name>, or the group's main when the word after the group is not a command of its own.
