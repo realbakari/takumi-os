@@ -131,7 +131,7 @@ health_battery_trend() {
 # --- Storage ------------------------------------------------------------------------------------------------------
 
 # The disk Takumi runs from: what is free of its size. Under 8 GB, updates cannot be prepared (takumi update
-# check-space); under 5 GB takumi doctor removes old downloads by itself. Both wait on you.
+# check-space); takumi doctor fix removes old downloads. Both wait on you.
 health_storage() {
   local line size used free st=ok word sent figs="" verbs=""
   line=$(df -Pk / 2>/dev/null | awk 'NR == 2 { print $2, $3, $4 }') || line=""

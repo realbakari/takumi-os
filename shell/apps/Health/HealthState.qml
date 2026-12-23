@@ -127,7 +127,7 @@ Item {
         if (verb.talk) talker.start(verb.run, Words.tr(verb.text));
         else Quickshell.execDetached(verb.run);
     }
-    function fixSafe() { talker.start(["takumi", "doctor"], Words.tr("Fixing what is safe")); }
+    function fixSafe() { talker.start(["takumi", "doctor", "fix"], Words.tr("Fixing what is safe")); }
     function open(path) { Quickshell.execDetached(["gio", "open", path]); }
 
     Conversation {

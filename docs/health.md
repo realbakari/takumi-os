@@ -13,7 +13,7 @@ slow` in the Palette; the app row is **Computer Health**
 At the top, one sentence: **All good**, **1 thing needs you** or **3 things
 need you**, and under it the first of them ("Backups: Backups are off: …"),
 what failed before what waits. Beside it is the one prominent action: **Fix
-what's safe** when something needs you, which runs [takumi doctor](doctor.md)
+what's safe** when something needs you, which runs [takumi doctor fix](doctor.md)
 in the window and lists each step as it is taken; **Look again** when nothing
 does. **Health report**, at the right of the window's bar, writes a text
 file to send to someone helping (below).

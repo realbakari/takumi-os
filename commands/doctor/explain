@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: More about one thing the last check found: since when, what may be behind it, and what to do
+usage: [id]
+example: takumi doctor explain settings-files
+risk: 0
+ABOUT
+set -euo pipefail
+# Reads the last check (takumi doctor); without an id, lists its findings and their ids. Exit status: 0 · 1 a library or
+# jq is missing · 3 no such finding.
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/doctor.sh" ]] && { for f in core power rooms wifi hardware security doctor; do . "$l/$f.sh"; done; break; }; done
+declare -F doctor_look >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "takumi doctor needs jq" >&2; exit 1; }
+kept="$doctor_state/doctor.json"
+[[ -s "$kept" ]] || { words "Nothing was checked yet: takumi doctor looks"; exit 3; }
+if [[ -z "${1:-}" ]]; then jq -r '.findings[] | "\(.id)  \(.sentence)"' "$kept"; exit 0; fi
+one=$(jq -c --arg i "$1" 'first(.findings[] | select(.id == $i)) // empty' "$kept")
+[[ -n "$one" ]] || { words "The last check found no {id}: takumi doctor looks again" id="$1"; exit 3; }
+get() { jq -r "$1 // empty" <<< "$one"; }
+get .sentence
+words "First seen {day}" day="$(words_day "$(get .firstSeen)" year)"
+if [[ -n "$(get .relatedChange)" ]]; then
+  words "It first failed within a day of an update to {name}. That may be a coincidence" name="$(get .relatedChange.package)"
+fi
+case "$1" in
+  settings-files)
+    # The files' names say what is installed, so a model is not given them.
+    core_overread || doctor_leftover
+    words "An update brought new versions of settings that were changed on this computer. The other versions are saved beside them: .pacnew is the update's, .pacsave is yours from before."
+    words 'To compare them: "sudo pacdiff". Read both before replacing one: some of these files decide how you sign in.' ;;
+  service:*)
+    u=${1##*:}; s=${1#service:}; s=${s%%:*}
+    [[ "$u" == *@* ]] || words "Why, with its last lines: {command}" command="takumi system service $u --$s"
+    [[ "$u" == *@* ]] || words "To start it again: {command}" command="takumi system restart $u --$s" ;;
+  desktop) words "Nothing to do now: an update of the desktop's engine puts it right. If the desktop closes, it starts again by itself." ;;
+  disk-errors) words "Back up first: {command}" command="takumi backup" ;;
+esac
+[[ "$(get .fix)" != true ]] || words "Takumi can try to mend it: {command}" command="takumi doctor fix"
+if doctor_may_hide "$1" && [[ "$(get .state)" != unsure ]]; then words "To hide it until it changes: {command}" command="takumi doctor ignore $1"; fi
