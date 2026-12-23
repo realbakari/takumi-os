@@ -73,10 +73,9 @@ still going is let finish), when the window is closed, and when whoever opened i
 With the firewall on, phones cannot reach it until Drop is let in: `takumi drop` and its window ask once
 (`takumi firewall allow Drop`, [firewall.md](firewall.md)). In the Core or at a terminal, `takumi drop open`
 asks there. Opened any other way (its app entry, the Palette row, Files' "Offer to a phone", Open With), the
-window asks beside the page as it opens: pressing Open is the yes, and the allow runs as the Core runs it
-(`TAKUMI_CORE=1`, `sudo -A` through `takumi approve askpass`), so the password is asked on the Core's card and
-never passed as an argument. Told no, the page opens anyway, shut: its code dims, its line turns amber, and
-"Let phones in" (`takumi drop let-in`) asks again. A network that keeps its devices apart (a guest or hotel
+window leaves the firewall alone. If the firewall blocks phones, the code dims and its line turns amber.
+Choose **Let phones in** (`takumi drop let-in`) to allow access. The Core asks for a password if needed.
+Canceling keeps the page open with phones blocked. A network that keeps its devices apart (a guest or hotel
 Wi-Fi's "client isolation") keeps the phone out whatever the firewall says.
 
 ## How it works

@@ -70,7 +70,7 @@ kill $gone 2>/dev/null || true; wait $gone 2>/dev/null || true; sleep 1.5
 check "it closes when whoever opened it is gone" '[[ "$(get "$u/")" == 000 ]]'
 wait "$sp"
 
-# From the window, a firewall that keeps Drop out is asked to let it in beside the page; told no, the window hears "shut".
+# Opening the window must never grant access on its own, even with cached credentials.
 printf '#!/bin/sh\necho "{\\"state\\":\\"on\\",\\"apps\\":[]}"\n' > "$t/commands/firewall/main"
 printf '#!/bin/sh\ncat > "%s/allowed"; printf "%%s\\n" "$*" >> "%s/allowed"; printf "%%s %%s\\n" "${TAKUMI_CORE:-}" "${SUDO_ASKPASS:-}" > "%s/how"; exit "$(cat "%s/answer")"\n' "$t" "$t" "$t" "$t" > "$t/commands/firewall/allow"
 chmod +x "$t/commands/firewall/main" "$t/commands/firewall/allow"
@@ -78,19 +78,20 @@ echo 1 > "$t/answer"
 takumi drop serve --minutes 2 > "$t/said3" 2> "$t/err" & sp=$!
 opened "$t/said3" "$sp"
 for _ in $(seq 200); do grep -q '"shut"' "$t/said3" 2>/dev/null && break; sleep 0.1; done
-check "the window's page opens and asks the firewall, its yes given; said no, it says phones are shut out" 'grep -q "\"open\"" "$t/said3" && grep -q "\"event\": \"shut\"" "$t/said3" && [[ "$(head -n 1 "$t/allowed")" == yes && "$(tail -n 1 "$t/allowed")" == Drop ]]'
-check "it asks as the Core does: TAKUMI_CORE=1 and the approve askpass, so the password is on the Core's card" 'read -r core pass < "$t/how"; [[ "$core" == 1 && "$pass" == */commands/approve/askpass && -x "$pass" ]]'
+check "opening the page reports the block without changing the firewall" 'grep -q "\"open\"" "$t/said3" && grep -q "\"event\": \"shut\"" "$t/said3" && [[ ! -e "$t/allowed" && ! -e "$t/how" ]]'
 check "the session's askpass is used when it has one" 'SUDO_ASKPASS=$t/commands/firewall/main bash -c ". lib/drop.sh; drop_askpass" | grep -qxF "$t/commands/firewall/main"'
-check "still shut, let-in asks again and says so (1)" 'rc=0; out=$(takumi drop let-in < /dev/null 2>&1) || rc=$?; (( rc == 1 )) && [[ "$out" == *"firewall keeps it out"* ]] && [[ "$(head -n 1 "$t/allowed")" == yes ]]'
+check "still shut, let-in asks and says so (1)" 'rc=0; out=$(takumi drop let-in < /dev/null 2>&1) || rc=$?; (( rc == 1 )) && [[ "$out" == *"firewall keeps it out"* ]] && [[ "$(head -n 1 "$t/allowed")" == yes && "$(tail -n 1 "$t/allowed")" == Drop ]]'
+check "it asks as the Core does: TAKUMI_CORE=1 and the approve askpass, so the password is on the Core's card" 'read -r core pass < "$t/how"; [[ "$core" == 1 && "$pass" == */commands/approve/askpass && -x "$pass" ]]'
 echo 0 > "$t/answer"
 check "let in by let-in, it exits 0 and the window's plate goes back" 'takumi drop let-in < /dev/null && grep -q "\"takumi\", \"drop\", \"let-in\"" shell/apps/Drop/DropModel.qml && grep -q "store.shut = false" shell/apps/Drop/DropModel.qml'
 echo 1 > "$t/answer"
 takumi drop stop >/dev/null 2>&1 || kill "$sp" 2>/dev/null || true; wait $sp 2>/dev/null || true
 echo 0 > "$t/answer"; rm -f "$t/allowed"
+sed 's/\[\]/[\\"Drop\\"]/' "$t/commands/firewall/main" > "$t/allowlisted"
+cp "$t/allowlisted" "$t/commands/firewall/main"
 takumi drop serve --minutes 2 > "$t/said4" 2> "$t/err" & sp=$!
 opened "$t/said4" "$sp"
-for _ in $(seq 200); do [[ -s "$t/allowed" ]] && break; sleep 0.1; done; sleep 0.3
-check "let in, nothing is said about it" '[[ -s "$t/allowed" ]] && grep -q "\"open\"" "$t/said4" && ! grep -q "\"shut\"" "$t/said4"'
+check "already allowed, the page opens without asking again" '[[ ! -e "$t/allowed" ]] && grep -q "\"open\"" "$t/said4" && ! grep -q "\"shut\"" "$t/said4"'
 takumi drop stop >/dev/null 2>&1 || kill "$sp" 2>/dev/null || true; wait $sp 2>/dev/null || true
 rm -f "$t/commands/firewall/main" "$t/commands/firewall/allow"
 

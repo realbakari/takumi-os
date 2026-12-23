@@ -409,7 +409,7 @@ drop_askpass() {
   return 1
 }
 # drop_let_in_from_window: the window has no conversation and no terminal, so the allow runs the way the Core
-# runs it (TAKUMI_CORE=1): pressing Open or "Let phones in" is the yes, and sudo -A asks for the password on
+# runs it (TAKUMI_CORE=1): pressing "Let phones in" is the yes, and sudo -A asks for the password on
 # the Core's card through the askpass, never in an argument. Returns 0 let in (or not shut), 1 still shut.
 drop_let_in_from_window() {
   drop_shut || return 0

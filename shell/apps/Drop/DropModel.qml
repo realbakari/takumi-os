@@ -15,7 +15,7 @@ Item {
     property bool opened: false
     property bool closed: false
     property string trouble: ""        // why it could not open, in the command's words
-    property bool shut: false          // open, but the firewall keeps phones out (you said no to letting it in)
+    property bool shut: false          // open, but the firewall keeps phones out
     readonly property bool lettingIn: letter.running   // "Let phones in" is asking on the Core's card
     property bool refused: false       // asked again, and still shut
     property string url: ""
@@ -48,7 +48,7 @@ Item {
     }
     // Files picked in Takumi's file chooser (takumi files choose), offered as if let go on the window.
     function choose() { if (!chooser.running) chooser.running = true; }
-    // Ask again to let phones in: the password on the Core's card (takumi drop let-in). The page stays open.
+    // Ask to let phones in: the password on the Core's card (takumi drop let-in). The page stays open.
     function letIn() { if (!letter.running) { refused = false; letter.running = true; } }
     function reveal(path) { if (path) Quickshell.execDetached(["takumi", "files", "--reveal", path]); }
     function start() {
