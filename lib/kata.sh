@@ -600,8 +600,11 @@ kata_write() {  # <record file> <jq filter> [jq arguments…]
 }
 # A press that changed only what an app remembers has an m after its number, and its own $kata_runs: a day of ticks never
 # pushes out the way back of a plan.
-kata_records() { (cd "$kata_state" 2>/dev/null && ls -1 | grep -E "^[0-9]+-[0-9]+${1:-m?}[.]json$" | sort -t - -k 1,1nr -k 2,2nr) || true; }   # the newest first
-kata_prune() { local f n m; for m in "" m; do n=0; while IFS= read -r f; do n=$((n + 1)); if (( n > kata_runs )); then rm -f "${kata_state:?}/${f:?}"; fi; done < <(kata_records "$([[ -n "$m" ]] && echo m || echo "()")"); done; }
+kata_records() {  # [m]: every run kept, the newest first; with a word, only those that end so ("" for plans)
+  local f end=${1-m?}
+  for f in "$kata_state"/*.json; do f=${f##*/}; if [[ "$f" =~ ^[0-9]+-[0-9]+${end}[.]json$ ]]; then printf '%s\n' "$f"; fi; done | sort -t - -k 1,1nr -k 2,2nr
+}
+kata_prune() { local f n m; for m in "" m; do n=0; while IFS= read -r f; do n=$((n + 1)); if (( n > kata_runs )); then rm -f "${kata_state:?}/${f:?}"; fi; done < <(kata_records "$m"); done; }
 kata_last() {  # [file]: the newest run with something left to put back, its record; nothing when there is none
   local f
   while IFS= read -r f; do
