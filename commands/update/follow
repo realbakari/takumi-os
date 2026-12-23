@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Which versions of Takumi itself updates bring: only those that passed every test, or the newest at once
+usage: [tested|newest]
+example: takumi update follow tested
+risk: 1
+thing: Which versions of Takumi updates bring
+undo: said
+says: first
+converse: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/source.sh" ]] && { . "$l/source.sh"; . "$l/core.sh"; break; }; done
+declare -F source_follow >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Kept in ~/.config/takumi/updates, one word; without it, tested. The rest of the system's software comes from Arch as
+# before. Without a word, says which. The next look for updates asks for the version you follow from now on, and
+# what the last look counted is counted again then. See docs/updates.md, "Takumi itself". Exit status: 0 · 2 usage.
+file="$HOME/.config/takumi/updates"; now=$(source_follow)
+said() {
+  if [[ "$1" == newest ]]; then core_done "Takumi’s own updates come as soon as they are written, tested or not"
+  else core_done "Takumi’s own updates come once they have passed every test"; fi
+}
+case "${1:-}" in
+  "") said "$now"; exit 0 ;;
+  tested | newest) want=$1 ;;
+  *) echo "usage: takumi update follow [tested|newest]" >&2; exit 2 ;;
+esac
+if [[ "$want" != "$now" ]]; then
+  if declare -F undo_note >/dev/null; then undo_note update follow "$now"; fi
+  mkdir -p "${file%/*}"; printf '%s\n' "$want" > "$file.new"; mv -f "$file.new" "$file"
+  # The last look asked for the other version: the hourly timer looks again instead of waiting for tomorrow.
+  f="$HOME/.local/state/takumi/updates.json"
+  if [[ -s "$f" ]] && jq -c '.checked = 0' "$f" > "$f.tmp" 2>/dev/null; then mv -f "$f.tmp" "$f"; fi
+fi
+said "$want"

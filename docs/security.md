@@ -70,7 +70,7 @@ app asks for it:
 Ten wrong passwords in a row, at the login screen, the Lock, sudo or an
 approval, and the account waits two minutes before it takes another; the
 count starts again after a right one. A wrong password says "Wrong password.
-Try again" in the field, on the Lock and on the login screen. When the count
+Try again" under the line, on the Lock and on the login screen. When the count
 has run out, both say "Locked for 2 minutes" (the minutes pam_faillock says
 are left) instead, or "Too many wrong tries: wait a few minutes" when it
 names no time. The tenth wrong try itself still says "Wrong password. Try

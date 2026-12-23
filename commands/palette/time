@@ -238,5 +238,12 @@ if has update updates upgrade software; then
         run: ["takumi", "update", "prepare", "on"], score: 0.7}'
     fi
   fi
+  if [[ "$(head -n 1 "$HOME/.config/takumi/updates" 2>/dev/null || true)" == newest ]]; then
+    row '{id: "update:follow", title: "Take only tested versions of Takumi", subtitle: "Now every new version comes at once, tested or not", glyph: "shield", kind: "Update",
+      keywords: "update updates stable tested safe newest versions channel", risk: 1, converse: true, run: ["takumi", "update", "follow", "tested"], score: 0.6}'
+  else
+    row '{id: "update:follow", title: "Take the newest versions of Takumi at once", subtitle: "Now a new version comes once it has passed every test", glyph: "restart", kind: "Update",
+      keywords: "update updates stable tested safe newest versions channel", risk: 1, converse: true, run: ["takumi", "update", "follow", "newest"], score: 0.6}'
+  fi
 fi
 } | palette_filter "$q"

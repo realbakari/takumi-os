@@ -6,6 +6,10 @@ name: test
 
 on: [push, pull_request]
 
+# Every job reads, and no more; the last one alone may write, to move the branch stable.
+permissions:
+  contents: read
+
 jobs:
   suites:
     strategy:
@@ -95,3 +99,20 @@ jobs:
         with:
           name: boot-screen
           path: splash/
+
+  # Every job above has passed on a commit of main: the branch stable moves to it, and computers that take the tested
+  # versions (the default, takumi update follow) see it at their next look. If one fails, this does not run.
+  stable:
+    needs: [suites, qml, selection, parts, splash]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: .github/stable.sh
+        run: .github/stable.sh "$GITHUB_SHA"

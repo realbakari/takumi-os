@@ -141,11 +141,13 @@ Singleton {
     readonly property int handleControl:  space(24)   // its controls: inset 6 px, so their curve matches the bar's
     readonly property int handleWords:    space(220)
     readonly property int messageRow:     space(52)   // a message: its title and first line
-    readonly property int emblemLock:     space(34)
+    readonly property int emblemLock:     space(34)   // on setup's pages
     readonly property real emblemRadius:  0.28   // of its size
     readonly property real emblemGlyph:   0.74   // the glyph's height as a share of the tile
     readonly property int lockAvatar:     space(68)   // circular profile picture on the Lock and login screen
-    readonly property int lockField:      space(280)
+    readonly property int lockLine:       space(360)  // the line the password is typed on: as long as the start screen's
+    readonly property int lockSlot:       space(44)   // the room on it, for the dots and the word
+    readonly property int lockEdge:       space(28)   // what stands at the screen's edges, from them
     readonly property int lockDots:       12          // as many dots as the field holds beside its arrow; a longer password shows no more
     readonly property int cardHeight:     space(196)  // a card in the open Core (sharing Wi-Fi)
     readonly property int approvalWidth:  space(520)  // the Core asking for your password
@@ -233,8 +235,7 @@ Singleton {
     readonly property real rimMid:        0.17
     readonly property real rimLit:        0.60
     readonly property real auraAlpha:     0.26
-    readonly property real lockGlass:     0.55   // the lock's field over the sky
-    readonly property real lockCorner:    0.30   // the marks at the Lock's corners
+    readonly property real lockGlass:     0.55   // the Lock's buttons and portrait over the sky
     readonly property real fillTile:      0.055  // a switch that is off
     readonly property real fillTileOn:    0.17   // a switch that is on, of the accent
     readonly property real fillSelection: 0.35   // words chosen in a field, of the accent
@@ -251,9 +252,8 @@ Singleton {
     // The boot splash (default/plymouth/takumi, drawn by install/plymouth/render.qml): the login screen's
     // first picture repeats it, so these stay the splash's colours whatever the theme.
     readonly property color bootNight:    "#0b0f14"
-    readonly property color bootNightLow: "#0d141b"   // the night's bottom, where the horizon's glow rises
     readonly property color bootInk:      "#e6edf3"   // the splash's words
-    readonly property color bootLine:     "#1b2530"
+    readonly property color bootGlass:    "#111821"   // the mark's tile
     readonly property color bootAccent:   "#5ad7ff"
 
     // Motion explains a change, then gets out of the way. Things that arrive decelerate in 167 ms (easeEnter),

@@ -344,6 +344,15 @@ ShellRoot {
                         }
                         ChangeList { width: parent.width; changes: changes.shown }
                     }
+
+                    // Which versions of Takumi come: not while one is being made.
+                    Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(Style.lineHair); visible: which.visible }
+                    WhichVersions {
+                        id: which
+                        visible: store.loaded && store.mode !== "preparing" && store.mode !== "failed"
+                        width: parent.width + Style.stepItem * 2
+                        onChanged: if (store.mode !== "ready") store.look()
+                    }
                 }
             }
         }

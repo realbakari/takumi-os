@@ -27,8 +27,8 @@ outside the home that a command touches can be pointed elsewhere
 | `test/rooms-model` | the rooms model (`docs/models/Rooms.tla`) checked with `everystate`, a TLA+ checker: every property in `Rooms.cfg` holds, and any counterexample kept in `docs/models/findings/` still turns up; skipped without everystate ([models/README.md](models/README.md)) |
 | `test/kata` | Kata, Takumi's own small language ([kata.md](kata.md)), against a fake screen, sound, radio and windows: what each line becomes and touches; limits held through words of your own and branches that would not run; every kind of mistake with its line, code and fix, and 60 files of nonsense in which no line is passed over; a run that is shown, asked, done and put back; a step that fails, a stop halfway, a thing somebody changed since; an agent asked in the Core whatever flags it gives; an app's window worked off screen where Quickshell is there; a command that says what it touches says no less than the commands it calls; a Kata with its limits taken out fails; and the skill for agents and the katas printed in the docs, against the language itself (`./test/kata --write` writes the skill's words and errors) |
 | `test/logic` | the shell's pure logic under node, the same files the QML imports: the Palette's ranking (`shell/Look/Rank.js`: a title the query starts beats a keyword it only starts, "power" puts Power rows above an app whose keywords hold "powerpoint", a picked row gains 0.05, Intent's row takes no boost) and the day's arc (`shell/Look/Arc.js`: dawn and night start on the horizon, halfway between them is the top); skipped without node |
-| `test/boot` | the splash's files are all there, and the login screen's copy of the splash (its colours, the tile's and the line's size and place) and the console's night match the theme and the images it was drawn from; a room's signed image carries the quiet start's options |
-| `test/splash` | the boot screen drawn by plymouth itself in a virtual X screen, as root, in Arch's container in CI: the splash, the password field, typed dots and the German word, by the pixels they change, and plymouth ran the script without an error; the pictures are kept with the run. Skipped where plymouth, Xvfb or root are missing |
+| `test/boot` | the splash's files are all there, and the login screen's copy of the splash (its colours, the mark's and the line's size and place, the same three sizes) and the console's night match the theme and the images it was drawn from; a room's signed image carries the quiet start's options |
+| `test/splash` | the boot screen drawn by plymouth itself in a virtual X screen, as root, in Arch's container in CI: the splash, the line asking for the password, typed dots, checking, a wrong password in red and the German word, by the pixels they change, and plymouth ran the script without an error; the pictures are kept with the run. Skipped where plymouth, Xvfb or root are missing |
 | `test/wifi` | Wi-Fi against a fake `nmcli`: odd network names, the rows the Core shows, every exit code of `takumi wifi join`, that no password reaches any command's arguments, the Palette's word matching, and sign-in pages: two networks, the window of its own, Tailscale paused and put back ([wifi.md](wifi.md)) |
 | `test/approvals` | `takumi approve askpass` against a fake shell: the answer comes back for sudo, Esc refuses, the why reaches the Core, the FIFO is private and removed ([approvals.md](approvals.md)) |
 | `test/bluetooth` | Bluetooth against a fake `bluetoothctl`: rows in order with the battery, names find devices, forgetting asks, pairing asks whether the code matches ([bluetooth.md](bluetooth.md)) |
@@ -109,6 +109,12 @@ fails on QML syntax errors only. Given every file at once, qmllint has once
 called a good line wrong, so a file it names is read again by itself before
 the check fails. `test/parts` runs in Arch's container, on the
 Qt that Takumi itself runs on. CI needs no secrets and no VM.
+
+When every job has passed on a push to `main`, a last one, `stable`, moves the
+branch `stable` to that commit (`.github/stable.sh`, forward only): that is
+the version computers take ([updates.md](updates.md#tested-or-the-newest)).
+It is the only job that may write to the repository. If GitHub refuses, the
+job fails and prints the one command to run by hand.
 
 ## Budgets in the VM
 

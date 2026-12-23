@@ -138,7 +138,7 @@ Scope {
             color: Theme.background
             SkyCanvas { id: lockSky; anchors.fill: parent; poll: root.poll; measured: true; alive: true }
             LockFace {
-                horizon: lockSky.horizonY
+                horizon: lockSky.groundY
                 ridgeTop: lockSky.ridgeTop
                 sky: lockSky
                 user: Quickshell.env("USER") ?? ""

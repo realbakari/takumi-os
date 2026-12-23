@@ -6,8 +6,8 @@ for one password, and you are never locked out.
 
 ## What you see
 
-- **When the computer starts**: the 匠 splash with a password field under
-  the tile. Type your password; the desktop follows, without a second
+- **When the computer starts**: the 匠 splash, and under the mark a line
+  that lights up with "Password" on it. Type your password; the desktop follows, without a second
   login. After you log out, the login screen asks as usual.
 - **A keyboard plugged in later** still types the password: every keyboard
   driver is in the initramfs.

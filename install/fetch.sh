@@ -6,10 +6,13 @@ set -euo pipefail
 [[ -f /etc/arch-release ]] || { echo "Takumi installs on Arch Linux only." >&2; exit 1; }
 
 repo=${TAKUMI_REPO:-https://github.com/realbakari/takumi-os.git}
-ref=${TAKUMI_REF:-main}
+ref=${TAKUMI_REF:-stable}   # the version that passed every test (docs/updates.md)
 dest=${TAKUMI_PATH:-$HOME/.local/share/takumi}
 
 command -v git >/dev/null || sudo pacman -Sy --needed --noconfirm git   # pacman
+if [[ -z "${TAKUMI_REF:-}" ]] && [[ -z "$(git ls-remote "$repo" refs/heads/stable)" ]]; then
+  echo "No version of Takumi has passed its tests yet: installing the newest one." >&2; ref=main
+fi
 if [[ -d "$dest/.git" ]]; then
   git -C "$dest" fetch -q origin "$ref" && git -C "$dest" checkout -q "$ref" && git -C "$dest" pull -q --ff-only
 else

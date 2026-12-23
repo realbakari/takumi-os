@@ -1,4 +1,4 @@
-// The window's one page: your katas, or the kata that is open with what it may touch and what it is.
+// The window's one page: your katas, or the kata that is open: what it may touch, then what it is, or only its mistakes.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -31,7 +31,7 @@ Item {
                 Label { width: parent.width; visible: page.names("never") !== ""; text: Words.tr("Never touches: {list}", { list: page.names("never") }); dim: Style.textDim; font.pixelSize: Style.caption; wrapMode: Text.WordWrap; elide: Text.ElideNone }
             }
             Mistakes { width: parent.width; visible: errors.length > 0; errors: page.kata && page.store.file !== "" ? page.kata.errors : [] }
-            PlanView { width: parent.width; store: page.store; visible: !!page.kata && page.kata.kind === "plan" && page.store.file !== "" }
+            PlanView { width: parent.width; store: page.store; visible: !!page.kata && page.kata.kind === "plan" && page.kata.ok && page.store.file !== "" }
             AppView { width: parent.width; store: page.store; visible: !!page.kata && page.kata.kind === "app" && page.store.file !== "" }
         }
     }

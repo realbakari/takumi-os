@@ -1,10 +1,14 @@
-// The face the Lock and the login screen share: the emblem, the time, the date, one field, whose computer
-// it is. Typing goes straight to the field; Enter or the field's arrow submits; a failure shakes the field and outlines it red;
-// Caps Lock says so under it; the eye at the field's right end shows the password typed, and hides it again.
-// Given the sky's horizon, the face keeps off the painting's lines: the emblem, time and date in the sky above
-// the ridges, whose computer it is and the field on the open ground below the horizon. On the Lock, the bottom of the screen holds media controls, the keyboard
-// layout (a press goes to the next, so the password is typed in the right one) and the battery. On the login
-// screen, the bottom left holds Restart and Shut down.
+// The face the Lock and the login screen share: the time and the date in the sky, and under them whose computer it
+// is and one line. The password is typed on the line, the same one the start and restart screen has
+// (default/plymouth/takumi/takumi.script, Parts/Arrival.qml): in the accent while it waits for you, a light running
+// along it while the password is checked, red after a wrong one. On it stands one word, or a dot for each letter;
+// under it, what else there is to say: a wrong password, Caps Lock, why the computer could not restart.
+// Typing goes straight to it; Enter or the arrow at its end submits; a failure shakes it; the eye beside the arrow
+// shows the password typed, and hides it again.
+// Given the sky's horizon, the face keeps off the painting's lines: the time and date in the sky above the ridges,
+// whose computer it is and the line on the open ground below the horizon. At the edges of the screen, the Lock has the
+// connection, media controls, the keyboard layout (a press goes to the next, so the password is typed in the right
+// one) and the battery; the login screen has Restart and Shut down.
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
@@ -48,15 +52,20 @@ Item {
         capsOn = false;
         niri.nextLayout();
     }
-    // Where the sky's horizon falls on this face, and the top of what is painted on it (SkyCanvas.horizonY and
+    // Where the sky's horizon falls on this face, and the top of what is painted on it (SkyCanvas.groundY and
     // ridgeTop); -1 when not known: then everything sits centred as one column.
     property real horizon: -1
     property real ridgeTop: -1
 
     // It fills the item it is put in. A screen smaller than the face is laid out for (a VM's window before it is
     // made full screen, a small panel) keeps the face whole: laid out at the size it needs and drawn smaller,
-    // never one part over another. The horizon and ridge above are given in the screen's own units.
-    readonly property real fit: parent ? Math.max(0.2, Math.min(1, parent.width / Style.space(480), parent.height / Style.space(600))) : 1
+    // never one part over another. A large screen that is not scaled up gets a larger face, in the start screen's own
+    // steps (one and a half from 1000 lines, twice from 1400), so the line is as long there as here. The horizon and
+    // ridge above are given in the screen's own units.
+    readonly property real step: !parent ? 1 : parent.height >= 1400 ? 2 : parent.height >= 1000 ? 1.5 : 1
+    readonly property real fit: parent ? Math.max(0.2, Math.min(step, parent.width / Style.space(480), parent.height / Style.space(600))) : 1
+    // Made larger, the letters are drawn from their outlines: from the screen's own pixels they would only be enlarged.
+    readonly property int letters: fit > 1 ? Text.CurveRendering : Text.NativeRendering
     x: 0; y: 0
     width: parent ? parent.width / fit : 0
     height: parent ? parent.height / fit : 0
@@ -64,10 +73,11 @@ Item {
     transformOrigin: Item.TopLeft
     readonly property real hz: horizon < 0 ? -1 : horizon / fit
     readonly property real rt: ridgeTop < 0 ? -1 : ridgeTop / fit
-    // The login screen hides its emblem while the boot splash's tile flies onto it (Parts/Arrival.qml).
-    property bool emblemShown: true
+    property string note: ""               // under the line, when there is nothing more pressing to say
+    // The login screen hides the line while the start screen's travels onto it (Parts/Arrival.qml).
+    property bool lineShown: true
     property real reveal: 1
-    readonly property alias emblem: mark
+    readonly property alias line: fieldLine
     signal submitted(string secret)
     signal keyActivity()
     property bool asleep: false     // the screen is blanked: the key that wakes it only wakes it
@@ -102,68 +112,65 @@ Item {
     Component.onCompleted: Qt.callLater(readAvatar)
     onUserChanged: Qt.callLater(readAvatar)
 
-    // Arriving: the corner marks draw out from each corner (0 to 1), as quickly as anything arrives. A lock happens
-    // many times a day, so it never makes you wait for it.
+    // Arriving: the line draws out from its middle (0 to 1), as quickly as anything arrives. A lock happens many times
+    // a day, so it never makes you wait for it.
     property real frame: 0
     NumberAnimation on frame { from: 0; to: 1; duration: Style.enter; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter }
 
     // Over a picture the light goes down as the screen locks: the theme's ground lies over all of it, evenly, as deep as
-    // the clock, the date and the name need to read there and no deeper (SkyCanvas.hazeAt). A shade behind the words
+    // the clock, the date, the name and the words at the line need to read there and no deeper (SkyCanvas.hazeAt). A shade behind the words
     // alone would be a dark patch on somebody's photograph. The painted sky needs none.
     property var sky: null
     readonly property bool photo: !!sky && sky.probed && sky.targetWallpaper !== ""
     readonly property real quiet: photo ? 1 : Style.textDim     // the date and AM or PM: over a picture in full ink
     function needs(x, y, w, h, strength, ratio) { return sky.hazeAt(x * fit, y * fit, w * fit, h * fit, strength, ratio); }
     Rectangle {
-        readonly property real clockAt: upper.y + mark.height + Style.space(26)
+        readonly property real clockAt: upper.y
         readonly property real reach: bigTime.implicitWidth / 2 + (ampm.visible ? ampm.implicitWidth + Style.space(8) : 0)
         width: face.width; height: face.height
         color: Theme.background
         opacity: !face.photo ? 0 : face.reveal * Math.max(
             face.needs(face.width / 2 - reach, clockAt, 2 * reach, bigTime.implicitHeight, 1, 3),
             face.needs(face.width / 2 - dateLabel.implicitWidth / 2, clockAt + bigTime.implicitHeight + Style.space(10), dateLabel.implicitWidth, dateLabel.implicitHeight, face.quiet),
-            face.needs(face.width / 2 - whose.width / 2, lower.y + avatarWrap.height + Style.space(12), whose.width, whose.implicitHeight, 0.88))
+            face.needs(face.width / 2 - whose.width / 2, lower.y + avatarWrap.height + Style.space(12), whose.width, whose.implicitHeight, 1),
+            face.needs(face.width / 2 - Style.lockLine / 2, lower.y + slot.y, Style.lockLine, slot.height + Style.space(34), 0.88))
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Style.retint; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter } }
     }
 
-    // A thin mark at each corner of the screen, like the corners of a viewfinder.
-    Repeater {
-        model: 4
-        Item {
-            required property int index
-            readonly property bool east: index % 2 === 1
-            readonly property bool south: index >= 2
-            readonly property real arm: Style.space(34) * face.frame
-            x: east ? face.width - Style.space(24) - width : Style.space(24)
-            y: south ? face.height - Style.space(24) - height : Style.space(24)
-            width: Style.space(34); height: Style.space(34)
-            opacity: face.reveal
-            Rectangle { x: parent.east ? parent.width - width : 0; y: parent.south ? parent.height - height : 0
-                        width: parent.arm; height: Style.hairline * 1.5; color: Theme.tint(Style.lockCorner) }
-            Rectangle { x: parent.east ? parent.width - width : 0; y: parent.south ? parent.height - height : 0
-                        width: Style.hairline * 1.5; height: parent.arm; color: Theme.tint(Style.lockCorner) }
-        }
+    // What is only read, not pressed, stands on the buttons' glass over a picture, whose colours nobody chose for it.
+    component Reading: Rectangle {
+        id: reading
+        property bool grounded: false
+        default property alias words: held.data
+        width: held.childrenRect.width + (grounded ? Style.space(24) : 0)
+        height: grounded ? Style.space(34) : held.childrenRect.height
+        radius: Style.buttonRadius
+        color: grounded ? Theme.withAlpha(Theme.surface, 0.75) : "transparent"
+        Item { id: held; anchors.centerIn: parent; width: childrenRect.width; height: childrenRect.height }
     }
 
-    // Top left, inside its corner mark: how this computer is connected (the Lock only).
-    Row {
+    // Top left: how this computer is connected (the Lock only).
+    Reading {
         visible: !!face.poll
+        grounded: face.photo
+        anchors { left: parent.left; top: parent.top; leftMargin: Style.lockEdge; topMargin: Style.lockEdge }
         opacity: face.reveal * face.frame
-        anchors { left: parent.left; top: parent.top; leftMargin: Style.space(40); topMargin: Style.space(36) }
-        spacing: Style.space(8)
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width: Style.space(6); height: width; radius: width / 2
-            // Grey when it is connected (the accent means chosen, not fine), amber when it waits on you.
-            color: !face.poll || face.poll.link === "none" ? Theme.tint(0.35) : face.poll.attention ? Theme.waiting : Theme.tint(Style.textDim)
-        }
-        Label {
-            anchors.verticalCenter: parent.verticalCenter
-            micro: true
-            text: !face.poll ? "" : face.poll.link === "none" ? Words.tr("Offline")
-                : (face.poll.link === "wifi" ? Words.tr("Wi-Fi") : Words.tr("Wired")) + (face.poll.attention ? " · " + Words.tr("no internet") : "")
-                  + (face.poll.vpn ? " · " + Words.tr("VPN") : "")
+        Row {
+            spacing: Style.space(8)
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Style.space(6); height: width; radius: width / 2
+                // Grey when it is connected (the accent means chosen, not fine), amber when it waits on you.
+                color: !face.poll || face.poll.link === "none" ? Theme.tint(0.35) : face.poll.attention ? Theme.waiting : Theme.tint(Style.textDim)
+            }
+            Label { renderType: face.letters
+                anchors.verticalCenter: parent.verticalCenter
+                micro: true
+                text: !face.poll ? "" : face.poll.link === "none" ? Words.tr("Offline")
+                    : (face.poll.link === "wifi" ? Words.tr("Wi-Fi") : Words.tr("Wired")) + (face.poll.attention ? " · " + Words.tr("no internet") : "")
+                      + (face.poll.vpn ? " · " + Words.tr("VPN") : "")
+            }
         }
     }
 
@@ -171,34 +178,24 @@ Item {
     // mark counted, so the face does not move when the sensor starts listening): the lower group stands
     // just under the horizon, never over it, and the upper group is centred in the sky above the ridges.
     // Without that room, or without a horizon: one column, centred, as it always was.
-    readonly property real lowerMost: lower.height - fingerSlot.height + Style.space(48)
-    readonly property real bottomKeep: Style.space(78)     // the bottom row: what is playing, the layout, the battery
+    readonly property real lowerMost: lower.height - fingerSlot.height + (poll ? Style.space(48) : 0)
+    readonly property real bottomKeep: Style.space(36)     // the buttons at the bottom keep to the corners
     readonly property real lowerAt: hz < 0 ? -1
         : Math.max(hz + Style.space(8), Math.min(hz + Style.space(28), height - bottomKeep - lowerMost))
     readonly property bool split: lowerAt >= Math.max(Style.space(48), (skyRoom - upper.height) / 2) + upper.height + Style.space(44)
         && lowerAt + lowerMost <= height - bottomKeep
-    readonly property real stackSpace: height - upper.height - Style.space(44) - lowerMost
-    readonly property real stackTop: Math.max(Style.space(48), Math.min(stackSpace / 2, stackSpace - bottomKeep))
+    // One column: the time in the upper third, the line seven tenths down, further apart the taller the screen is.
+    readonly property real stackLower: Math.min(height - bottomKeep - lowerMost,
+        Math.max(Style.space(48) + upper.height + Style.space(28), height * 0.70 - slot.y - slot.height))
+    readonly property real stackTop: Math.max(Style.space(48), Math.min(height * 0.28 - upper.height / 2, stackLower - upper.height - Style.space(28)))
     readonly property real skyRoom: (rt > 0 ? rt : hz) - Style.space(16)
 
     Column {
         id: upper
         anchors.horizontalCenter: parent.horizontalCenter
         y: face.split ? Math.max(Style.space(48), (face.skyRoom - height) / 2) : face.stackTop
-        // On the Lock and the login screen the emblem is quiet, a glass tile with the glyph in dim ink: the
-        // time is the one thing that speaks. The boot splash's tile lands on it and takes these colours.
-        Emblem {
-            id: mark
-            size: Style.emblemLock
-            anchors.horizontalCenter: parent.horizontalCenter
-            opacity: face.emblemShown ? 1 : 0
-            tile: Theme.withAlpha(Theme.surface, Style.lockGlass)
-            ink: Theme.tint(Style.textDim)
-            rim: Theme.tint(Style.rimTop)
-        }
-        Item { width: 1; height: Style.space(26) }
-        // Everything but the emblem: while the login screen arrives from the boot splash it waits, then
-        // comes up with a small rise (reveal 0 to 1).
+        // While the login screen arrives from the start screen the time waits, then comes up with a small rise
+        // (reveal 0 to 1).
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
             opacity: face.reveal
@@ -208,7 +205,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: bigTime.implicitWidth
                 height: bigTime.implicitHeight
-                Label {
+                Label { renderType: face.letters
                     id: bigTime
                     readonly property real size: Math.min(Style.space(150), face.height * 0.15)
                     text: Style.formatLockTime(clock.date)
@@ -219,7 +216,7 @@ Item {
                     tracked: false; font.letterSpacing: lettering === "digital" ? 0 : size * Style.displayTracking
                     elide: Text.ElideNone
                 }
-                Label {
+                Label { renderType: face.letters
                     id: ampm
                     visible: Style.formatMeridiem(clock.date) !== ""
                     anchors { left: bigTime.right; leftMargin: Style.space(8); baseline: bigTime.baseline }
@@ -232,23 +229,21 @@ Item {
             }
             Item { width: 1; height: Style.space(10) }
             // The date belongs to the clock: close under it, large enough to read from across a room.
-            Label { id: dateLabel; anchors.horizontalCenter: parent.horizontalCenter; text: Words.locale.toString(clock.date, Dates.dayMonth(Words.locale.dateFormat(Locale.LongFormat))); font.pixelSize: Style.title; dim: face.quiet; elide: Text.ElideNone }
+            Label { renderType: face.letters; id: dateLabel; anchors.horizontalCenter: parent.horizontalCenter; text: Words.locale.toString(clock.date, Dates.dayMonth(Words.locale.dateFormat(Locale.LongFormat))); font.pixelSize: Style.title; dim: face.quiet; elide: Text.ElideNone }
         }
     }
 
-    // Whose computer it is and its field: under the upper group with a wider gap, or on the ground under the
-    // horizon (above).
+    // Whose computer it is and its line: lower down the same column, or on the ground under the horizon (above).
     Column {
         id: lower
         anchors.horizontalCenter: parent.horizontalCenter
-        y: face.split ? face.lowerAt : face.stackTop + upper.height + Style.space(44)
-        opacity: face.reveal
-        transform: Translate { y: (1 - face.reveal) * Style.space(12) }
+        y: face.split ? face.lowerAt : face.stackLower
         // Circular profile picture (or sculpted monogram when no photo is set yet).
         Item {
             id: avatarWrap
             anchors.horizontalCenter: parent.horizontalCenter
             width: Style.lockAvatar; height: Style.lockAvatar
+            opacity: face.reveal
             // Drawn live only: the shadow kept for computers without 3D is a rounded square (Elevation.qml).
             Elevation { visible: Style.glow; anchors.fill: parent; radius: width / 2; level: 16 }
             Rectangle {
@@ -256,7 +251,7 @@ Item {
                 color: Theme.withAlpha(Theme.surface, Style.lockGlass)
                 border.width: Style.hairline
                 border.color: Theme.tint(Style.rimTop)
-                Label {
+                Label { renderType: face.letters
                     visible: !portrait.ready
                     anchors.centerIn: parent
                     text: face.shownName ? face.shownName.charAt(0).toUpperCase() : "匠"
@@ -273,71 +268,95 @@ Item {
             }
         }
         Item { width: 1; height: Style.space(12) }
-        Label {
+        Label { renderType: face.letters
             id: whose
             anchors.horizontalCenter: parent.horizontalCenter
-            text: face.capsOn ? Words.tr("Caps Lock is on") : face.shownName
+            text: face.shownName
+            opacity: face.reveal
             width: Math.min(implicitWidth, face.width - Style.stepRegionWide * 2)
             font.pixelSize: Style.subtitle; font.weight: Font.Medium
-            color: face.capsOn ? Theme.waitingText : Theme.withAlpha(Theme.foreground, 0.88)
+            color: Theme.foreground
         }
-        Item { width: 1; height: Style.space(16) }
+        Item { width: 1; height: Style.space(8) }
         Item {
+            id: slot
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Math.min(face.width - Style.stepRegionWide * 2, Math.max(Style.lockField, Style.space(352)))
-            height: Style.space(50)
-        // While you type the outline brightens, in ink: the Go button is the one mark in the accent. A wrong try
-        // reddens the outline alone: one red.
-        Rectangle {
-            id: field
-            anchors.fill: parent
-            radius: height / 2
-            color: Theme.withAlpha(Theme.surface, Style.lockGlass)
-            // Keep the retry outline at least one physical pixel on a scaled face.
-            border.width: Style.hairline / face.fit
-            border.pixelAligned: false
-            border.color: face.showFailure ? Theme.danger : face.typed.length > 0 ? Theme.tint(Style.rimLit) : Theme.tint(Style.rimTop)
-            Behavior on border.color { ColorAnimation { duration: Style.recolor } }
+            width: Math.min(face.width - Style.stepRegionWide * 2, Style.lockLine)
+            height: Style.lockSlot
             transform: Translate { id: shakeX }
+            readonly property real ends: eyeButton.width + go.width + Style.space(16)     // kept free at both sides, so what is typed stays in the middle
+            // The line itself, and the light along it while the password is checked.
+            Item {
+                id: fieldLine
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
+                width: parent.width * face.frame
+                height: Math.max(2, Math.round(Style.space(1.5)))
+                opacity: face.lineShown ? 1 : 0
+                FadedLine {
+                    anchors.fill: parent
+                    hue: face.showFailure ? Theme.danger : face.busy ? Theme.tint(Style.rimTop) : Theme.accent
+                    Behavior on hue { ColorAnimation { duration: Style.recolor } }
+                }
+                Rectangle {
+                    id: runner
+                    property real run: 0.5
+                    visible: face.busy
+                    width: parent.width / 3; height: parent.height
+                    x: (parent.width - width) * run * run * (3 - 2 * run)
+                    opacity: Math.sin(run * Math.PI)
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: Theme.withAlpha(Theme.accent, 0) }
+                        GradientStop { position: 0.5; color: Theme.accent }
+                        GradientStop { position: 1; color: Theme.withAlpha(Theme.accent, 0) }
+                    }
+                    // Only while something is checked; at rest in the middle with reduced motion.
+                    NumberAnimation on run {
+                        running: runner.visible && Style.continuousMotion
+                        from: 0; to: 1; duration: 1600; loops: Animation.Infinite
+                        onStopped: runner.run = 0.5
+                    }
+                }
+            }
             Row {
                 visible: face.typed.length > 0 && !face.shown
-                anchors.verticalCenter: parent.verticalCenter
-                x: Style.space(20)
+                anchors.centerIn: parent
                 spacing: Style.space(10)
                 Repeater { model: Math.min(face.typed.length, Style.lockDots)
                     delegate: Rectangle {
-                        width: Style.space(7); height: width; radius: width / 2; color: Theme.foreground; opacity: 0.9
+                        width: Style.space(7); height: width; radius: width / 2; color: Theme.foreground
                         // A key typed many times a minute: the dot simply appears, nothing animates.
                     } }
             }
             // Shown: the letters themselves, the end of a long one kept in view (nothing animates per key).
-            Label {
+            Label { renderType: face.letters
                 visible: face.typed.length > 0 && face.shown
-                anchors.verticalCenter: parent.verticalCenter
-                x: Style.space(20)
-                width: eyeButton.x - x - Style.space(8)
+                anchors.centerIn: parent
+                width: slot.width - 2 * slot.ends
+                horizontalAlignment: Text.AlignHCenter
                 text: visible ? face.typed : ""
                 Accessible.ignored: true
                 elide: Text.ElideLeft
-                font.pixelSize: Style.body
+                font.pixelSize: Style.subtitle
             }
-            Label {
+            Label { renderType: face.letters
                 visible: face.typed.length === 0
-                anchors.verticalCenter: parent.verticalCenter
-                x: Style.space(20)
-                width: parent.width - x * 2
-                text: face.busy ? Words.tr("Checking…") : face.showFailure ? Words.tr(face.failText || "Try again") : face.hint
+                opacity: face.reveal
+                anchors.centerIn: parent
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: face.busy ? Words.tr("Checking…") : face.hint
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
-                dim: face.showFailure || face.busy ? 1 : Style.textDim
-                font.pixelSize: Style.caption
+                dim: face.photo ? 0.88 : Style.textDim
+                font.pixelSize: Style.subtitle
             }
             // Show or hide what is typed. It stays in one place, left of where the arrow comes, so nothing moves
-            // as typing starts; a press does not take the keys from the field.
+            // as typing starts; a press does not take the keys from the line.
             Item {
                 id: eyeButton
                 visible: face.typed.length > 0 && !face.busy
-                anchors { right: parent.right; rightMargin: Style.space(5) + go.width + Style.space(6); verticalCenter: parent.verticalCenter }
+                anchors { right: parent.right; rightMargin: go.width + Style.space(8); verticalCenter: parent.verticalCenter }
                 width: Style.space(28); height: width
                 Accessible.role: Accessible.Button
                 Accessible.name: Words.tr(face.shown ? "Hide password" : "Show password")  // words: both said through Words
@@ -377,19 +396,34 @@ Item {
                 visible: opacity > 0
                 opacity: face.typed.length > 0 && !face.busy ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Style.fade } }
-                anchors { right: parent.right; rightMargin: Style.space(5); verticalCenter: parent.verticalCenter }
-                width: parent.height - Style.space(10); height: width; radius: width / 2
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                width: Style.space(32); height: width; radius: width / 2
                 color: goArea.pressed ? Theme.accentTint(0.9) : Theme.accent
                 scale: goArea.pressed ? Style.press : 1
                 Accessible.role: Accessible.Button
                 Accessible.name: Words.tr("Unlock")
                 Accessible.onPressAction: face.submit()
                 Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; color: Theme.accentInk }
-                MouseArea { id: goArea; anchors.fill: parent; anchors.margins: -Style.space(3); cursorShape: Qt.PointingHandCursor; onClicked: face.submit() }
+                MouseArea { id: goArea; anchors.fill: parent; anchors.margins: -Style.space(4); cursorShape: Qt.PointingHandCursor; onClicked: face.submit() }
             }
         }
+        // Under the line, one thing at a time: what went wrong, Caps Lock, or the note. Its room is kept, so nothing
+        // moves when it speaks. The line is the one red; the words are ink.
+        Item {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.max(slot.width, Math.min(face.width - Style.stepRegionWide * 2, Style.space(480)))
+            height: Style.space(34)
+            opacity: face.reveal
+            Label { renderType: face.letters
+                anchors { top: parent.top; topMargin: Style.space(12); left: parent.left; right: parent.right }
+                horizontalAlignment: Text.AlignHCenter
+                text: face.showFailure ? Words.tr(face.failText || "Try again") : face.busy ? "" : face.capsOn ? Words.tr("Caps Lock is on") : face.note
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                font.pixelSize: Style.caption
+                color: face.capsOn && !face.showFailure ? Theme.waitingText : Theme.withAlpha(Theme.foreground, 0.88)
+            }
         }
-        Item { width: 1; height: Style.space(14) }
         // The finger: a quiet mark while the sensor listens; a wrong finger shakes it and turns it red.
         Item {
             id: fingerSlot
@@ -404,7 +438,7 @@ Item {
                 Behavior on color { ColorAnimation { duration: Style.recolor } }
                 transform: Translate { id: fingerShakeX }
             }
-            Label {
+            Label { renderType: face.letters
                 anchors { top: fingerMark.bottom; topMargin: Style.space(4); horizontalCenter: parent.horizontalCenter }
                 visible: face.fingerMissed
                 text: Words.tr("Not recognised"); font.pixelSize: Style.caption; color: Theme.dangerText
@@ -419,7 +453,7 @@ Item {
         NumberAnimation { target: shakeX; property: "x"; to: -Style.space(5); duration: Style.duration(60) }
         NumberAnimation { target: shakeX; property: "x"; to: 0; duration: Style.duration(50) }
     }
-    // With reduced motion nothing shakes: the red outline and the words say it.
+    // With reduced motion nothing shakes: the red line and the words say it.
     onFailedChanged: if (failed && !Style.reduceMotion) shake.restart()
     SequentialAnimation {
         id: fingerShake
@@ -474,7 +508,7 @@ Item {
     Pressable {
         visible: face.player !== null && !face.canStop
         opacity: face.reveal
-        anchors { left: parent.left; leftMargin: Style.space(40); bottom: parent.bottom; bottomMargin: Style.space(28) }
+        anchors { left: parent.left; leftMargin: Style.lockEdge; bottom: parent.bottom; bottomMargin: Style.lockEdge }
         width: media.implicitWidth + Style.space(26); height: Style.space(38); radius: Style.buttonRadius
         raised: true; keyboard: true
         color: Theme.withAlpha(Theme.surface, pressed ? 0.9 : hovered ? 0.75 : Style.lockGlass)
@@ -485,7 +519,7 @@ Item {
             anchors.centerIn: parent
             spacing: Style.stepItem
             Icon { anchors.verticalCenter: parent.verticalCenter; name: face.player?.isPlaying ? "pause" : "play"; size: Style.iconSmall; color: Theme.foreground }
-            Label { anchors.verticalCenter: parent.verticalCenter; text: media.parent.accessibleName; font.pixelSize: Style.caption }
+            Label { renderType: face.letters; anchors.verticalCenter: parent.verticalCenter; text: media.parent.accessibleName; font.pixelSize: Style.caption }
         }
     }
 
@@ -493,7 +527,7 @@ Item {
     Row {
         visible: face.canStop
         opacity: face.reveal * face.frame
-        anchors { left: parent.left; bottom: parent.bottom; leftMargin: Style.space(40); bottomMargin: Style.space(30) }
+        anchors { left: parent.left; bottom: parent.bottom; leftMargin: Style.lockEdge; bottomMargin: Style.lockEdge }
         spacing: Style.space(8)
         Repeater {
             model: [{ how: "restart", icon: "restart", label: Words.tr("Restart") }, { how: "off", icon: "power", label: Words.tr("Shut down") }]
@@ -509,7 +543,7 @@ Item {
                     anchors.centerIn: parent
                     spacing: Style.space(7)
                     Icon { anchors.verticalCenter: parent.verticalCenter; name: stop.modelData.icon; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, 0.85) }
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: stop.modelData.label; font.pixelSize: Style.caption; dim: 0.85; elide: Text.ElideNone }
+                    Label { renderType: face.letters; anchors.verticalCenter: parent.verticalCenter; text: stop.modelData.label; font.pixelSize: Style.caption; dim: 0.85; elide: Text.ElideNone }
                 }
             }
         }
@@ -518,7 +552,7 @@ Item {
     // The keyboard layout and the battery.
     Row {
         opacity: face.reveal
-        anchors { right: parent.right; bottom: parent.bottom; rightMargin: Style.space(40); bottomMargin: Style.space(34) }
+        anchors { right: parent.right; bottom: parent.bottom; rightMargin: Style.lockEdge; bottomMargin: Style.lockEdge }
         spacing: Style.space(16)
         Pressable {
             visible: face.hasLayouts
@@ -529,24 +563,27 @@ Item {
             accessibleName: Words.tr("Next keyboard layout") + " · " + code.text
             color: Theme.withAlpha(Theme.surface, pressed ? 0.9 : hovered ? 0.75 : Style.lockGlass)
             onClicked: face.switchLayout()
-            Label { id: code; anchors.centerIn: parent; text: face.niri ? face.niri.layoutShort(face.niri.layout) : ""; font.pixelSize: Style.micro; font.weight: Font.DemiBold; dim: Style.textDim }
+            Label { renderType: face.letters; id: code; anchors.centerIn: parent; text: face.niri ? face.niri.layoutShort(face.niri.layout) : ""; font.pixelSize: Style.micro; font.weight: Font.DemiBold; dim: Style.textDim }
         }
-        Row {
+        Reading {
             visible: !!face.poll && face.poll.battery >= 0
+            grounded: face.photo
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Style.space(6)
-            Item {
-                width: Style.space(23); height: Style.space(12)
-                anchors.verticalCenter: parent.verticalCenter
-                Rectangle { anchors.fill: parent; anchors.rightMargin: 2; radius: Style.space(3.5); color: "transparent"; border.width: 1; border.color: Theme.tint(Style.textDim) }
-                Rectangle { x: parent.width - 2; y: parent.height / 2 - 2.5; width: 2; height: 5; radius: 1; color: Theme.tint(Style.textDim) }
-                Rectangle {
-                    x: 2; y: 2; height: parent.height - 4; radius: 2
-                    width: Math.max(1, (parent.width - 6) * Math.min(1, (face.poll?.battery ?? 0) / 100))
-                    color: (face.poll?.battery ?? 100) <= 15 && !face.poll?.charging ? Theme.waiting : Theme.tint(0.7)
+            Row {
+                spacing: Style.space(6)
+                Item {
+                    width: Style.space(23); height: Style.space(12)
+                    anchors.verticalCenter: parent.verticalCenter
+                    Rectangle { anchors.fill: parent; anchors.rightMargin: 2; radius: Style.space(3.5); color: "transparent"; border.width: 1; border.color: Theme.tint(Style.textDim) }
+                    Rectangle { x: parent.width - 2; y: parent.height / 2 - 2.5; width: 2; height: 5; radius: 1; color: Theme.tint(Style.textDim) }
+                    Rectangle {
+                        x: 2; y: 2; height: parent.height - 4; radius: 2
+                        width: Math.max(1, (parent.width - 6) * Math.min(1, (face.poll?.battery ?? 0) / 100))
+                        color: (face.poll?.battery ?? 100) <= 15 && !face.poll?.charging ? Theme.waiting : Theme.tint(0.7)
+                    }
                 }
+                Label { renderType: face.letters; anchors.verticalCenter: parent.verticalCenter; text: Words.percent(face.poll?.battery ?? 0) + (face.poll?.charging ? " · " + Words.tr("charging") : ""); font.pixelSize: Style.caption; dim: face.quiet; elide: Text.ElideNone }
             }
-            Label { anchors.verticalCenter: parent.verticalCenter; text: Words.percent(face.poll?.battery ?? 0) + (face.poll?.charging ? " · " + Words.tr("charging") : ""); font.pixelSize: Style.caption; dim: Style.textDim; elide: Text.ElideNone }
         }
     }
 }

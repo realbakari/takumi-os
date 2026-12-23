@@ -19,11 +19,11 @@ ShellRoot {
     property bool busy: false
     property bool failed: false
     property bool prompted: false
-    // What the field says after a failure: pam_faillock's lockout when it spoke, else what went wrong.
+    // What is said under the line after a failure: pam_faillock's lockout when it spoke, else what went wrong.
     property string lockout: ""
     property string failText: ""
     // Restart or Shut down: the screen goes back to the splash's picture first (Parts/Arrival.qml, leave()),
-    // then logind is asked. If it says no, the login screen comes back and says so in the field.
+    // then logind is asked. If it says no, the login screen comes back and says so under the line.
     property string stopping: ""            // "restart" or "off" while leaving
     property string stopNote: ""
     property bool blanked: false            // dim to true black after five idle minutes on the login screen
@@ -144,11 +144,12 @@ ShellRoot {
             busy: root.busy
             failed: root.failed
             failText: root.failText
-            hint: root.stopNote || Words.tr("Password")
-            horizon: sky.horizonY
+            hint: Words.tr("Password")
+            note: root.stopNote
+            horizon: sky.groundY
             ridgeTop: sky.ridgeTop
             sky: sky
-            emblemShown: arrival.landed
+            lineShown: arrival.landed
             reveal: arrival.reveal
             onSubmitted: s => root.submit(s)
             asleep: root.blanked
@@ -162,7 +163,9 @@ ShellRoot {
         Row {
             visible: root.accounts.length > 1 && !root.blanked && root.stopping === ""
             opacity: arrival.reveal
-            anchors { right: parent.right; bottom: parent.bottom; rightMargin: Style.space(40); bottomMargin: Style.space(30) }
+            anchors { right: parent.right; bottom: parent.bottom; rightMargin: Style.lockEdge * scale; bottomMargin: Style.lockEdge * scale }
+            scale: Math.max(1, face.fit)      // as large as the face's own buttons
+            transformOrigin: Item.BottomRight
             spacing: Style.space(8)
             Repeater {
                 model: root.accounts
@@ -176,10 +179,12 @@ ShellRoot {
                     selected: chosen
                     enabled: !root.busy
                     accessibleName: Words.tr("Log in as {name}", { name: modelData.name })
-                    color: chosen ? Theme.accentTint(Style.fillSelected) : Theme.withAlpha(Theme.surface, pressed ? 0.9 : hovered ? 0.75 : Style.lockGlass)
+                    readonly property color glass: Theme.withAlpha(Theme.surface, pressed ? 0.9 : hovered || chosen ? 0.75 : Style.lockGlass)
+                    color: chosen ? Qt.tint(glass, Theme.accentTint(Style.fillSelected)) : glass
                     onClicked: { root.wake(); root.pick(modelData.user); }
                     Label {
                         id: whoName
+                        renderType: face.letters
                         anchors.centerIn: parent
                         text: who.modelData.name
                         font.pixelSize: Style.caption
@@ -192,7 +197,7 @@ ShellRoot {
         Arrival {
             id: arrival
             anchors.fill: parent
-            target: face.emblem
+            target: face.line
             fromBoot: Quickshell.env("TAKUMI_GREETER_FROM_BOOT") === "1"
             ready: win.backingWindowVisible
             backdropReady: sky.drawn

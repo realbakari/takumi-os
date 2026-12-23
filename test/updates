@@ -143,6 +143,12 @@ check "restarted into it: the count is stale, nothing is ready" '[[ "$(json "[.c
 reset; takumi update check >/dev/null; echo "zlib 1.3.1-1 -> 1.3.1-2" > "$FAKE/nosync"; takumi update check --local
 check "updated in place: what is left, counted without the network" '[[ "$(json "[.count, .important, .checked]")" == "[1,[],$now]" && $(calls checkupdates) -eq 1 ]]'
 
+# ---- Tested versions, or the newest (takumi update follow)
+reset
+check "the row offers the newest, and asks first" '[[ "$(row update update:follow)" == "Take the newest versions of Takumi at once|Now a new version comes once it has passed every test|1|true|takumi update follow newest" ]]'
+takumi update follow newest >/dev/null
+check "chosen, the row offers the way back" '[[ "$(row update update:follow | cut -d"|" -f1,5)" == "Take only tested versions of Takumi|takumi update follow tested" ]]'
+
 # ---- Preparing on the charger
 reset
 check "no build unit: no row for preparing" '[[ -z "$(row update update:prepare)" ]]'
