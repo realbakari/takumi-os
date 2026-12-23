@@ -23,7 +23,7 @@ about=$(head -c 200000 "$file" | jq -Rsc --arg n "$name" "$kata_jq_line"' split(
 kept=$(kata_kept_in "$file"); umask 077; mkdir -p "${kept%/*}"
 # One change at a time, the window's and a terminal's: each reads, changes and writes with nobody between.
 kata_lock "$kept.lock" 100 || { words "Something else is changing it. Try again in a moment" >&2; exit 1; }
-trap 'rm -rf "${kept:?}.lock"' EXIT
+trap 'rm -f "${kept:?}.lock"' EXIT
 if [[ -s "$kept" ]] && ! jq -e 'type == "object"' "$kept" >/dev/null 2>&1; then
   mv "$kept" "$kept.broken"                     # never written over: what is in it may still be read by hand
 fi

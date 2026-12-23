@@ -240,7 +240,7 @@ pkill -TERM -f "$repo/commands/kata/run trip" 2>/dev/null || true
 rc=0; wait "$pid" || rc=$?; rm -f "$FAKE/slow"
 check "a stop puts back what was done and runs no more ($rc: $(tail -n 1 "$t/stopped"))" '(( rc == 130 )) && [[ "$(now)" == "$before" ]] && grep -q "Stopped, and everything is back as it was" "$t/stopped"'
 check "and the next one is not kept out" 'takumi kata run trip --yes >/dev/null && takumi kata undo >/dev/null && [[ "$(now)" == "$before" ]]'
-mkdir -p "$XDG_RUNTIME_DIR/takumi-kata.lock"; echo $$ > "$XDG_RUNTIME_DIR/takumi-kata.lock/pid"
+echo $$ > "$XDG_RUNTIME_DIR/takumi-kata.lock"
 rc=0; takumi kata run trip --yes >/dev/null 2>&1 || rc=$?
 check "one at a time" '(( rc == 7 )) && [[ "$(now)" == "$before" ]]'
 rm -rf "$XDG_RUNTIME_DIR/takumi-kata.lock"
@@ -358,7 +358,7 @@ check "a number never goes below nothing" '[[ "$(memory .glasses water)" == 0 ]]
 for i in 1 2 3 4 5 6; do takumi kata keep water glasses add 1 >/dev/null & held[i]=$!; done; for i in "${held[@]}"; do wait "$i"; done
 check "six at once are six: none is lost" '[[ "$(memory .glasses water)" == 6 ]]'
 # As many again behind a lock left by a process that is gone: one waiter clears it, and none clears another's.
-mkdir "$HOME/.local/share/takumi/kata/water.json.lock"; ( : ) & gone=$!; wait "$gone"; echo "$gone" > "$HOME/.local/share/takumi/kata/water.json.lock/pid"
+( : ) & gone=$!; wait "$gone"; echo "$gone" > "$HOME/.local/share/takumi/kata/water.json.lock"
 for i in 1 2 3 4 5 6; do takumi kata keep water glasses add 1 >/dev/null & held[i]=$!; done; for i in "${held[@]}"; do wait "$i"; done
 check "nor behind a lock somebody left" '[[ "$(memory .glasses water)" == 12 && ! -e "$HOME/.local/share/takumi/kata/water.json.lock" ]]'
 plan counter <<'K'

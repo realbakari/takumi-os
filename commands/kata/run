@@ -37,7 +37,7 @@ done
 [[ -n "$what" ]] || usage
 outer=${TAKUMI_UNDO_FILE:-}   # where whoever ran this reads how it goes back
 kata_begin; lock=""
-trap 'kata_end; [[ -z "$lock" ]] || rm -rf "${lock:?}"' EXIT
+trap 'kata_end; [[ -z "$lock" ]] || rm -f "${lock:?}"' EXIT
 end() {  # <exit status> <words> [what stays, a line each]
   if [[ $json == yes ]]; then jq -cn --argjson ok "$([[ $1 == 0 ]] && echo true || echo false)" --arg w "$2" --arg l "${3:-}" --arg id "${id:-}" '{ok: $ok, words: $w, left: ($l | split("\n") | map(select(. != ""))), id: $id}'
   else

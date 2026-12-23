@@ -590,22 +590,28 @@ kata_agent() {
   elif [[ "${TAKUMI_READER:-}" == model ]]; then printf ask; fi
 }
 
-# kata_lock <folder> <tries, a tenth of a second each>: takes it, or status 1 while another has it. One left by a process
-# that is gone is moved away by one waiter only (the folder made inside it), and only if it is still that process's: a
-# lock taken a moment ago has no number in it yet, and is nobody's to clear before a minute is over.
+# kata_lock <file> <tries, a tenth of a second each>: takes it, or status 1 while another has it; whoever has it removes it.
+# bash itself makes the file, and only if there is none (set -C): some systems' mkdir lets two at once believe they made
+# the same folder (uutils 0.8, on Ubuntu 26.04). One left by a process that is gone is cleared by one waiter only, the
+# one that made <file>.clear, and only if it is still that process's. A file without a number was made a moment ago, and
+# is nobody's to clear before a minute is over.
 kata_lock() {
-  local dir=$1 most=$2 i=0 pid
-  until mkdir "$dir" 2>/dev/null; do
-    pid=$(cat "$dir/pid" 2>/dev/null) || pid=""
-    if { if [[ -n "$pid" ]]; then ! kill -0 "$pid" 2>/dev/null; else [[ -n "$(find "$dir" -prune -mmin +1 2>/dev/null)" ]]; fi; } && mkdir "$dir/clearing" 2>/dev/null; then
-      if [[ "$(cat "$dir/pid" 2>/dev/null)" == "$pid" ]]; then mv "$dir" "$dir.$$" && rm -rf "${dir:?}.$$"; continue; fi
-      rmdir "$dir/clearing" 2>/dev/null || true
+  local f=$1 most=$2 i=0 pid
+  until __kata_make "$f"; do
+    pid=$(cat "$f" 2>/dev/null) || pid=""
+    if { if [[ -n "$pid" ]]; then ! kill -0 "$pid" 2>/dev/null; else __kata_old "$f"; fi; }; then
+      if __kata_old "$f.clear"; then rm -f "${f:?}.clear"; fi
+      if __kata_make "$f.clear"; then
+        if [[ -e "$f" && "$(cat "$f" 2>/dev/null)" == "$pid" ]]; then rm -f "${f:?}"; fi
+        rm -f "${f:?}.clear"
+      fi
     fi
     i=$((i + 1)); (( i < most )) || return 1
     sleep 0.1
   done
-  echo $$ > "$dir/pid"
 }
+__kata_make() { ( set -C; echo $$ > "$1" ) 2>/dev/null; }
+__kata_old() { [[ -n "$(find "$1" -prune -mmin +1 2>/dev/null)" ]]; }
 
 # --- Running and putting back ---
 # A run is one file, $kata_state/<id>.json, written after every step, so that what was done can go back even when the run
