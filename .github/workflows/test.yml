@@ -1,10 +1,21 @@
-# Every push and pull request runs ./test/run (docs/testing.md). The suites check the contract between
+# Every pull request, and every push to main, runs ./test/run (docs/testing.md). The suites check the contract between
 # files, so they run on any machine: Linux with bash 5, and macOS with the bash 3.2 it ships, because
 # people change Takumi on both. Node comes with both runners, so test/logic and the shell's script checks
 # run too. Nothing here needs a secret.
 name: test
 
-on: [push, pull_request]
+# A commit is tested once: on its pull request, joined with main, and again when it reaches main. Testing every
+# push as well ran it all twice, and the two waited for the same few Macs.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to a pull request stops the run before it. On main every commit has a run of its own, to its end:
+# the branch stable moves only to a commit whose run finished.
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Every job reads, and no more; the last one alone may write, to move the branch stable.
 permissions:
@@ -16,9 +27,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        # Four runners share the suites out (test/run works out which has which); test/lint checks that none is missed.
+        part: [1/4, 2/4, 3/4, 4/4]
     runs-on: ${{ matrix.os }}
-    # The whole suite takes a few minutes; a suite that waits forever should fail, not hold a runner for six hours.
-    timeout-minutes: 40
+    # A part takes under ten minutes; a suite that waits forever should fail, not hold a runner for six hours.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       # bsdtar: Files makes and opens archives with it (lib/files.sh); Arch has it in libarchive, Ubuntu apart.
@@ -26,7 +39,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y shellcheck jq libarchive-tools dbus-daemon python3-gi gir1.2-glib-2.0
       - name: Browser downloads and save dialogs on a private session bus
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.part == '1/4'
         run: dbus-run-session -- /usr/bin/python3 test/files-desktop.py
       # Takumi's commands call timeout, which every Arch system has (coreutils) and this macOS does not. Only
       # timeout is added, as a link to coreutils' gtimeout; sed, date and the rest stay the BSD ones.
@@ -38,9 +51,9 @@ jobs:
           echo "$HOME/.local/timeout-only" >> "$GITHUB_PATH"
       - name: Versions
         run: bash --version | head -n 1; jq --version; node --version; command -v shellcheck || true
-      # test/lint, the first suite, runs bash -n on every script and shellcheck where it is installed.
-      - name: ./test/run
-        run: ./test/run
+      # test/lint, in one of the parts, runs bash -n on every script and shellcheck where it is installed.
+      - name: ./test/run --part
+        run: ./test/run --part ${{ matrix.part }}
         # The firewall and Vault suites have waited forever on this macOS and nowhere else, and Drop has stopped short: traced, so a failure says where.
         env:
           TAKUMI_TEST_TRACE: ${{ runner.os == 'macOS' && 'firewall vault drop' || '' }}

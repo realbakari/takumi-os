@@ -114,6 +114,10 @@ check "--only leaves the desktop and other people alone (1)" ': > "$t/killed"; r
 check "quit --force ends it" '[[ "$(takumi pulse quit 1202 --force)" == "Ended vim (1 process)" && "$(cat "$t/killed")" == "-KILL 1202" ]]'
 : > "$t/killed"
 check "the desktop is not ended (1)" 'rc=0; takumi pulse quit 1000 >/dev/null 2>&1 || rc=$?; rd=0; takumi pulse quit 1300 >/dev/null 2>&1 || rd=$?; (( rc == 1 && rd == 1 )) && [[ ! -s "$t/killed" ]]'
+proc $$ "Web Content" 1100 20 2300 50000 1000   # a number of the made-up program that is also this suite's own, by chance
+./commands/pulse/quit 1100 > "$t/said"          # run plainly, so that this suite is what ran it
+check "a made-up number that is also a real one is counted like the rest" '[[ "$(cat "$t/said")" == "Asked firefox to quit (4 processes)" ]]'
+rm -rf "${TAKUMI_PROC:?}/$$"; : > "$t/killed"
 check "a Takumi window may be closed" 'takumi pulse quit 1400 >/dev/null && [[ "$(cat "$t/killed")" == "-TERM 1400" ]]'
 : > "$t/killed"
 check "no program of anyone else, nor the kernel (1)" 'rc=0; takumi pulse quit 500 >/dev/null 2>&1 || rc=$?; rd=0; takumi pulse quit 2 >/dev/null 2>&1 || rd=$?; (( rc == 1 && rd == 1 )) && [[ ! -s "$t/killed" ]]'
