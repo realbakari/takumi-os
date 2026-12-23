@@ -7293,5 +7293,19 @@
   "puts back what {name} changed": "{name} の変更を元に戻します",
   "You are online": "インターネットにつながりました",
   "Names on your Tailscale network do not open yet": "Tailscaleネットワーク上の名前はまだ開けません",
-  "Log out and in to try again": "もう一度試すには、ログアウトしてからログインしてください"
+  "Log out and in to try again": "もう一度試すには、ログアウトしてからログインしてください",
+  "Looking for the monitor again": "モニターをもう一度探しています",
+  "No monitor is seen. Check that it is on, that it shows the right input and that the cable sits firmly, then try again": "モニターが見つかりません。電源が入っているか、正しい入力が選ばれているか、ケーブルがしっかり挿さっているかを確かめて、もう一度お試しください",
+  "{name} is plugged in, but no picture size works on it. Try another cable or another port": "{name} は接続されていますが、表示できるサイズがありません。別のケーブルか別の端子をお試しください",
+  "{name} is plugged in but does not say what it can show. Turn it off and on, then try again": "{name} は接続されていますが、表示できるサイズを知らせてきません。電源を入れ直して、もう一度お試しください",
+  "Do you see a picture on {name} now?": "{name} に今、画面が映っていますか？",
+  "{name} shows {size}": "{name} は {size} で表示中",
+  "{name} is sent a picture but shows none. Try another cable, another port or another input on the monitor": "{name} に映像を送っていますが、映っていません。別のケーブル、別の端子、またはモニターの別の入力をお試しください",
+  "Its own size did not work": "本来のサイズでは映りませんでした",
+  "{name} stays blank": "{name} が映りません",
+  "Type “blank” in Search for what to try": "検索に「blank」と入力すると、試せることが見つかります",
+  "Trying {size}": "{size} を試しています",
+  "{name} is kept off by your own niri config": "{name} はご自身の niri の設定でオフになっています",
+  "A monitor stays blank": "モニターが映らない",
+  "Look for the monitor again, then try sizes until you see a picture": "モニターをもう一度探し、画面が映るまでサイズを試します"
 }

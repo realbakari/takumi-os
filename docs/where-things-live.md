@@ -496,6 +496,8 @@ shell/apps/Ask/ModelsPage.qml                 /usr/share/takumi/shell/apps/Ask/ 
 ~/.local/share/takumi/models/                 the models downloaded
 ~/.local/state/takumi/models.log              what installing the runtime said
 etc/systemd/user/session.slice.d/10-takumi.conf   /etc/systemd/user/session.slice.d/   the desktop never goes to swap and comes first; an eighth of the memory is kept for it
+etc/polkit-1/rules.d/50-takumi-monitors.rules    /etc/polkit-1/rules.d/              a blank monitor is looked for again without a password
+etc/systemd/user/niri.service.d/10-takumi.conf    /etc/systemd/user/niri.service.d/    when the kernel has to stop a program, the apps go before niri
 etc/systemd/system/user.slice.d/10-takumi.conf    /etc/systemd/system/user.slice.d/    the same share, said by the slice above (and user-.slice.d, user@.service.d)
 ```
 

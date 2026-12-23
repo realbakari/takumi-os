@@ -2,7 +2,7 @@
 # Runs every install/steps/NN-*.sh in order. Each step is idempotent. See docs/install-process.md.
 set -euo pipefail
 # [a-z] means a to z in every language (bin/takumi says which it does not in).
-[[ abcdefghijklmnopqrstuvwxyz =~ ^[a-z]+$ ]] || export LC_ALL=C.UTF-8
+small=abcdefghijklmnopqrstuvwxyz; [[ $small =~ ^[a-z]+$ ]] || export LC_ALL=C.UTF-8
 export TAKUMI_PATH=${TAKUMI_PATH:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)}
 export TAKUMI_LOG=${TAKUMI_LOG:-$HOME/.local/state/takumi/install.log}
 mkdir -p "$(dirname "$TAKUMI_LOG")"

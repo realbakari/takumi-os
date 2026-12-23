@@ -35,6 +35,8 @@ sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/user/app.slice.d/10-takumi.conf"  
 sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/user/session.slice.d/10-takumi.conf" /etc/systemd/user/session.slice.d/10-takumi.conf
 sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/system/user.slice.d/10-takumi.conf"  /etc/systemd/system/user.slice.d/10-takumi.conf
 sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/system/user-.slice.d/10-takumi.conf" /etc/systemd/system/user-.slice.d/10-takumi.conf
+# /etc/systemd/user/niri.service.d/10-takumi.conf: when the kernel has to stop a program, the apps go before niri.
+sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/user/niri.service.d/10-takumi.conf" /etc/systemd/user/niri.service.d/10-takumi.conf
 sudo install -Dm644 "$TAKUMI_PATH/default/pam/takumi-lock"         /etc/pam.d/takumi-lock
 sudo mkdir -p /usr/share/takumi
 sudo rsync -ac --delete "$TAKUMI_PATH/themes/"         /usr/share/takumi/themes/
@@ -76,6 +78,8 @@ sudo install -Dm755 "$TAKUMI_PATH/default/networkmanager/dispatcher.d/90-takumi-
 sudo install -Dm644 "$TAKUMI_PATH/etc/polkit-1/rules.d/50-takumi-update.rules" /etc/polkit-1/rules.d/50-takumi-update.rules
 # Allowing a Thunderbolt dock asks for the password in the Core, never silently (docs/hardware.md).
 sudo install -Dm644 "$TAKUMI_PATH/etc/polkit-1/rules.d/50-takumi-bolt.rules" /etc/polkit-1/rules.d/50-takumi-bolt.rules
+# /etc/polkit-1/rules.d/50-takumi-monitors.rules: a blank monitor is looked for again without a password (docs/display.md).
+sudo install -Dm644 "$TAKUMI_PATH/etc/polkit-1/rules.d/50-takumi-monitors.rules" /etc/polkit-1/rules.d/50-takumi-monitors.rules
 # Steady Wi-Fi: its power saving off on the charger, on on battery (docs/wifi.md); udev runs it when the charger
 # comes or goes (default/udev/80-takumi-wifi-power.rules, below).
 sudo install -Dm755 "$TAKUMI_PATH/default/networkmanager/dispatcher.d/80-takumi-wifi-power" /usr/lib/NetworkManager/dispatcher.d/80-takumi-wifi-power   # /usr/lib/NetworkManager/dispatcher.d/80-takumi-wifi-power

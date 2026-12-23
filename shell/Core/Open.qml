@@ -13,6 +13,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../Look"
+import "../Look/Apart.js" as Apart
 import "../Look/Rank.js" as Rank
 import "../Parts"
 
@@ -158,11 +159,9 @@ Item {
     readonly property var emojiItems: browsingEmoji ? providers.rows.filter(r => !!r.char) : []
     readonly property bool showStrip: !talk && !card && !browsing && !browsingThemes && !browsingEmoji && field.text === "" && apps.length > 0
     property int stripIndex: -1            // a tile in the row of apps is current, not a row
-    // What the Palette starts runs in its own scope in app.slice, not inside the shell's service: systemd-oomd
-    // can then stop that one app when memory runs out, and never the shell (docs/tuning.md).
-    function launch(argv) {
-        Quickshell.execDetached(["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=app.slice", "--"].concat(argv));
-    }
+    // What the Palette starts runs apart from the shell: when memory runs out it can be stopped alone, before the
+    // shell (Look/Apart.js, docs/tuning.md).
+    function launch(argv) { Quickshell.execDetached(Apart.argv(argv)); }
     function openApp(app) {
         if (!app) return;
         if (app.id === "apps:all") { field.text = "apps"; return; }

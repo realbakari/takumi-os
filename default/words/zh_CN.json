@@ -7282,5 +7282,19 @@
   "puts back what {name} changed": "撤销 {name} 的更改",
   "You are online": "已连接到互联网",
   "Names on your Tailscale network do not open yet": "你的 Tailscale 网络中的名称暂时还打不开",
-  "Log out and in to try again": "请注销后重新登录再试"
+  "Log out and in to try again": "请注销后重新登录再试",
+  "Looking for the monitor again": "正在重新查找显示器",
+  "No monitor is seen. Check that it is on, that it shows the right input and that the cable sits firmly, then try again": "没有检测到显示器。请确认它已开机、选择了正确的输入，并且线缆已插紧，然后重试",
+  "{name} is plugged in, but no picture size works on it. Try another cable or another port": "{name} 已连接，但没有可用的画面尺寸。请换一根线或换一个接口",
+  "{name} is plugged in but does not say what it can show. Turn it off and on, then try again": "{name} 已连接，但没有说明它能显示什么。请把它关掉再打开，然后重试",
+  "Do you see a picture on {name} now?": "现在 {name} 上有画面吗？",
+  "{name} shows {size}": "{name} 正在以 {size} 显示",
+  "{name} is sent a picture but shows none. Try another cable, another port or another input on the monitor": "已向 {name} 发送画面，但它没有显示。请换一根线、换一个接口，或切换显示器的输入",
+  "Its own size did not work": "它自身的尺寸无法使用",
+  "{name} stays blank": "{name} 仍然没有画面",
+  "Type “blank” in Search for what to try": "在搜索中输入“blank”，看看可以尝试什么",
+  "Trying {size}": "正在尝试 {size}",
+  "{name} is kept off by your own niri config": "你自己的 niri 配置让 {name} 保持关闭",
+  "A monitor stays blank": "显示器一直没有画面",
+  "Look for the monitor again, then try sizes until you see a picture": "重新查找显示器，然后尝试不同尺寸，直到你看到画面"
 }

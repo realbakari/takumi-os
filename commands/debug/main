@@ -37,15 +37,32 @@ drawing() {
     $3 ~ /(^|\/)(qs|quickshell)$/ && $4 == "-c" && $5 == "takumi" { say("The shell") }
     END { if (!seen) print "unknown" }'
 }
-# Lines with a password, a token, a key, an Authorization header or a Wi-Fi passphrase are replaced whole.
+# Lines with a password, a token, a key, an Authorization header or a Wi-Fi passphrase are replaced whole. niri names a
+# monitor with its serial number as it finds it: the port is enough.
 scrub() {
-  awk '{ l = tolower($0)
+  awk '/(new connector|connector changed): [^ ]+ "/ { sub(/ "[^"]*".*/, "") }
+       { l = tolower($0)
          if (l ~ /(password|passwd|passphrase|secret|token|key|psk)[ \t]*=/ || l ~ /authorization:/) print "(a line with a password, token or key was left out)"
          else print }'
 }
 
 # The kernel's log, without the lines that are not about the computer: the firewall's and the audit trail's.
 klog() { journalctl -k --no-pager -o short-monotonic "$@" 2>/dev/null | grep -vE '\[UFW [A-Z ]+\]|audit: type=|audit\([0-9.:]+\)' || true; }
+# Every graphics port, what niri makes of each monitor, and what niri said as it switched them on: a monitor that
+# stays blank is not seen, is seen and dark, or is sent a picture it does not show. Never a serial number.
+screens() {
+  local c f v
+  for c in "$root"/sys/class/drm/card*-*; do
+    [[ -r "$c/status" ]] || continue
+    v="${c##*/}: $(cat "$c/status" 2>/dev/null)"
+    for f in enabled dpms; do [[ -r "$c/$f" ]] && v+=", $f $(cat "$c/$f" 2>/dev/null)"; done
+    echo "$v, $(grep -c . "$c/modes" 2>/dev/null || true) sizes, first $(head -n 1 "$c/modes" 2>/dev/null | grep . || echo none)"
+  done
+  niri msg --json outputs 2>/dev/null | jq -r '.[] | (if .current_mode == null then null else .modes[.current_mode] end) as $m | ([.modes[]? | select(.is_preferred)][0]) as $p
+    | "niri: \(.name), \(.make) \(.model), \(if .logical then "on, \(.logical.width)x\(.logical.height) at \(.logical.x),\(.logical.y), scale \(.logical.scale)" else "DARK" end), shows \(if $m then "\($m.width)x\($m.height) at \($m.refresh_rate / 1000) Hz" else "nothing" end), its own \(if $p then "\($p.width)x\($p.height) at \($p.refresh_rate / 1000) Hz" else "unknown" end)"' 2>/dev/null || true
+  journalctl --user -b --no-pager -o short -t niri 2>/dev/null | sed -e $'s/\x1b\\[[0-9;]*m//g' |
+    grep -E 'new connector|connecting connector|connector changed|picking mode|changing mode|no mode|DRM compositor|falling back' | cut -c1-260 | tail -n 40 || true
+}
 # What the kernel holds against itself, in words: https://docs.kernel.org/admin-guide/tainted-kernels.html
 taint() {
   local v b said=""
@@ -132,6 +149,7 @@ fold() {
   jq -r --arg r "$(findmnt -no OPTIONS / 2>/dev/null | sed -nE 's/.*subvol=\/?@rooms\/([^,]+).*/\1/p')" \
     '.rooms[$r].fixes // [] | .[] | "fix: \(.id) (\(.status))"' /var/lib/takumi/hardware.json 2>/dev/null || true
   command -v dkms >/dev/null && dkms status 2>/dev/null | sed 's/^/dkms: /' || true
+  echo; echo "## screens"; screens
   echo; echo "## hardware trial"
   # Always run now (it only reads): a saved one may be weeks old and from another kernel. What stopped it, if it
   # stops, goes in the report, and then the saved one, with its own date, is better than nothing.

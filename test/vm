@@ -227,7 +227,7 @@ args=(
   -drive if=pflash,format=raw,file="$vars"
   -drive file="$disk",if=none,id=hd0,format=qcow2,discard=unmap
   -device virtio-blk-pci,drive=hd0,bootindex=1
-  -device virtio-gpu-pci,xres="$xres",yres="$yres" -device virtio-keyboard-pci -device virtio-tablet-pci
+  -device virtio-gpu-pci,xres="$xres",yres="$yres",max_outputs="${TAKUMI_VM_SCREENS:-1}" -device virtio-keyboard-pci -device virtio-tablet-pci
   -device virtio-rng-pci
   -netdev user,id=n0,hostfwd=tcp:127.0.0.1:"$sport"-:22 -device virtio-net-pci,netdev=n0
   -virtfs local,path="$repo",mount_tag=takumi,security_model=mapped-xattr,id=takumi

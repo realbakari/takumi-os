@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
 import "../Look"
+import "../Look/Apart.js" as Apart
 import "../Look/Messages.js" as Messages
 
 QtObject {
@@ -238,7 +239,7 @@ QtObject {
             else if (/^window:[0-9]+$/.test(f.open)) Quickshell.execDetached(["niri", "msg", "action", "focus-window", "--id", f.open.slice(7)]);
             // "health:<area>": the notice is about this computer (the disk running low): Computer Health at that area.
             else if (/^health:[a-z]+$/.test(f.open)) Quickshell.execDetached(["takumi", "health", "open", f.open.slice(7)]);
-            else if (f.open) Quickshell.execDetached(["gio", "open", f.open]);
+            else if (f.open) Quickshell.execDetached(Apart.argv(["gio", "open", f.open]));
             return;
         }
         const e = head;
@@ -261,7 +262,7 @@ QtObject {
         if (flash) {
             const fa = flash.actions.find(x => x.id === id) ?? null;
             endFlash();
-            if (fa && fa.run) Quickshell.execDetached(fa.run);
+            if (fa && fa.run) Quickshell.execDetached(Apart.argv(fa.run));
             return;
         }
         const e = head;

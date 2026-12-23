@@ -16,6 +16,7 @@ command -v jq >/dev/null || { echo "   (jq not installed; hands checks skipped)"
 command -v python3 >/dev/null || { echo "   (python3 not installed; hands checks skipped)"; exit 0; }
 repo=$PWD; status=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-hands.XXXXXX")
+export DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent   # never the keyring of the person running this
 t=$(cd "$t" && pwd -P)
 cleanup() {
   [[ -f "$t/run/takumi/hands/pid" ]] && kill -KILL "$(cat "$t/run/takumi/hands/pid")" 2>/dev/null

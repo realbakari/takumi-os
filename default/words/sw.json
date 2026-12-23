@@ -7575,5 +7575,19 @@
   "puts back what {name} changed": "hurudisha alichobadilisha {name}",
   "You are online": "Uko mtandaoni",
   "Names on your Tailscale network do not open yet": "Majina kwenye mtandao wako wa Tailscale bado hayafunguki",
-  "Log out and in to try again": "Toka kisha uingie tena ili kujaribu tena"
+  "Log out and in to try again": "Toka kisha uingie tena ili kujaribu tena",
+  "Looking for the monitor again": "Inatafuta skrini tena",
+  "No monitor is seen. Check that it is on, that it shows the right input and that the cable sits firmly, then try again": "Hakuna skrini ya nje inayoonekana. Hakikisha imewashwa, inaonyesha ingizo sahihi na kebo imekaa vizuri, kisha ujaribu tena",
+  "{name} is plugged in, but no picture size works on it. Try another cable or another port": "{name} imechomekwa, lakini hakuna ukubwa wa picha unaofanya kazi. Jaribu kebo nyingine au tundu lingine",
+  "{name} is plugged in but does not say what it can show. Turn it off and on, then try again": "{name} imechomekwa lakini haisemi inaweza kuonyesha nini. Izime na uiwashe, kisha ujaribu tena",
+  "Do you see a picture on {name} now?": "Je, unaona picha kwenye {name} sasa?",
+  "{name} shows {size}": "{name} inaonyesha {size}",
+  "{name} is sent a picture but shows none. Try another cable, another port or another input on the monitor": "{name} inatumiwa picha lakini haionyeshi. Jaribu kebo nyingine, tundu lingine au ingizo lingine la skrini",
+  "Its own size did not work": "Ukubwa wake wenyewe haukufanya kazi",
+  "{name} stays blank": "{name} bado haina picha",
+  "Type “blank” in Search for what to try": "Andika “blank” kwenye Tafuta uone cha kujaribu",
+  "Trying {size}": "Inajaribu {size}",
+  "{name} is kept off by your own niri config": "{name} imezimwa na mipangilio yako mwenyewe ya niri",
+  "A monitor stays blank": "Skrini ya nje haina picha",
+  "Look for the monitor again, then try sizes until you see a picture": "Tafuta skrini tena, kisha jaribu ukubwa mbalimbali hadi uone picha"
 }

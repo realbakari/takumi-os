@@ -39,7 +39,9 @@ if command -v qs >/dev/null; then
     mkdir -p "$run"; rm -f "$ready" "$pidfile"
     # The Lock writes $TAKUMI_LOCK_READY once the compositor shows it on every screen (WlSessionLock.secure). The
     # files go when it ends, however it ends.
-    keeper=(bash -c 'echo $$ > "$1"; qs -p "$2" >/dev/null 2>&1; rm -f "$1" "$3"' takumi-lock "$pidfile" "$lock_qml" "$ready")
+    # It takes the desktop's place in the order the kernel stops programs in, whoever locked the screen (the idle
+    # watcher has an app's): 100, the lowest it may take, or what it has when that is lower still (docs/tuning.md).
+    keeper=(bash -c 'echo $$ > "$1"; read -r o 2>/dev/null < /proc/self/oom_score_adj && [ "$o" -gt 100 ] && echo 100 2>/dev/null > /proc/self/oom_score_adj; qs -p "$2" >/dev/null 2>&1; rm -f "$1" "$3"' takumi-lock "$pidfile" "$lock_qml" "$ready")
     if command -v setsid >/dev/null; then
       TAKUMI_LOCK_READY="$ready" setsid -f "${keeper[@]}" </dev/null >/dev/null 2>&1
     else

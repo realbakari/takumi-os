@@ -6,9 +6,19 @@ set -euo pipefail
 
 # In a few languages the letters from a to z are not a to z: Latvian files y beside i, so [a-z] would refuse a name with
 # a y in it, here and in grep and sed. There, and only there, Takumi sorts by the plain alphabet.
-if ! [[ abcdefghijklmnopqrstuvwxyz =~ ^[a-z]+$ && ABCDEFGHIJKLMNOPQRSTUVWXYZ =~ ^[A-Z]+$ ]]; then
+small=abcdefghijklmnopqrstuvwxyz large=ABCDEFGHIJKLMNOPQRSTUVWXYZ
+if ! [[ $small =~ ^[a-z]+$ && $large =~ ^[A-Z]+$ ]]; then
   if [[ -n "${LC_ALL:-}" ]]; then export LANG=$LC_ALL; unset LC_ALL; fi
   export LC_COLLATE=C
+fi
+
+# When the memory is gone the kernel stops programs in an order, and the desktop's own come last (100, in niri.service
+# and takumi-shell.service). What the desktop starts begins with the desktop's place: a command and the app it opens
+# take an app's (200) instead. The session and the Lock keep theirs. See docs/tuning.md.
+if [[ $EUID != 0 && -n "${WAYLAND_DISPLAY:-}" && "${1:-}" != session && "${1:-}" != lock && -w /proc/self/oom_score_adj ]]; then
+  read -r oom < /proc/self/oom_score_adj || oom=200
+  (( oom >= 200 )) || echo 200 > /proc/self/oom_score_adj || true
+  unset oom
 fi
 
 TAKUMI_BIN_DIR=$(cd -- "$(dirname -- "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)

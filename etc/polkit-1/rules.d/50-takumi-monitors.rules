@@ -1,0 +1,10 @@
+// Takumi: the person at the computer may have its graphics ports asked again what is plugged in (takumi display wake,
+// docs/display.md). The unit does only that. Nothing else is allowed by this rule.
+polkit.addRule(function (action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") == "takumi-monitors.service" &&
+        action.lookup("verb") == "start" &&
+        subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+});

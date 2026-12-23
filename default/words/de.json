@@ -7475,5 +7475,19 @@
   "puts back what {name} changed": "nimmt zurück, was {name} geändert hat",
   "You are online": "Du bist online",
   "Names on your Tailscale network do not open yet": "Namen in deinem Tailscale-Netzwerk öffnen sich noch nicht",
-  "Log out and in to try again": "Melde dich ab und wieder an, um es noch einmal zu versuchen"
+  "Log out and in to try again": "Melde dich ab und wieder an, um es noch einmal zu versuchen",
+  "Looking for the monitor again": "Der Monitor wird noch einmal gesucht",
+  "No monitor is seen. Check that it is on, that it shows the right input and that the cable sits firmly, then try again": "Es wird kein Monitor erkannt. Prüfe, ob er eingeschaltet ist, den richtigen Eingang zeigt und das Kabel fest sitzt, und versuch es dann noch einmal",
+  "{name} is plugged in, but no picture size works on it. Try another cable or another port": "{name} ist angeschlossen, aber keine Bildgröße funktioniert. Versuch es mit einem anderen Kabel oder Anschluss",
+  "{name} is plugged in but does not say what it can show. Turn it off and on, then try again": "{name} ist angeschlossen, sagt aber nicht, was er anzeigen kann. Schalte ihn aus und wieder ein und versuch es dann noch einmal",
+  "Do you see a picture on {name} now?": "Siehst du jetzt ein Bild auf {name}?",
+  "{name} shows {size}": "{name} zeigt {size}",
+  "{name} is sent a picture but shows none. Try another cable, another port or another input on the monitor": "{name} bekommt ein Bild, zeigt aber keins. Versuch es mit einem anderen Kabel, einem anderen Anschluss oder einem anderen Eingang am Monitor",
+  "Its own size did not work": "Die eigene Größe hat nicht funktioniert",
+  "{name} stays blank": "{name} bleibt schwarz",
+  "Type “blank” in Search for what to try": "Gib „blank“ in der Suche ein, um zu sehen, was hilft",
+  "Trying {size}": "{size} wird versucht",
+  "{name} is kept off by your own niri config": "{name} ist durch deine eigene niri-Konfiguration ausgeschaltet",
+  "A monitor stays blank": "Ein Monitor bleibt schwarz",
+  "Look for the monitor again, then try sizes until you see a picture": "Den Monitor noch einmal suchen und dann Größen versuchen, bis du ein Bild siehst"
 }

@@ -7471,5 +7471,19 @@
   "puts back what {name} changed": "deshace lo que cambió {name}",
   "You are online": "Ya tienes conexión",
   "Names on your Tailscale network do not open yet": "Los nombres de tu red de Tailscale aún no se abren",
-  "Log out and in to try again": "Cierra la sesión y vuelve a entrar para intentarlo de nuevo"
+  "Log out and in to try again": "Cierra la sesión y vuelve a entrar para intentarlo de nuevo",
+  "Looking for the monitor again": "Buscando el monitor otra vez",
+  "No monitor is seen. Check that it is on, that it shows the right input and that the cable sits firmly, then try again": "No se detecta ningún monitor. Comprueba que está encendido, que muestra la entrada correcta y que el cable está bien conectado, y vuelve a intentarlo",
+  "{name} is plugged in, but no picture size works on it. Try another cable or another port": "{name} está conectado, pero no funciona ningún tamaño de imagen. Prueba con otro cable u otro puerto",
+  "{name} is plugged in but does not say what it can show. Turn it off and on, then try again": "{name} está conectado, pero no dice qué puede mostrar. Apágalo y enciéndelo, y vuelve a intentarlo",
+  "Do you see a picture on {name} now?": "¿Ves ahora una imagen en {name}?",
+  "{name} shows {size}": "{name} muestra {size}",
+  "{name} is sent a picture but shows none. Try another cable, another port or another input on the monitor": "{name} recibe una imagen, pero no la muestra. Prueba con otro cable, otro puerto u otra entrada del monitor",
+  "Its own size did not work": "Su propio tamaño no funcionó",
+  "{name} stays blank": "{name} sigue en negro",
+  "Type “blank” in Search for what to try": "Escribe «blank» en Buscar para ver qué probar",
+  "Trying {size}": "Probando {size}",
+  "{name} is kept off by your own niri config": "Tu propia configuración de niri mantiene apagado {name}",
+  "A monitor stays blank": "Un monitor sigue en negro",
+  "Look for the monitor again, then try sizes until you see a picture": "Buscar el monitor otra vez y probar tamaños hasta que veas una imagen"
 }

@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Look for the monitor again, then try sizes until you see a picture
+usage: [screen]
+example: takumi display wake
+risk: 0
+undo: said
+converse: yes
+title: A monitor stays blank
+words: blank black dark monitor no signal external screen not showing hdmi displayport projector tv wake detect
+glyph: display
+thing: Resolution and refresh rate
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/display.sh" ]] && { . "$l/display.sh"; . "$l/core.sh"; break; }; done
+declare -F display_externals >/dev/null && declare -F core_ask >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# A blank monitor is one of three things, and each has its own way out (docs/display.md, "A monitor that stays blank"):
+#   not seen    the kernel could not read what the monitor is (asleep when it was plugged in, a loose or poor cable):
+#               every port is asked again
+#   dark        niri sees it and could not switch it on at its own size: smaller sizes are tried
+#   sent a picture it does not show: only you can tell, so it is turned off and on again, then sent smaller sizes,
+#               asking each time on the screen you are at. With several monitors, one after the other
+# What you see a picture at is kept (outputs.kdl); "Back to its full resolution" takes it up again. No to every size
+# leaves the monitor as it was. Exit: 0 a picture · 1 no size works or niri said no · 3 you saw none · 4 no monitor.
+# --watch is run by takumi-monitor-watch.service: a monitor that comes up dark is given a size that works, and the
+# Core says so. A monitor that says no size at all (switched off while the computer started) is asked again, after 3
+# seconds and then less and less often, up to once a minute, until it answers. One that you turned off is left alone.
+size_said() { words_size "$(printf '%s, %s' "${1/x/ × }" "$(display_hz "$2")")"; }
+own_size() { display_modes "$1" | awk -F '\t' '$3 == 1 { print $1; exit }'; }
+keep() { [[ "$2" == "$(own_size "$1")" ]] || display_persist; }
+
+if [[ "${1:-}" == --watch ]]; then
+  command -v udevadm >/dev/null && command -v jq >/dev/null || exit 0
+  trap 'exit 0' TERM
+  lit=" " said=" " asking=no wait=${TAKUMI_WAKE_AGAIN:-3}
+  look() {
+    local list name label state count size hz got here=" "
+    asking=no
+    list=$(display_externals 2>/dev/null) || return 0
+    while IFS=$'\t' read -r name label state count size hz _ <&3; do
+      [[ -n "$name" ]] || continue
+      here+="$name "
+      case "$state" in
+        on) [[ "$lit" == *" $name "* ]] || lit+="$name "; continue ;;
+        off) continue ;;
+      esac
+      [[ "$lit" == *" $name "* ]] && continue   # it was on and still is plugged in: somebody turned it off
+      if (( count == 0 )); then asking=yes; continue; fi
+      [[ "$said" == *" $name "* ]] && continue
+      if got=$(display_light_any "$name"); then
+        IFS=$'\t' read -r size hz <<< "$got"; lit+="$name "
+        keep "$name" "$size" || true
+        [[ "$size" == "$(own_size "$name")" ]] ||
+          takumi notice display "$(words "{name} shows {size}" name="$label" size="$(size_said "$size" "$hz")")" "Its own size did not work" -1 >/dev/null 2>&1 || true
+      else
+        said+="$name "
+        takumi notice display "$(words "{name} stays blank" name="$label")" "Type “blank” in Search for what to try" -1 >/dev/null 2>&1 || true
+      fi
+    done 3<<< "$list"
+    # Unplugged: the next time it is a new monitor.
+    local w; local kept=" "; for w in $lit; do [[ "$here" == *" $w "* ]] && kept+="$w "; done; lit=$kept
+    kept=" "; for w in $said; do [[ "$here" == *" $w "* ]] && kept+="$w "; done; said=$kept
+  }
+  while :; do
+    look
+    if [[ $asking == yes ]]; then
+      since=$SECONDS
+      if ! IFS= read -r -t "$wait" _; then
+        (( SECONDS - since + 1 >= wait )) || exit 0   # no answer before the time was up: udevadm ended
+        display_look_again || true
+        wait=$(( wait * 2 > 60 ? 60 : wait * 2 ))
+      fi
+    else
+      wait=${TAKUMI_WAKE_AGAIN:-3}
+      IFS= read -r _ || exit 0
+    fi
+    while IFS= read -r -t "${TAKUMI_WAKE_SETTLE:-2}" _; do :; done   # one plug says several things: wait until it is quiet
+  done < <(udevadm monitor --udev --subsystem-match=drm 2>/dev/null)
+fi
+case "${1:-}" in -*) echo "usage: takumi display wake [screen]" >&2; exit 2 ;; esac
+
+want=${1:-}
+# find_them: the monitors to wake, a line each: the one named, else the dark ones, else those that are on, without the
+# one you are at. That is the focused screen when no built-in one is on; on a laptop you read this on its own screen.
+find_them() {
+  local at=""
+  [[ "$(display_builtin 2>/dev/null | cut -f2)" == on ]] || at=$(niri msg --json focused-output 2>/dev/null | jq -r '.name // empty' 2>/dev/null || true)
+  display_externals 2>/dev/null | awk -F '\t' -v n="$want" -v at="$at" '
+    n != "" { if ($1 == n) print; next }
+    $3 == "dark" { dark = dark $0 "\n" } $3 == "on" && $1 != at { on = on $0 "\n" }
+    END { printf "%s", (dark != "" ? dark : on) }'
+}
+niri msg --json outputs >/dev/null 2>&1 || core_fail 1 "The screens could not be read"
+list=$(find_them)
+if [[ -z "$list" ]] || awk -F '\t' '$3 != "dark" || $4 > 0 { some = 1 } END { exit some }' <<< "$list"; then
+  core_note "Looking for the monitor again"
+  if display_look_again; then
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+      list=$(find_them); [[ -n "$list" ]] && awk -F '\t' '$4 > 0 { some = 1 } END { exit !some }' <<< "$list" && break
+      sleep "${TAKUMI_WAKE_TICK:-0.2}"
+    done
+  fi
+  [[ -n "$list" ]] || core_fail 4 "No monitor is seen. Check that it is on, that it shows the right input and that the cable sits firmly, then try again"
+fi
+
+back() { [[ -z "$was_size" ]] || niri msg output "$name" mode "$(display_mode_arg "$was_size" "$was_hz")" >/dev/null 2>&1 || true; }
+seen() { core_confirm "$(words "Do you see a picture on {name} now?" name="$label")"; }
+shows() { words "{name} shows {size}" name="$label" size="$(size_said "$size" "$hz")"; }
+finish() {
+  trap - EXIT
+  if [[ -n "$own" && "$size" != "${own%$'\t'*}" && "$size" != "$was_size" ]]; then
+    undo_note display mode "$(display_mode_arg "${own%$'\t'*}" "${own#*$'\t'}")" "$name"
+    keep "$name" "$size"
+  fi
+  core_done "$(shows)"; exit 0
+}
+left=$(grep -c . <<< "$list")
+while IFS=$'\t' read -r name label state count size hz _ <&4; do
+  left=$((left - 1)); was_size="" was_hz=""
+  [[ "$state" != off ]] || core_fail 1 "$(words "{name} is kept off by your own niri config" name="$label")"
+  (( count > 0 )) || core_fail 1 "$(words "{name} is plugged in but does not say what it can show. Turn it off and on, then try again" name="$label")"
+  own=$(display_modes "$name" | awk -F '\t' '$3 == 1 { print $1 "\t" $2; exit }')
+  if [[ "$state" == dark ]]; then
+    got=$(display_light_any "$name") || core_fail 1 "$(words "{name} is plugged in, but no picture size works on it. Try another cable or another port" name="$label")"
+    IFS=$'\t' read -r size hz <<< "$got"
+  else
+    # It is on already: off and on again makes the monitor and the cable agree afresh.
+    was_size=$size was_hz=$hz
+    trap 'niri msg output "$name" on >/dev/null 2>&1 || true' EXIT
+    niri msg output "$name" off >/dev/null 2>&1 || core_fail 1 "The screen did not change"
+    sleep "${TAKUMI_WAKE_REST:-1}"
+    niri msg output "$name" on >/dev/null 2>&1 || core_fail 1 "The screen did not change"
+  fi
+  trap back EXIT   # closed mid-question: as it was
+  if seen; then
+    (( left > 0 )) && [[ "$state" != dark ]] || finish
+    trap - EXIT; core_note "$(shows)"; continue   # this one is fine: the next one
+  fi
+  while IFS=$'\t' read -r s h <&3; do
+    [[ -n "$s" ]] || continue
+    core_note "$(words "Trying {size}" size="$(size_said "$s" "$h")")"
+    display_light "$name" "$s" "$h" || continue
+    size=$s hz=$h
+    if seen; then finish; fi
+  done 3< <(display_modes "$name" | display_wake_steps "$size" "$hz")
+  back; trap - EXIT
+  core_fail 3 "$(words "{name} is sent a picture but shows none. Try another cable, another port or another input on the monitor" name="$label")"
+done 4<<< "$list"

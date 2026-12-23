@@ -7467,5 +7467,19 @@
   "puts back what {name} changed": "desfaz o que {name} mudou",
   "You are online": "Você está online",
   "Names on your Tailscale network do not open yet": "Os nomes da sua rede Tailscale ainda não abrem",
-  "Log out and in to try again": "Saia e entre de novo para tentar outra vez"
+  "Log out and in to try again": "Saia e entre de novo para tentar outra vez",
+  "Looking for the monitor again": "Procurando o monitor de novo",
+  "No monitor is seen. Check that it is on, that it shows the right input and that the cable sits firmly, then try again": "Nenhum monitor foi detectado. Confira se ele está ligado, se mostra a entrada certa e se o cabo está bem encaixado, e tente de novo",
+  "{name} is plugged in, but no picture size works on it. Try another cable or another port": "{name} está conectado, mas nenhum tamanho de imagem funciona. Tente outro cabo ou outra porta",
+  "{name} is plugged in but does not say what it can show. Turn it off and on, then try again": "{name} está conectado, mas não diz o que consegue mostrar. Desligue e ligue o monitor e tente de novo",
+  "Do you see a picture on {name} now?": "Você vê uma imagem em {name} agora?",
+  "{name} shows {size}": "{name} mostra {size}",
+  "{name} is sent a picture but shows none. Try another cable, another port or another input on the monitor": "{name} recebe uma imagem, mas não mostra nada. Tente outro cabo, outra porta ou outra entrada do monitor",
+  "Its own size did not work": "O tamanho próprio dele não funcionou",
+  "{name} stays blank": "{name} continua sem imagem",
+  "Type “blank” in Search for what to try": "Digite “blank” em Buscar para ver o que tentar",
+  "Trying {size}": "Tentando {size}",
+  "{name} is kept off by your own niri config": "Sua própria configuração do niri mantém {name} desligado",
+  "A monitor stays blank": "Um monitor continua sem imagem",
+  "Look for the monitor again, then try sizes until you see a picture": "Procurar o monitor de novo e testar tamanhos até você ver uma imagem"
 }

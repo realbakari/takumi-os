@@ -36,7 +36,7 @@ own_browser() {
     *) return 1 ;;
   esac
   command -v "$bin" >/dev/null || return 1
-  rm -rf "${own:?}"; mkdir -p -m 700 "$own"
+  rm -rf "${own:?}"; ( umask 077; mkdir -p "$own" )
   if [[ $bin == firefox ]]; then
     printf 'user_pref("%s", %s);\n' dom.security.https_first false dom.security.https_only_mode false network.trr.mode 5 network.proxy.type 0 \
       browser.aboutwelcome.enabled false browser.startup.homepage_override.mstone '"ignore"' browser.shell.checkDefaultBrowser false \

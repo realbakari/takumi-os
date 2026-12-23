@@ -29,6 +29,23 @@ check "a program the kernel stops for memory leaves its app running (a terminal 
 check "open files: half a million for the system's services and for yours, beside the stop timeout" 'for f in etc/systemd/system.conf.d/10-takumi.conf etc/systemd/user.conf.d/10-takumi.conf; do grep -qx "DefaultLimitNOFILE=524288" "$f" && grep -qx "DefaultTimeoutStopSec=10s" "$f" || exit 1; done'
 check "the desktop's slice never goes to swap and comes first for the processor, and 20-system.sh installs it" '[[ "$(grep -v "^#" etc/systemd/user/session.slice.d/10-takumi.conf)" == "$(printf "%s\n" "[Slice]" "MemorySwapMax=0" "MemoryMin=12%" "CPUWeight=400")" ]] && grep -q "/etc/systemd/user/session.slice.d/10-takumi.conf$" install/steps/20-system.sh'
 check "the memory kept for the desktop is said by every slice above it, or it would not hold" 'for f in user.slice.d user-.slice.d user@.service.d; do grep -qx "MemoryMin=12%" "etc/systemd/system/$f/10-takumi.conf" && grep -q "/etc/systemd/system/$f/10-takumi.conf$" install/steps/20-system.sh || exit 1; done'
+# When the kernel itself has to stop a program: every app before the shell, niri and the Lock.
+check "the shell and niri come after every app, and 20-system.sh installs niri's" 'grep -qx "OOMScoreAdjust=100" default/systemd/user/takumi-shell.service && [[ "$(grep -v "^#" etc/systemd/user/niri.service.d/10-takumi.conf)" == "$(printf "%s\n" "[Service]" "OOMScoreAdjust=100")" ]] && grep -q "/etc/systemd/user/niri.service.d/10-takumi.conf$" install/steps/20-system.sh'
+check "the Palette, and links and buttons in notices, open apart from the shell" '! grep -hE "execDetached\(" shell/Core/Open.qml shell/Core/Notice.qml | grep -v "Apart.argv(" && ! grep -nE "execDetached\((fa.run|\[\"gio\")" shell/Sources/CoreState.qml'
+if [[ -r /proc/self/oom_score_adj && $EUID != 0 ]] && (( $(cat /proc/self/oom_score_adj) < 200 )); then
+  mkdir -p "$t/oom/one" "$t/oom/session" "$t/oom/lock"; was=$(cat /proc/self/oom_score_adj)
+  for g in one session lock; do printf '#!/bin/sh\ncat /proc/self/oom_score_adj\n' > "$t/oom/$g/main"; chmod +x "$t/oom/$g/main"; done
+  place() { WAYLAND_DISPLAY=$1 TAKUMI_COMMANDS=$t/oom bin/takumi "$2"; }
+  check "what the desktop starts through takumi takes an app's place; the session and the Lock keep the desktop's; elsewhere nothing changes" \
+    '[[ "$(place wayland-1 one) $(place wayland-1 session) $(place wayland-1 lock) $(place "" one)" == "200 $was $was $was" ]]'
+  if command -v node >/dev/null; then
+    { sed 1d shell/Look/Apart.js; echo 'process.stdout.write(argv(["cat", "/proc/self/oom_score_adj"]).join("\0") + "\0");'; } > "$t/apart.js"
+    run=(); while IFS= read -r -d '' a; do run+=("$a"); done < <(node "$t/apart.js")
+    printf '#!/usr/bin/env bash\nwhile [[ "$1" != -- ]]; do shift; done; shift; exec "$@"\n' > "$t/bin/systemd-run"; chmod +x "$t/bin/systemd-run"
+    check "what the Core opens takes an app's place" '[[ "$("${run[@]}")" == 200 ]]'
+    rm -f "$t/bin/systemd-run"
+  fi
+fi
 check "20-system.sh installs oomd's settings and the slice's, and turns oomd on" 'grep -q "/etc/systemd/oomd.conf.d/10-takumi.conf$" install/steps/20-system.sh && grep -q "/etc/systemd/user/app.slice.d/10-takumi.conf$" install/steps/20-system.sh && grep -q "takumi-room-carry.service systemd-oomd.service " install/steps/20-system.sh'
 
 check "the journal: 1 GB on the disk, 100 MB in memory, installed by 20-system.sh" '[[ "$(grep -v "^#" etc/systemd/journald.conf.d/10-takumi.conf)" == "$(printf "%s\n" "[Journal]" "SystemMaxUse=1G" "RuntimeMaxUse=100M")" ]] && grep -q "/etc/systemd/journald.conf.d/10-takumi.conf$" install/steps/20-system.sh'

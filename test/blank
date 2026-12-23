@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# A monitor that stays blank (takumi display wake, docs/display.md) against a fake niri whose dark monitor lights up only
+# at some sizes, a fake udevadm that plugs and unplugs, and a fake systemctl that finds what looking again finds: every
+# way through the conversation, and the watcher.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; blank monitor checks skipped)"; exit 0; }
+repo=$PWD; status=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-blank.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_DISPLAY_KEEP=1
+mkdir -p "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$t/commands/notice"
+export TAKUMI_COMMANDS="$t/commands:$repo/commands"   # fake takumi commands go in front of the real ones
+printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices"\n' > "$t/commands/notice/main"; chmod +x "$t/commands/notice/main"
+reset() {  # <outputs json>
+  rm -rf "${FAKE:?}"/* "${HOME:?}"/.config
+  printf '%s\n' "$1" > "$FAKE/outputs.json"; : > "$FAKE/calls"; : > "$FAKE/notices"
+}
+check() { if eval "$2"; then :; else echo "blank: $1"; status=1; fi; }
+lib() { bash -c '. lib/display.sh; "$@"' _ "$@"; }
+tab=$(printf '\t')
+
+w=$t/bin; mkdir -p "$w"; export PATH="$w:$repo/bin:$PATH" TAKUMI_WAKE_TICK=0 TAKUMI_WAKE_REST=0
+cat > "$w/niri" <<'FAKE'
+#!/usr/bin/env bash
+printf 'niri %s\n' "$*" >> "$FAKE/calls"
+put() { jq "$@" "$FAKE/outputs.json" > "$FAKE/o.$$" && mv "$FAKE/o.$$" "$FAKE/outputs.json"; }
+case "$*" in
+  "msg --json outputs") cat "$FAKE/outputs.json" ;;
+  "msg --json focused-output") cat "$FAKE/focused" 2>/dev/null || echo null ;;
+  "msg output "*" off") put --arg n "$3" 'map(if .name == $n then .logical = null | .current_mode = null else . end)' ;;
+  "msg output "*" on"|"msg output "*" mode "*) put --arg n "$3" --arg m "${5:-}" '
+      map(if .name == $n then
+        (if $m == "" then (.sent // ([.modes[] | .is_preferred] | index(true))) else ([.modes[] | "\(.width)x\(.height)@\(.refresh_rate / 1000)" == ($m | sub("\\.?0+$"; ""))] | index(true)) end) as $i
+        | if .takes and $i != null and (.modes[$i] as $x | .takes | index("\($x.width)x\($x.height)") | not) then .
+          else .sent = $i | .current_mode = $i | .logical = {"x":1366,"y":0,"width":.modes[$i].width,"height":.modes[$i].height,"scale":1,"transform":"Normal"} end
+      else . end)' ;;
+  "msg action load-config-file") : ;;
+  *) echo "fake niri: unexpected: $*" >&2; exit 99 ;;
+esac
+FAKE
+printf '#!/bin/sh\necho "systemctl $*" >> "$FAKE/calls"\n[ ! -f "$FAKE/found.json" ] || cp "$FAKE/found.json" "$FAKE/outputs.json"\n[ ! -f "$FAKE/refused" ]\n' > "$w/systemctl"
+# udevadm monitor: each step of $FAKE/plugs is "<seconds> <outputs json>": what is plugged in by then, said as udev does.
+printf '#!/bin/bash\nwhile read -r s f; do sleep "$s"; [[ "$f" == - ]] || cp "$FAKE/$f" "$FAKE/outputs.json"; echo "UDEV  [1.0] change /devices/x/drm/card1 (drm)"; done < "$FAKE/plugs"\n' > "$w/udevadm"
+chmod +x "$w"/*
+sizes='[{"width":3840,"height":2160,"refresh_rate":30000,"is_preferred":true},{"width":1920,"height":1080,"refresh_rate":120000,"is_preferred":false},{"width":1920,"height":1080,"refresh_rate":60000,"is_preferred":false},{"width":1280,"height":720,"refresh_rate":60000,"is_preferred":false}]'
+panel='{"name":"eDP-1","make":"BOE","model":"0x0BCA","modes":[{"width":1366,"height":768,"refresh_rate":60000,"is_preferred":true}],"current_mode":0,"logical":{"x":0,"y":0,"width":1366,"height":768,"scale":1,"transform":"Normal"}}'
+dell() { printf '{"name":"%s","make":"Dell Inc.","model":"DELL U2720Q","serial":"SER1","modes":%s,"current_mode":%s,"logical":%s%s}' "${1:-HDMI-A-1}" "${2:-$sizes}" "${3:-null}" "${4:-null}" "${5:-}"; }
+lit='{"x":1366,"y":0,"width":3840,"height":2160,"scale":1,"transform":"Normal"}'
+talk() { local answers=$1; shift; printf '%b' "$answers" | TAKUMI_CORE=1 "$@" 2>&1; echo "rc=$?"; }   # no countdown here: nothing to wait for
+flat() { tr '\302\240' '  ' <<< "$1" | tr -s ' '; }
+
+reset "[$panel,$(dell HDMI-A-1 "$sizes" null null ',"takes":["1920x1080"]')]"
+check "dark: seen by the list of monitors, not by the list of screens that are on" '[[ "$(lib display_externals | cut -f1-4)" == "HDMI-A-1${tab}DELL U2720Q${tab}dark${tab}4" && "$(lib display_screens | grep -c .)" == 1 ]]'
+said=$(talk 'yes\n' commands/display/wake)
+check "dark: its own size fails, the next that works is shown and kept ($said)" '[[ "$(flat "$said")" == *"confirm Do you see a picture on DELL U2720Q now?"*"done DELL U2720Q shows 1920 × 1080, 60 Hz"*"rc=0" ]] && grep -q "mode \"1920x1080@60.000\"" "$HOME/.config/niri/takumi/outputs.kdl" && [[ "$(grep -c " mode " "$FAKE/calls")" == 2 ]]'
+reset "[$panel,$(dell HDMI-A-1 "$sizes" null null ',"takes":[]')]"
+said=$(talk 'yes\n' commands/display/wake)
+check "dark: no size works: another cable, and nothing kept ($said)" '[[ "$said" == *"no picture size works on it"*"rc=1" && "$said" != *confirm* && ! -e "$HOME/.config/niri/takumi/outputs.kdl" ]]'
+reset "[$panel,$(dell HDMI-A-1 "$sizes" 0 "$lit")]"
+said=$(talk 'yes\n' commands/display/wake)
+check "on: off and on again is all it took, and nothing is kept ($said)" '[[ "$said" == *"done DELL U2720Q shows"*"rc=0" ]] && grep -qx "niri msg output HDMI-A-1 off" "$FAKE/calls" && ! grep -q " mode " "$FAKE/calls" && [[ ! -e "$HOME/.config/niri/takumi/outputs.kdl" ]]'
+said=$(talk 'no\nno\nyes\n' commands/display/wake)
+check "no, no, yes: down to the size you see ($said)" '[[ "$(flat "$said")" == *"note Trying 1920 × 1080, 60 Hz"*"note Trying 1280 × 720, 60 Hz"*"done DELL U2720Q shows 1280 × 720, 60 Hz"*"rc=0" ]]'
+reset "[$panel,$(dell HDMI-A-1 "$sizes" 0 "$lit")]"
+said=$(talk 'no\nno\nno\n' commands/display/wake)
+check "no to every size: as it was ($said)" '[[ "$said" == *"is sent a picture but shows none"*"rc=3" && "$(jq -r ".[1].current_mode" "$FAKE/outputs.json")" == 0 && ! -e "$HOME/.config/niri/takumi/outputs.kdl" ]]'
+printf '%s\n' "[$panel,$(dell HDMI-A-1 "$sizes" 0 "$lit")]" > "$FAKE/outputs.json"
+# Stopped as the Core stops it (Esc, SIGTERM), at the question after the first smaller size.
+: > "$FAKE/said"; mkfifo "$FAKE/answers"
+TAKUMI_CORE=1 commands/display/wake < "$FAKE/answers" > "$FAKE/said" 2>&1 & waker=$!
+exec 8> "$FAKE/answers"; echo no >&8
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do [[ "$(grep -c '^confirm' "$FAKE/said")" == 2 ]] && break; sleep 0.1; done
+was=$(jq -r ".[1].current_mode" "$FAKE/outputs.json"); kill "$waker" 2>/dev/null || true; exec 8>&-; wait "$waker" 2>/dev/null || true
+check "closed in the middle: as it was" '[[ "$was" == 2 && "$(jq -r ".[1].current_mode" "$FAKE/outputs.json")" == 0 ]]'
+reset "[$panel]"; printf '%s\n' "[$panel,$(dell HDMI-A-1 "$sizes" 0 "$lit")]" > "$FAKE/found.json"
+said=$(talk 'yes\n' commands/display/wake)
+check "not seen: the ports are asked again without a password, and it is found ($said)" '[[ "$said" == *"note Looking for the monitor again"*"done DELL U2720Q shows"*"rc=0" ]] && grep -qx "systemctl start --no-ask-password takumi-monitors.service" "$FAKE/calls"'
+reset "[$panel]"; touch "$FAKE/refused"
+said=$(talk '' commands/display/wake)
+check "still not seen: what to check ($said)" '[[ "$said" == *"No monitor is seen."*"rc=4" ]]'
+reset "[$panel,$(dell HDMI-A-1 "[]")]"
+said=$(talk '' commands/display/wake)
+check "a monitor that says no size at all ($said)" '[[ "$said" == *"note Looking"*"does not say what it can show"*"rc=1" ]]'
+reset "[$(dell DP-1 "$sizes" 0 "$lit"),$(dell DP-2 "$sizes" 0 "$lit"),$(dell DP-3 "$sizes" 0 "$lit")]"; echo '{"name":"DP-1"}' > "$FAKE/focused"
+said=$(talk 'yes\nyes\n' commands/display/wake)
+check "several monitors: never the one you are at, the others in turn ($said)" '[[ "$(grep -c "^confirm" <<< "$said")" == 2 && "$said" == *"rc=0" ]] && ! grep -q "output DP-1 off" "$FAKE/calls" && grep -q "output DP-3 off" "$FAKE/calls"'
+reset "[$panel,$(dell HDMI-A-1)]"; mkdir -p "$HOME/.config/niri/takumi"
+for k in 'output "HDMI-A-1" { off; }' 'output "Dell Inc. DELL U2720Q SER1" {
+    off
+}'; do
+  printf '%s\n' "$k" > "$HOME/.config/niri/takumi/overrides.kdl"
+  check "kept off by your own config: $(head -n 1 <<< "$k")" '[[ "$(lib display_externals | cut -f3)" == off ]]'
+done
+printf 'output "HDMI-A-1" {\n    // off\n    scale 1\n}\noutput "DP-9" {\n    off\n}\n' > "$HOME/.config/niri/takumi/overrides.kdl"
+check "a comment, and another screen kept off, are not it" '[[ "$(lib display_externals | cut -f3)" == dark ]]'
+
+# The watcher, against udev's events: it ends when they do.
+watch() { TAKUMI_WAKE_SETTLE=1 TAKUMI_WAKE_AGAIN=2 commands/display/wake --watch; }
+reset "[$panel]"; printf '%s\n' "[$panel,$(dell HDMI-A-1 "$sizes" null null ',"takes":["1280x720"]')]" > "$FAKE/plug.json"; echo "0 plug.json" > "$FAKE/plugs"
+watch
+check "plugged in and dark: lit at what works, said once, and kept ($(cat "$FAKE/notices"))" '[[ "$(jq -r ".[1].logical.width" "$FAKE/outputs.json")" == 1280 && "$(flat "$(cat "$FAKE/notices")")" == "display|DELL U2720Q shows 1280 × 720, 60 Hz|Its own size did not work|-1|"* && "$(grep -c . "$FAKE/notices")" == 1 ]] && grep -q "mode \"1280x720" "$HOME/.config/niri/takumi/outputs.kdl"'
+reset "[$panel]"; printf '%s\n' "[$panel,$(dell HDMI-A-1 "$sizes" null null ',"takes":[]')]" > "$FAKE/plug.json"; printf '0 plug.json\n2 -\n' > "$FAKE/plugs"
+watch
+check "nothing works: said once, not at every event ($(cat "$FAKE/notices"))" '[[ "$(cat "$FAKE/notices")" == "display|DELL U2720Q stays blank|Type “blank” in Search for what to try|-1|" ]]'
+reset "[$panel,$(dell HDMI-A-1 "$sizes" 0 "$lit")]"; printf '%s\n' "[$panel,$(dell HDMI-A-1)]" > "$FAKE/plug.json"; echo "2 plug.json" > "$FAKE/plugs"
+watch
+check "one that was on and is turned off is left off" '[[ "$(jq -r ".[1].logical" "$FAKE/outputs.json")" == null && ! -s "$FAKE/notices" ]] && ! grep -q " mode " "$FAKE/calls"'
+reset "[$panel,$(dell HDMI-A-1 "[]")]"; printf '%s\n' "[$panel,$(dell HDMI-A-1 "$sizes" 0 "$lit")]" > "$FAKE/found.json"; echo "5 -" > "$FAKE/plugs"
+watch
+check "says no size yet: asked again until it does, and then no more" '[[ "$(grep -c "takumi-monitors.service" "$FAKE/calls")" == 1 && ! -s "$FAKE/notices" ]]'
+check "the watcher starts with the desktop, and one polkit rule allows the one unit" 'grep -q "takumi-monitor-watch.service" default/takumi-session && grep -qx "ExecStart=/usr/bin/takumi display wake --watch" default/systemd/user/takumi-monitor-watch.service && grep -q "action.lookup(\"unit\") == \"takumi-monitors.service\"" etc/polkit-1/rules.d/50-takumi-monitors.rules && grep -q "subject.local && subject.active" etc/polkit-1/rules.d/50-takumi-monitors.rules && grep -q "/etc/polkit-1/rules.d/50-takumi-monitors.rules$" install/steps/20-system.sh && grep -q "udevadm trigger --action=change --subsystem-match=drm" default/systemd/system/takumi-monitors.service'
+
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+reset "[$panel,$(dell HDMI-A-1 "$sizes" 0 "$lit")]"; goes_back --settle --with 'no\nyes\nyes\n' display wake
+
+echo "   $(grep -c '^ *check "' "$0") blank monitor checks against a fake niri"
+exit $status

@@ -6,6 +6,9 @@ After=graphical-session.target
 [Service]
 # The shell is part of the desktop, not one of your apps: systemd-oomd never picks it (docs/tuning.md).
 Slice=session.slice
+# And when the kernel itself has to stop a program, every app goes before the shell: an app has 200, and 100 is the
+# lowest your own services may take. https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#OOMScoreAdjust=
+OOMScoreAdjust=100
 ExecStart=/usr/bin/takumi session desktop
 Restart=on-failure
 RestartSec=1

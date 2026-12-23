@@ -9,6 +9,7 @@ import QtQuick
 import QtQuick.Window
 import Quickshell
 import "../Look"
+import "../Look/Apart.js" as Apart
 import "../Parts"
 
 Item {
@@ -58,7 +59,7 @@ Item {
     }
     function openLink(href) {
         if (!safe(href)) return;
-        Quickshell.execDetached(["gio", "open", href]);
+        Quickshell.execDetached(Apart.argv(["gio", "open", href]));
         core.dismissNotice();
     }
     // Measure against the output, never the capsule while it is animating.

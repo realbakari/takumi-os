@@ -1,0 +1,10 @@
+# Every graphics port is asked again what is plugged into it: udev says "change" for the cards, and niri then reads
+# each port afresh. For a monitor that was asleep or switched off when it was plugged in (takumi display wake).
+[Unit]
+Description=Takumi: look for monitors again
+Documentation=file:///usr/share/doc/takumi/display.md
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/udevadm trigger --action=change --subsystem-match=drm --sysname-match=card[0-9]

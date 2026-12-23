@@ -7474,5 +7474,19 @@
   "puts back what {name} changed": "annule ce que {name} a modifié",
   "You are online": "Vous êtes en ligne",
   "Names on your Tailscale network do not open yet": "Les noms de votre réseau Tailscale ne s’ouvrent pas encore",
-  "Log out and in to try again": "Fermez la session et rouvrez-la pour réessayer"
+  "Log out and in to try again": "Fermez la session et rouvrez-la pour réessayer",
+  "Looking for the monitor again": "Nouvelle recherche de l’écran",
+  "No monitor is seen. Check that it is on, that it shows the right input and that the cable sits firmly, then try again": "Aucun écran n’est détecté. Vérifiez qu’il est allumé, qu’il affiche la bonne entrée et que le câble est bien enfoncé, puis réessayez",
+  "{name} is plugged in, but no picture size works on it. Try another cable or another port": "{name} est branché, mais aucune taille d’image ne fonctionne. Essayez un autre câble ou un autre port",
+  "{name} is plugged in but does not say what it can show. Turn it off and on, then try again": "{name} est branché mais ne dit pas ce qu’il peut afficher. Éteignez-le et rallumez-le, puis réessayez",
+  "Do you see a picture on {name} now?": "Voyez-vous une image sur {name} maintenant ?",
+  "{name} shows {size}": "{name} affiche {size}",
+  "{name} is sent a picture but shows none. Try another cable, another port or another input on the monitor": "{name} reçoit une image mais n’affiche rien. Essayez un autre câble, un autre port ou une autre entrée de l’écran",
+  "Its own size did not work": "Sa propre taille n’a pas fonctionné",
+  "{name} stays blank": "{name} reste noir",
+  "Type “blank” in Search for what to try": "Tapez « blank » dans Rechercher pour savoir quoi essayer",
+  "Trying {size}": "Essai de {size}",
+  "{name} is kept off by your own niri config": "{name} est laissé éteint par votre propre configuration de niri",
+  "A monitor stays blank": "Un écran reste noir",
+  "Look for the monitor again, then try sizes until you see a picture": "Rechercher l’écran à nouveau, puis essayer des tailles jusqu’à ce que vous voyiez une image"
 }

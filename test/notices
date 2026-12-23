@@ -212,8 +212,16 @@ for ((k = 10; k < 50; k++)); do printf 'Dec 22 15:%s:00 host systemd[%s]: Starte
 printf '%s\n' "room 20261128-093000 copied from 20261120-080000" "Update ready" > "$HOME/.local/state/takumi/update-made.log"; echo "Looking for updates" > "$HOME/.local/state/takumi/update.log"
 printf '#!/bin/sh\ncase "$*" in *blame*) echo "9.1s NetworkManager.service"; echo "4.0s dev-sda.device" ;; *--user*) echo "Startup finished in 6.2s (userspace)" ;; *) echo "Startup finished in 3s (kernel) + 12s (userspace)" ;; esac\n' > "$t/bin/systemd-analyze"
 printf '#!/bin/sh\nprintf "%%s\\n" "  3600  1800 niri --session" "  3600    72 /usr/bin/qs -c takumi" "  3599     0 /usr/bin/niri msg --json event-stream" "   900   800 qs -p /usr/share/takumi/shell/apps/clock.qml"\n' > "$t/bin/ps"
+cat > "$t/bin/niri" <<'FAKE'
+#!/bin/sh
+[ "$*" = "msg --json outputs" ] || exit 0
+echo '{"HDMI-A-1":{"name":"HDMI-A-1","make":"Dell Inc.","model":"DELL U2720Q","serial":"SER1","modes":[{"width":1920,"height":1080,"refresh_rate":60000,"is_preferred":true}],"current_mode":null,"logical":null}}'
+FAKE
+chmod +x "$t/bin/niri"
+printf '%s\n' 'Dec 22 15:00:00 host niri[9]: DEBUG niri::backend::tty: new connector: HDMI-A-1 "Dell Inc. DELL U2720Q SER1"' 'Dec 22 15:00:00 host niri[9]: WARN niri::backend::tty: error connecting connector: error creating DRM compositor' >> "$FAKE/journal"
+mkdir -p "$dbg/sys/class/drm/card1-HDMI-A-1"; echo connected > "$dbg/sys/class/drm/card1-HDMI-A-1/status"; echo disabled > "$dbg/sys/class/drm/card1-HDMI-A-1/enabled"; echo 1920x1080 > "$dbg/sys/class/drm/card1-HDMI-A-1/modes"
 chmod +x "$t/bin/systemd-analyze" "$t/bin/ps"; touch -t "$(date -v-3H +%Y%m%d%H%M 2>/dev/null || date -d '3 hours ago' +%Y%m%d%H%M)" "$HOME/.local/state/takumi/doctor.txt"
-res=$(TAKUMI_DEBUG_ROOT=$dbg TAKUMI_STATE=$t/rooms commands/debug/main < /dev/null); rm -f "$t/bin/ps"
+res=$(TAKUMI_DEBUG_ROOT=$dbg TAKUMI_STATE=$t/rooms commands/debug/main < /dev/null); rm -f "$t/bin/ps" "$t/bin/niri"
 f=$(tail -n 1 <<< "$res")
 check "it says where the file is and offers to copy its path ($res)" '[[ "$res" == "The report is in ~/.local/state/takumi/debug-"*".txt. Nothing was sent anywhere."*"$HOME/.local/state/takumi/debug-"*.txt && -f "$f" ]]'
 r=$(cat "$f" 2>/dev/null || true)
@@ -226,6 +234,7 @@ check "the hardware trial is today's, never an old one kept" '[[ "$r" == *"takum
 check "the last crash" '[[ "$r" == *"## last crash or closed to free memory"*"Text Editor quit unexpectedly"* ]]'
 check "memory and swap" '[[ "$r" == *"Memory: 4.0 GiB free of 15.5 GiB"*"Swap: 1.0 GiB used of 16.0 GiB"* ]]'
 part() { awk -v h="$1" '/^## / { on = ($0 == h) } on' <<< "$r"; }
+check "the screens: every port, a dark monitor, niri's own words, no serial number ($(part "## screens"))" '[[ "$(part "## screens")" == *"card1-HDMI-A-1: connected, enabled disabled, 1 sizes, first 1920x1080"*"niri: HDMI-A-1, Dell Inc. DELL U2720Q, DARK, shows nothing, its own 1920x1080 at 60 Hz"*"WARN niri::backend::tty: error connecting connector: error creating DRM compositor"* && "$r" == *"new connector: HDMI-A-1"* && "$r" != *SER1* ]]'
 k=$(part "## kernel"); l=$(part "## kernel log, this start"); rm -f "$FAKE/klog" "$FAKE/klog-before"
 check "the kernel's marks in words" '[[ "$k" == *"Marks: the kernel has warned of a fault in itself; a module built outside the kernel is loaded (4608)"* ]]'
 check "its modules, those from elsewhere apart" '[[ "$k" == *"Modules not from the kernel: wl (OE)"$'"'\n'"'"Modules loaded (2): wl i915"* ]]'
@@ -383,6 +392,8 @@ const Words = { tr: fill, n: (c, one, other, a) => fill(c === 1 ? one : other, O
 const Messages = (() => { const box = { module: { exports: {} } };
   require("vm").runInNewContext(fs.readFileSync(process.argv[2].replace(/Sources\/CoreState\.qml$/, "Look/Messages.js"), "utf8").replace(/^\.pragma .*$/m, ""), box);
   return box.module.exports; })();
+// Look/Apart.js: what the Core opens runs apart from the shell; the log keeps the command itself (test/system reads the rest).
+const Apart = { argv: run => run };
 const broughtForward = [];
 const state = Object.assign({ niri: { focusedOutput: "DP-1" }, openOn: "", query: "", view: "" }, props);
 state.flashTimer = { interval: 0, running: false, restart() { this.running = true; }, stop() { this.running = false; } };
@@ -391,8 +402,8 @@ for (const [name, expr] of bindings) {
   const f = new Function("state", "Quickshell", "with (state) { return (" + expr + "); }");
   Object.defineProperty(state, name, { get: () => f(state, Quickshell) });
 }
-const make = new Function("state", "Quickshell", "Faces", "DesktopEntries", "NotificationUrgency", "Style", "Words", "Messages", "with (state) { return {\n" + funcs.join(",\n") + "\n}; }");
-Object.assign(state, make(state, Quickshell, Faces, DesktopEntries, NotificationUrgency, Style, Words, Messages));
+const make = new Function("state", "Quickshell", "Faces", "DesktopEntries", "NotificationUrgency", "Style", "Words", "Messages", "Apart", "with (state) { return {\n" + funcs.join(",\n") + "\n}; }");
+Object.assign(state, make(state, Quickshell, Faces, DesktopEntries, NotificationUrgency, Style, Words, Messages, Apart));
 const setQuiet = v => { state.quiet = v; state.onQuietChanged(); };
 function note(app, summary, body, o = {}) {
   const n = { appName: app, appIcon: o.icon ?? app.toLowerCase(), summary, body, urgency: o.urgent ? 2 : 1, transient: !!o.transient, desktopEntry: "", image: "",
@@ -661,7 +672,7 @@ check "Today and Everything today read one list, the day's, asked for again as e
 check "a screen reader hears the count, on the notice and in Everything today" 'grep -q "core.noticeTimes > 1 ? Words.tr(\"{n} times\", { n: core.noticeTimes })" shell/Core/Notice.qml && grep -q "r.times > 1 ? Words.tr(\"{n} times\", { n: r.times })" shell/Core/Messages.qml'
 check "Notices.qml reads only what CoreState has" '[[ -z "$(grep -ohE "\bc\.[a-zA-Z_]+" shell/Sources/Notices.qml | sed "s/^c\.//" | sort -u | while read -r u; do grep -qx "$u" <<< "$defs" || echo "$u"; done)" ]]'
 check "the keys move through waiting notices, and leave Super+Shift+Up and Down to windows" 'grep -qE "^    Mod\+Alt\+Page_Up .*\"notices\" \"previous\"; \}$" config/niri/takumi/defaults.kdl && grep -qE "^    Mod\+Alt\+Page_Down .*\"notices\" \"next\"; \}$" config/niri/takumi/defaults.kdl && grep -q "^    Mod+Shift+Up    { move-window-up-or-to-workspace-up; }" config/niri/takumi/defaults.kdl && grep -q "function next(): void { noticesService.next(); }" shell/shell.qml && grep -q "function previous(): void { noticesService.previous(); }" shell/shell.qml'
-check "a link opens only through gio, never a command a message chose" '[[ $(grep -c "execDetached" shell/Core/Notice.qml) -eq 1 ]] && grep -q "execDetached(\[\"gio\", \"open\", href\])" shell/Core/Notice.qml && grep -q "onLinkActivated: link => notice.openLink(link)" shell/Core/Notice.qml'
+check "a link opens only through gio, never a command a message chose" '[[ $(grep -c "execDetached" shell/Core/Notice.qml) -eq 1 ]] && grep -q "execDetached(Apart.argv(\[\"gio\", \"open\", href\]))" shell/Core/Notice.qml && grep -q "onLinkActivated: link => notice.openLink(link)" shell/Core/Notice.qml'
 check "the Core marks dictation, a running timer and remote help, from what the commands leave" 'grep -q "takumi-voice" shell/Sources/Poll.qml && grep -q "reminders.tsv" shell/Sources/Poll.qml && grep -q "takumi-remote" shell/Sources/Poll.qml && grep -q "visible: rest.poll.dictating" shell/Core/Rest.qml && grep -q "visible: rest.poll.remote > 0" shell/Core/Rest.qml && grep -q "visible: timerLeft.secs > 0" shell/Core/Rest.qml'
 check "where the marks look is where the commands write" 'grep -q "voice_marker=\"\$voice_run/takumi-voice\"" lib/voice.sh && grep -q "remind_file=\"\$clock_state/reminders.tsv\"" lib/clock.sh && grep -q "marker=\"\$run/takumi-remote\"" commands/screen/remote'
 # Sharing the debug report (commands/debug/share): a secret gist under your own GitHub, after a typed yes, your

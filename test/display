@@ -56,7 +56,7 @@ reset() {  # <outputs json>
 }
 check() { if eval "$2"; then :; else echo "display: $1"; status=1; fi; }
 lib() { bash -c '. lib/display.sh; "$@"' _ "$@"; }
-talk() { local answers=$1; shift; { printf '%b' "$answers"; sleep 3; } | TAKUMI_CORE=1 "$@" 2>&1; echo "rc=$?"; }
+talk() { local answers=$1; shift; { printf '%b' "$answers"; [[ -n "$answers" ]] || sleep 3; } | TAKUMI_CORE=1 "$@" 2>&1; echo "rc=$?"; }
 tab=$(printf '\t')
 
 reset "$two"

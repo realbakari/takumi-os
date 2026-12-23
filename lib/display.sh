@@ -76,6 +76,84 @@ display_builtin() {
   niri msg --json outputs | jq -r '[ .[] | select(.name | test("^(eDP|LVDS|DSI)")) ] | sort_by(.name) | .[0] // empty
     | [ .name, (if .logical != null then "on" else "off" end) ] | @tsv'
 }
+# --- A monitor that stays blank (takumi display wake, docs/display.md) --------------------------------------------
+# display_externals: every monitor niri sees that is not the built-in screen, lit or not, by name:
+#   name  label  on, dark or off  how many sizes it says it can show  WxH shown now  its rate in mHz  its key
+# Dark is a monitor niri could not switch on: niri still lists it, without a place on the desktop, and does not try
+# another size by itself. Off is one your own config keeps off (`off` in its output block). Empty fields are "-".
+display_externals() {
+  local name label state count size hz key
+  niri msg --json outputs | jq -r '
+    def known: . != null and . != "" and . != "Unknown";
+    [ .[] | select(.name | test("^(eDP|LVDS|DSI)") | not) ] | sort_by(.name)[]
+    | (.make // "" | split(" ") | .[0] // "" | ascii_downcase) as $mk
+    | (if $mk != "" and $mk != "unknown" and (.model // "" | ascii_downcase | contains($mk)) then .model
+       else ([.make, .model] | map(select(known)) | join(" ")) end) as $label
+    | ((.modes // [])[.current_mode // -1] // null) as $m
+    | [ .name, (if $label == "" then .name else $label end), (if .logical != null then "on" else "dark" end), (.modes // [] | length),
+        (if .logical != null and $m then "\($m.width)x\($m.height)" else "-" end), (if .logical != null and $m then $m.refresh_rate else "-" end),
+        "\(.make // "Unknown") \(.model // "Unknown") \(if (.serial | known) then .serial else "Unknown" end)" ] | @tsv' |
+  while IFS=$'\t' read -r name label state count size hz key; do
+    [[ $state == dark ]] && display_kept_off "$name" "$key" && state=off
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$label" "$state" "$count" "$size" "$hz" "$key"
+  done
+}
+# display_kept_off <port> <make model serial>: true when outputs.kdl or your overrides.kdl keep that screen off.
+display_kept_off() {
+  local f; local -a files=()
+  for f in "$display_outputs" "$(dirname "$display_outputs")/overrides.kdl"; do [[ -f "$f" ]] && files+=("$f"); done
+  (( ${#files[@]} )) || return 1
+  port=$1 key=$2 awk '
+    /^[ \t]*\/\// { next }
+    /^[ \t]*output[ \t]+"/ { k = $0; sub(/^[^"]*"/, "", k); sub(/".*/, "", k); mine = (tolower(k) == tolower(ENVIRON["port"]) || tolower(k) == tolower(ENVIRON["key"])) }
+    mine && /(^|[ \t{;])off[ \t]*(;|\}|$)/ { found = 1 }
+    /^\}/ { mine = 0 }
+    END { exit !found }' "${files[@]}"
+}
+# display_wake_steps [WxH mHz], on display_modes' lines: the sizes to try on a monitor that shows nothing, the
+# monitor's own first and then the ones nearly every monitor and cable carries, each at 60 Hz or the nearest under
+# it: "WxH<TAB>mHz". With the size it is sent now, only what asks less of the cable.
+display_wake_steps() {
+  awk -F '\t' -v cs="${1:-}" -v ch="${2:-}" '
+    function rate(s, h,   p) { split(s, p, "x"); return p[1] * p[2] * h }
+    { if ($3 == 1 && own == "") own = $1
+      if (!($1 in hz)) hz[$1] = $2
+      else if (hz[$1] > 60500 ? $2 < hz[$1] : ($2 <= 60500 && $2 > hz[$1])) hz[$1] = $2 }
+    END {
+      top = (cs != "" ? rate(cs, ch) : 0); own = (own == "" ? "none" : own)
+      n = split(own " 1920x1080 1280x720 1024x768 640x480", want, " ")
+      for (i = 1; i <= n; i++) {
+        s = want[i]
+        if (!(s in hz) || (s in given)) continue
+        if (top && rate(s, hz[s]) >= top * 0.97) continue
+        given[s] = 1; print s "\t" hz[s]
+      }
+    }'
+}
+# display_light <port> <WxH> <mHz>: niri sends that size; true once the monitor is on with it, within three seconds.
+display_light() {
+  niri msg output "$1" mode "$(display_mode_arg "$2" "$3")" >/dev/null 2>&1 || return 1
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    display_externals 2>/dev/null | awk -F '\t' -v n="$1" -v s="$2" -v h="$3" '$1 == n && $3 == "on" && $5 == s && $6 == h { ok = 1 } END { exit !ok }' && return 0
+    sleep "${TAKUMI_WAKE_TICK:-0.2}"
+  done
+  return 1
+}
+# display_light_any <port>: the first of its sizes that switches a dark monitor on: "WxH<TAB>mHz", 1 when none does.
+display_light_any() {
+  local size hz modes
+  modes=$(display_modes "$1") || return 1
+  while IFS=$'\t' read -r size hz; do
+    [[ -n "$size" ]] || continue
+    display_light "$1" "$size" "$hz" && { printf '%s\t%s\n' "$size" "$hz"; return 0; }
+  done < <(display_wake_steps <<< "$modes")
+  return 1
+}
+# display_look_again: the kernel asks every port again what is plugged into it, and niri hears of it. It takes root,
+# so a unit does only that (default/systemd/system/takumi-monitors.service), and polkit lets the person at the
+# computer start it without a password.
+display_look_again() { systemctl start --no-ask-password takumi-monitors.service >/dev/null 2>&1; }
+
 # display_lid_closed: true when a laptop's lid is shut (ACPI says so); TAKUMI_LID stands in for it in tests.
 display_lid_closed() {
   local f

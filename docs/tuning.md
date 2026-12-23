@@ -77,9 +77,23 @@ the desktop read back 8,800 to 10,800 pages with it and 14,100 to 36,600
 without; opening a search took as long either way, on a fast disk. At 20% the
 VM stopped answering when an app asked for more than there was, so the share
 is not larger. An app that asks for too much is still the one stopped.
-The kernel's killer weighs the shell like any app of the same size
-though, so many small programs that fill the memory together could cost you
-the shell, which starts again within a second or two (`Restart=on-failure`).
+
+**The kernel's killer comes to the desktop last.** When the memory is gone
+before oomd could act, the kernel stops the program with the most points: its
+memory, plus a handicap out of 1000 (`oom_score_adj`), each hundred worth a
+tenth of memory and swap together. Every app and service of yours has 200. The
+shell (`takumi-shell.service`) and niri (`etc/systemd/user/niri.service.d/`)
+have 100, the lowest your own services may take, so on a 4 GB laptop they
+count some 700 MB lighter, more than the shell uses. Without it, many small
+programs that fill the memory together can cost you the shell, the largest
+single one: in the test VM (3 GB, fourteen apps of 250 MB) it was the first
+stopped in one run of two, and in none of three since, one of them with thirty
+apps of 120 MB. The computer is still very slow while the memory is that full. A program begins with the handicap of what started it, so what the
+desktop opens is given an app's: in the router (`bin/takumi`) for every command
+and shortcut of Takumi's, and in `shell/Look/Apart.js` for the Palette and links
+in notices, which also run in `app.slice`. The Lock takes 100 whoever started
+it. A shortcut of your own that starts an app without `takumi app open` keeps
+niri's 100.
 
 A model on this computer runs in `app.slice` with your
 apps (`takumi-models.service`, [intent.md](intent.md#a-model-on-this-computer)),

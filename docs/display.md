@@ -59,6 +59,7 @@ takumi display nightlight <on|off|schedule>
 takumi display brightness <0-100|up|down> [--fine]
 takumi switch nightlight
 takumi display fit [--check]
+takumi display wake [screen]
 ```
 
 `scale`, `mode`, `rotate`, `arrange` and `builtin` exit 0 when you keep the
@@ -188,6 +189,37 @@ line `ddcutil detect --brief` prints, kept beside the monitors found in
 `$XDG_RUNTIME_DIR/ddc-names`. The brightness keys still move every screen
 together.
 
+## A monitor that stays blank
+
+Type "blank" (or "no signal", "hdmi", "wake") and choose "A monitor stays
+blank". A blank monitor is one of three things, and `takumi display wake` goes
+through them:
+
+| What is wrong | How it shows | What is done |
+|---|---|---|
+| It is not seen | niri does not list it, and the port reads `disconnected`. An HDMI monitor counts as plugged in when the kernel can read what it is; asleep, or on a loose cable, it cannot, and nothing looks again | every port is asked again: `takumi-monitors.service` (root, only that; `etc/polkit-1/rules.d/50-takumi-monitors.rules` lets the person at the computer start it without a password) has udev say "change" for the cards, and niri reads each port afresh |
+| It is dark | niri lists it without a place on the desktop: the graphics card would not send its size, and niri tries no other | its own size, then 1920 × 1080, 1280 × 720, 1024 × 768 and 640 × 480, those it says it can show, at 60 Hz or the nearest under it |
+| It is sent a picture and shows none | everything looks right from here; only you can tell | off and on again, then the same smaller sizes, asking "Do you see a picture on DELL U2720Q now?" each time on the screen you are at |
+
+The size you see a picture at is kept, and "Back to its full resolution" takes
+it up again. No to every size leaves the monitor as it was, and says what is
+left to try: another cable, port or input. It exits 0 with a picture, 1 when no
+size works, 3 when you saw none and 4 when no monitor is seen.
+
+`takumi-monitor-watch.service` (`takumi display wake --watch`) does the first
+part by itself. It follows udev's graphics events, and a monitor that comes up
+dark is given the first size that works, with a notice: "DELL U2720Q shows
+1920 × 1080, 60 Hz · Its own size did not work". When none works it says so,
+once. A monitor that says no size at all, as some do while they are switched
+off, is asked again after 3 seconds and then less and less often, up to once a
+minute. One that was on and that you turned off, or that your own config keeps
+off, is left alone. It cannot see a monitor the kernel does not, nor that a
+picture sent is not shown: those are for the command.
+
+The debug report's "screens" part says which of the three it is: every port,
+what niri makes of each monitor, and what niri said as it switched them on,
+without serial numbers.
+
 ## Small and wide screens
 
 niri's defaults (`defaults.kdl`: new windows half the screen wide, presets of a
@@ -226,7 +258,11 @@ and below, a screen dropped on the map (where it comes to rest, with the map's
 `Place.js` held to the same answers under node), the laptop screen off and the guard that brings it back, fine
 brightness steps, the screens that can vary their refresh rate marked
 on-demand, and wide screens: an ultrawide and a 1440p monitor given their
-widths under their own keys, the laptop left alone, and nothing written twice. In the VM,
+widths under their own keys, the laptop left alone, and nothing written twice. `test/blank` has a niri whose monitor lights up only at some sizes, for a monitor
+that stays blank: every way through the conversation, and the watcher against
+udev's events. In the VM, `TAKUMI_VM_SCREENS=2` gives a second connector to plug
+and unplug ([vm.md](vm.md)); `mode custom=true "9000x9000@60"` in its output
+block makes niri fail on it for real. In the VM,
 niri runs nested with one output, `winit`, whose scale can change; see
 [vm.md](vm.md).
 

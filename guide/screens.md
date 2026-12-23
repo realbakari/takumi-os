@@ -77,6 +77,13 @@ the first.
 **Extend** and **Mirror** above the map choose between each screen showing
 its own windows and the other screens showing the laptop screen.
 
+### The second screen stays blank
+
+Type `blank` and choose **A monitor stays blank**. Takumi looks for it again,
+turns it off and on, and tries smaller sizes, asking each time whether you see
+a picture. When it says no monitor is seen, check that it is on, that it shows
+the right input (HDMI 1, HDMI 2…) and that the cable sits firmly at both ends.
+
 ## Show your screen on a projector
 
 For a talk, a class or a film on the television: with two screens on, type

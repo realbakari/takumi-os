@@ -49,6 +49,7 @@ into the login screen.
 | `TAKUMI_VM_MEM` | 3072 | MiB |
 | `TAKUMI_VM_CPUS` | 4 | |
 | `TAKUMI_VM_DISK` | 24G | |
+| `TAKUMI_VM_SCREENS` | 1 | connectors on the graphics card. The second is unplugged until, in the VM, root writes `on` to `/sys/class/drm/card0-Virtual-2/status` (`detect` unplugs it) and `udevadm trigger -c change` tells niri |
 | `TAKUMI_VM_ISO` | `$TAKUMI_VM_DIR/archboot-aarch64.iso` | |
 
 `test/vm serial` boots headless on the terminal's serial console. SSH is

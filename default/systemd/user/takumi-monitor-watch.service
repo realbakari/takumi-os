@@ -1,0 +1,12 @@
+[Unit]
+Description=Takumi: a monitor that comes up dark is given a size that works
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionPathExists=/sys/class/drm
+
+[Service]
+# Follows udev's graphics events and asks niri which monitors are dark (takumi display wake, docs/display.md).
+Environment=TAKUMI_WHO=takumi
+ExecStart=/usr/bin/takumi display wake --watch
+Restart=on-failure
+RestartSec=5
