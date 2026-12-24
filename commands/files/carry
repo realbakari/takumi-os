@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Carry files in the Core while you go somewhere else, or say which are carried; the files stay where they are
+usage: [file…] | --off [file…]
+example: takumi files carry ~/Downloads/ticket.pdf
+risk: 0
+ABOUT
+set -euo pipefail
+# What you drop on the Core at rest (shell/Core/CarrySeg.qml, docs/files.md "Carrying files"): only where each file
+# is, in $XDG_RUNTIME_DIR/takumi/carried.json, so it is forgotten when you log out. Nothing is copied or moved.
+# With files, they join what is carried, each once, the newest last. --off lets go of those, or of all of them. With
+# nothing, prints the paths, one a line. Every call lets go of files that are no longer there.
+# Exit status: 0 · 1 jq is missing · 2 usage · 4 there is no such file.
+usage() { echo "usage: takumi files carry [file…] | --off [file…]" >&2; exit 2; }
+command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
+most=200
+dir="${XDG_RUNTIME_DIR:-$HOME/.cache}/takumi"; f="$dir/carried.json"
+off=no
+case "${1:-}" in
+  --off) off=yes; shift ;;
+  -*) [[ -e "$1" ]] || usage ;;
+esac
+given=()
+for p in "$@"; do
+  [[ "$p" == /* ]] || p="$PWD/$p"
+  p=${p%/}; [[ -n "$p" ]] || p=/
+  [[ "$off" == yes || -e "$p" ]] || { echo "There is no ${p##*/}" >&2; exit 4; }
+  given+=("$p")
+done
+mkdir -p "$dir"
+# One at a time: two drops close together must not lose each other's files.
+if command -v flock >/dev/null; then exec 9> "$dir/carried.lock"; flock -w 5 9 || true; fi
+was=$(jq -c 'if type == "array" then map(select(.path | type == "string")) else [] end' "$f" 2>/dev/null) || was='[]'
+[[ -n "$was" ]] || was='[]'
+if [[ "$off" == yes ]]; then
+  if (( ${#given[@]} )); then now=$(jq -c '[.[] | select(.path as $p | $ARGS.positional | index([$p]) | not)]' --args "${given[@]}" <<< "$was"); else now='[]'; fi
+elif (( ${#given[@]} )); then
+  now=$(jq -c --argjson most "$most" '($ARGS.positional | map({path: .})) as $new | (map(select(.path as $p | $ARGS.positional | index([$p]) | not)) + (reduce $new[] as $x ([]; if any(.[]; .path == $x.path) then . else . + [$x] end))) | .[-$most:]' --args "${given[@]}" <<< "$was")
+else now=$was; fi
+# What each is, and gone ones let go.
+kept='[]'
+if [[ "$now" != '[]' ]]; then
+  kept=$(while IFS= read -r -d '' p; do
+    if [[ -d "$p" ]]; then k=folder; elif [[ -e "$p" ]]; then k=file; else continue; fi
+    jq -cn --arg p "$p" --arg k "$k" '{path: $p, kind: $k}'
+  done < <(jq -j '.[] | .path + "\u0000"' <<< "$now") | jq -cs .)
+fi
+if [[ "$kept" != "$was" || ! -f "$f" ]]; then printf '%s\n' "$kept" > "$f.tmp" && mv -f "$f.tmp" "$f"; fi
+(( $# )) || [[ "$off" == yes ]] || jq -r '.[].path' <<< "$kept"

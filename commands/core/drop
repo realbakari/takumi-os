@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Let go of a reading the capsule keeps, or of all of them
+usage: <weather|next|headphones|claude|codex|<city>|all>
+example: takumi core drop weather
+risk: 0
+thing: Reading let go from the capsule
+undo: said
+says: first
+title: Let go of a reading in the capsule
+words: core capsule reading readings drop remove unpin hide weather city battery limit
+glyph: pin
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/readings.sh" ]] && { for f in core clock weather calendar bluetooth agents limits readings; do . "$l/$f.sh"; done; break; }; done
+declare -F readings_kept >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Exit status: 0 · 1 it could not be saved · 2 usage · 4 it is not kept.
+want="$*"
+[[ -n "$want" ]] || core_fail 2 "usage: takumi core drop <weather|next|headphones|claude|codex|<city>|all>"
+kept=(); while IFS= read -r k; do kept+=("$k"); done < <(readings_kept)
+(( ${#kept[@]} )) || core_fail 4 "The capsule keeps no reading"
+if [[ "$want" == all ]]; then
+  if (( ${#kept[@]} == 1 )); then undo_note core keep "${kept[0]}"; else undo_part "The first of them comes back" core keep "${kept[0]}"; fi
+  readings_write || core_fail 1 "It could not be saved"
+  core_done "The capsule keeps no reading now"; exit 0
+fi
+# A city is found among the ones kept first, by its name, so one that is gone from the tables can still be let go.
+key=""
+for k in "${kept[@]}"; do if [[ "$k" == "$want" || "$(clock_fold "${k##*:}")" == "$(clock_fold "$want")" ]]; then key=$k; fi; done
+[[ -n "$key" ]] || key=$(readings_find "$want" 2>/dev/null) || key=""
+left=() last="" there=""
+for k in "${kept[@]}"; do last=$k; if [[ "$k" == "$key" ]]; then there=yes; else left+=("$k"); fi; done
+[[ -n "$there" ]] || core_fail 4 "$(words "The capsule does not keep {name}" name="$want")"
+if [[ "$last" == "$key" ]]; then undo_note core keep "$key"; else undo_part "It comes back last in the row" core keep "$key"; fi
+readings_write ${left[@]+"${left[@]}"} || core_fail 1 "It could not be saved"
+core_done "$(words "{name}: let go" name="$(readings_name "$key")")"

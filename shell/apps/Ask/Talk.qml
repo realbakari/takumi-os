@@ -85,6 +85,7 @@ Item {
             note = m[3];
             return;
         }
+        case "began": return;   // for the Core at rest; here the done line says it
         case "wrong": question = null; note = rest; wrong = true; return;
         case "done": question = null; said = rest; return;
         case "card": {

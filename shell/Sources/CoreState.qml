@@ -15,6 +15,9 @@ QtObject {
     property string query: ""              // what the field starts with when it opens (a topic: "wifi", "power")
     property string view: ""               // "" Palette, "quick", "today", "keys", "sound", "display", "network", "cockpit"
 
+    property Readings readings: Readings {}               // what you keep in the Core at rest
+    property Carried carried: Carried { core: state }   // files dropped on the Core at rest, to drop somewhere else
+
     property string workAsks: ""           // the screen where your work shows an agent's question beside its windows (Core/Work.qml)
 
     function target() { return niri.focusedOutput || (Quickshell.screens.length ? Quickshell.screens[0].name : ""); }
@@ -64,6 +67,11 @@ QtObject {
     property var heldFrom: []              // the apps they came from, newest first
     property var waiting: []               // messages that came in over a full-screen window, oldest first
     property bool noticeHovered: false     // the pointer rests on the notice
+    // A one-time code outlives its message (docs/notifications.md): its notice shows as any other, then the code
+    // alone waits in the Core at rest until Style.codeStay after it came, out of the way of the strip.
+    property var keptCode: null            // { code, app, at }: the newest only
+    property string codeAsked: ""          // the code on its way to the clipboard
+    property string codeCopied: ""         // the code just copied: it says so where it was pressed
     property int noticeSerial: 0           // counts each different notice that shows: a screen reader speaks it
     property double ticked: 0
 
@@ -73,6 +81,8 @@ QtObject {
     readonly property bool sharing: niri ? niri.sharing === true : false
     readonly property bool holding: fullScreen || sharing
     onHoldingChanged: if (!holding) releaseWaiting()
+    // The people watching must not read a code that was already on show.
+    onSharingChanged: if (sharing && head && !head.urgent && head.items.some(i => i.code)) runOut([head])
     readonly property var head: queue.length ? queue[0] : null
     readonly property var headItem: head ? head.items[0] : null
     readonly property bool noticeActive: flash !== null || head !== null
@@ -84,6 +94,7 @@ QtObject {
     readonly property bool noticeThumb: flash ? flash.thumb : false                // noticeImage is a screenshot, not an icon
     readonly property string noticeOpen: flash ? flash.open : ""                   // a file or link a press opens
     readonly property string noticeCode: flash ? flash.code : headItem ? headItem.code : ""   // a one-time code to copy
+    readonly property double noticeCodeAt: !flash && headItem && headItem.code ? headItem.at : 0   // when it came
     readonly property var noticeSource: flash ? null : headItem ? headItem.n : null           // the app's notification
     readonly property var noticeActions: (flash ? flash.actions : headItem ? headItem.actions : []).filter(a => a.id !== "default" && a.text !== "").slice(0, 3)
     readonly property int noticeGroup: !flash && head ? head.items.length : 1      // messages in the entry on show
@@ -143,7 +154,8 @@ QtObject {
         // An app that takes an answer typed in place gets Reply, which opens Everything today on it.
         if (n.hasInlineReply === true) actions = [{ id: "inline-reply", text: Words.tr("Reply") }].concat(actions.filter(a => a.id !== "inline-reply"));
         const item = { n: n, summary: String(n.summary ?? ""), body: String(n.body ?? ""), code: codeIn(n), actions: actions, at: Date.now() };
-        const left = urgent ? Infinity : actions.some(a => a.id !== "default" && a.text !== "") ? 8000 : 5000;
+        const left = urgent ? Infinity : item.code || actions.some(a => a.id !== "default" && a.text !== "") ? 8000 : 5000;
+        if (item.code) dropCode();   // the newest code is the one being waited for
         const old = queue.find(e => e.key === app) ?? null;
         // The same words again from the same app within ten minutes: one card that counts, not another card.
         // The one said before is put away; the new one keeps the buttons (Look/Messages.js same).
@@ -222,10 +234,23 @@ QtObject {
         h.left -= spent;
         // An entry that waited a minute behind others is old news and goes, unless it is urgent.
         const done = queue.filter((e, k) => !e.urgent && (k === 0 ? e.left <= 0 : now - e.items[0].at > 60000));
-        if (!done.length) return;
+        if (done.length) runOut(done);
+    }
+    // Entries whose time is up leave the queue. The code in the one that was on show stays a while longer.
+    function runOut(done) {
+        const h = queue.length ? queue[0] : null, coded = done.indexOf(h) >= 0 ? h.items.find(i => i.code) : null;
         setQueue(queue.filter(e => done.indexOf(e) < 0), true);
         for (const e of done) for (const i of e.items) closeMessage(i.n, "expire");
+        if (coded) keepCode(coded.code, h.key, coded.at);
     }
+    function keepCode(code, app, at) {
+        const left = at + Style.codeStay - Date.now();
+        if (left <= 0) return;
+        keptCode = { code: code, app: app, at: at };
+        codeTimer.interval = left;
+        codeTimer.restart();
+    }
+    function dropCode() { codeTimer.stop(); keptCode = null; }
 
     // A press on the notice: a flash opens what it is about; a message runs its app's default action (the app
     // comes forward) or, with none, the app's own window comes forward when it has one (Look/Messages.js
@@ -254,7 +279,7 @@ QtObject {
     // The key for the notice on show (Super+Shift+Space): copy its code when it has one, else what a press does.
     function actNotice() {
         if (flash) { if (flash.code) copyCode(); else activateNotice(); return; }
-        if (!head) return;
+        if (!head) { if (keptCode) copyCode(); return; }
         if (head.items[0].code) copyCode(); else activateNotice();
     }
     // One of the notice's buttons: the app's own action, or a flash's command.
@@ -285,6 +310,7 @@ QtObject {
     function clearNotices() {
         const all = queue, held = waiting;
         endFlash();
+        dropCode();
         setQueue([], false);
         waiting = [];
         noticesHeld = 0;
@@ -299,15 +325,31 @@ QtObject {
         if (flash) { if (on) flashTimer.stop(); else { flashTimer.interval = 1500; flashTimer.restart(); } }
         else if (!on && head && head.left < 1500) head.left = 1500;
     }
-    // "Your code is 482913": copied through wl-copy's input, never on a command line, and the message is done.
+    // "Your code is 482913": the one on show, or the one kept at rest, copied through wl-copy's input, never on a
+    // command line. It says Copied where it was pressed, once it is, and then it is done with.
     function copyCode() {
-        const code = flash ? flash.code : head ? head.items[0].code : "";
-        if (!code) return;
-        if (flash) endFlash(); else drop(head, null);
-        copier.running = false;
+        const code = noticeCode || (keptCode ? keptCode.code : "");
+        if (!code || codeAsked || codeCopied) return;
+        codeAsked = code;
         copier.environment = { TAKUMI_COPY: code };
         copier.running = true;
-        showFlash({ icon: "check", title: Words.tr("Copied {code}", { code: code }) }, 1500);
+    }
+    function copyEnded(ok) {
+        const code = codeAsked;
+        codeAsked = "";
+        if (!code) return;
+        if (ok) { codeCopied = code; copiedTimer.restart(); return; }
+        const title = Words.tr("The code could not be copied");
+        showFlash({ icon: "warn", title: title }, Style.holdFor(title));
+    }
+    function codeDone() {
+        const code = codeCopied;
+        codeCopied = "";
+        if (!code) return;
+        if (flash && flash.code === code) endFlash();
+        const e = queue.find(x => x.items[0].code === code);
+        if (e) drop(e, null);
+        if (keptCode && keptCode.code === code) dropCode();
     }
     // Do not disturb went off: one notice says how many came in, and a press lists them.
     onQuietChanged: {
@@ -373,5 +415,12 @@ QtObject {
         onRunningChanged: state.ticked = Date.now()
         onTriggered: state.tick()
     }
-    property Process copier: Process { command: ["sh", "-c", "printf %s \"$TAKUMI_COPY\" | wl-copy"] }
+    property Timer codeTimer: Timer { onTriggered: state.dropCode() }
+    property Timer copiedTimer: Timer { interval: Style.codeCopied; onTriggered: state.codeDone() }
+    // wl-copy goes on serving the clipboard after it returns, so it must not hold this pipe; five seconds without
+    // an answer is a failure, not a wait.
+    property Process copier: Process {
+        command: ["sh", "-c", "printf %s \"$TAKUMI_COPY\" | timeout 5 wl-copy >/dev/null 2>&1"]
+        onExited: code => state.copyEnded(code === 0)
+    }
 }

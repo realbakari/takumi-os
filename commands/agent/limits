@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What is left of each coding agent's own limits, when they begin again, and when they run out at this pace
+usage: [claude|codex] [--json]
+example: takumi agent limits
+risk: 0
+title: What your agents have left
+words: agent limit limits usage quota left remaining allowance plan reset claude codex rate week five hour
+glyph: pulse
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/clock.sh"; . "$l/limits.sh"; . "$l/core.sh"; break; }; done
+declare -F limits_json >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null && command -v python3 >/dev/null || { echo "The limits need jq and python3" >&2; exit 1; }
+# The figures are the agents' own, as they last gave them (lib/workshop/limits.py): nothing is asked of anybody, so each
+# line says how old it is. Claude Code gives them only to someone signed in with a plan that has limits, after its first
+# answer; Codex with every answer. OpenCode and Gemini CLI give none that Takumi knows how to read.
+# --json: a line an agent (lib/limits.sh, limits_json), for the Workshop. Exit status: 0 · 1 nothing is known yet · 2 usage.
+json="" want=()
+for a in "$@"; do case "$a" in --json) json=yes ;; claude | codex) want+=("$a") ;; *) core_fail 2 "usage: takumi agent limits [claude|codex] [--json]" ;; esac; done
+got=$(limits_json ${want[@]+"${want[@]}"})
+if [[ -n "$json" ]]; then [[ -z "$got" ]] || printf '%s\n' "$got"; exit 0; fi
+[[ -n "$got" ]] || core_fail 1 "No agent has said what is left: Claude Code does after its first answer on a plan with limits, Codex after any"
+while IFS= read -r one; do
+  printf '%s%s\n' "$(jq -r .name <<< "$one")" "$(age=$(limits_age "$(jq -r .age <<< "$one")"); [[ -z "$age" ]] || printf ' · %s' "$age")"
+  jq -r '.windows[] | "  " + ([.say, .forecast] | map(select(. != "")) | join(" · "))' <<< "$one"
+done <<< "$got"

@@ -324,7 +324,7 @@ Item {
         for (const c of timed) {
             const x = Math.max(nowX, xOf(c.t)), moment = c.end - c.t < 60, name = c.title || Words.tr("Timer");
             const when = c.t <= now ? Words.tr("until {time}", { time: clockOf(c.end) })
-                : clockOf(c.t) + (c === next ? " · " + Words.tr("in {time}", { time: minutesWords(Math.ceil((c.t - now) / 60)) }) : "");
+                : clockOf(c.t) + (c === next ? " · " + Words.tr("in {time}", { time: minutesWords(Line.minutesTo(c.t, now)) }) : "");
             out.push({ x: x, w: moment ? 0 : Math.max(Style.stepItem, xOf(c.end) - x), up: Style.stepItem, lw: Math.min(Style.space(340), flagWide(name, when)), name: name, small: when, need: true });
         }
         // Beside the sentence there is all of the sky to rise into; under it, up to it.

@@ -16,7 +16,21 @@ FocusScope {
     property var moving: null
     property int selectedId: -1
     property int selectedWindow: -1
-    readonly property var rows: active ? Atlas.rows(niri.workspacesOn(owner.output), niri.windows, owner.minimisedIds, moving) : []
+    // Typing finds a window, on any screen (Look/Atlas.js, found). While the screen is shared titles are neither shown nor
+    // searched.
+    property string query: ""
+    readonly property bool finding: query.trim() !== "" && !moving
+    readonly property var hits: active && finding ? Atlas.found(Atlas.rows(niri.workspaces, niri.windows, owner.minimisedIds, null), query,
+        t => [owner.nameFor(app(t)), niri.sharing ? "" : t.title]) : null
+    readonly property var rows: hits ? hits.rows : active ? Atlas.rows(niri.workspacesOn(owner.output), niri.windows, owner.minimisedIds, moving) : []
+    // The words change, and then what is selected: hits has followed query by the line after it is set.
+    function seek(words) {
+        query = words;
+        rail.keyboard = false;
+        if (!hits) { if (!moving) reset(); }
+        else if (hits.best) select(rows.find(r => r.id === hits.best.space), hits.best.window);
+        else { selectedId = -1; selectedWindow = -1; }
+    }
     readonly property int at: rows.findIndex(r => r.id === selectedId)
     readonly property var selection: rows[at] ?? null
     readonly property var tile: selection?.tiles.find(t => t.id === selectedWindow) ?? null
@@ -52,9 +66,13 @@ FocusScope {
     }
     function cancel() {
         if (moving) reset();
+        else if (query !== "") seek("");
         else core.close();
     }
+    // The selected window is asked to close, as its own button asks it; the map stays for the next one.
+    function closeTile() { if (tile && !moving) Quickshell.execDetached(["takumi", "window", "act", "close", String(tile.id)]); }
     function commit() {
+        if (active && finding && !rows.length) { const words = query; core.search(words); return; }
         if (!active || sourceLost || !selection || send.running) return;
         if (moving) {
             send.destination = titleOf(selection);
@@ -67,6 +85,7 @@ FocusScope {
     }
     function overview() { core.close(); niri.action(["toggle-overview"]); }
     onActiveChanged: {
+        query = "";
         if (!active) { moving = null; rail.counts = []; return; }
         rail.keyboard = false;
         rail.cursorMinute = -1;
@@ -108,8 +127,13 @@ FocusScope {
         const k = e.key, step = k === Qt.Key_Left || k === Qt.Key_Up ? -1 : 1;
         if (k === Qt.Key_Escape) { if (!e.isAutoRepeat) cancel(); }
         else if (k === Qt.Key_Tab && !moving) rail.keyboard = !rail.keyboard;
-        else if (k === Qt.Key_O && !moving) overview();
-        else if (k === Qt.Key_M && !moving && tile && selection.current) beginMove(tile.id);
+        else if (e.modifiers & Qt.ControlModifier) {
+            if (k === Qt.Key_O && !moving) overview();
+            else if (k === Qt.Key_M && !moving && tile && selection.current && !finding) beginMove(tile.id);
+            else return;
+        }
+        else if (k === Qt.Key_Delete) { if (!e.isAutoRepeat) closeTile(); }
+        else if (k === Qt.Key_Backspace) seek(Array.from(query).slice(0, -1).join(""));
         else if (k === Qt.Key_Up || k === Qt.Key_Down) select(rows[Math.max(0, Math.min(rows.length - 1, at + step))]);
         else if (k === Qt.Key_Left || k === Qt.Key_Right) {
             if (rail.keyboard) rail.walk(step * ((e.modifiers & Qt.ShiftModifier) ? 1 : 15));
@@ -119,6 +143,8 @@ FocusScope {
             }
         } else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && !e.isAutoRepeat) {
             if (rail.keyboard) rail.choose(); else commit();
+        } else if (!moving && e.text !== "" && e.text >= " " && !(e.modifiers & (Qt.AltModifier | Qt.MetaModifier)) && (e.text !== " " || query !== "")) {
+            seek(query + e.text);
         } else return;
         e.accepted = true;
     }
@@ -147,9 +173,25 @@ FocusScope {
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Style.stepRegion }
         height: Style.menuRow + Style.stepRegion
         Label {
-            anchors { left: parent.left; right: topAction.left; rightMargin: Style.stepItem; verticalCenter: topAction.verticalCenter }
-            text: map.moving ? Words.tr("Move {app}", {app: map.moving.name}) : Words.tr("Workspaces")
+            id: heading
+            anchors { left: parent.left; verticalCenter: topAction.verticalCenter }
+            width: Math.min(Math.ceil(implicitWidth), topAction.x - Style.stepItem)
+            elide: map.query !== "" ? Text.ElideLeft : Text.ElideRight
+            text: map.moving ? Words.tr("Move {app}", {app: map.moving.name}) : map.query !== "" ? map.query : Words.tr("Workspaces")
             font.pixelSize: Style.display; font.weight: Font.DemiBold
+        }
+        // The typed words are the heading, with the caret after them; beside it, what typing does, then what it found.
+        Rectangle {
+            id: mark
+            visible: map.query !== ""
+            anchors { left: heading.right; leftMargin: Style.stepHair; verticalCenter: heading.verticalCenter }
+            width: Style.stepHair; height: Style.display; color: Theme.accent
+        }
+        Label {
+            visible: !map.moving && x + implicitWidth < topAction.x
+            anchors { left: mark.visible ? mark.right : heading.right; leftMargin: Style.stepItem; baseline: heading.baseline }
+            text: !map.finding ? Words.tr("Type to find a window") : map.hits?.count ? Words.n(map.hits.count, "{n} window", "{n} windows") : ""
+            dim: Style.textDim; font.pixelSize: Style.caption
         }
         Action {
             id: topAction
@@ -247,7 +289,8 @@ FocusScope {
                     readonly property var entry: lane.space?.tiles[index]
                     readonly property string appId: entry ? map.app(entry) : ""
                     readonly property string label: map.owner.nameFor(appId)
-                    width: Math.min(cards.width, Style.space(144))
+                    // The room there is, shared: a title is what tells two windows of one app apart.
+                    width: Math.min(cards.width, Math.max(Style.space(144), Math.min(Style.space(240), Math.floor((cards.width - cards.spacing * (cards.count - 1)) / Math.max(1, cards.count)))))
                     height: cards.height
                     selected: lane.picked && !map.moving && !rail.keyboard && entry?.id === map.selectedWindow
                     color: selected ? Theme.accentTint(Style.rimTop) : Theme.tint(hovered ? Style.fillPressed : Style.fillField)
@@ -307,6 +350,13 @@ FocusScope {
         }
         spacing: Style.stepSnug
     }
+    Label {
+        visible: map.finding && !map.rows.length
+        anchors { left: list.left; right: list.right; verticalCenter: list.verticalCenter }
+        horizontalAlignment: Text.AlignHCenter
+        text: Words.tr("No open window by that name · Enter searches everything")
+        dim: Style.textDim
+    }
     Item {
         id: foot
         anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: Style.stepRegion }
@@ -314,9 +364,9 @@ FocusScope {
         Action {
             id: action
             anchors { right: parent.right; bottom: parent.bottom }
-            visible: !!map.moving || !!map.tile && !!map.selection?.current
+            visible: !!map.moving || !map.finding && !!map.tile && !!map.selection?.current
             primary: !!map.moving
-            word: map.moving ? Words.tr("Move here") : Words.tr("Move") + "  M"
+            word: map.moving ? Words.tr("Move here") : Words.tr("Move") + "  Ctrl+M"
             enabled: !!map.selection && !send.running
             onClicked: if (map.moving) map.commit(); else if (map.tile) map.beginMove(map.tile.id)
         }

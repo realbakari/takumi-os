@@ -76,6 +76,15 @@ Scope {
         stdout: StdioCollector { onStreamFinished: store.kin = this.text.split("\n").filter(l => l !== "").map(l => { const p = l.split("\t"); return { agent: p[0], name: p[1], state: p[2] }; }) }
     }
 
+    // What is left of each agent's own limits (takumi agent limits), read again twice a minute: the pace moves with the clock.
+    property var limits: []
+    Process {
+        id: limitsRead
+        command: ["takumi", "agent", "limits", "--json"]
+        stdout: StdioCollector { onStreamFinished: { try { store.limits = this.text.split("\n").filter(l => l !== "").map(l => JSON.parse(l)); } catch (e) { store.limits = []; } } }
+    }
+    Timer { interval: Sizes.limitsEvery; repeat: true; triggeredOnStart: true; running: true; onTriggered: if (!limitsRead.running) limitsRead.running = true }
+
     // --- What a button asks for: one command, its last word, and how it goes back ---
     property string said: ""
     property bool saidBad: false

@@ -61,6 +61,9 @@ PanelWindow {
         // Something to say (an urgent message, Takumi's own notice) brings the Core back over a full-screen
         // window for as long as it is said; ordinary app messages wait (Sources/CoreState.qml).
         if (open || approving || noticing || voicing) return false;
+        return filled;
+    }
+    readonly property bool filled: {
         if (Style.coreTucked) return true;   // the whole screen for the windows (takumi window full)
         const w = niri.focusedWindow();
         if (!w) return false;
@@ -74,6 +77,16 @@ PanelWindow {
     // Over your work (Core/Work.qml) it stays, whatever window is in front: it says where you are and what the time is.
     readonly property bool overWork: Style.workView && niri.overviewOpen && !Style.coreTucked
     readonly property bool withdrawn: !overWork && (hidden || (niri.overviewOpen && resting))
+    // The Palette started something the Core at rest shows itself (Open.qml, "began"): it closes onto that. False when
+    // it could not be seen there (the Core would slide away, a message waits, a sooner timer has the place), and a
+    // notice says it instead.
+    function showBegun(kind, at, said) {
+        if (kind !== "timer" || filled || niri.overviewOpen || core.noticeActive || !rest.canShowTimer(at)) return false;
+        rest.showTimer(at, said);
+        return true;
+    }
+    // Files held over the capsule (the DropArea on it).
+    property bool catching: false
     // An app is capturing the microphone, the camera or the screen (the same reading as Rest's privacy mark).
     // While the Core is away its mark stays: a small pill at the same edge (keptMark, below).
     readonly property bool capturing: (poll.micInUse && !poll.dictating) || poll.cameraInUse || poll.videoUnclassified
@@ -99,6 +112,7 @@ PanelWindow {
     mask: Region {
         item: win.withdrawn ? null : capsule
         Region { item: !win.withdrawn && windowMenu.visible ? windowMenu : null }
+        Region { item: !win.withdrawn && carryMenu.visible ? carryMenu : null }
         Region { item: keptMark.visible ? keptMark : null }
     }
     // The privacy mark while the Core is away (a full-screen window, takumi window full): still, in ink, at the
@@ -207,14 +221,14 @@ PanelWindow {
         Behavior on anchors.bottomMargin { NumberAnimation { duration: Style.slide; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
 
         width: Math.min(win.width - Style.gap * 2,
-                        win.approving ? approval.implicitWidth : win.view === "quick" ? quick.implicitWidth
+                        win.catching ? into.held : win.approving ? approval.implicitWidth : win.view === "quick" ? quick.implicitWidth
                         : win.view === "spaces" ? mapView.implicitWidth : win.view === "today" ? today.implicitWidth : win.view === "keys" ? keysSheet.implicitWidth
                         : win.view === "sound" ? soundDeck.implicitWidth : win.view === "display" ? displayDeck.implicitWidth
                         : win.view === "network" ? netDeck.implicitWidth : win.view === "cockpit" ? cockpitView.implicitWidth
                         : win.view === "messages" ? messagesView.implicitWidth
                         : win.open ? Style.coreOpenWidth : win.voicing ? voiceView.implicitWidth
                         : win.noticing ? notice.implicitWidth : rest.implicitWidth)
-        height: win.approving ? approval.implicitHeight : win.view === "quick" ? quick.implicitHeight
+        height: win.catching ? Style.coreHeight : win.approving ? approval.implicitHeight : win.view === "quick" ? quick.implicitHeight
               : win.view === "spaces" ? mapView.implicitHeight : win.view === "today" ? today.implicitHeight : win.view === "keys" ? keysSheet.implicitHeight
               : win.view === "sound" ? soundDeck.implicitHeight : win.view === "display" ? displayDeck.implicitHeight
               : win.view === "network" ? netDeck.implicitHeight : win.view === "cockpit" ? cockpitView.implicitHeight
@@ -228,7 +242,7 @@ PanelWindow {
         // is the one thing that moves). Opening it is your own doing, so the open Core alone does not glow: quiet
         // until it matters. Under it, the shadow that lifts it off the windows, deeper while open.
         // A conversation still working with the Core closed keeps it lit: something is being done for you.
-        readonly property bool lit: win.approving || win.noticing || win.voicing || pane.working
+        readonly property bool lit: win.catching || win.approving || win.noticing || win.voicing || pane.working
         RectangularShadow {
             id: aura
             visible: Style.glow
@@ -278,7 +292,7 @@ PanelWindow {
                 working: pane.workingLine; workingTitle: pane.workingTitle; workingIcon: pane.workingIcon
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
-                opacity: !win.open && !win.noticing && !win.approving && !win.voicing ? 1 : 0
+                opacity: !win.open && !win.noticing && !win.approving && !win.voicing && !win.catching ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: rest.opacity > 0.5 ? 70 : Style.enter } }
                 onMapRequested: id => {
@@ -304,11 +318,28 @@ PanelWindow {
             Notice {
                 id: notice
                 core: win.core
+                owner: rest
+                onTodayRequested: win.core.today()
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
-                opacity: win.noticing ? 1 : 0
+                opacity: win.noticing && !win.catching ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: notice.opacity > 0.5 ? 70 : Style.enter } }
+            }
+            // Files over the capsule: what letting go does, said before you do.
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                height: Style.coreHeight
+                spacing: Style.space(8)
+                opacity: win.catching ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: Style.quick } }
+                Icon { anchors.verticalCenter: parent.verticalCenter; name: "down"; size: Style.restIcon; color: Theme.accentText }
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: into.count > 1 ? Words.n(into.count, "Let go to carry {n} file", "Let go to carry {n} files") : Words.tr("Let go to carry it")
+                    font.pixelSize: Style.restText; font.weight: Font.DemiBold
+                }
             }
             Approval {
                 id: approval
@@ -323,6 +354,7 @@ PanelWindow {
             }
             Open {
                 id: pane
+                begun: win.showBegun
                 niri: win.niri; core: win.core; active: win.open && win.view === ""; output: win.output; most: Math.min(Style.coreOpenMax, win.surface)
                 anchors.fill: parent
                 opacity: active ? 1 : 0
@@ -426,6 +458,37 @@ PanelWindow {
             }
         }
 
+        // Files dropped on the Core at rest are carried (Sources/Carried.qml), to drag off again somewhere else. The
+        // capsule keeps the width it had, so it does not slip from under the pointer.
+        DropArea {
+            id: into
+            property real held: 0
+            property int count: 0
+            anchors.fill: parent
+            keys: ["text/uri-list"]
+            enabled: !win.open && !win.approving && !win.voicing && !win.withdrawn
+            onEntered: drag => {
+                if (rest.carryingOut) return;   // its own on the way out: let go here, they stay
+                const files = win.core.carried.paths(drag.urls);
+                // Some apps say what they bring only once it is let go: nothing known yet is still welcome.
+                if (drag.urls.length && !files.length) { drag.accepted = false; return; }
+                count = files.length;
+                held = capsule.width;
+                rest.closeMenu();
+                win.catching = true;
+            }
+            onExited: win.catching = false
+            onEnabledChanged: if (!enabled) win.catching = false
+            onDropped: drop => {
+                if (rest.carryingOut) { rest.carryBack = true; return; }
+                win.catching = false;
+                const files = win.core.carried.paths(drop.urls);
+                if (!files.length) { drop.accepted = false; return; }
+                drop.accept(Qt.CopyAction);   // a copy: the app it came from keeps its file
+                win.core.carried.take(files);
+            }
+        }
+
         // The Core's contour: one hairline, the accent's only while it is lit (an approval, a recording).
         Rectangle {
             anchors.fill: body
@@ -457,7 +520,7 @@ PanelWindow {
     // a mark means. It sits above the capsule (below it at the top), outside its input mask, so it never takes a click.
     Rectangle {
         id: peek
-        readonly property bool want: rest.peekText !== "" && win.resting && !win.withdrawn && !windowMenu.shown
+        readonly property bool want: rest.peekText !== "" && win.resting && !win.withdrawn && !win.catching && !windowMenu.shown && !carryMenu.shown
         property bool shown: false
         onWantChanged: if (want) dwell.restart(); else { dwell.stop(); shown = false; }
         Timer { id: dwell; interval: Style.peekDwell; onTriggered: peek.shown = true }
@@ -483,6 +546,16 @@ PanelWindow {
     Connections { target: win.niri; function onOverviewOpenChanged() { if (win.niri.overviewOpen) rest.closeMenu(); } }
     WindowMenu {
         id: windowMenu
+        owner: rest
+        allowed: win.resting
+        readonly property real markX: capsule.x + rest.x + rest.menuX
+        x: Math.max(Style.gap, Math.min(win.width - width - Style.gap, markX - width / 2))
+        y: win.atTop ? capsule.y + capsule.height + Style.space(8) : capsule.y - height - Style.space(8)
+        originX: markX - x
+        below: win.atTop
+    }
+    CarryMenu {
+        id: carryMenu
         owner: rest
         allowed: win.resting
         readonly property real markX: capsule.x + rest.x + rest.menuX

@@ -12,7 +12,7 @@ export TAKUMI_LANGUAGE=en
 export TAKUMI_WHO=takumi
 parallel=no
 if [[ "${1:-}" == --parallel ]]; then parallel=yes; shift; fi
-every="lint call router themes templates qml parts rooms-model logic boot splash wifi intent undo changes approvals keyring pinentry screencast privacy bluetooth sound display blank power earlier doctor firmware iso setup palette appmenu security system capture voice companion keys language hardware time updates selfupdate recovery notices a11y apps appadd dev agent-stop backup share firewall vpn printer drives look avatar window pdf video earlier-app horizon studio routines kata movein health phone focus sketch vault people notes grid workshop calendar connections deck pulse drop radio music models files terminal words hands hands-act hands-shell"
+every="lint call router themes templates qml parts rooms-model logic boot splash wifi intent undo changes approvals keyring pinentry screencast privacy bluetooth sound display blank power earlier doctor firmware iso setup palette appmenu security system capture voice companion keys language hardware time updates selfupdate recovery notices a11y apps appadd dev agent-stop backup share firewall vpn printer drives look avatar window pdf video earlier-app horizon studio routines kata movein health phone focus sketch vault people notes grid workshop calendar connections deck pulse drop radio music models files terminal words hands hands-act hands-shell readings"
 if (( $# )); then suites="$*"; else suites=$every; fi
 # Which suites a part holds is worked out here, never listed: longest first, each to the part with the least to do,
 # so a suite added above is always in exactly one. The seconds are what each took on GitHub, Linux and macOS

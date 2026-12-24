@@ -6,7 +6,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/words.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/words.sh"; . "$l/clock.sh"; . "$l/limits.sh"; break; }; done
 declare -F agents_write >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
 # Called by the agent's hooks (takumi agent run), in the agent's session: TAKUMI_AGENT_SESSION names it. The
@@ -69,6 +69,8 @@ if [[ "$state" != "$was" && ( "$state" == working || "$state" == idle ) ]]; then
     fi ) </dev/null >/dev/null 2>&1 &
 fi
 [[ "$state" != "$was" ]] || exit 0
+# Codex writes what is left of its limits with each answer (Claude Code tells takumi agent statusline): said once when low.
+if [[ "$state" == idle && "$(jq -r .agent <<< "$old")" == codex ]]; then ( limits_warn codex ) </dev/null >/dev/null 2>&1 & fi
 name=$(jq -r .name <<< "$old"); where=$(agents_where "$(jq -r .dir <<< "$old")")
 took=$(( now - changed ))
 agents_focused "$window" && exit 0

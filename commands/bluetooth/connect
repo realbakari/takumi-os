@@ -13,7 +13,7 @@ name=$(bt_field "$mac" Name); name=${name:-$mac}
 core_note "$(words "Connecting to {name}…" name="$name")"
 if [[ "$(bluetoothctl --timeout 20 connect "$mac" 2>/dev/null || true)" == *"Connection successful"* ]]; then
   words -v said "Connected to {name}" name="$name"
-  takumi notice bt "$said" "" -1
+  # The shell says every device that connects, with its battery (shell/Sources/Devices.qml).
   core_done "$said"; exit 0
 fi
 core_fail 1 "$(words "{name} did not connect: is it on, nearby and not in use by another device?" name="$name")"

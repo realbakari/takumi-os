@@ -10,13 +10,22 @@ A message widens the Core with the app's icon (a bell when the icon theme
 has no icon of that name), the message's title and its first line, for five
 seconds, or eight when it carries buttons. The app's own
 buttons sit at the right end, up to three. A one-time code such as
-“Your verification code is 482913” gets a **Copy 482913** button.
+“Your verification code is 482913” gets its digits large, in groups, with
+**Copy** beside them ([One-time codes](#one-time-codes)).
 More words than one line holds (about half a small laptop's screen) are not
 cut: the title stands over the rest, and the Core grows to hold both. An app's
 message shows two lines of each; what Takumi says itself is always said whole.
 When space runs short, the buttons wrap below. Resting the pointer on the
 notice keeps it open. If the notice changes during a press, releasing the
 button leaves the new notice untouched.
+
+What the Core was showing is not lost to a message: at the notice's right end
+stay what is being counted (a recording, else a focus session, else a timer),
+the song, the time, and last the privacy mark while an app uses the microphone,
+the camera or the screen (`Core/Beside.qml`). A press on one does what it does
+at rest, and flicking the message away leaves them where they are. On a screen
+under 900 scaled pixels the song loses its name and the privacy mark the app's;
+under 560 the message has the whole room, the privacy mark aside.
 
 | You see | It means |
 |---|---|
@@ -54,12 +63,28 @@ show over messages for a moment, and the messages come back after them.
 Nothing counts down while the Core is open or the pointer rests on it, so a
 message never runs out unseen behind the Palette.
 
+## One-time codes
+
+A message with a code shows for eight seconds. Then the message goes and the
+code stays, alone, in the Core at rest beside the time, until a minute after it
+came (`Style.codeStay`): long enough to reach the page that asks for it, without
+covering the strip's marks. The line under the digits runs down that minute; it
+is how long the code stays in sight, not how long it works, which only its
+sender knows.
+
+A press on it, there or on the message, copies it: **Copied** stands where you
+pressed once the clipboard has it, and then it goes. If it could not be copied
+the Core says so and the code stays. The right button, `Super+Escape`, or
+putting its message away by hand ends it early. A newer code takes its place.
+While you share the screen a code is not drawn at all, and a message with one
+leaves the Core the moment sharing starts.
+
 ## The keys
 
 | Keys | Does |
 |---|---|
-| `Super+Shift+Space` | Acts on the notice on show: copies its code if it has one, else does what a press does |
-| `Super+Escape` | Puts every notice away, the ones do not disturb is counting included |
+| `Super+Shift+Space` | Acts on the notice on show: copies its code if it has one, else does what a press does; with no notice, copies the code waiting at rest |
+| `Super+Escape` | Puts every notice away, a code waiting at rest and the ones do not disturb is counting included |
 | `Super+Alt+Page Down` | The next waiting notice comes forward, as a press on "3 more" does; this one waits at the back |
 | `Super+Alt+Page Up` | The one before comes back |
 
