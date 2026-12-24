@@ -34,12 +34,12 @@ import watch
 from common import AGENTS, PROC, HOME, write
 from discovery import TICKS, PAGE
 
-def process(pid, name, *args, parent=1, start=10, ticks=0, state="S"):
+def process(pid, name, *args, parent=1, start=10, ticks=0, state="S", comm=None):
     d = PROC / str(pid)
     d.mkdir(exist_ok=True)
     if not (d / "cwd").exists(): (d / "cwd").symlink_to(HOME / "Work/p")
     fields = [state, parent] + [0] * 9 + [ticks] + [0] * 7 + [start, 0, 50]
-    (d / "stat").write_text(f"{pid} ({name}) " + " ".join(map(str, fields)))
+    (d / "stat").write_text(f"{pid} ({comm or name}) " + " ".join(map(str, fields)))
     (d / "cmdline").write_text("\0".join([name, *args, "private-prompt"]))
 
 w = watch.Watch()
@@ -71,11 +71,17 @@ check(a["window"] == 32 and a["observed"] and not a["hears"], "terminal and prov
 check(usage[a["s"]]["memory"] == 100 * PAGE and usage[a["s"]]["cpu"] is None, "initial sample")
 check(not AGENTS.exists() and not w.projects, "no snapshots, tracking or session writes")
 process(21, "opencode", parent=20, ticks=TICKS)
+process(26, "node", "/usr/bin/gemini", comm="node-MainThread")
+process(30, "/usr/bin/node", "/usr/bin/gemini", comm="node-MainThread", parent=26)
+process(31, "node", "editor.js", "codex", comm="node-MainThread")
 process(27, "node", "/path/codex.js")
 process(28, "codex", parent=27)
 process(29, "claude")
 cards, usage = poll()
 check(len(cards) == 4 and usage[a["s"]]["history"] == [50], "new clients and CPU delta")
+check([s["s"] for s in cards if s["agent"] == "gemini"] == ["live-26-10"]
+      and usage["live-26-10"]["memory"] == 100 * PAGE,
+      "Node 26 Gemini parent and worker share one card, editor ignored")
 process(21, "opencode", state="Z")
 process(22, "opencode", "serve", "--service")
 process(29, "claude", start=999)

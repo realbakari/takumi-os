@@ -5,7 +5,8 @@ from typing import NamedTuple
 
 from common import NAMES, PROC, args, named
 
-INTERPRETERS = {"node", "nodejs", "bun", "deno"}
+# Recent Node releases set /proc/<pid>/stat's name independently of argv[0].
+INTERPRETERS = {"node", "nodejs", "node-MainThread", "bun", "deno"}
 TICKS = os.sysconf("SC_CLK_TCK")
 PAGE = os.sysconf("SC_PAGE_SIZE")
 
