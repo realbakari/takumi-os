@@ -27,6 +27,7 @@ with TemporaryDirectory() as tmp:
     fixture.write_text("""import QtQuick
 import "Hands"
 import "Look"
+import "Look/Horizon.js" as H
 Drawing {
     width: 340; height: 310
     function frame(data, top) {
@@ -35,6 +36,22 @@ Drawing {
         items = JSON.parse(data)
     }
     function reduce() { Style.reduceMotion = true; }
+    function contrast(role, backdrop) {
+        Theme.solid = false
+        Theme.highContrast = false
+        if (role === "red") {
+            Theme.surface = "#32302f"
+            Theme.foreground = "#ebdbb2"
+            Theme.dangerText = "#f76c52"
+        } else {
+            Theme.surface = "#e7eef5"
+            Theme.foreground = "#1f2a36"
+            Theme.accentText = "#2c6eb2"
+        }
+        const ink = colorFor(role)
+        const bg = Qt.tint(backdrop, ground)
+        return H.contrast(H.light(ink.r, ink.g, ink.b), H.light(bg.r, bg.g, bg.b))
+    }
 }""")
     view = QQuickView()
     view.engine().addImportPath(tmp)
@@ -103,5 +120,9 @@ Drawing {
     assert pointer.isVisible() and pointer.x() == 29
     show([])
     assert not drawing.property("busy")
+    # Gruvbox at dusk over white and Yuki by day over black: the
+    # palette's solid-surface colours alone fall below the threshold.
+    assert drawing.contrast("red", "#ffffff") >= 4.5
+    assert drawing.contrast("accent", "#000000") >= 4.5
     view.close()
     print("Hands keeps instructions and current steps on screen, leaves targets clear and retires old cards")

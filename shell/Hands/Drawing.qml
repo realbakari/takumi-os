@@ -71,23 +71,29 @@ Item {
 
     // A colour asked for by name: the theme's ink unless the engine named the accent or one of the theme's colours.
     function colorFor(name) {
+        let c;
         switch (String(name ?? "")) {
-        case "accent": return Theme.accentText;
-        case "red": return Theme.dangerText;
-        case "yellow": return Theme.waitingText;
-        case "green": case "cyan": case "blue": case "magenta": case "muted": {
-            // Raw palette swatches are not text roles. Fit them to the card as
-            // the theme renderer does for the accent and warning colours.
-            const bg = Horizon.light(ground.r, ground.g, ground.b);
-            const c = Theme[String(name)];
-            for (let i = 0; i < 10; i++) {
-                const ink = Qt.tint(c, Theme.tint(i / 10));
-                if (Horizon.contrast(bg, Horizon.light(ink.r, ink.g, ink.b)) >= (Theme.highContrast ? 7 : 4.5)) return ink;
-            }
-            return Theme.foreground;
-        }
+        case "accent": c = Theme.accentText; break;
+        case "red": c = Theme.dangerText; break;
+        case "yellow": c = Theme.waitingText; break;
+        case "green": case "cyan": case "blue": case "magenta": case "muted":
+            c = Theme[String(name)]; break;
         default: return Theme.foreground;
         }
+        // Even fitted text roles assume a solid surface. A window behind
+        // the guide can shift its luminance anywhere between these bounds.
+        const a = ground.a;
+        const composite = behind => Horizon.light(ground.r * a + behind, ground.g * a + behind, ground.b * a + behind);
+        const low = composite(0), high = composite(1 - a);
+        const minimum = Theme.highContrast ? 7 : 4.5;
+        for (let i = 0; i < 10; i++) {
+            const ink = Qt.tint(c, Theme.tint(i / 10));
+            const value = Horizon.light(ink.r, ink.g, ink.b);
+            // Leave room for 8-bit rounding when either colour is blended.
+            const target = a < 1 || i > 0 ? minimum + 0.05 : minimum;
+            if (Horizon.contrast(drawing.clamp(value, low, high), value) >= target) return ink;
+        }
+        return Theme.foreground;
     }
     // The fades Reduce Motion keeps (opacity explains the change and moves nothing): in at the arrival's time, out
     // about a fifth quicker.
