@@ -11,7 +11,30 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib/hands"))
 import engine
-from harness import plan
+from harness import final_text, plan
+
+
+def check_transport_retry():
+    retry = {"type": "error", "message": "Reconnecting... 2/5"}
+    fallback = {"type": "item.completed", "item": {"type": "error", "message": "Falling back to HTTPS"}}
+    reply = {"type": "item.completed", "item": {"type": "agent_message", "text": '{"text":"Done"}'}}
+    done = {"type": "turn.completed"}
+
+    def read(*events):
+        return final_text("codex", "\n".join(map(json.dumps, events)).encode())
+
+    assert read(retry, fallback, reply, done) == reply["item"]["text"]
+    for events in ((reply, retry, done), (reply, fallback, done), (retry, reply),
+                   (reply, {"type": "turn.failed"}, done), (done, reply),
+                   ({"type": "item.completed", "item": {"type": "command_execution"}}, reply, done)):
+        try:
+            read(*events)
+        except ValueError:
+            continue
+        raise AssertionError("accepted an incomplete or tool-using turn")
+
+
+check_transport_retry()
 
 CLI = r'''#!/usr/bin/env python3
 import json, os, sys, time

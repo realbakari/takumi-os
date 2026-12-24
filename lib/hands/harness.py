@@ -116,17 +116,24 @@ def final_text(engine, stream):
                     raise ValueError
                 answer, complete = event["result"], True
         else:
-            if kind in ("turn.failed", "error"):
+            if kind == "turn.failed":
                 raise ValueError
+            # Codex emits error events and a diagnostic item while retrying
+            # WebSocket requests over HTTPS. Only a fresh answer followed by
+            # turn.completed can succeed after such an interruption.
+            if kind == "error" or (kind == "item.completed" and event["item"]["type"] == "error"):
+                answer, complete = "", False
+                continue
             if kind in ("item.started", "item.completed"):
                 item = event["item"]
                 if item["type"] == "agent_message" and kind == "item.completed":
                     answer = item["text"]
+                    complete = False
                 elif item["type"] not in ("agent_message", "reasoning"):
                     raise ValueError
             if kind == "turn.completed":
                 complete = True
-    if not complete or not isinstance(answer, str) or len(answer) > 65536:
+    if not complete or not isinstance(answer, str) or not answer.strip() or len(answer) > 65536:
         raise ValueError
     return answer
 
