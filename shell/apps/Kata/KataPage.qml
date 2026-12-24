@@ -29,7 +29,7 @@ Item {
         Column {
             x: Math.round((parent.width - width) / 2)
             y: Style.stepRegion
-            width: Math.min(Sizes.column, Math.max(0, parent.width - Style.stepBlock * 2))
+            width: Math.min(page.kata?.items?.some(i => i.layout) ? Sizes.spread : Sizes.column, Math.max(0, parent.width - Style.stepBlock * 2))
             spacing: Style.stepBlock
 
             Column {

@@ -1,0 +1,24 @@
+app "Daybook"
+  remember sessions as 0
+  remember tasks as a list
+
+  grid 2
+    metric "{time}" as "Local time"
+    metric "{tasks}" as "Open tasks"
+
+  section "Daily goal"
+    progress sessions of 4
+  row
+    button "Finish a session"
+      add 1 to sessions
+    button "Reset sessions"
+      set sessions to 0
+
+  section "Today’s list"
+    field "Add a task" into tasks
+    list tasks
+  row
+    button "Undo"
+      undo
+    button "Clear completed"
+      clear ticked tasks

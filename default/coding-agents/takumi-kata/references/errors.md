@@ -40,7 +40,7 @@ only one way. The codes stay the same from one Takumi to the next.
 | `unknown-blank` | Nothing fills in “…” | Put it in the word's first line too, or write what you mean |
 | `unknown-control` | An app cannot show “…” like that | Choose from: brightness, volume |
 | `unknown-if` | Kata cannot ask “…” | It can ask: battery below 40, plugged in, on battery, wifi is on, time is after 18:00, glasses is 8 |
-| `unknown-item` | An app does not know “…” | An app is made of these lines: text, show, slider, switch, button, field, list, progress, remember |
+| `unknown-item` | An app does not know “…” | An app is made of these lines: text, metric, show, slider, switch, button, field, list, progress, remember, row, grid, section |
 | `unknown-show` | An app cannot show “…” like that | Choose from: battery, brightness, volume, wifi, bluetooth, night light, do not disturb, power saver, theme, time |
 | `unknown-word` | Kata does not know “…” | takumi kata words lists what it knows. To teach it your own, write “to …” at the edge, and its steps under it |
 | `unlabelled` | “…” does not say what it changes, so a kata cannot run it | Use one of the words that takumi kata words lists |

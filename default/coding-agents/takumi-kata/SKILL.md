@@ -81,9 +81,30 @@ End the first line of a kata you wrote with `from agent`: `plan "Movie night" fr
 - What goes back: everything but `empty trash` (gone, so it must be last), `close` (they open the app again
   themselves) and `open` (the app stays). `takumi kata show` says it under the step.
 - `undo` in an app puts back its last press, a slider let go of included; pressed again, the one before.
-- App lines: `text "…"`, `show <reading>`, `slider brightness|volume`, `switch <thing>`, `button "…"`. Readings are
+- App lines: `text "…"`, `metric "…"`, `show <reading>`, `slider brightness|volume`, `switch <thing>`, `button "…"`. Readings are
   battery, brightness, volume, the five things above, theme and time.
 - Any other `takumi` command can be a step if its block says `touches:`; `takumi kata check` tells you.
+
+## Arranging an app
+
+Choose the layout around the task. Use `metric` for a prominent value, with
+the same substitutions as `text`. Use `row` for exactly two controls,
+`grid 2` or `grid 3` for a wrapping group, or `section "Title"` for a
+vertical group. Each needs at least one control. They stack in narrow windows.
+Keep declarations and groups directly under `app`. Never nest groups.
+
+```
+app "Desk levels" from agent
+  may change display, sound
+  grid 2
+    metric "{brightness}" as "Brightness"
+    metric "{volume}" as "Volume"
+  row
+    slider brightness
+    slider volume
+  button "Undo"
+    undo
+```
 
 ## An app that remembers
 
@@ -110,7 +131,7 @@ End the first line of a kata you wrote with `from agent`: `plan "Movie night" fr
 
 ## Projects and revisions
 
-For a custom layout or calculations beyond the plain language, use a Kata project.
+For custom drawing, multiple views or calculations beyond the plain language, use a Kata project.
 `takumi kata project new "Weekly totals"` prints the path to an editable QML
 window with a JavaScript module. Keep the Takumi imports and window frame in
 the starter. Edit the requested behavior and check QML syntax with
@@ -129,7 +150,7 @@ provider on your own.
 ## Limits of a plain .kata file
 
 Say so instead of working round it: start by itself or on a schedule (offer `takumi routine`), do sums
-beyond adding and taking away, show a line only sometimes, draw or lay things out side by side, use the internet, read or write the person's files, run a program. For a thing of
+beyond adding and taking away, show a line only sometimes, draw custom graphics, use the internet, read or write the person's files, run a program. For a thing of
 that kind, say which part a kata can do, if any, and what would do the rest: Takumi has Notes, Calendar and
 reminders of its own (`takumi --help`).
 

@@ -7,8 +7,9 @@ optional name to the assistant you configured in Takumi. A remote provider
 receives this text if you chose one. **Stop** cancels a request. A failed request
 leaves the description ready to edit.
 
-Kata chooses between a plan, a simple app, and a custom project. Select
-**Multi-file project** to ask for a custom layout and separate components.
+Kata chooses between a plan, a simple app, and a custom project. Simple
+apps can arrange controls in rows, grids and named sections. Select
+**Multi-file project** for custom drawing, separate views or JavaScript.
 **Add files…** selects local data, such as an offline book or a collection of
 images. This also selects project mode. Building gives the assistant no tools
 and never launches the result.
@@ -195,11 +196,45 @@ piece of shell.
 | Line | Draws |
 |---|---|
 | `text "…"` | a line of words |
+| `metric "{pages} pages"` | a prominent value with the same substitutions as `text` |
+| `metric "{time}" as "Local time"` | a value with a fixed caption above it, read together by a screen reader |
 | `show battery` | a reading, kept up to date: battery, brightness, volume, wifi, bluetooth, night light, do not disturb, power saver, theme, time |
 | `slider brightness` | a level: brightness, volume. It is set as you let go |
 | `switch wifi` | on and off: wifi, bluetooth, night light, do not disturb, power saver |
 | `button "…"` | your words; under it, its steps |
 | `undo` | alone in a button: puts back what this app changed last, a slider let go of included; pressed again, the press before |
+
+### Arranging controls
+
+```
+app "Reading log"
+  remember pages as 0
+  section "Today's goal"
+    metric "{pages} of 30 pages"
+    progress pages of 30
+  row
+    button "One more page"
+      add 1 to pages
+    button "Undo"
+      undo
+```
+
+Run `takumi kata open daybook` for a working example with a clock, task list and session counter.
+
+Use `row` for exactly two controls side by side. For a longer set, `grid 2` or
+`grid 3` fills two or three columns in order, then starts another row. A
+`section "Title"` stacks controls under a heading. Grids and sections each
+need at least one control. Narrow windows can stack controls vertically.
+
+Put each group directly under `app`, alongside any `remember`, `may change`
+and `never` lines. Indent its controls two spaces further and a button's steps
+another two spaces. Groups cannot contain other groups.
+
+`takumi kata show reading-log --json` keeps the controls in source order.
+A grouped control has a `layout` object with the group's `line`, `kind`,
+`columns` and `title`. Its own `line` still identifies the control for
+`takumi kata run reading-log --item 7`. Grouping leaves permissions and
+Undo unchanged.
 
 ### What an app remembers
 
@@ -387,7 +422,8 @@ written here anew for a desktop. No code or text of it is here:
   [routines](routines.md) do.
 - **Reckon.** It adds and takes away; it does not multiply, compare two things it
   remembers, or put one into another. A calculator cannot be written in it.
-- **Lay things out.** Lines go from top to bottom, and each is always there.
+- **Custom drawing.** Use a project for a canvas,
+  overlapping elements or controls that appear only under certain conditions.
 - **Run anywhere but Takumi.** The same file on a phone or another system would
   need something there to draw it.
 - **Reach the internet**, or read your files.
@@ -406,7 +442,7 @@ lib/kata.sh                              the language: read, check, say, put bac
 default/coding-agents/takumi-kata/       the skill a coding agent reads
 commands/kata/                           the commands above, and read (hidden), what an app shows now
 shell/apps/kata.qml, shell/apps/Kata/    the window
-default/kata/                            the examples: evening, flight, morning, to-do, water
+default/kata/                            the examples: daybook, evening, flight, morning, to-do, water
 ~/.config/takumi/kata/<name>.kata        yours
 ~/.local/share/takumi/kata/<name>.json   what an app remembers, and its last 40 changes
 ~/.local/state/takumi/kata/<run>.json    a run: its steps and how each goes back

@@ -11,6 +11,8 @@ Singleton {
     readonly property int sidebar:      Style.space(272)
     readonly property int composer:     Style.space(628)
     readonly property int column:       Style.space(500)     // reading width for plans and simple apps
+    readonly property int spread:       Style.space(820)
+    readonly property int cell:         Style.space(225)
     readonly property int verb:         Style.space(40)
     readonly property int verbSmall:    Style.space(28)
     readonly property int number:       Style.space(26)      // the room a step's number has

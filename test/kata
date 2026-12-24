@@ -70,7 +70,7 @@ check "and its errors" 'diff <(skill_errors) "$skill/references/errors.md"'
 for f in "$skill"/examples/*.kata; do check "the skill's own $(basename "$f") has no mistakes, and asks for no more than it uses" '[[ "$(takumi kata check "$f" --json)" == *"\"unused\":[]"* ]] && grep -q "$(basename "$f")" "$skill/SKILL.md"'; done
 for c in $(grep -ohE 'takumi kata [a-z]+' "$skill/SKILL.md" docs/kata.md guide/the-assistant.md | awk '{ print $3 }' | sort -u); do check "what is taught exists: takumi kata $c" '[[ -x "$repo/commands/kata/$c" ]]'; done
 # Whole katas printed in the docs are katas: what a reader copies must work.
-awk -v d="$t/doc" '/^```/ { if (on) { close(f); on = 0 } else { n++; on = 1; f = d n ".kata" } next } on { print > f }' docs/kata.md guide/the-assistant.md
+awk -v d="$t/doc" '/^```/ { if (on) { close(f); on = 0 } else { n++; on = 1; f = d n ".kata" } next } on { print > f }' docs/kata.md guide/the-assistant.md "$skill/SKILL.md"
 for f in "$t"/doc*.kata; do grep -qE '^(plan|app) "' "$f" || continue; check "a kata printed in the docs has no mistakes: $(grep -E '^(plan|app) ' "$f")" '[[ "$(takumi kata check "$f" --json)" == *"\"unused\":[]"* ]]'; done
 
 # --- What a line becomes ---
@@ -147,6 +147,24 @@ while IFS='|' read -r want text; do [[ -z "$want" ]] || { i=$((i + 1)); printf '
 3:unknown-show|app "A"\n  may change display\n  show weather\n
 3:unknown-control|app "A"\n  may change wifi\n  slider wifi\n
 3:no-quotes|app "A"\n  may change display\n  text hello\n
+2:no-quotes|app "A"\n  metric 10\n
+3:unknown-blank|app "A"\n  grid 2\n    metric "{unknown}"\n
+2:unknown-item|app "A"\n  row\n    show battery\n
+2:unknown-item|app "A"\n  row\n    show battery\n    show time\n    show volume\n
+2:no-quotes|app "A"\n  metric "1" as Pages\n
+2:no-quotes|app "A"\n  metric "1" as " "\n
+2:no-quotes|app "A"\n  text "1" as "Total"\n
+2:unknown-item|app "A"\n  grid 4\n    show battery\n
+2:empty-block|app "A"\n  grid 3\n
+2:no-quotes|app "A"\n  section Untitled\n    show time\n
+2:empty-block|app "A"\n  section "Today"\n
+3:misplaced|app "A"\n  grid 2\n    section "Today"\n      show time\n
+3:misplaced|app "A"\n  section "Today"\n      show time\n
+3:indent|app "A"\n  grid 2\n    metric "Count"\n      show time\n
+2:only-in-app|plan "A"\n  metric "Count"\n
+4:outside-limits|app "A"\n  may change display\n  grid 2\n    switch wifi\n
+5:outside-limits|app "A"\n  may change display\n  section "Desk"\n    button "Quiet"\n      volume 20\n
+6:never-touch|app "A"\n  may change wifi\n  never wifi\n  row\n    show time\n    switch wifi\n
 3:undo-alone|app "A"\n  may change display\n  button "x"\n    undo\n    brightness 4\n
 2:word-taken|app "A"\n  remember battery as 0\n  show battery\n
 2:bad-remember|app "A"\n  remember two words as 0\n  show battery\n
@@ -217,6 +235,9 @@ check "a no runs nothing" '! out=$(takumi kata run trip <<< no 2>&1) && [[ "$(no
 check "silence is a no" '! takumi kata run trip </dev/null >/dev/null 2>&1 && [[ "$(now)" == "$before" ]]'
 check "a yes runs it all, after showing it" 'out=$(takumi kata run trip <<< yes 2>&1) && [[ "$out" == *"May change: Display, Focus, Sound, Wi-Fi"* && "$out" == *"4/4  Turn Wi-Fi off"* && "$(now)" == "disabled 35 10 0 quiet" ]]'
 check "and one undo puts it all back" 'takumi kata undo >/dev/null && [[ "$(now)" == "$before" ]]'
+# Collect completed readers before older shells recycle their job slots.
+for pid in "${reading[@]}"; do wait "$pid" || check "a reader ended early" false; done
+
 # Two runs within one second, the first with a number as high as they come: Undo still takes the later one.
 reset; fake date '[[ "$*" != +%s ]] || { echo 1796800000; exit; }; exec /bin/date "$@"'
 takumi kata run trip --yes >/dev/null; mv "$HOME"/.local/state/takumi/kata/1796800000-*.json "$HOME/.local/state/takumi/kata/1796800000-99999.json"
@@ -287,6 +308,51 @@ check "with yours it runs, and is written down as the agent's" 'TAKUMI_AGENT=cla
 takumi kata run trip --yes >/dev/null
 check "it cannot put back what you ran" '! TAKUMI_AGENT=claude takumi kata undo >/dev/null 2>&1 && [[ "$(cat "$FAKE/wifi")" == disabled ]] && takumi kata undo >/dev/null'
 check "a model is never handed run or undo, only what reads" '[[ "$(. lib/words.sh; . lib/intent.sh; intent_manifest | jq -r ".[] | select(.group == \"kata\") | .name" | sort | tr "\n" " ")" != *run* ]] && [[ "$(. lib/words.sh; . lib/intent.sh; intent_manifest | jq -r ".[] | select(.group == \"kata\") | .name")" == *check* ]]'
+
+# --- Layout groups preserve control lines, access checks and the meaning of a press. ---
+# A layout name is special only among controls, not inside a plan's steps.
+plan study <<'K'
+plan "Study"
+  may change sound
+  row one
+to row one
+  volume 20
+K
+check "older user words can start with a layout name" 'takumi kata show study --json | jq -e ".ok and .steps[0].line == 5" >/dev/null'
+plan levels <<'K'
+app "Levels"
+  may change display
+  remember pages as 0
+  text "Book club"
+  row
+    metric "{pages}" as "Pages"
+    metric "Battery {battery}"
+  grid 3
+    button "Read"
+      add 1 to pages
+    button "Reset"
+      set pages to 0
+    button "Undo"
+      undo
+    show time
+  section "Reading light"
+    slider brightness
+    field "Page" into pages
+K
+levels=$(takumi kata show levels --json)
+check "the layout lives on the controls and keeps their source order" 'jq -e '"'"'
+  .items as $i | [$i[].line] == [4,6,7,9,11,13,15,17,18] and ($i[0] | has("layout") | not)
+  and all($i[1:3][]; .layout == {line:5,kind:"row",columns:2,title:""} and .kind == "metric")
+  and all($i[3:7][]; .layout == {line:8,kind:"grid",columns:3,title:""})
+  and all($i[7:][]; .layout == {line:16,kind:"section",columns:1,title:"Reading light"})
+  and $i[1].caption == "Pages" and $i[1].needs == [] and $i[2].needs == ["battery"] and $i[3].preview.undoable == [10]
+  '"'"' <<< "$levels" >/dev/null'
+mark=$(jq -r '.items[3].seen' <<< "$levels")
+check "a grouped button still requires its own preview" '! takumi kata run levels --yes --item 11 --seen "$mark" >/dev/null 2>&1'
+check "a grouped button changes the metric" 'takumi kata run levels --yes --item 9 --seen "$mark" >/dev/null && takumi kata show levels > "$t/levels" && grep -qx "Pages: 1" "$t/levels" && [[ $(grep -cx "Reading light" "$t/levels") == 1 ]]'
+check "the Undo button reaches the grouped button" 'takumi kata run levels --yes --item 13 >/dev/null && takumi kata show levels --json | jq -e ".memory.pages.value == 0" >/dev/null'
+check "a section slider keeps its source line and Undo" 'takumi kata run levels --yes --item 17 --value 36 >/dev/null && [[ $(cat "$FAKE/bright") == 36 ]] && takumi kata run levels --yes --item 13 >/dev/null && [[ "$(now)" == "$before" ]]'
+check "a group and a metric are never executable" '! takumi kata run levels --yes --item 5 >/dev/null 2>&1 && ! takumi kata run levels --yes --item 6 >/dev/null 2>&1'
 
 # --- An app: its controls and buttons ---
 takumi kata new "My corner" --from evening >/dev/null
@@ -831,6 +897,38 @@ T generated project true false
 T preview true
 T project revision true true false" ]] && [[ $(wc -l < "$FAKE/project-runs") == 2 ]] && grep -q "show time" "$FAKE/refined" && grep -q "Today" "$FAKE/planner"'
   check "no build UI errors" '! grep -E "ERROR|TypeError|ReferenceError|is not a type|Unable to assign" "$t/window"'
+  # Only the checked-in test driver is loaded as QML. Open this declarative
+  # app through the normal model, resize, then save an edit while typing.
+  plan layout-window <<'K'
+app "Books"
+  remember pages as 1
+  section "Reading"
+    field "Page" into pages
+    progress pages of 24
+  row
+    metric "{pages}" as "Page"
+    button "Advance"
+      add 1 to pages
+  grid 2
+    text "Morning"
+    text "A long title that wraps on a narrow screen without covering the next row"
+    text "Evening"
+K
+  cp test/kata-layout.qml "$t/w/shell/apps/KataLayout.qml"
+  { sed '$d' shell/apps/kata.qml; printf '%s\n' '    KataLayout { frame: win; store: kataModel }' '}'; } > "$t/w/shell/apps/kata.qml"
+  layout="$HOME/.config/takumi/kata/layout-window.kata"
+  TAKUMI_KATA_FILE=$layout QT_QPA_PLATFORM=offscreen timeout 40 "$REAL_QS" -p "$t/w/shell/apps/kata.qml" > "$t/layout-window" 2>&1 & pid=$!
+  for _ in $(seq 1 300); do grep -q "T compact" "$t/layout-window" && break; kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+  sed -i.bak '4{h;d;};5G' "$layout"   # move Page after its progress bar
+  wait "$pid" || true
+  w=$(sed -n 's/^.*qml.*: T /T /p' "$t/layout-window")
+  check "responsive controls, accessible names, field focus through reorder and the new save target: $w $(tail -n 5 "$t/layout-window")" '[[ "$w" == "T layout true true true true
+T labels true true true true
+T compact true true true 7
+T moved true 7 1
+T saved 7 true
+T advanced 8 8 true true" ]]'
+  check "no layout UI errors" '! grep -E "ERROR|TypeError|ReferenceError|is not a type|Unable to assign|Binding loop" "$t/layout-window"'
   rm -f "$HOME/.config/takumi/intent.toml" "$t/bin/claude" "$t/bin/qmlformat"
 else echo "   (Quickshell not installed; Kata's window not opened here)"; fi
 
@@ -842,6 +940,9 @@ jq -ncr --rawfile s "$FAKE/reply" '"'"'{type:"result",subtype:"success",result:$
 fake qmlformat '! grep -q "BrokenHelper" "$1"'
 model="$HOME/.config/takumi/intent.toml"
 printf 'engine = "claude"\n' > "$model"
+(. lib/kata-build.sh; kata_build_prompt auto) | sed -n '/^app "Shopping"/,/^Available steps/{ /^Available steps/!p; }' > "$FAKE/reply"
+grouped=$(printf 'A shopping list with two actions in one row' | takumi kata build "" --auto)
+check "the assistant prompt teaches a working grouped app" 'takumi kata show "$grouped" --json | jq -e '"'"'.from == "agent" and .items[0].kind == "metric" and .items[1].layout.kind == "section" and .items[-1].layout.kind == "row"'"'"' >/dev/null'
 printf '%s\n' '```kata' 'app "Pocket"' '  remember tea as 0' '  text "{tea}"' '  button "One"' '    add 1 to tea' '```' > "$FAKE/reply"
 draft=$(printf 'Count my cups' | takumi kata build "")
 check "description creates a checked draft, marked as written by an agent" '[[ "$draft" == "$HOME/.config/takumi/kata/pocket.kata" ]] && grep -qx '"'"'app "Pocket" from agent'"'"' "$draft" && takumi kata check "$draft" >/dev/null'
@@ -989,7 +1090,6 @@ rm -f "$FAKE/wait" "$model" "$t/bin/claude" "$t/bin/qmlformat"
 
 
 # --- What the shells beside this one read ---
-for pid in "${reading[@]}"; do wait "$pid" || check "a reader ended early" false; done
 for f in "$t"/wrong/*.want; do
   IFS='|' read -r want text < "$f"; got=$(cat "${f%.want}.got" 2>/dev/null || true)
   check "$want for: $text (got $got)" '[[ " $got " == *" $want "* ]]'

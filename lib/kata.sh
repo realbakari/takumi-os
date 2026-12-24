@@ -139,7 +139,7 @@ def unknown($x; $s; $words; $app): ($s | low) as $l | ($l | tokens) as $t | ($t[
     elif ["while", "for", "repeat", "loop", "forever", "every"] | index([$f]) != null then e("no-loops"; {}; null)
     elif $f == "else" or $f == "elif" then e("say-otherwise"; {}; "otherwise")
     elif ["may", "never", "plan", "app", "to", "kata"] | index([$f]) != null then e("misplaced"; {got: $s}; null)
-    elif ["text", "show", "slider", "switch", "button", "field", "list", "progress", "remember"] | index([$f]) != null then (if $app then e("misplaced"; {got: $s}; null) else e("only-in-app"; {got: $f}; null) end)
+    elif ["text", "metric", "show", "slider", "switch", "button", "field", "list", "progress", "remember", "row", "grid", "section"] | index([$f]) != null then (if $app then e("misplaced"; {got: $s}; null) else e("only-in-app"; {got: $f}; null) end)
     else
       ([range(1; ([($t | length), 3] | min) + 1) as $i | ($t[0:$i] | join(" ")) as $head | ($head | near(starts)) as $g | select($g != null) | {i: $i, g: $g, d: ($head | apart($g))}] | min_by(.d)) as $hit
       | ($l | near([$words[] | .tokens | join(" ")])) as $own
@@ -182,6 +182,29 @@ def body($nodes; $c):
       | if . == [] then e("unknown-word"; {got: $s}) else .[] end
     end;
 
+# Layout is not executable. Flatten one level only, so every control keeps its source
+# location, goes through the same checks, and has the same index in preview and run.
+def controls:
+  def e($code): {err: {line: .n, code: $code, with: {got: .s}, put: null}};
+  def group: test("^(row|grid|section)\\b"; "i");
+  if .s | group | not then .
+  else . as $g | (.s | low) as $l
+    | (if $l == "row" then {kind: "row", columns: 2, title: ""}
+       elif $l | test("^grid\\s+[23]$") then {kind: "grid", columns: ($l[-1:] | tonumber), title: ""}
+       elif $l | test("^section\\b") then (.s | named("section")) as $q
+         | if $q != null and $q.rest == "" and ($q.name | test("\\S")) then {kind: "section", columns: 1, title: $q.name} else null end
+       else null end) as $layout
+    | if $layout == null then
+        if $l | test("^section\\b") then {err: {line: .n, code: "no-quotes", with: {got: "section", example: "section \"Today\""}, put: null}}
+        else e("unknown-item") end
+      elif .kids == [] then e("empty-block")
+      elif $l == "row" and (.kids | length) != 2 then e("unknown-item")
+      else .kids[]
+        | if .ind != $g.ind + 2 or (.s | group) then e("misplaced")
+          else . + {layout: ($layout + {line: $g.n})} end
+      end
+  end;
+
 def calls($words): [.. | objects | select(has("s")) | .s | match_word($words) | select(. != null) | .word.name] | unique;
 def lines: [.. | objects | select(has("s"))] | length;
 
@@ -215,11 +238,17 @@ def lines: [.. | objects | select(has("s"))] | length;
 | [$limits[] | select(.s | test("^never"; "i")) | .s | area_list[]] as $never
 | [$kids[] | select((.s | undoall) or (.s | test("^(may change|never" + (if $h.kind == "app" then "|remember" else "" end) + ")\\b"; "i")) | not)] as $rest
 | (if $h.kind == "app" then
-    [$rest[] | . as $x | ($x.s | low) as $l
+    [$rest[] | controls | . as $x | (($x.s // "") | low) as $l
      | def e($code; $w): {err: {line: $x.n, code: $code, with: $w, put: null}};
-       if $l | startswith("text ") then ($x.s | named("text")) as $q | if $q == null then e("no-quotes"; {got: "text", example: "text \"Wind down\""}) else ([$q.name | scan("\\{[^}]*\\}")] | unique) as $b
+       if $x.err then $x
+       elif $x.kids != [] and ($l | test("^button\\b") | not) then e("indent"; {got: $x.s})
+       elif $l | test("^(text|metric)\\b") then ($l | tokens[0]) as $kind | ($x.s | named($kind)) as $q
+         | (if $kind == "metric" and $q.rest then ($q.rest | named("\\s+as")) else null end) as $caption
+         | if $q == null or ($q.rest != "" and ($caption == null or $caption.rest != "" or ($caption.name | test("\\S") | not))) then e("no-quotes"; {got: $kind, example: ($kind + " \"Wind down\"")})
+           else ([$q.name | scan("\\{[^}]*\\}")] | unique) as $b
            | ($b[] | select(.[1:-1] as $o | any($mem[]; .name == $o) or ($shows | index([$o]) != null) | not) | . as $o | e("unknown-blank"; {got: $o, kind: "text"})),
-             {item: {kind: "text", line: $x.n, text: $q.name, needs: [$b[] | .[1:-1] | select(. as $o | $shows | index([$o]) != null)]}} end
+             {item: ({kind: $kind, line: $x.n, text: $q.name, needs: [$b[] | .[1:-1] | select(. as $o | $shows | index([$o]) != null)]}
+                     + (if $caption then {caption: $caption.name} else {} end))} end
        elif $l | startswith("show ") then ($l[5:] | trim) as $w | if any($mem[]; .name == $w) then {item: {kind: "show", line: $x.n, of: $w, memory: true}} elif $shows | index([$w]) != null then {item: {kind: "show", line: $x.n, of: $w}} else ($w | near($shows)) as $g | e("unknown-show"; {got: $w, near: $g}) end
        elif $l | test("^(slider|switch) ") then ($l | split(" ")[0]) as $k | ($l | sub("^(slider|switch)\\s+"; "")) as $w
          | (first($known[] | select(.w == $w and .v == (if $k == "slider" then "percent" else "switch" end))) // null) as $d
@@ -247,7 +276,8 @@ def lines: [.. | objects | select(has("s"))] | length;
            elif $sound | not then empty
            else [body($x.kids; $c)] as $b | {item: {kind: "button", line: $x.n, text: $q.name, steps: [$b[] | .step // empty]}}, ($b[] | select(.err)) end
        elif ($l | test("^(add|take|set|clear)\\s")) or ($x.s | step_of) != null or ($x.s | match_word($words)) != null then e("step-in-app"; {got: $x.s})
-       else e("unknown-item"; {got: $x.s}) end]
+       else e("unknown-item"; {got: $x.s}) end
+       | if .item and $x.layout then .item.layout = $x.layout else . end]
    elif $sound then [body($rest; $c)] else [] end) as $out
 | (if $sound then [$words[] | . as $w | ([$w.tokens[] | select(blank)] | map({key: ., value: .}) | from_entries) as $b
       | body($w.kids; $c + {args: $b}) | select(.err) | .err | select((.via // null) == null)] else [] end) as $inside
@@ -451,7 +481,7 @@ kata_wrong() {
     say-otherwise) words -v kata_why "Kata says “otherwise” where other languages say “else”"; words -v kata_fix "Write it like this: {example}" example=otherwise ;;
     only-in-app) words -v kata_why "“{got}” is for an app, and this is a plan" got="$got"; words -v kata_fix "Start the file with: {example}" example='app "Evening corner"' ;;
     step-in-app) words -v kata_why "“{got}” needs a button around it" got="$got"; words -v kata_fix "Write a button line, and this under it, two spaces further in" ;;
-    unknown-item) words -v kata_why "An app does not know “{got}”" got="$got"; words -v kata_fix "An app is made of these lines: {list}" list="text, show, slider, switch, button, field, list, progress, remember" ;;
+    unknown-item) words -v kata_why "An app does not know “{got}”" got="$got"; words -v kata_fix "An app is made of these lines: {list}" list="text, metric, show, slider, switch, button, field, list, progress, remember, row, grid, section" ;;
     no-quotes) words -v kata_why "The words after “{got}” go in quotes" got="$got"; words -v kata_fix "Write it like this: {example}" example="$example" ;;
     undo-alone) words -v kata_why "“undo” stands alone in its button"; words -v kata_fix "Give undo a button of its own" ;;
     no-steps) words -v kata_why "It does nothing yet"; words -v kata_fix "Add a step under its name, such as: {example}" example="brightness 40" ;;
@@ -631,7 +661,9 @@ kata_print() {
   if [[ "$(jq -r .kind <<< "$shown")" == app ]]; then
     while IFS= read -r it; do
       case "$(jq -r .kind <<< "$it")" in
-        text) line=$(jq -r --slurpfile h "$kata_tmp/held" '.text as $t | reduce ($h[0] | to_entries[]) as $e ($t; split("{" + $e.key + "}") | join(if $e.value.kind == "text" then $e.value.value else ($e.value.n | tostring) end))' <<< "$it")
+        section) jq -r '.text' <<< "$it" ;;
+        text | metric) jq -jr 'if .caption then .caption + ": " else "" end' <<< "$it"
+          line=$(jq -r --slurpfile h "$kata_tmp/held" '.text as $t | reduce ($h[0] | to_entries[]) as $e ($t; split("{" + $e.key + "}") | join(if $e.value.kind == "text" then $e.value.value else ($e.value.n | tostring) end))' <<< "$it")
           while IFS= read -r r; do [[ -z "$r" ]] || line=${line//"{$r}"/"$(kata_now "$r")"}; done < <(jq -r '.needs[]' <<< "$it"); printf '%s\n' "$line" ;;
         show | progress) if [[ "$(jq -r '.memory // false' <<< "$it")" == true ]]; then jq -r --slurpfile h "$kata_tmp/held" '$h[0][.of] as $m | "\(.label): \(if $m.kind == "text" then $m.value else $m.n end)\(if .most then " / \(.most)" else "" end)"' <<< "$it"
           else printf '%s: %s\n' "$(jq -r .label <<< "$it")" "$(kata_now "$(jq -r .of <<< "$it")")"; fi ;;
@@ -641,7 +673,9 @@ kata_print() {
         button) printf '( %s )\n' "$(jq -r .text <<< "$it")"
           if [[ "$(jq -r '.undo // false' <<< "$it")" == true ]]; then printf '    '; words "Puts back what this app changed last"; else rows "  " < <(jq -r ".steps | $field" <<< "$it"); fi ;;
       esac
-    done < <(jq -c '.items[]' <<< "$shown")
+    done < <(jq -c '.items | range(0; length) as $i | .[$i] as $it
+      | (if $it.layout.kind == "section" and ($i == 0 or .[$i-1].layout.line != $it.layout.line)
+         then {kind: "section", text: $it.layout.title} else empty end), $it' <<< "$shown")
   else
     rows "" < <(jq -r ".steps | $field" <<< "$shown")
     if [[ "$(jq -r .all <<< "$shown")" == true ]]; then echo; words "If a step does not work, everything goes back"; fi

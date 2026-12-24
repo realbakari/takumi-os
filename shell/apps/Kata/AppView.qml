@@ -1,14 +1,63 @@
-// An app written in Kata: its lines from top to bottom, each a text, a reading, a slider, a switch, a button, or what it
-// remembers: a progress, a field to type in, a list. A button says under it what it does before it is pressed (Its steps), and one that undoes puts back what this app did last.
+// Keep one control per declaration even when its position or the column count changes.
 import QtQuick
 import "../Look"
 import "../Parts"
 
-Column {
+Item {
     id: app
     property var store: null
     readonly property var kata: store ? store.shown : null
-    property int told: 0                     // the button whose steps are open, by its line
+    readonly property var items: kata?.ok && kata.kind === "app" ? kata.items : []
+    property string told: ""
+    ListModel { id: controls }
+
+    // Source lines address commands, but are not stable identities when the author
+    // inserts or moves controls. Keep the original delegate, including its draft.
+    function sync() {
+        const seen = new Map();
+        for (const [i, item] of items.entries()) {
+            const key = JSON.stringify([store.file, item.kind, item.of, item.holds, item.text]);
+            const occurrence = seen.get(key) ?? 0;
+            seen.set(key, occurrence + 1);
+            const uid = key + occurrence;
+            const payload = JSON.stringify(item);
+            let at = i;
+            while (at < controls.count && controls.get(at).uid !== uid) ++at;
+            if (at === controls.count) controls.insert(i, { uid, payload });
+            else {
+                if (at !== i) controls.move(at, i, 1);
+                if (controls.get(i).payload !== payload) controls.setProperty(i, "payload", payload);
+            }
+        }
+        if (controls.count > items.length) controls.remove(items.length, controls.count - items.length);
+        Qt.callLater(arrange);
+    }
+    onItemsChanged: sync()
+    Component.onCompleted: sync()
+
+    // Reflow in source order. A row's tallest child sets the next baseline,
+    // including when a field grows, steps open, or an Undo button disappears.
+    readonly property int capacity: Math.max(1, Math.floor((width + Style.stepBlock) / (Sizes.cell + Style.stepBlock)))
+    function arrange() {
+        let bottom = recovery.visible ? recovery.height : 0;
+        let top = 0, column = 0, group = null;
+        for (let i = 0; i < entries.count; ++i) {
+            const cell = entries.itemAt(i);
+            if (!cell || cell.height <= 0) continue;
+            const line = cell.modelData.layout?.line;
+            if (!line || line !== group || column >= cell.columns) {
+                column = 0;
+                top = bottom + (bottom ? cell.gap : 0);
+                group = line;
+            }
+            cell.x = Math.round(column * (cell.width + Style.stepBlock));
+            cell.y = top;
+            bottom = Math.max(bottom, top + cell.height);
+            ++column;
+        }
+        implicitHeight = bottom;
+    }
+    onWidthChanged: Qt.callLater(arrange)
     function focusField(of) {
         for (let i = 0; i < entries.count; i++) {
             const e = entries.itemAt(i);
@@ -20,6 +69,8 @@ Column {
     // even when the original field went away and all we can do is let the user copy the draft.
     Column {
         id: recovery
+        onVisibleChanged: Qt.callLater(app.arrange)
+        onHeightChanged: Qt.callLater(app.arrange)
         width: parent.width
         spacing: Style.stepItem
         readonly property var draft: app.store?.unsaved[0] ?? null
@@ -61,31 +112,76 @@ Column {
 
     Repeater {
         id: entries
-        // Nothing is drawn of an app with a mistake: a button that may not run would only look like one that does.
-        // By number, so a line stays the same line while what it says changes: a field keeps its keys and its words.
-        model: app.kata && app.kata.ok ? app.kata.items.length : 0
+        model: controls
+        onItemAdded: Qt.callLater(app.arrange)
+        onItemRemoved: Qt.callLater(app.arrange)
         delegate: Item {
             id: entry
             required property int index
-            readonly property var modelData: app.kata?.items[index] ?? ({})
+            required property string uid
+            required property string payload
+            readonly property var modelData: JSON.parse(payload)
+            objectName: "entry-" + modelData.line
             readonly property bool remembers: modelData.memory === true
             readonly property string kind: modelData.kind ?? ""
             readonly property string now: String(app.store.now[modelData.of ?? ""] ?? "")
             readonly property bool busy: app.store.busy === modelData.line
-            readonly property var before: app.kata?.items[index - 1]
+            readonly property var layout: modelData.layout
+            readonly property int columns: Math.min(layout?.columns ?? 1, app.capacity)
+            readonly property var previous: app.items[index - 1]
+            readonly property bool starts: !!layout && layout.line !== previous?.layout?.line
+            readonly property var before: !starts && columns === 1 && layout?.line === previous?.layout?.line ? previous : null
             readonly property bool captioned: kind === "progress" && before?.kind === "text"
                 && before.text.includes("{" + modelData.of + "}") && before.text.includes(String(modelData.most))
             function focusField() { typed.take(); }
-            width: app.width
-            height: holds.height > 0 ? holds.y + holds.height : 0
+            readonly property int gap: starts ? Style.stepRegionWide
+                : captioned || kind === "list" && before?.of === modelData.of ? Style.stepItem
+                : layout || kind === before?.kind ? Style.stepGroup : Style.stepRegion
+            width: Math.floor((app.width + Style.stepBlock) / columns) - Style.stepBlock
+            height: holds.height
+            onHeightChanged: Qt.callLater(app.arrange)
+            onGapChanged: Qt.callLater(app.arrange)
+            onColumnsChanged: Qt.callLater(app.arrange)
 
             Column {
                 id: holds
                 width: parent.width
                 spacing: Style.stepItem
-                y: !entry.index && !recovery.visible ? 0 : entry.captioned || entry.kind === "list" && entry.before?.of === entry.modelData.of
-                    ? Style.stepItem : entry.kind === entry.before?.kind ? Style.stepGroup : Style.stepRegion
 
+                Label {
+                    visible: entry.starts && entry.layout?.kind === "section"
+                    objectName: visible ? "section-" + entry.layout.line : ""
+                    width: parent.width
+                    text: entry.layout?.title ?? ""
+                    font.pixelSize: Style.title
+                    font.weight: Font.DemiBold
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideNone
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: text
+                }
+                Label {
+                    visible: entry.kind === "metric" && text !== ""
+                    text: entry.modelData.caption ?? ""
+                    width: parent.width
+                    micro: true
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideNone
+                    Accessible.ignored: true
+                }
+                Label {
+                    visible: entry.kind === "metric"
+                    objectName: visible ? "metric-" + entry.modelData.line : ""
+                    width: parent.width
+                    text: entry.kind === "metric" ? app.store.filled(entry.modelData.text) : ""
+                    font.pixelSize: Style.display
+                    font.weight: Font.DemiBold
+                    color: Theme.accentText
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideNone
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: entry.modelData.caption ? entry.modelData.caption + " " + text : text
+                }
                 Label {
                     width: parent.width
                     visible: entry.kind === "text"
@@ -102,8 +198,11 @@ Column {
                     height: Math.max(name.height, reading.height, flip.visible ? flip.height : 0)
                     Label {
                         id: name
+                        wrapMode: Text.Wrap
+                        elide: Text.ElideNone
                         anchors { left: parent.left; right: flip.visible ? flip.left : reading.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
                         text: entry.modelData.label ?? ""
+                        font.capitalization: entry.remembers ? Font.Capitalize : Font.MixedCase
                     }
                     Label {
                         id: reading
@@ -170,8 +269,6 @@ Column {
                     hint: takes === "list" ? entry.modelData.text ?? "" : ""
                     most: 500
                     upTo: takes === "number" ? 999999 : 0
-                    readonly property string identity: JSON.stringify([app.store.file, entry.modelData.line, takes, entry.modelData.of, entry.modelData.text])
-                    onIdentityChanged: text = kept
                     onKeptChanged: if (!active || text === "") text = kept
                     onAccepted: {
                         const words = text.trim();
@@ -202,7 +299,8 @@ Column {
                     readonly property var ticks: clears ? app.store.lines(single.args[1]) : []
                     Verb {
                         objectName: "button-" + entry.modelData.line
-                        most: app.width
+                        primary: entry.layout?.kind === "row" && entry.starts && !verbs.back && !verbs.sure && !verbs.clears && verbs.single?.group === "kata"
+                        most: entry.width
                         danger: verbs.sure
                         text: entry.busy && !verbs.back ? Words.tr("Stop") : verbs.sure ? Words.tr("Do it, it cannot be taken back") : entry.modelData.text ?? ""
                         enabled: entry.busy ? !verbs.back : app.store.busy < 0 && (!verbs.clears || verbs.ticks.some(row => row.done)) && (!verbs.back || (app.kata?.last ?? "") !== "")
@@ -210,16 +308,16 @@ Column {
                     }
                     Verb {
                         id: more
-                        most: app.width
+                        most: entry.width
                         visible: !verbs.back
                         flat: true
-                        text: app.told === entry.modelData.line ? Words.tr("Hide its steps") : Words.tr("Its steps")
-                        onClicked: app.told = app.told === entry.modelData.line ? 0 : entry.modelData.line
+                        text: app.told === entry.uid ? Words.tr("Hide its steps") : Words.tr("Its steps")
+                        onClicked: app.told = app.told === entry.uid ? "" : entry.uid
                     }
                 }
                 Steps {
                     width: parent.width
-                    visible: verbs.visible && (app.told === entry.modelData.line || entry.busy)
+                    visible: verbs.visible && (app.told === entry.uid || entry.busy)
                     steps: visible ? entry.modelData.steps : []
                     at: entry.busy ? app.store.at : -1
                     done: entry.busy ? app.store.done : 0

@@ -96,7 +96,7 @@ Scope {
     }
 
     // --- What is so now ---
-    readonly property var readings: shown && file !== "" && !projectFile && shown.ok ? [...new Set(shown.items.reduce((all, i) => all.concat(i.kind === "text" ? i.needs : i.of && !i.memory ? [i.of] : []), []))] : []
+    readonly property var readings: shown && file !== "" && !projectFile && shown.ok ? [...new Set(shown.items.reduce((all, i) => all.concat(i.kind === "text" || i.kind === "metric" ? i.needs : i.of && !i.memory ? [i.of] : []), []))] : []
     Timer { interval: Sizes.poll; repeat: true; running: store.seen && store.readings.length > 0; onTriggered: store.look() }
     function look() {
         if (looker.running) { looker.again = true; return; }
