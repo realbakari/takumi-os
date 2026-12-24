@@ -436,7 +436,16 @@ check "at the top, it goes back to the bottom, written out ($res)" '[[ "$res" ==
 res=$(run takumi switch capsule bottom); res2=$(run takumi switch capsule middle)
 check "bottom twice is bottom; a wrong word: 2 ($res)" '[[ "$res" == "0|Capsule at the bottom" && "$res2" == 2\|* ]] && [[ $(grep -c core_place "$toml") -eq 1 ]]'
 check "the shell reads core_place, and the bottom is the default" 'grep -q "core_place" shell/Look/Style.qml && grep -q "property bool coreTop: false" shell/Look/Style.qml'
-check "the Core's surface rests on the edge it is placed at, and every shape grows away from it" 'grep -q "anchors { left: true; right: true; top: win.atTop; bottom: !win.atTop }" shell/Core/Core.qml && [[ $(grep -c "AnchorChanges { target: [a-zA-Z]*; anchors.bottom: undefined; anchors.top: [a-zA-Z]*.parent.top }" shell/Core/Core.qml) -eq 13 ]] && grep -q "when: win.atTop" shell/Core/Core.qml'
+core_edges() {
+  local shape file=shell/Core/Core.qml
+  grep -Fq "anchors { left: true; right: true; top: win.atTop; bottom: !win.atTop }" "$file" &&
+    grep -Fq "when: win.atTop" "$file" || return 1
+  # Check each target against its own parent. A duplicate cannot mask a missing view.
+  for shape in capsule rest voiceView notice approval quick today keysSheet soundDeck displayDeck netDeck cockpitView handsView messagesView; do
+    grep -Fq "AnchorChanges { target: $shape; anchors.bottom: undefined; anchors.top: $shape.parent.top }" "$file" || return 1
+  done
+}
+check "the Core's surface rests on the edge it is placed at, and every shape grows away from it" 'core_edges'
 check "at the top the Palette runs downward from its field, keys turned round" 'grep -q "verticalLayoutDirection: pane.fromTop && !pane.talk ? ListView.TopToBottom : ListView.BottomToTop" shell/Core/Open.qml && grep -q "key = key === Qt.Key_Up ? Qt.Key_Down" shell/Core/Open.qml'
 
 # --- The theme gallery in the Palette: one accent, real colours, nothing said twice.
