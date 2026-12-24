@@ -155,7 +155,10 @@ check "one that does not say it can be asked is not run ($rc)" '[[ $rc == 2 && "
 mkdir -p "$HOME/d"; echo x > "$HOME/d/a.txt"
 rc=0; changes_ask "takumi files rename $HOME/d/a.txt b.txt" >/dev/null || rc=$?
 check "Files' commands are never asked: they say it after ($rc)" '[[ $rc == 2 && -e "$HOME/d/a.txt" ]]'
-late=$(for c in commands/*/*; do sed '/^ABOUT$/q' "$c" | grep -q '^says: first$' && ! sed '/^ABOUT$/q' "$c" | grep -Eq '^undo: ([^·]*: )?(part )?said' && echo "$c"; done || true)
+late=$(for c in commands/*/*; do
+  about=$(sed '/^ABOUT$/q' "$c")
+  if grep -q '^says: first$' <<< "$about" && ! grep -Eq '^undo: ([^·]*: )?(part )?said' <<< "$about"; then echo "$c"; fi
+done)
 check "says: first is for commands that say it as they run: $late" '[[ -z "$late" ]]'
 
 # --- Real commands, and a file with a space.

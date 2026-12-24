@@ -232,10 +232,10 @@ mkdir -p "$t/target/usr/share/takumi/greetd"
 printf '[default_session]\ncommand = "takumi greeter"\n\n[initial_session]\ncommand = "takumi session start"\nuser = "takumi-setup"\n' > "$t/target/usr/share/takumi/greetd/config.toml"
 out=$(printf '%s\n%s\n' "${answers/\"disk\"/\"owner\":\"later\",\"disk\"}" 'temp pass9' | takumi setup install) && rc=0 || rc=$?
 [[ $rc == 0 && "$(echo "$out" | tail -n 1)" == "done" ]] && ok || { bad "the install for someone else failed ($rc): $(echo "$out" | tail -n 2)"; tail -n 12 "$TAKUMI_SETUP_LOG"; }
-echo "$out" | grep -q '^recovery' && bad "a recovery code was shown to whoever installed it for someone else" || ok
+grep -q '^recovery' <<< "$out" && bad "a recovery code was shown to whoever installed it for someone else" || ok
 grep -q '^luksAddKey' "$SECRETS" && bad "the disk got a recovery code before its owner" || ok
 grep -qxF 'luksFormat:temp pass9' "$SECRETS" && ok || bad "the disk is not locked with the password for now"
-echo "$out" | grep -qx 'step Locking the disk with a password for now' && ok || bad "steps for someone else: $(echo "$out" | sed -n 's/^step //p' | tr '\n' '|')"
+grep -qx 'step Locking the disk with a password for now' <<< "$out" && ok || bad "steps for someone else: $(echo "$out" | sed -n 's/^step //p' | tr '\n' '|')"
 grep -q 'useradd -m -G wheel -s /bin/bash -c Takumi setup takumi-setup' "$CALLS" && grep -q 'arch-chroot .* userdel -r takumi-setup' "$CALLS" && ok || bad "the passing account: $(grep -E 'useradd|userdel' "$CALLS")"
 [[ "$(cat "$t/target/var/lib/takumi/first-start" 2>/dev/null)" == 'temp pass9' && "$(ls -l "$t/target/var/lib/takumi/first-start" | cut -c1-10)" == '-rw-------' ]] && ok || bad "the first start's mark: $(ls -l "$t/target/var/lib/takumi/first-start" 2>&1)"
 grep -q initial_session "$t/target/usr/share/takumi/greetd/config.toml" && bad "the login screen opens the passing account's session" || ok

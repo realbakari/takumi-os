@@ -203,7 +203,7 @@ F=$t/find; mkdir -p "$F/Taxes/2024/.old" "$F/.cache" "$F/b"
 : > "$F/Tax return 2024.pdf"; : > "$F/Taxes/2024/receipt-TAX.txt"; : > "$F/Taxes/2024/.old/tax.txt"; : > "$F/.cache/tax.db"
 : > "$F/b/[tax]*.md"; : > "$F/b/quiet-tax.txt"; printf 'quiet-tax.txt\n' > "$F/b/.hidden"; : > "$F/nothing.txt"; : > "$F/b/notes --most.txt"
 for finder in fd find; do
-  [[ $finder == find ]] || fd --version 2>/dev/null | grep -q '^fd ' || continue
+  [[ $finder == find ]] || fd --version 2>/dev/null | grep '^fd ' >/dev/null || continue
   export TAKUMI_FILES_FINDER=$finder
   takumi files find --json "$F" tax > "$t/found"
   check "found with $finder: every name below holding the word, in any case, with the folder it is in" '[[ "$(jq -r "select(.event == \"found\") | .within + \"|\" + .name" "$t/found" | LC_ALL=C sort | tr "\n" ";")" == "Taxes/2024|receipt-TAX.txt;b|[tax]*.md;|Tax return 2024.pdf;|Taxes;" ]] && jq -s -e "map(select(.event == \"found\" and .name == \"Taxes\"))[0].kind == \"folder\"" "$t/found" >/dev/null'

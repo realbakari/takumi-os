@@ -50,7 +50,7 @@ reset_app() {  # <folder>: yours aside as <folder>.bak-<stamp>, then Takumi's ov
   local n; n=$(differing "$1" | grep -c . || true)
   (( n )) || return 0   # already Takumi's: nothing to put back and nothing to keep aside
   put_back=$(( put_back + n )); reset=$(( reset + 1 ))
-  if [[ -d "$HOME/.config/$1" ]]; then cp -r "$HOME/.config/$1" "$HOME/.config/$1.bak-$stamp"; kept_aside=$(( kept_aside + 1 )); fi
+  if [[ -d "$HOME/.config/$1" ]]; then cp -R "$HOME/.config/$1" "$HOME/.config/$1.bak-$stamp"; kept_aside=$(( kept_aside + 1 )); fi
   mkdir -p "$HOME/.config/$1"
   rsync -a --exclude 'takumi/overrides.kdl' --exclude 'takumi/outputs.kdl' --exclude 'phase.toml' --exclude 'display.toml' --exclude 'backup.toml' "$src/$1/" "$HOME/.config/$1/"
 }

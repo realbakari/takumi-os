@@ -16,7 +16,7 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do 
 declare -F vault_read >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 for tool in slurp grim zbarimg jq; do command -v "$tool" >/dev/null || core_fail 1 "$(words "Reading a QR code needs {tool}" tool="$tool")"; done
 geo=$(slurp 2>/dev/null) || exit 0
-got=$(grim -g "$geo" - | zbarimg -q --raw - 2>/dev/null | grep -i -m 1 '^otpauth://' || true)
+got=$(grim -g "$geo" - | zbarimg -q --raw - 2>/dev/null | grep -i '^otpauth://' | sed -n '1p' || true)
 [[ -n "$got" ]] || core_fail 4 "No sign-in code's QR code was in that area"
 id=$(printf '%s\n' "$got" | jq -Rc '{text: .}' | takumi vault add-code) || core_fail 4 "${id:-That QR code is not a sign-in code Vault can keep}"
 list=$(vault_read); name=$(I=$id jq -r 'first(.codes[] | select(.id == env.I) | [.issuer, .account] | map(select(. != "")) | join(" · ")) // ""' <<< "$list")

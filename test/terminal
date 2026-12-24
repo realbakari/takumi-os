@@ -55,7 +55,7 @@ if [[ ! -f "$built" && ! -f /usr/lib/qt6/qml/Takumi/Terminal/qmldir ]]; then
 fi
 
 # The shell marks: bash's prompt prints D with how the command ended, the folder as a file address, then A.
-if bash --version | grep -q 'version [45]'; then
+if bash --version | grep 'version [45]' >/dev/null; then
   mkdir -p "$t/Ünï code"
   out=$(cd "$t/Ünï code" && HOME=$t HOSTNAME=box bash --norc -i -c 'source "'"$repo"'/default/shell/title.bash"; false; __takumi_mark_prompt; PS1="\$ "; __takumi_title_prompt; echo; printf "%s" "$PS1"' 2>/dev/null </dev/null | od -An -c | tr -d ' \n')
   check "bash: D;1, the folder with its UTF-8 bytes as %XX, A, and B at the prompt's end" '[[ "$out" == *"033]133;D;1\a033]7;file://box"*"/%C3%9Cn%C3%AF%20code\a033]133;A\a"* && "$out" == *"133;B"* ]]'

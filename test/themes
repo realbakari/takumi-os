@@ -212,9 +212,9 @@ for f in "$faces"/*.svg; do
   [[ "$roles" == *" $tl "* && "$roles" == *" $sp "* ]] || { echo "$f: a tile or spark that is not a role ($tl, $sp)"; status=1; }
   pairs+="$b $tl $sp"$'\n'
   grep -Eqi '<script|<style|<image|<foreignObject|<filter|<mask|href|[[:space:]]on[a-z]+=' "$f" && { echo "$f: an icon is shapes and gradients only"; status=1; }
-  grep -o '{{[^}]*}}' "$f" | grep -Evqx '\{\{(ink|ink-(hi|md|lo)|tile|tile-(hi|lo|deep|mid)|spark|spark-(hi|lo))\}\}' && { echo "$f: a token an icon is not given"; status=1; }
+  grep -o '{{[^}]*}}' "$f" | grep -Evx '\{\{(ink|ink-(hi|md|lo)|tile|tile-(hi|lo|deep|mid)|spark|spark-(hi|lo))\}\}' >/dev/null && { echo "$f: a token an icon is not given"; status=1; }
 done
-grep -o '{{[^}]*}}' "$faces/tile.svg" | sort -u | grep -Evqx '\{\{(tile|tile-(hi|lo|deep|mid)|glyph)\}\}' && { echo "$faces/tile.svg: a token it is not given"; status=1; }
+grep -o '{{[^}]*}}' "$faces/tile.svg" | sort -u | grep -Evx '\{\{(tile|tile-(hi|lo|deep|mid)|glyph)\}\}' >/dev/null && { echo "$faces/tile.svg: a token it is not given"; status=1; }
 mkdir -p "$tmp/faces"
 for t in themes/*/theme.toml; do
   for p in dawn day dusk night; do

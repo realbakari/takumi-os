@@ -81,7 +81,7 @@ else
   names=$(bsdtar -tf "$file" 2>/dev/null) || fail 5 "$(words "{file} could not be read as an archive" file="$base")"
   [[ -n "$names" ]] || fail 9 "$(words "There is no program in {file}" file="$base")"
   # Names that start at / or climb out with .. are refused whole, before anything is taken out.
-  if printf '%s\n' "$names" | grep -Eq '^/|(^|/)\.\.(/|$)'; then
+  if grep -Eq '^/|(^|/)\.\.(/|$)' <<< "$names"; then
     fail 5 "$(words "{file} has names that reach outside its own folder, so nothing was taken out" file="$base")"
   fi
   mkdir "$tmp/in"
