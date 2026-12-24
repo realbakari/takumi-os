@@ -411,8 +411,15 @@ class Table:
         if k == "cell": return here(n[1], n[2])
         if k in ("area", "cols"):
             t, l = (n[1], n[2]) if k == "area" else (0, n[1])
-            rows = [r for r in self.columns.get(l, ()) if r >= t and (k == "cols" or r <= n[3])]
-            return next((h for h in (here(r, l) for r in rows[1 if self.heading and rows[:1] == [0] else 0:][:3]) if h), None)
+            # Only the first three populated rows can supply a format. Avoid
+            # walking the whole column for every running total in the sheet.
+            rows = self.columns.get(l, ())
+            start = bisect.bisect_left(rows, max(t, int(self.heading)))
+            for r in rows[start:start + 3]:
+                if k == "area" and r > n[3]: break
+                hint = here(r, l)
+                if hint: return hint
+            return None
         if k == "head":
             try: c, t, b = self.body(n[1], at)
             except Wrong: return None

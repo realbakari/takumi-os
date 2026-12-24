@@ -37,3 +37,12 @@ assert.equal(title(store, words, true), "2 connections · 1 program");
 read();
 assert.equal(title(store, words, false), "0 connections");
 assert.equal(title(store, words, true), "Nothing is connected right now");
+
+read("Music");
+const before = store.log.length;
+read("Music", "Music");
+assert.equal(store.log.length, before + 1);
+assert.equal(store.log[0].opened, true);
+read("Music");
+assert.equal(store.log.length, before + 2);
+assert.equal(store.log[0].opened, false);

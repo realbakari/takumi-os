@@ -4,6 +4,7 @@
 // colours (background, surface, accent, words), the one fact a theme is; the theme in use says so in words.
 // Nothing rises in when the gallery opens: it opens many times a day. See docs/palette.md.
 import QtQuick
+import "../Look/Local.js" as Local
 import Quickshell.Widgets
 import "../Look"
 import "../Parts"
@@ -113,7 +114,7 @@ TileGrid {
                     anchors.fill: parent
                     visible: card.previewPath !== "" && status !== Image.Error
                     retainWhileLoading: true
-                    source: card.previewPath ? "file://" + card.previewPath : ""
+                    source: card.previewPath ? Local.fileUrl(card.previewPath) : ""
                     fillMode: Image.PreserveAspectCrop
                     sourceSize: Qt.size(Math.round(width * 2), Math.round(height * 2))
                     asynchronous: true

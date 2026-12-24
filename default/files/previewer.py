@@ -52,8 +52,10 @@ def local(uri):
     if uri.startswith("/"):
         return uri
     try:
-        path = GLib.filename_from_uri(uri)[0]
+        path, host = GLib.filename_from_uri(uri)
     except GLib.Error:
+        return None
+    if (host or "").lower() not in ("", "localhost") or "?" in uri or "#" in uri:
         return None
     return path if path and os.path.lexists(path) else None
 

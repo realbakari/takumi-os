@@ -33,7 +33,7 @@ else
 fi
 
 os=$(movein_os "$home")
-jq -cn --arg o "$os" --arg n "$(movein_name "$home")" --arg p "$home" --arg f "$(movein_free)" '{kind: "about", os: $o, name: $n, path: $p, free: ($f | tonumber? // 0)}'
+jq -cn --arg o "$os" --arg n "$(movein_name "$home")" --arg p "$home" --arg f "$(movein_free)" '{kind: "about", os: $o, name: $n, path: $p, free: ($f | tonumber? // -1)}'
 
 while IFS=$'\t' read -r what from path; do
   [[ -n "$path" ]] || continue

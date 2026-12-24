@@ -4,6 +4,7 @@ pragma Singleton
 // (lib/theme.sh draws them into icons/Takumi): Qt reads its icon theme once, at the start, so those files are named
 // here directly, and the list is read again whenever a theme is applied, which redraws them. Then the icon theme.
 import QtQuick
+import "./Local.js" as Local
 import Quickshell
 import Quickshell.Io
 
@@ -29,9 +30,9 @@ Singleton {
     function find(name) {
         const n = String(name ?? "");
         if (n === "") return "";
-        if (own[n]) return "file://" + dir + "/" + n + ".svg";
+        if (own[n]) return Local.fileUrl(dir + "/" + n + ".svg");
+        if (n.startsWith("/")) return Local.fileUrl(n);
         if (n.includes("://")) return n;
-        if (n.startsWith("/")) return "file://" + n;
         return Quickshell.hasThemeIcon(n) ? Quickshell.iconPath(n, true) : "";
     }
 

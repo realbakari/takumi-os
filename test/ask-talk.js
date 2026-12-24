@@ -62,6 +62,17 @@ draft.input.text = "another answer";
 draft.question = null;
 change(draft);
 assert.equal(draft.input.text, "unsent");
+for (const kind of ["secret", "confirm"]) {
+    draft.question = {kind};
+    change(draft);
+    assert.equal(draft.input.text, "");
+    if (kind === "secret") draft.input.text = "unfinished password";
+    draft.question = null;
+    change(draft);
+    assert.equal(draft.input.text, "unsent");
+    assert.equal(draft.masking, false);
+    assert.equal(draft.input.heldDraft, undefined);
+}
 draft.input.text = "";
 draft.question = {kind:"secret"};
 change(draft);

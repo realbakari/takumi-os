@@ -55,10 +55,16 @@ function keeping(desk) { return ours(desk.busy, desk.doc) || desk.jobs.some(j =>
 function keep(desk, text, mine) {
     const doc = desk.doc;
     if (blank(text)) return false;
-    if (!mine && (doc.clash || text === doc.kept)) return false;
-    if (!mine && ours(desk.busy, doc) && desk.busy.text === text) return true;
+    if (!mine && doc.clash) return false;
+    // An undo can arrive while an older edit is on its way to disk. Coalesce
+    // with the queued edit before comparing against either previous snapshot.
     const last = desk.jobs[desk.jobs.length - 1];
     if (ours(last, doc)) { last.text = text; last.mine = last.mine || mine === true; return true; }
+    if (!mine && !desk.jobs.some(j => ours(j, doc))) {
+        if (ours(desk.busy, doc)) {
+            if (desk.busy.text === text) return true;
+        } else if (text === doc.kept) return false;
+    }
     desk.jobs.push({ what: "save", doc: doc, text: text, mine: mine === true, away: false });
     return true;
 }
@@ -129,7 +135,7 @@ function next(desk) {
         if (job.what === "remove") {
             if (doc.id === "" || (job.quiet && blank(doc.kept))) continue;
             desk.busy = job;
-            return { job: job, argv: ["takumi", "notes", "remove", doc.id], input: "" };
+            return { job: job, argv: ["takumi", "notes", "remove", doc.id, "--seen", doc.seen], input: "" };
         }
         if (job.what === "show") { desk.busy = job; return { job: job, argv: ["takumi", "notes", "show", job.id], input: "" }; }
         if (job.what === "pin") {

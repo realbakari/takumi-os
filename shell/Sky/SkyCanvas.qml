@@ -7,6 +7,7 @@
 // not stay for long (`alive`: the screensaver, the Lock, the login screen), and not there either on battery
 // (`poll`), with reduced motion or when drawing on the CPU (which also keep it from drifting as the strip moves).
 import QtQuick
+import "../Look/Local.js" as Local
 import Quickshell
 import Quickshell.Io
 import "../Look"
@@ -135,7 +136,7 @@ Item {
     property string shownWallpaper: ""
     property string lastPhoto: ""  // Keep the last decoded image until the first painted frame is ready.
     readonly property string targetWallpaper: Theme.previewing !== ""
-        ? (Theme.previewWallpaper !== "" ? ("file://" + Theme.previewWallpaper) : "")
+        ? (Theme.previewWallpaper !== "" ? Local.fileUrl(Theme.previewWallpaper) : "")
         : committedWallpaper
     property int retintToken: 0
     property string committedName: ""   // the chosen theme the last transition went to
@@ -175,7 +176,7 @@ Item {
         onExited: code => {
             const p = probe.out.trim();
             if (sky.probeQueued) { probe.running = true; return; }
-            sky.committedWallpaper = p ? ("file://" + p + "?r=" + Theme.revision) : "";
+            sky.committedWallpaper = p ? sky.Local.fileUrl(p) + "?r=" + Theme.revision : "";
             sky.probed = true;
             if (Theme.previewing === "") sky.beginTransition();
         }

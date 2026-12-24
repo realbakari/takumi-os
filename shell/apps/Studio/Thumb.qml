@@ -2,6 +2,7 @@
 // Selected, an outline of the accent sits around it; the outline changes at once (the arrow keys move it many
 // times in a row, and nothing moves for a key pressed often). A press gives, as every press in Takumi does.
 import QtQuick
+import "../Look/Local.js" as Local
 import "../Look"
 import "../Parts"
 
@@ -52,7 +53,7 @@ Item {
         Image {
             id: pic
             anchors.fill: parent
-            source: tile.thumb ? "file://" + tile.thumb : ""
+            source: tile.thumb ? Local.fileUrl(tile.thumb) : ""
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: true

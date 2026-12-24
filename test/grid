@@ -12,6 +12,8 @@ node=$(command -v node || true)
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-grid.XXXXXX"); trap 'chmod -R u+rwx "${t:?}" 2>/dev/null; rm -rf "${t:?}"' EXIT
 t=$(cd "$t" && pwd -P)
 export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run TZ=UTC LC_ALL=C TAKUMI_LANGUAGE=en
+# Snapshot only after the router has recorded the edit and removed its temporary undo file.
+export TAKUMI_CHANGES_WAIT=1
 unset LANG TAKUMI_CORE XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME WAYLAND_DISPLAY DISPLAY TAKUMI_UNDO_FILE
 mkdir -p "$t/bin" "$FAKE/trash" "$HOME" "$XDG_RUNTIME_DIR"
 export PATH="$t/bin:$repo/bin:$PATH"
@@ -118,7 +120,15 @@ check "its row opens it" '[[ "$(takumi palette grid trip | jq -c .run)" == "[\"t
 check "opening at a table that is not there (4)" 'no 4 takumi grid open Nowhere && no 4 takumi grid open "$t/none.csv"'
 check "a malformed CSV cannot open a window" 'no 6 takumi grid open "$t/not.csv" && [[ ! -s "$FAKE/args" ]]'
 printf 'Name, town, country\tTotal\nAda, London, UK\t7\n' > "$t/City sales.tsv"
-check "open a TSV with commas in the fields at its own table" 'b=$(cksum < "$t/City sales.tsv"); takumi grid open "$t/City sales.tsv" >/dev/null && [[ "$(tail -1 "$FAKE/args")" == "City sales.grid" && "$(at "City sales" A2)" == "Ada, London, UK" && "$(at "City sales" B2)" == 7 && "$(cksum < "$t/City sales.tsv")" == "$b" ]]'
+opened() {
+  local i
+  for (( i=0; i<100; i++ )); do
+    if [[ -s "$FAKE/args" ]]; then tail -1 "$FAKE/args"; return; fi
+    sleep 0.02
+  done
+  return 1
+}
+check "open a TSV with commas in the fields at its own table" 'b=$(cksum < "$t/City sales.tsv"); takumi grid open "$t/City sales.tsv" >/dev/null && [[ "$(opened)" == "City sales.grid" && "$(at "City sales" A2)" == "Ada, London, UK" && "$(at "City sales" B2)" == 7 && "$(cksum < "$t/City sales.tsv")" == "$b" ]]'
 mkdir -p "$HOME/.config/takumi" "$HOME/Sync"; echo 'folder = "~/Sync/T"' > "$HOME/.config/takumi/grid.toml"
 check "another folder, from grid.toml" 'g new Here "a" >/dev/null; [[ -f "$HOME/Sync/T/Here.grid" ]]'
 rm "$HOME/.config/takumi/grid.toml"

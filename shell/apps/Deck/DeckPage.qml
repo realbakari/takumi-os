@@ -63,12 +63,12 @@ Item {
 
     readonly property int bodyTop: 0     // the name and the sentence are in the window's bar (deck.qml)
     // The foot: three columns wide; narrow, two, with who listens under the microphones, as tall as they need.
-    readonly property int footTall: wide ? Math.max(Sizes.foot, Style.stepBlock + micBox.used + Style.stepBlock)
+    readonly property int footTall: wide ? Math.max(Sizes.foot, Style.stepBlock + Math.max(micBox.used, earBox.used) + Style.stepBlock)
         : Math.max(Sizes.foot, Style.stepBlock + micBox.used + Style.stepRegion + earBox.used + Style.stepBlock)
     readonly property int bodyTall: height - bodyTop - footTall - Style.stepRegion
     // The least it can be drawn in: stacked, the trace, one app or two outputs, and the foot; wide, the trace beside
     // them. In a lower window (large text on a small screen, half a column) it is this tall and scrolls (deck.qml).
-    readonly property int least: (wide ? Sizes.traceMin : Sizes.traceMin + Sizes.band + Style.stepRegion + Sizes.strip + Style.stepRegionWide)
+    readonly property int least: (wide ? Sizes.traceMin + figures.height - Sizes.band : Sizes.traceMin + figures.height + Style.stepRegion + Sizes.strip + Style.stepRegionWide)
                                  + Style.stepRegion + footTall
 
     // --- The apps that play ---
@@ -107,7 +107,7 @@ Item {
                 y: strips.ring - strips.contentY
                 Repeater {
                     // Read again and again: an app keeps its strip, and with it the keys on its fader and its mute
-                    model: ScriptModel { values: page.store ? page.store.playing : []; objectProp: "id" }
+                    model: ScriptModel { values: page.store ? page.store.playing : []; objectProp: "serial" }
                     Item {
                         id: strip
                         required property var modelData
@@ -146,6 +146,7 @@ Item {
                             elide: Text.ElideRight
                         }
                         Fader {
+                            id: appFader
                             anchors { left: parent.left; right: figure.left; rightMargin: Style.stepGroup; top: what.bottom }
                             value: strip.modelData.percent
                             muted: strip.modelData.muted
@@ -156,7 +157,7 @@ Item {
                         Roll {
                             id: figure
                             anchors { right: hush.left; rightMargin: Style.stepSnug; verticalCenter: hush.verticalCenter }
-                            text: Words.percent(strip.modelData.percent)
+                            text: Words.percent(appFader.shown)
                             pixelSize: Style.caption
                             color: Theme.withAlpha(Theme.foreground, Style.textDim)
                         }
@@ -196,7 +197,7 @@ Item {
         x: page.wide ? page.side + Sizes.tie : 0
         y: page.bodyTop
         width: page.wide ? page.width - 2 * (page.side + Sizes.tie) : page.width
-        height: page.wide ? page.bodyTall : Sizes.traceMin + Sizes.band
+        height: page.wide ? page.bodyTall : Sizes.traceMin + figures.height
         Head { id: traceHead; text: Words.tr("Out now") }
         Label {
             anchors { right: parent.right; baseline: traceHead.baseline }
@@ -252,11 +253,13 @@ Item {
                     : !page.store.metered ? Words.tr("This computer does not let the output’s level be read") : ""
             }
         }
-        Row {
+        Item {
             id: figures
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            height: Sizes.band
-            spacing: Style.stepRegion
+            // Reserve both readouts even during silence. The slider must not move as music starts.
+            readonly property int statsWidth: peakFigure.width + Style.stepRegion + loudFigure.width
+            readonly property bool stacked: width < statsWidth + Style.stepRegion + Style.space(244)
+            height: Sizes.band * (stacked && peakFigure.visible ? 2 : 1)
             // Twelve seconds of silence are said once, in one figure; sound gives the peak and the loudest. With
             // no output or no answer there is nothing to measure, and no figure pretends there is.
             visible: page.store !== null && page.store.hearable
@@ -264,11 +267,12 @@ Item {
             Column {
                 id: peakFigure
                 visible: page.store !== null && page.store.metered
-                width: visible ? Math.max(peakHead.implicitWidth, Style.space(96)) : 0
+                width: Style.space(104)
                 spacing: Style.stepHair
-                Head { id: peakHead; text: figures.hushed ? Words.tr("Level") : Words.tr("Peak") }
+                Head { width: parent.width; text: figures.hushed ? Words.tr("Level") : Words.tr("Peak") }
                 // Held half a second (DeckModel.heldPeak) and changed at once: a figure to read, not to watch roll.
                 Label {
+                    width: parent.width
                     text: figures.hushed ? Words.tr("Silent") : page.store ? page.store.dbWords(page.store.heldPeak) : "–"
                     font.pixelSize: Style.title
                     font.weight: Font.DemiBold
@@ -279,21 +283,26 @@ Item {
             Column {
                 id: loudFigure
                 visible: !figures.hushed && page.store !== null && page.store.metered
-                width: Math.max(loudHead.implicitWidth, Style.space(96))
+                x: peakFigure.width + Style.stepRegion
+                width: Style.space(104)
                 spacing: Style.stepHair
-                Head { id: loudHead; text: Words.tr("Loudest here") }
+                Head { width: parent.width; text: Words.tr("Loudest here") }
                 Roll { text: page.store && page.store.metered ? page.store.dbWords(page.store.loudest) : "–"; pixelSize: Style.title; weight: Font.DemiBold; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
             }
             // The output's own fader.
             Column {
-                width: parent.width - (peakFigure.visible ? peakFigure.width + parent.spacing : 0) - (loudFigure.visible ? loudFigure.width + parent.spacing : 0)
+                x: !peakFigure.visible || figures.stacked ? 0 : figures.statsWidth + Style.stepRegion
+                y: peakFigure.visible && figures.stacked ? Sizes.band : 0
+                width: parent.width - x
                 spacing: Style.stepHair
                 visible: page.store && page.store.out !== null
-                Head { text: page.store && page.store.out ? page.store.out.plain : "" }
+                Head { width: parent.width; text: page.store && page.store.out ? page.store.out.plain : "" }
                 Item {
                     width: parent.width
                     height: Sizes.verb
                     Fader {
+                        id: outputFader
+                        targetSerial: page.store?.out?.serial ?? null
                         anchors { left: parent.left; right: outFigure.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
                         value: page.store && page.store.out ? page.store.out.percent : 0
                         muted: page.store && page.store.out ? page.store.out.muted : false
@@ -304,7 +313,7 @@ Item {
                     Roll {
                         id: outFigure
                         anchors { right: outTest.left; rightMargin: Style.stepSnug; verticalCenter: parent.verticalCenter }
-                        text: Words.percent(page.store && page.store.out ? page.store.out.percent : 0)
+                        text: Words.percent(outputFader.shown)
                         pixelSize: Style.body
                         weight: Font.DemiBold
                     }
@@ -364,7 +373,7 @@ Item {
                 width: parent.width - outs.ring * 2
                 y: outs.ring - outs.contentY
                 Repeater {
-                    model: ScriptModel { values: page.store ? page.store.outputs : []; objectProp: "id" }
+                    model: ScriptModel { values: page.store ? page.store.outputs : []; objectProp: "serial" }
                     Pressable {
                         id: outRow
                         keyboard: true
@@ -446,11 +455,15 @@ Item {
         width: page.wide ? page.side : page.half
         height: page.height - y
         // How tall its rows are, read from them and never from where it sits: the foot's height is made of it.
-        readonly property real used: micHead.height + Style.stepItem + (page.store && page.store.inputs.length ? micColumn.height : micEmpty.implicitHeight)
+        readonly property bool splitHead: micButtons.visible && micHead.implicitWidth + Style.stepItem + micButtons.width > width
+        readonly property real headHeight: splitHead ? micButtons.y + micButtons.height : Math.max(micHead.height, micButtons.visible ? micButtons.height : 0)
+        readonly property real used: headHeight + Style.stepItem + (page.store && page.store.inputs.length ? micColumn.height : micEmpty.implicitHeight)
                                      + (micTest.visible ? Style.stepItem + micTest.height : 0)
-        Head { id: micHead; text: Words.tr("Microphone") }
+        Head { id: micHead; y: micBox.splitHead ? 0 : Math.round((micBox.headHeight - height) / 2); text: Words.tr("Microphone") }
         Row {
-            anchors { right: parent.right; verticalCenter: micHead.verticalCenter }
+            id: micButtons
+            x: micBox.splitHead ? 0 : parent.width - width
+            y: micBox.splitHead ? micHead.height + Style.stepTight : 0
             spacing: Style.stepTight
             visible: page.store && page.store.mic !== null
             Act {
@@ -461,7 +474,7 @@ Item {
             }
             Act {
                 words: page.store && page.store.mic && page.store.mic.muted ? Words.tr("Unmute") : Words.tr("Mute")
-                onClicked: page.store.act(["mic", "toggle"])
+                onClicked: page.store.act(["mic", page.store.mic.muted ? "unmute" : "mute"])
             }
         }
         Empty {
@@ -473,9 +486,10 @@ Item {
         }
         Column {
             id: micColumn
-            anchors { top: micHead.bottom; topMargin: Style.stepItem; left: parent.left; right: parent.right; leftMargin: -Style.stepItem; rightMargin: -Style.stepItem }
+            y: micBox.headHeight + Style.stepItem
+            anchors { left: parent.left; right: parent.right; leftMargin: -Style.stepItem; rightMargin: -Style.stepItem }
             Repeater {
-                model: ScriptModel { values: page.store ? page.store.inputs.slice(0, 3) : []; objectProp: "id" }
+                model: ScriptModel { values: page.store ? page.store.inputs : []; objectProp: "serial" }
                 Pressable {
                     id: micRow
                     keyboard: true
@@ -598,7 +612,7 @@ Item {
             anchors { top: earHead.bottom; topMargin: Style.stepItem; left: parent.left; right: parent.right }
             spacing: Style.stepTight
             Repeater {
-                model: page.store ? page.store.listening.slice(0, 4) : []
+                model: page.store ? page.store.listening : []
                 Row {
                     id: ear
                     required property var modelData

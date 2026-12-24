@@ -45,7 +45,7 @@ def check(folder):
     view.requestActivate()
     root.forceActiveFocus()
     QTest.qWait(300)
-    photo = str(folder / "sky.png")
+    photo = str(folder / "sky [1] #50%?.png")
     image = QImage(640, 400, QImage.Format_RGB32)
     image.fill(Qt.green)
     assert image.save(photo)
@@ -501,6 +501,10 @@ def check_chooser(folder):
     QTest.keyClick(view, Qt.Key_Down)
     QTest.keyClick(view, Qt.Key_A, Qt.ControlModifier)
     assert root.property("markedNames") == "a.png|b.pdf|c.mp4", root.property("markedNames")
+    QTest.keyClick(view, Qt.Key_Return)
+    assert json.loads(root.property("response"))["names"] == ["a.png", "b.pdf", "c.mp4"]
+    root.several()
+    QTest.qWait(80)
     # The narrow chooser can leave an unrelated folder without climbing to the filesystem root.
     def shortcuts(item):
         if not item.isVisible():

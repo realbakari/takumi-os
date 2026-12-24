@@ -11,7 +11,7 @@ Timer {
     onActiveChanged: {
         if (!active) { stop(); return; }
         const age = Date.now() - lastRead;
-        interval = age >= 0 && age < 5000 ? 160 : 0;
+        interval = age >= 0 && age < 15000 ? 160 : 0;
         restart();
     }
     onTriggered: {

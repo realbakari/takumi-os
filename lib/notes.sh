@@ -334,12 +334,15 @@ notes_trash() {
   mv "$1" "$trash/files/$name" 2>/dev/null || { rm -f "$trash/info/$name.trashinfo"; return 1; }
 }
 
-# notes_remove <id>: the note goes to the Trash and its pin with it. 4 when there is no such note.
+# notes_remove <id> [seen]: the note goes to the Trash and its pin with it. 4 if missing, 7 if changed.
 notes_remove() {
   local folder title
   folder=$(notes_folder)
   notes_is_note "$folder" "$1" || { notes_said=$(words "That note is no longer in Notes"); return 4; }
   title=$(jq -rRs "$notes_jq"'title' "$folder/$1" 2>/dev/null || true); [[ -n "$title" ]] || title=${1%.*}
+  if [[ -n ${2:-} && "$(notes_mark "$folder/$1")" != "$2" ]]; then
+    notes_said=$(words "This note changed on the disk since it was opened"); return 7
+  fi
   notes_trash "$folder/$1" || { notes_said=$(words "The note could not be moved to the Trash"); return 1; }
   notes_pins_rename "$1" "" || true
   notes_id=$1; notes_said=$(words "“{title}” is in the Trash" title="$title")

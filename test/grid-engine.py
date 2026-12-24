@@ -128,6 +128,9 @@ t.dress([(0, 0, 0, 0)], {"form": None}); same(t.show((0, 0))[0], "1200.5", "and 
 t = table([["12%"], ["15 March"]]); t.enter((0, 0), [["20"]]); same(t.show((0, 0))[0], "20%", "a number typed over a percent is one")
 t.enter((1, 0), [["8"]]); same(t.show((1, 0))[0], "8", "a number typed over a day is a number")
 t.dress([(1, 0, 1, 0)], {"form": "words"}); same(t.show((1, 0)), ("8", "t"), "words")
+t = table([["Price"], ["1", "=SUM(A1:A2)"], [""], ["$10", "=SUM(A3:A4)"]], True)
+same((t.form((1, 1)).get("form"), t.form((3, 1)).get("form")), (None, "money"),
+     "the first populated price in range supplies its form without looking past the last row")
 group("money, percent and days carry on into what reads them")
 
 # --- Rows, columns, sorting, filling, copying
@@ -363,6 +366,10 @@ with tempfile.TemporaryDirectory() as home:
     same((code, c["B3"]["shows"], c["B5"]["shows"]), (0, "11", "333"), "a command waits for what the window is writing")
     w.ask("insert", down=True, at=1, count=1); run("set", "Moving", "A1", "name"); w.rest(); w.ask("look")
     same(run("show", "Moving")[1]["json"]["cells"]["B6"]["shows"], "333", "and for rows it adds")
+    copied = w.ask("copy", area=[3, 0, 3, 1], cut=True)["copied"]
+    w.ask("paste", areas=[[7, 0, 7, 0]], text=copied, move=False)
+    same(w.ask("copy", area=[3, 0, 3, 1])["copied"], copied, "Escape cancels a cut even with identical clipboard text")
+    same(w.ask("copy", area=[7, 0, 7, 1])["copied"], copied, "the cancelled cut still pastes a copy")
     w.ask("copy", area=[3, 0, 3, 1], cut=True); run("insert", "Moving", "2"); w.ask("look")
     v = w.ask("paste", areas=[[9, 0, 9, 0]], text="r1\t11"); same((v["ok"], v["say"]), (False, "What was cut has changed since: cut it again"), "a cut row that moved is not another one")
     same(w.ask("paste", areas=[[9, 0, 9, 0]], text='"half\ta')["cells"]["9,0"]["t"], '"half', "a quote that is not closed is a quote"); w.rest()

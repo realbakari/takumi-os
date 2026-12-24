@@ -23,6 +23,28 @@ assert.equal(state.shown, "example");
 api.hide();
 assert.equal(state.shown, "");
 
+// While generation is in flight, only the latest controls may supply Copy or Save.
+const generator = src.slice(src.indexOf("    function make()"), src.indexOf("    // A sealed copy:"));
+const gen = new Function("state", "with(state){" + generator + "return {make,generated};}")(state);
+Object.assign(state, { length: 20, symbols: true, makeAgain: false, makeProc: {}, made: "old", madeBits: 10 });
+gen.make();
+state.length = 24;
+gen.make();
+state.symbols = false;
+gen.make();
+state.makeProc.running = false;
+gen.generated(0, JSON.stringify({value: "x".repeat(20), bits: 124}));
+assert.equal(state.made, "");
+assert.deepEqual(state.makeProc.command, ["takumi", "vault", "generate", "24", "--json", "--no-symbols"]);
+state.makeProc.running = false;
+gen.generated(0, JSON.stringify({value: "x".repeat(24), bits: 142}));
+assert.equal(state.made.length, 24);
+gen.make();
+state.makeProc.running = false;
+gen.generated(1, "");
+assert.equal(state.made, "");
+assert.equal(state.madeBits, 0);
+
 // Leaving manual entry discards the entire draft, including the site and user of a previous code.
 const source = require("node:fs").readFileSync("shell/apps/Vault/VaultPage.qml", "utf8");
 const forms = source.slice(source.indexOf("    function discardDraft()"), source.indexOf("    Connections {"));

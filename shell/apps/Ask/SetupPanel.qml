@@ -37,35 +37,57 @@ Column {
     }
     spacing: Style.stepBlock
 
-    Centred {
+    Label {
+        wrapMode: Text.Wrap
+        elide: Text.ElideNone
         width: panel.width
         text: Words.tr("Choose an assistant")
         font.pixelSize: Style.heading
         font.weight: Font.DemiBold
     }
-    Centred {
+    Label {
+        wrapMode: Text.Wrap
+        elide: Text.ElideNone
         width: panel.width
         text: panel.reason || Words.tr("Ask runs on Claude, with your Claude account through Claude Code, on an Anthropic or OpenAI key, or on a model on this computer. Nothing you say or type is sent anywhere until you choose.")
         dim: Style.textDim
     }
-    AskButton {
-        anchors.horizontalCenter: parent.horizontalCenter
-        text: Words.tr("Use Claude for the assistant")
-        primary: true
-        enabled: !(panel.talk && panel.talk.live)
-        onClicked: panel.setUp("claude")
-    }
-    // Side by side when they fit; one above the other when a longer language makes them wider than the panel.
-    Grid {
-        anchors.horizontalCenter: parent.horizontalCenter
-        columns: anthropicKey.width + openaiKey.width + localModel.width + spacing * 2 > panel.width ? 1 : 3
+    Column {
+        width: panel.width
         spacing: Style.stepSnug
-        horizontalItemAlignment: Grid.AlignHCenter
-        AskButton { id: anthropicKey; text: Words.tr("Use an Anthropic key"); enabled: !(panel.talk && panel.talk.live); onClicked: panel.setUp("anthropic") }
-        AskButton { id: openaiKey; text: Words.tr("Use an OpenAI key"); enabled: !(panel.talk && panel.talk.live); onClicked: panel.setUp("openai") }
-        AskButton { id: localModel; text: Words.tr("Use a model on this computer"); enabled: !(panel.talk && panel.talk.live); onClicked: panel.setUp("local") }
+        Repeater {
+            model: [
+                { engine: "claude", title: Words.tr("Use Claude for the assistant") },
+                { engine: "anthropic", title: Words.tr("Use an Anthropic key") },
+                { engine: "openai", title: Words.tr("Use an OpenAI key") },
+                { engine: "local", title: Words.tr("Use a model on this computer") }
+            ]
+            delegate: AppAction {
+                id: choice
+                required property var modelData
+                width: panel.width
+                height: Math.max(AskStyle.button, titleLabel.implicitHeight + 2 * Style.stepSnug)
+                primary: modelData.engine === "claude"
+                enabled: !(panel.talk && panel.talk.live)
+                accessibleName: modelData.title
+                onClicked: panel.setUp(modelData.engine)
+                Label {
+                    id: titleLabel
+                    anchors.centerIn: parent
+                    width: Math.max(1, parent.width - 2 * Style.stepItem)
+                    text: choice.modelData.title
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideNone
+                    font.weight: choice.labelWeight
+                    color: choice.primary && choice.enabled ? Theme.accentInk : Theme.foreground
+                }
+            }
+        }
     }
-    Centred {
+    Label {
+        wrapMode: Text.Wrap
+        elide: Text.ElideNone
         width: panel.width
         visible: text !== ""
         text: panel.talk && panel.talk.meta.kind === "setup" ? (panel.talk.live ? panel.talk.note : panel.talk.said) : ""

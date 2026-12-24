@@ -208,6 +208,8 @@ with TemporaryDirectory() as tmp:
         wait(lambda: not visible(), "the same file again did not close the preview")
         log.unlink()
         preview("ShowFile", "smb://server/share/x.pdf", "", False, "")
+        preview("ShowFile", a.as_uri().replace("file:///", "file://remote/"), "", False, "")
+        preview("ShowFile", a.as_uri() + "?download", "", False, "")
         time.sleep(0.3)
         assert not lines() and not visible()
         preview("ShowFile", a.as_uri(), 0, False, iface="org.gnome.NautilusPreviewer")

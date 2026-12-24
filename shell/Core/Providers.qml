@@ -17,6 +17,23 @@ QtObject {
     property bool gridOnly: false          // apps and themes read their catalogues directly
     property bool emojiOnly: false
     property var initialEmoji: []
+    // A quick return should keep the same rows and height while the
+    // providers recheck. Never carry a window title into screen sharing.
+    property var homeRows: []
+    property double homeAt: 0
+    property Timer homeRead: Timer {
+        interval: 160
+        property int ticket
+        onTriggered: if (ticket === providers.generation) providers.readHome(ticket)
+    }
+    property Connections privacy: Connections {
+        target: providers.niri
+        function onSharingChanged() {
+            providers.homeRows = [];
+            providers.homeAt = 0;
+            if (!providers.gridOnly && providers.query.trim() === "") providers.refresh();
+        }
+    }
     property string emojiQuery: ""
     property var rows: []
     property var acc: []                   // this query's rows so far, before ranking
@@ -296,6 +313,24 @@ QtObject {
         rows = rank(acc);
     }
 
+    function readHome(gen) {
+        const result = [];
+        const shared = niri.sharing === true;
+        let pending = shared ? 2 : 3;
+        const keep = r => {
+            if (generation !== gen || shared !== (niri.sharing === true)) return;
+            result.push(...r);
+            if (--pending !== 0) return;
+            homeRows = result;
+            homeAt = Date.now();
+            acc = menuFor("").concat(result);
+            rows = rank(acc);
+        };
+        start({ kind: "Start", weight: 1.0, icon: "cmd" }, ["takumi", "palette", "index", "start", ""], gen, keep);
+        start({ kind: "Earlier", weight: 0.85, icon: "bell", appIcons: true }, ["takumi", "palette", "earlier", ""], gen, keep);
+        if (!shared) start({ kind: "Again", weight: 1.0, icon: "history", appIcons: true }, ["takumi", "palette", "again", ""], gen, keep);
+    }
+
     function refresh() {
         debounce.stop();   // opening with words already typed is one lookup
         generation++;
@@ -316,12 +351,12 @@ QtObject {
         // Empty: the first week's "Start here" rows, if any, what you were in, and what apps said today.
         if (q === "") {
             // The app you are in: its actions and the way to its menu, under its name.
-            acc = menuFor(""); rows = rank(acc);
-            const keep = r => { acc = acc.concat(r); rows = rank(acc); };
-            start({ kind: "Start", weight: 1.0, icon: "cmd" }, ["takumi", "palette", "index", "start", ""], gen, keep);
-            start({ kind: "Earlier", weight: 0.85, icon: "bell", appIcons: true }, ["takumi", "palette", "earlier", ""], gen, keep);
-            // What you were working in, with its title: not while other people see this screen.
-            if (niri.sharing !== true) start({ kind: "Again", weight: 1.0, icon: "history", appIcons: true }, ["takumi", "palette", "again", ""], gen, keep);
+            const age = Date.now() - homeAt;
+            const recent = age >= 0 && age < 15000;
+            acc = menuFor("").concat(recent ? homeRows : []);
+            rows = rank(acc);
+            if (recent) { homeRead.ticket = gen; homeRead.restart(); }
+            else readHome(gen);
             return;
         }
         // All spellings of the emoji grid have the same exclusive provider.
@@ -329,14 +364,15 @@ QtObject {
         if (emojiOnly || q.startsWith(":")) {
             const firstPage = [":", "emoji", "emojis", "symbols"].includes(l);
             if (firstPage && initialEmoji.length) {
-                acc = initialEmoji; rows = rank(acc); emojiQuery = q.toLowerCase();
+                acc = initialEmoji; rows = acc; emojiQuery = q.toLowerCase();
                 return;
             }
             acc = []; rows = [];
             const prov = builtin.find(p => p.kind === "Emoji");
             if (prov) start(prov, prov.cmd(q), gen, r => {
-                if (firstPage) initialEmoji = r;
-                acc = r; rows = rank(acc); emojiQuery = q.toLowerCase();
+                acc = r; rows = rank(acc);
+                if (firstPage) initialEmoji = rows;
+                emojiQuery = q.toLowerCase();
             });
             return;
         }

@@ -242,6 +242,14 @@ ok("the voice moves the face while it speaks", c.level === 0.9);
   field.input.text = "sensitive";
   field.question = null;
   change();
+  ok("interrupted password restores only the original request",
+    field.input.text === "draft" && !field.masking && field.input.heldDraft === undefined);
+  field.input.text = "";
+  field.question = {kind:"secret"};
+  change();
+  field.input.text = "sensitive";
+  field.question = null;
+  change();
   ok("interrupted password cannot become a new request", !field.input.text && !field.masking);
 
   const core = {answer:{text:"temporary"}, reveal:true, talk:{step:{kind:"secret"}}, talker:{

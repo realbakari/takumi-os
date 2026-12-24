@@ -68,3 +68,10 @@ assert.equal(current(saved).listeners, 71);
 assert.equal(current({id:"other",listeners:80}).listeners, 0);
 assert.equal(current(null), null);
 assert.equal(saved.listeners, 43);
+
+playback({playing:false, here:{lat:1,lon:2}});
+const originalHere = live.here;
+playback({playing:false, here:{lat:1,lon:2}});
+assert.equal(live.here, originalHere);
+playback({playing:false});
+assert.equal(live.here, null);

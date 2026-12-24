@@ -48,10 +48,11 @@ Item {
         inputs: [{ id: 5, serial: 15, plain: "Microphone", default: true, percent: 70, muted: false }],
         playing: [{ id: 8, serial: 18, app: "Music", what: "Song", percent: 60, muted: false, running: true, to: 1 },
                   { id: 9, serial: 19, app: "Radio", what: "News", percent: 50, muted: false, running: true, to: 1 }] })
+    property var yearItems: []
     function answer(asked) {
         const line = asked.join(" ");
         if (line.startsWith("takumi calendar list --month")) return JSON.stringify(month(asked[4]));
-        if (line.startsWith("takumi calendar list")) return JSON.stringify({ items: [] });
+        if (line.startsWith("takumi calendar list")) return JSON.stringify({ items: yearItems });
         if (line.startsWith("takumi earlier day")) return JSON.stringify(day);
         if (line === "takumi audio deck") return JSON.stringify(deck);
         return null;                          // it goes on, and has said nothing yet
@@ -141,6 +142,17 @@ Item {
         readonly property var page: stage.item?.page ?? null
         function init() { root.show(calendar); tryVerify(() => page && page.ready); tryCompare(days, "chosen", root.today); }
         function press(keys) { for (const key of keys) keyClick(key); }
+        function test_year_clamps_long_events_and_excludes_midnight() {
+            root.yearItems = [{day: "2023-08-01", last_day: "2025-01-05"},
+                              {day: "2024-02-29", last_day: "2024-02-29", end: "2024-03-01T00:00"}];
+            days.count("2024");
+            tryCompare(days, "fullYear", "2024");
+            root.yearItems = [];
+            compare(days.fullDays, 366);
+            compare(days.full["2024-02-29"], 2);
+            compare(days.full["2024-03-01"], 1);
+            compare(days.fullMonth, 1);
+        }
         function test_the_arrows_walk_the_days() {
             press([Qt.Key_Right]); compare(days.chosen, "2026-12-23");
             press([Qt.Key_Down]); compare(days.chosen, "2026-12-30");
@@ -221,6 +233,31 @@ Item {
         function test_enter_sends_the_sound_there() {
             verify(reach("Send sound to Headphones")); keyClick(Qt.Key_Return);
             compare(Quickshell.ran.pop().join(" "), "takumi audio output 2 12");
+        }
+        function test_shortcuts_and_narrow_output() {
+            verify(reach("The output’s volume"));
+            const fader = root.taken;
+            for (const w of [424, 900, 1180]) {
+                stage.width = w; wait(20);
+                verify(fader.width >= 80, "Volume has only " + fader.width + " px at " + w);
+                const width = fader.width;
+                sound.quiet = !sound.quiet;
+                wait(20); compare(fader.width, width);
+            }
+            keyClick(Qt.Key_Right); keyClick(Qt.Key_Right); keyClick(Qt.Key_Left, Qt.ShiftModifier);
+            compare(fader.shown, 49);
+            compare(Quickshell.ran.pop().join(" "), "takumi audio volume 49");
+            // A headset arrives before the previous output acknowledges its volume.
+            sound.outputs = root.deck.outputs.map(o => Object.assign({}, o, { default: o.id === 2 }));
+            compare(fader.shown, 30);
+            keyClick(Qt.Key_Right); compare(fader.shown, 35);
+        }
+        function test_all_microphones_are_reachable() {
+            root.deck = Object.assign({}, root.deck, { inputs: root.deck.inputs.concat([1,2,3].map(i => ({
+                id: 20 + i, serial: 40 + i, plain: "Mic " + i, default: false, percent: 50, muted: false
+            }))) });
+            sound.read(); tryVerify(() => sound.inputs.length === 4);
+            verify(reach("Use Mic 3"));
         }
         // The volume changed, so the list is read again: the fader is the same one, and still has the keys.
         function test_a_fader_keeps_the_keys() {

@@ -145,5 +145,28 @@ check("pulled with nothing chosen changes nothing", Ink.pulled([pen], [], { dx: 
 check("a picture in a folder named with # and ? still loads (" + Ink.fileUrl("/home/a/Sketch #1?/x pictures/1.png") + ")",
       Ink.fileUrl("/home/a/Sketch #1?/x pictures/1.png") === "file:///home/a/Sketch%20%231%3F/x%20pictures/1.png" && Ink.fileUrl("/a/b.png") === "file:///a/b.png");
 
-console.log("   " + n + " ink checks under node");
+// Two sheets can start on the same clock tick. A late paste belongs only to the original sheet.
+const source = fs.readFileSync(path.join(__dirname, "../shell/apps/Sketch/SketchModel.qml"), "utf8");
+const model = { folder: "/pictures", path: "", lastStamp: 0,
+    Date: class extends Date { static now() { return 1000; } },
+    Qt: { formatDateTime: (d, fmt) => fmt.includes("zzz") ? d.getTime() : 0 } };
+const nameSheet = new Function("model", "with (model) {" +
+    source.match(/^    function named\(\) \{[\s\S]*?^    \}/m)[0] + "; return named; }")(model);
+nameSheet();
+const firstSheet = model.path;
+model.path = "";
+nameSheet();
+check("two new sheets in one clock tick have different names", firstSheet !== model.path);
+const paste = source.slice(source.indexOf("id: paster"), source.indexOf("    function place("));
+const finish = new Function("model", "destination", "paster", "code",
+    paste.match(/onExited: .*?=> (\{[\s\S]*?^        \})/m)[1]);
+let placements = 0;
+model.place = () => placements++;
+finish(model, firstSheet, {}, 0);
+finish(model, "", {}, 0);
+check("paste after switching or closing sheets does not insert anything", placements === 0);
+finish(model, model.path, {}, 0);
+check("paste on the original sheet still works", placements === 1);
+
+console.log("   " + n + " Sketch checks under node");
 process.exit(bad);

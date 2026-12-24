@@ -267,13 +267,24 @@ Item {
         }
     }
 
-    SetupPanel {
-        anchors.centerIn: list
-        width: page.measure
+    Flickable {
+        id: setupView
+        anchors.fill: list
         visible: page.needsSetup
-        talk: page.talk
-        why: page.why
-        onSetUp: engine => page.setUp(engine)
+        clip: true
+        contentHeight: Math.max(height, setup.implicitHeight + AskStyle.pad * 2)
+        boundsBehavior: Flickable.StopAtBounds
+        Follow { view: setupView }
+        Fades { view: setupView }
+        SetupPanel {
+            id: setup
+            width: Math.min(page.measure, Style.space(416))
+            x: Math.round((setupView.width - width) / 2)
+            y: Math.round((setupView.contentHeight - height) / 2)
+            talk: page.talk
+            why: page.why
+            onSetUp: engine => page.setUp(engine)
+        }
     }
 
     AppAction {

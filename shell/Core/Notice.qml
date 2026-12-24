@@ -37,8 +37,25 @@ Item {
             const href = core.plain(m[1]).trim();
             if (safe(href)) out.push({ text: core.plain(m[2]).trim(), href: href });
         }
-        const bare = /\b(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)])/gi, plain = core.plain(text.replace(/<a\s[\s\S]*?<\/a>/gi, " "));
-        while ((m = bare.exec(plain)) !== null) out.push({ text: m[1], href: m[1] });
+        const bare = /\bhttps?:\/\/[^\s<>"']+/gi, plain = core.plain(text.replace(/<a\s[\s\S]*?<\/a>/gi, " "));
+        while ((m = bare.exec(plain)) !== null) {
+            // Keep balanced punctuation in paths and IPv6 hosts. Only
+            // discard an unmatched closing bracket at the end of a link.
+            const href = m[0], last = { ")": "(", "]": "[", "}": "{" };
+            const depth = { "(": 0, "[": 0, "{": 0 };
+            let end = 0;
+            for (let i = 0; i < href.length; i++) {
+                const c = href[i];
+                if (c in depth) depth[c]++;
+                if (c in last) {
+                    if (!depth[last[c]]) continue;
+                    depth[last[c]]--;
+                }
+                if (!".,;:!?".includes(c)) end = i + 1;
+            }
+            const link = href.slice(0, end);
+            if (/^https?:\/\/.+/i.test(link)) out.push({ text: link, href: link });
+        }
         return out;
     }
     function esc(t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }

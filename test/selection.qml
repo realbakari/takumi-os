@@ -1,5 +1,6 @@
 // Loaded with the real controls and an inert Quickshell service boundary by selection.py.
 import QtQuick
+import "Look/Local.js" as Local
 import "Look"
 import "Core"
 import "Sky"
@@ -88,7 +89,7 @@ Rectangle {
             property int chosenCount: 1
             property var chosenItems: [{kind:"picture", name:"sky.png"}]
             function pathOf(item) { return root.iconFile; }
-            function url(path) { return "file://" + path; }
+            function url(path) { return Local.fileUrl(path); }
             function words(text) {}
             function run(argv, done) { root.saved = argv[3]; done([], 0, ""); }
         }

@@ -16,6 +16,7 @@ import Quickshell.Io
 import "Look"
 import "Parts"
 import "Sketch"
+import "Shared/DropFiles.js" as DropFiles
 
 ShellRoot {
     id: root
@@ -162,8 +163,7 @@ ShellRoot {
                 anchors.fill: parent
                 keys: ["text/uri-list"]
                 onDropped: d => {
-                    const files = (d.urls ?? []).map(u => String(u)).filter(u => u.startsWith("file://"))
-                        .map(u => decodeURIComponent(u.replace(/^file:\/\/(localhost)?/, "")))
+                    const files = DropFiles.paths(d.urls)
                         .filter(f => /\.(png|jpe?g|webp|gif|bmp|tiff?)$/i.test(f));
                     if (!files.length) { store.say(Words.tr("Only pictures go on the paper: PNG, JPEG, WebP, GIF, BMP or TIFF")); return; }
                     d.accept();

@@ -53,7 +53,7 @@ check "words typed: nothing" '[[ -z "$(again notes)" ]]'
 mkdir -p "$HOME/.config/takumi"; touch "$HOME/.config/takumi/app-history-off"
 check "app history off: nothing" '[[ -z "$(again)" ]]'
 rm -f "$HOME/.config/takumi/app-history-off"; unset TAKUMI_EARLIER_NOW
-check "the Palette asks for it when nothing is typed, and not while the screen is shared" 'grep -q "if (niri.sharing !== true) start({ kind: \"Again\"" shell/Core/Providers.qml'
+check "the Palette asks for it when nothing is typed, and not while the screen is shared" 'grep -q "if (!shared) start({ kind: \"Again\"" shell/Core/Providers.qml'
 
 # --- An app that shares its name with one of Takumi's goes by its own; its old name still finds it.
 printf '[Desktop Entry]\nType=Application\nName=Files\nIcon=takumi-files\nExec=takumi files\n' > "$apps/takumi-files.desktop"

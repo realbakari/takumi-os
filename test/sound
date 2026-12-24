@@ -197,12 +197,13 @@ reset
 r=$(commands/palette/sound sound)
 check "rows are JSON with an id, a title and a kind" '[[ -n "$r" ]] && jq -e "select(.id and .title and .kind) | true" <<< "$r" >/dev/null'
 check "the output in use says so and does nothing" '[[ "$(jq -c "select(.title == \"Speakers\") | [.subtitle, .run]" <<< "$r")" == "[\"Sound goes here · 60%\",[\"true\"]]" ]]'
-check "another output switches" '[[ "$(jq -c "select(.title == \"HDMI 1\") | [.subtitle, .run]" <<< "$r")" == "[\"Enter to send sound here\",[\"takumi\",\"audio\",\"output\",\"61\"]]" ]]'
+check "another output switches" '[[ "$(jq -c "select(.title == \"HDMI 1\") | [.subtitle, .run]" <<< "$r")" == "[\"Enter to send sound here\",[\"takumi\",\"audio\",\"output\",\"61\",\"161\"]]" ]]'
 check "a Bluetooth output says how its sound travels" '[[ "$(jq -r "select(.title == \"Bluetooth: WH-1000XM4\") | .subtitle" <<< "$r")" == "Enter to send sound here · AAC, good quality" ]]'
 check "the microphone in use" '[[ "$(jq -r "select(.title == \"Built-in microphone\") | .subtitle" <<< "$r")" == "Your microphone" ]]'
+check "a stale Mute press cannot unmute the speakers" '[[ "$(jq -r "select(.id == \"sound:mute\") | .run | join(\" \")" <<< "$r")" == "takumi audio volume mute --on" ]]'
 check "mute and four volumes" '[[ "$(jq -r "select(.id | test(\"sound:(mute|vol)\")) | .title" <<< "$r" | tr "\n" "|")" == "Mute|Volume 25%|Volume 50%|Volume 75%|Volume 100%|" ]]'
 check "mute the microphone" '[[ "$(jq -c "select(.id == \"sound:mic:mute\") | [.title, .run]" <<< "$r")" == "[\"Mute the microphone\",[\"takumi\",\"audio\",\"mic\",\"mute\"]]" ]]'
-check "an app steps down from 75 to 50" '[[ "$(jq -c "select(.id == \"sound:app:70\") | [.title, .subtitle, .run]" <<< "$r")" == "[\"Firefox · 75%\",\"Lo-fi beats · Enter for 50%\",[\"takumi\",\"audio\",\"app\",\"70\",\"50\"]]" ]]'
+check "an app steps down from 75 to 50" '[[ "$(jq -c "select(.id == \"sound:app:70\") | [.title, .subtitle, .run]" <<< "$r")" == "[\"Firefox · 75%\",\"Lo-fi beats · Enter for 50%\",[\"takumi\",\"audio\",\"app\",\"70\",\"50\",\"170\"]]" ]]'
 check "who is using the microphone is named" '[[ "$(jq -r "select(.id | startswith(\"sound:rec:\")) | .title" <<< "$r")" == "Zoom is using the microphone" ]]'
 check "lists refresh themselves" '[[ "$(jq -r "select(.id == \"sound:app:70\") | .refresh" <<< "$r")" == 4 ]]'
 check "Balanced in use, Studio quality on offer" '[[ "$(jq -r "select(.id | startswith(\"sound:quality:\")) | .title + \" · \" + .subtitle + \" · \" + (.run | join(\" \"))" <<< "$r" | tr "\n" "|")" == "Sound: Studio quality · Songs at their own sample rate, a short delay · for hi-res music, recording and instruments · takumi audio quality studio|Sound: Balanced · In use · One sample rate, a longer buffer · true|" ]]'
@@ -271,6 +272,11 @@ check "the next output is named, with its volume" 'noticed "display|Sound: HDMI 
 jq '(.[] | select(.id == 40) | .metadata[0].value.name) = "alsa_output.pci.hdmi-stereo"' "$t/dump.orig" > "$FAKE/dump.json"
 out=$(commands/audio/output next || true)
 check "after the last, the first: Bluetooth by its own name ($out)" '[[ "$out" == "Sound: WH-1000XM4" ]] && noticed "bt|Sound: WH-1000XM4||50|"'
+reset
+# Two identical headsets cannot depend on which node appears first in the graph.
+jq '(.[] | select(.id == 40) | .metadata[0].value.name) = "bluez_output.CC_DD.1"
+    | . + [(.[] | select(.id == 62) | .id = 89 | .info.props["node.name"] = "bluez_output.CC_DD.1" | .info.props["object.serial"] = 289)]' "$t/dump.orig" > "$FAKE/dump.json"
+check "cycling past the second identically named headset reaches the speakers" 'commands/audio/output next >/dev/null && called "wpctl set-default 60"'
 reset
 out=$(commands/audio/input next || true)
 check "one microphone: next stays on it ($out)" '[[ "$out" == "Microphone: Built-in microphone" ]] && called "wpctl set-default 64" && ! grep -q "pw-metadata 72" "$FAKE/calls"'

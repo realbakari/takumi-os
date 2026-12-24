@@ -13,7 +13,7 @@ const state = {
     run(argv, done) { reads.push({ argv, done }); return {}; },
     act(_, argv, done) { sends.push({ argv, done }); }
 };
-const handlers = ["resetDevice", "readDevice", "saveDraft", "openConversation", "loadMessages", "loadThreads", "reply"];
+const handlers = ["resetDevice", "readDevice", "saveDraft", "openConversation", "loadMessages", "loadThreads", "reply", "sendFiles", "sendCopied", "chooseFiles"];
 const api = new Function("state", "with(state) {" + handlers.map(name => {
     const start = source.indexOf("    function " + name + "(");
     return source.slice(start, source.indexOf("\n    }", start) + 6);
@@ -45,3 +45,26 @@ for (const read of reads) read.done(0, ['{"thread":1,"body":"private"}']);
 assert.equal(state.messages.length, 0);
 assert.equal(state.threads.length, 0);
 assert.equal(Object.keys(state.drafts).length, 0);
+
+
+// A chooser belongs to the phone it was opened for, even across a switch back.
+reads.length = 0;
+api.chooseFiles();
+api.resetDevice();
+state.phoneArgs = ["--to", "B"];
+reads.shift().done(0, ["/private.pdf"]);
+assert.equal(sends.length, 0);
+api.chooseFiles();
+reads.shift().done(1, ["/cancelled.pdf"]);
+assert.equal(sends.length, 0);
+api.chooseFiles();
+reads.shift().done(0, ["/photo 1.jpg"]);
+assert.deepEqual(sends.shift().argv, ["takumi", "phone", "send", "--to", "B", "/photo 1.jpg"]);
+state.copied = ["/listed.pdf"];
+api.sendCopied();
+assert.deepEqual(sends.shift().argv, ["takumi", "phone", "send", "--to", "B", "/listed.pdf"]);
+state.copied = [];
+api.sendCopied();
+state.can = () => false;
+api.sendFiles(["/disconnected.pdf"]);
+assert.equal(sends.length, 0);

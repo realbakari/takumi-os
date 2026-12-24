@@ -96,7 +96,9 @@ Arabic beside any of these faces is drawn in Noto Sans Arabic
 Noto Nastaliq Urdu, twice as tall as a row.
 
 The fontconfig aliases are `look/fontconfig.conf`, linked as
-`~/.config/fontconfig/conf.d/60-takumi-fonts.conf`. GTK apps change at once,
+`~/.config/fontconfig/conf.d/60-takumi-fonts.conf`. If that path already holds personal
+rules, Takumi uses `60-takumi-fonts-generated.conf` when available and
+leaves both files alone if both are taken. GTK apps change at once,
 Qt apps within three seconds ("Qt and KDE apps", below); the others as they
 next start. Takumi starts with Inter and JetBrains Mono.
 

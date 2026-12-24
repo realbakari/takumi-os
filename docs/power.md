@@ -423,6 +423,12 @@ and puts back everything it changed when any part fails.
 The charge limit is the kernel's `charge_control_end_threshold`, and
 `charge_control_start_threshold` where the battery has one
 ([sysfs-class-power](https://www.kernel.org/doc/Documentation/ABI/testing/sysfs-class-power)).
+On batteries that offer `Custom` in `charge_types`, the old numbers can
+remain visible while another mode ignores them. Health and the Palette
+show the limit as off then. Applying a limit selects and verifies `Custom`.
+Removing it restores the previous mode if Takumi changed it. Charging to
+full once leaves the mode in place.
+
 The choice is kept in `/var/lib/takumi/charge-limit`, which every room
 shares, with each start threshold as it was so 100% puts it back.
 `takumi-charge-limit.service` sets the limit again at each start and after

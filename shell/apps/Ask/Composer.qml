@@ -52,9 +52,8 @@ Column {
         const secret = question?.kind === "secret";
         // A routine can ask for input while an unsent request is parked here.
         // Never promote a partial answer to a request on failure or Stop.
-        const answering = question?.kind === "ask";
-        if (answering && !masking && input.heldDraft === undefined) input.heldDraft = input.text;
-        if (masking || secret || answering || input.heldDraft !== undefined) input.text = "";
+        if (question && !masking && input.heldDraft === undefined) input.heldDraft = input.text;
+        if (masking || question || input.heldDraft !== undefined) input.text = "";
         masking = secret;
         if (!question && input.heldDraft !== undefined) {
             input.text = input.heldDraft;

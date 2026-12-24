@@ -105,6 +105,8 @@ check "nothing of a note is taken from arguments" 'rc=0; takumi notes save "{\"i
 mark=$(seen "Errands.txt")
 printf 'Errands\nwritten in another editor\n' > "$N/Errands.txt"
 check "a file that changed since it was read is not written over (7)" 'rc=0; keep "Errands.txt" "Errands"$'"'"'\n'"'"'"mine" "$mark" >/dev/null 2>&1 || rc=$?; (( rc == 7 )) && [[ "$(sed -n 2p "$N/Errands.txt")" == "written in another editor" ]]'
+check "a stale window cannot trash a file changed in another editor" 'rc=0; takumi notes remove "Errands.txt" --seen "$mark" >/dev/null 2>&1 || rc=$?; (( rc == 7 )) && [[ "$(sed -n 2p "$N/Errands.txt")" == "written in another editor" ]]'
+check "a missing mark is not accepted as permission to trash" 'rc=0; takumi notes remove "Errands.txt" --seen "" >/dev/null 2>&1 || rc=$?; (( rc == 2 )) && [[ -f "$N/Errands.txt" ]]'
 check "the window is told so" '[[ "$(jq -cn --arg s "$mark" "{id: \"Errands.txt\", text: \"Errands\nmine\", seen: \$s}" | takumi notes save --json 2>/dev/null | jq -r .said)" == "This note changed on the disk since it was opened" ]]'
 check "no mark at all is no licence either (7)" 'rc=0; keep "Errands.txt" "Errands"$'"'"'\n'"'"'"mine" >/dev/null 2>&1 || rc=$?; (( rc == 7 ))'
 check "keep mine: said outright, mine takes the file's place" '[[ "$(jq -cn --arg s "$mark" "{id: \"Errands.txt\", text: \"Errands\nmine\", seen: \$s, mine: true}" | takumi notes save)" == "Errands.txt" && "$(sed -n 2p "$N/Errands.txt")" == mine ]]'
@@ -195,7 +197,7 @@ check "no such note to show (4)" 'rc=0; takumi notes files "nothing.md" >/dev/nu
 
 # --- Taking a note out: to the Trash, never past it ---
 takumi notes pin "Groceries 2.md" on >/dev/null
-said=$(takumi notes remove "Groceries 2.md")
+said=$(takumi notes remove "Groceries 2.md" --seen "$(seen "Groceries 2.md")")
 check "a note taken out goes through gio trash ($said)" '[[ "$said" == "“Groceries” is in the Trash" ]] && grep -qx "gio trash -- $N/Groceries 2.md" "$FAKE/args" && [[ ! -e "$N/Groceries 2.md" && "$(sed -n 2p "$FAKE/trash/Groceries 2.md")" == "a second list" ]]'
 check "its pin goes with it, the others stay" '[[ "$(cat "$HOME/.config/takumi/notes/pinned")" == "Groceries.md" ]]'
 check "no such note to take out (4)" 'rc=0; takumi notes remove "Groceries 2.md" >/dev/null 2>&1 || rc=$?; (( rc == 4 ))'
@@ -348,7 +350,7 @@ is("and only then closes", D.next(d).event.what, "quit");
 // An emptied note goes to the Trash when it is left; one that was never kept is simply left.
 d = D.make(); d.doc = Object.assign(d.doc, { id: "A.md", seen: "1-1", kept: "A" });
 D.go(d, "B.md", "  ");
-is("emptied and left: taken out", sent(D.next(d)), ["takumi notes remove A.md", null]);
+is("emptied and left: taken out", sent(D.next(d)), ["takumi notes remove A.md --seen 1-1", null]);
 e = D.done(d, 0, "in the Trash", "");
 is("quietly", [e.quiet, sent(D.next(d))], [true, ["takumi notes show B.md", null]]);
 d = D.make();
@@ -361,13 +363,13 @@ d = D.make();
 D.keep(d, "A", false); D.next(d);
 D.fresh(d, "");
 D.done(d, 0, kept("A.md", "1-1"), "");
-is("emptied while its first save ran: taken out once that has ended", sent(D.next(d)), ["takumi notes remove A.md", null]);
+is("emptied while its first save ran: taken out once that has ended", sent(D.next(d)), ["takumi notes remove A.md --seen 1-1", null]);
 
 // Take out, asked for: the file goes, whatever was typed since, and a new page takes its place.
 d = D.make(); d.doc = Object.assign(d.doc, { id: "A.md", seen: "1-1", kept: "A" });
 D.keep(d, "A\ntyped since", false);
 D.takeOut(d);
-is("take out: no save first", sent(D.next(d)), ["takumi notes remove A.md", null]);
+is("take out: no save first", sent(D.next(d)), ["takumi notes remove A.md --seen 1-1", null]);
 D.done(d, 1, "", "The note could not be moved to the Trash");
 is("it could not go: the page stays as it is", [d.jobs.length, d.doc.id], [0, "A.md"]);
 
@@ -381,6 +383,19 @@ is("pinned", [e.said, d.doc.pinned, sent(D.next(d))], ["Pinned", true, ["takumi 
 D.done(d, 0, "Files shows the note", "");
 d = D.make(); D.pin(d, true);
 is("no pin for a note with no file", D.next(d), null);
+
+// Undo after autosave has started. Leaving now must not save a stale edit.
+d = D.make(); d.doc = Object.assign(d.doc, { id: "A.md", seen: "1-1", kept: "A" });
+D.keep(d, "B", false); D.next(d);
+D.quit(d, "A");
+D.done(d, 0, kept("B.md", "2-2"), "");
+is("undo during autosave writes the restored text using the current revision", sent(D.next(d)), ["takumi notes save --json", { id: "B.md", text: "A", seen: "2-2", mine: false }]);
+D.done(d, 0, kept("A.md", "3-3"), "");
+is("the window closes only after undo has been saved", D.next(d).event.what, "quit");
+D.keep(d, "B", false); D.next(d);
+D.keep(d, "C", false); D.go(d, "Other.md", "B");
+D.done(d, 0, kept("B.md", "4-4"), "");
+is("undo to the in-flight text drops a superseded queued edit", sent(D.next(d)), ["takumi notes show Other.md", null]);
 
 // Closing.
 d = D.make(); d.doc = Object.assign(d.doc, { id: "A.md", seen: "1-1", kept: "A" });

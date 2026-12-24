@@ -30,13 +30,13 @@ devices=$(audio_devices <<< "$dump"); streams=$(audio_streams <<< "$dump")
      keywords: ((if .dir == "in" then $w + " input microphone mic" else $w end) + (if .bluetooth then " codec quality" else "" end)),
      subtitle: ((if .dir == "out" then (if .default then "Sound goes here · " + (if .muted then "muted" else (.percent | tostring) + "%" end) else "Enter to send sound here" end)
                  else (if .default then "Your microphone" + (if .muted then " · muted" else "" end) else "Enter to use this microphone" end) end) + $how),
-     run: (if .default then ["true"] else ["takumi", "audio", (if .dir == "out" then "output" else "input" end), (.id | tostring)] end),
+     run: (if .default then ["true"] else ["takumi", "audio", (if .dir == "out" then "output" else "input" end), (.id | tostring), (.serial | tostring)] end),
      score: (if .dir == "out" then (if .default then 0.99 else 0.9 end) else (if .default then 0.8 else 0.75 end) end)}' <<< "$devices"
   # Mute, and four volumes, for the output in use; mute for the microphone in use.
   jq -cn --arg w "$words" --argjson d "$(jq -cn 'first(inputs | select(.dir == "out" and .default)) // {}' <<< "$devices")" '
     if $d == {} then empty else
       {id: "sound:mute", title: (if $d.muted then "Unmute" else "Mute" end), subtitle: ($d.plain + (if $d.muted then " is muted" else " · " + ($d.percent | tostring) + "%" end)),
-       glyph: (if $d.muted then "vol" else "mute" end), kind: "Sound", keywords: $w, run: ["takumi", "audio", "volume", "mute"], score: 0.85},
+       glyph: (if $d.muted then "vol" else "mute" end), kind: "Sound", keywords: $w, run: (if $d.muted then ["takumi", "audio", "volume", "unmute"] else ["takumi", "audio", "volume", "mute", "--on"] end), score: 0.85},
       ([25, 50, 75, 100][] as $v | {id: ("sound:vol:" + ($v | tostring)), title: ("Volume " + ($v | tostring) + "%"),
        subtitle: (if $d.percent == $v then "Now" else "From " + ($d.percent | tostring) + "%" end), glyph: "vol", kind: "Sound", keywords: $w,
        run: ["takumi", "audio", "volume", ($v | tostring)], steady: true, score: (0.6 - $v / 10000)})
@@ -54,7 +54,7 @@ devices=$(audio_devices <<< "$dump"); streams=$(audio_streams <<< "$dump")
     {id: ("sound:app:" + (.id | tostring)), title: (.app + " · " + (if .muted then "muted" else (.percent | tostring) + "%" end)),
      subtitle: ((if .what != "" then .what + " · " else "" end) + "Enter for " + (if $next == "mute" then "mute" else ($next | tostring) + "%" end)),
      glyph: "vol", kind: "Sound", keywords: ($w + " app apps playing"), steady: true, refresh: 4,
-     run: ["takumi", "audio", "app", (.id | tostring), ($next | tostring)], score: 0.7}' <<< "$streams"
+     run: ["takumi", "audio", "app", (.id | tostring), ($next | tostring), (.serial | tostring)], score: 0.7}' <<< "$streams"
   # Who is listening: an app recording the microphone, named so it is never a secret.
   jq -c --arg w "$words" '
     select(.dir == "in" and .running and (.monitor | not)) |

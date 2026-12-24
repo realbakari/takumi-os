@@ -23,6 +23,7 @@ QtObject {
     property string shown: ""
     property string made: ""         // the password just made
     property int madeBits: 0
+    property bool makeAgain: false
     property int length: 20
     property bool symbols: true
     property int seconds: Math.floor(Date.now() / 1000)
@@ -55,9 +56,24 @@ QtObject {
     // Ignore a late reply after a tab change, cancellation or focus loss.
     function hide() { showProc.id = ""; shownId = ""; shown = ""; }
     function make() {
-        if (makeProc.running) return;
+        made = "";
+        madeBits = 0;
+        if (makeProc.running) { makeAgain = true; return; }
+        makeAgain = false;
         makeProc.command = ["takumi", "vault", "generate", String(length), "--json"].concat(symbols ? [] : ["--no-symbols"]);
         makeProc.running = true;
+    }
+    function generated(code, text) {
+        // Length and symbols may have changed several times during the read.
+        if (makeAgain) { make(); return; }
+        let got;
+        try { got = JSON.parse(text); } catch (e) { got = null; }
+        if (code !== 0 || !got || typeof got.value !== "string" || got.value.length !== length || !Number.isInteger(got.bits)) {
+            say(Words.tr("That did not work"));
+            return;
+        }
+        madeBits = got.bits;
+        made = got.value;
     }
     // A sealed copy: written to Documents; its key shown like a password; one brought in, with its key if it came
     // from another computer. That key goes to the command's input and opens this one copy only: this computer's
@@ -141,9 +157,8 @@ QtObject {
         onExited: code => { if (code !== 0 && showProc.id !== "") model.say(showProc.id === "key" ? Words.tr("The key could not be read") : Words.tr("Vault has no password for that login")); }
     }
     property Process makeProc: Process {
-        stdout: StdioCollector {
-            onStreamFinished: { try { const got = JSON.parse(text); model.made = got.value; model.madeBits = got.bits; } catch (e) {} }
-        }
+        stdout: StdioCollector { id: generatedOut }
+        onExited: code => model.generated(code, generatedOut.text)
     }
     // Copying, removing, reading a QR code: the command's last line is what happened.
     property Process actProc: Process {

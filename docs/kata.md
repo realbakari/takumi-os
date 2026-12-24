@@ -53,6 +53,8 @@ for the Kata language, or a project for a custom window.
 **Folio KJV** opens from the Palette or with `takumi kata bible`. It includes
 the full King James text offline. Make an editable copy with
 `takumi kata project new "My reader" --bible` and refine it in Kata.
+Resizing the reading column keeps the current verse in view. Scrolling
+takes priority over the second layout pass that positions a verse.
 See [Folio KJV](examples/folio/README.md) for navigation, bookmarks and data sources.
 
 ## Custom projects
@@ -133,7 +135,8 @@ printf '%s' 'Add bookmarks and a collapsible index. Keep search.' |
 Each build prints the entry path. Open it with `takumi kata open`.
 With `--progress`, JSON lines come before it: `phase` (`thinking`, `writing`,
 `checking`), and `file` with `add`, the next piece of that file (Claude Code only).
-Repeat `--asset` for more files. Kata supports JSON, CSV, plain text, Markdown,
+Repeat `--asset` for more files. Each attachment needs a distinct filename,
+even if the files come from different folders. Kata supports JSON, CSV, plain text, Markdown,
 PNG, JPEG and WebP. Attach new data explicitly. Older projects without an
 asset list can also carry existing files named literally in `Qt.resolvedUrl`.
 Store mutable settings separately in INI files.

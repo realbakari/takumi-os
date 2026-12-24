@@ -33,6 +33,18 @@ FocusScope {
     readonly property real textWidth: Math.max(0, measure - gutter)
     readonly property bool pastHeader: page.headerItem ? page.contentY > page.originY + page.headerItem.height * 0.7 : false
 
+    // ListView keeps a pixel offset across a reflow. Keep the reading
+    // position by verse instead, after the delegates have their new heights.
+    property int anchorVerse: -1
+    onTextWidthChanged: {
+        if (anchorVerse >= 0 && textWidth > 0 && pendingIndex < 0 && !page.moving)
+            show(anchorVerse, "top");
+    }
+    function interruptJump() {
+        settle.stop();
+        pendingIndex = -1;
+    }
+
     property int pendingIndex: -1
     property string pendingMode: "top"
     property int pendingPass: 0
@@ -45,6 +57,7 @@ FocusScope {
         track.stop();
         page.cancelFlick();
         pendingIndex = Math.max(0, index);
+        anchorVerse = pendingIndex;
         pendingMode = mode || "top";
         pendingPass = 0;
         settle.stop();
@@ -77,6 +90,7 @@ FocusScope {
     }
 
     function scrollBy(delta) {
+        interruptJump();
         var top = page.originY;
         var bottom = page.originY + Math.max(0, page.contentHeight - page.height);
         page.contentY = Math.max(top, Math.min(bottom, page.contentY + delta));
@@ -100,8 +114,10 @@ FocusScope {
             var i = page.indexAt(Math.round(page.width / 2), page.contentY + (reader.pastHeader ? bar.height : 0) + reader.bodySize);
             if (i < 0 && page.headerItem && page.contentY < page.originY + page.headerItem.height)
                 i = 0;
-            if (i >= 0)
+            if (i >= 0) {
+                reader.anchorVerse = i;
                 reader.verseShown(i);
+            }
         }
     }
 
@@ -117,6 +133,7 @@ FocusScope {
         Accessible.role: Accessible.Document
         Accessible.name: reader.bookName + " chapter " + reader.chapterNumber
 
+        onMovementStarted: reader.interruptJump()
         onMovementEnded: track.restart()
         onContentYChanged: if (moving && reader.pendingIndex < 0) track.restart()
 
@@ -139,11 +156,13 @@ FocusScope {
                 delta = -page.height * 0.88;
                 break;
             case Qt.Key_Home:
+                reader.interruptJump();
                 page.positionViewAtBeginning();
                 track.restart();
                 event.accepted = true;
                 return;
             case Qt.Key_End:
+                reader.interruptJump();
                 page.positionViewAtEnd();
                 track.restart();
                 event.accepted = true;

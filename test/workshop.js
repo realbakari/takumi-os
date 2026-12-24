@@ -20,6 +20,9 @@ const r = { one: [file(100, "src/a.py"), file(110, "b.md")], two: [file(400, "sr
 is("a file a mark, the oldest first, with everyone who changed it", box.changed(r, "/p", 500, 500).map(f => [f.rel, f.who.length, f.size]), [["b.md", 1, 5], ["src/a.py", 2, 105], ["c.txt", 0, 24]]);
 is("after now, the clash is still not long ago", box.changed(r, "/p", Infinity, 500).find(f => f.rel === "src/a.py").who.length, 2);
 is("another project's files stay there", box.changed(r, "/q", 500, 500), []);
+const unusual = box.changed({ one: [file(1, "constructor"), file(2, "__proto__"), file(3, "toString")] }, "/p", 4, 4);
+is("ordinary files with object property names still appear", box.marks(unusual, {}, 4, 9).map(m => [m.name, m.kind, m.now]),
+    [["constructor", "ink", false], ["__proto__", "ink", false], ["toString", "ink", false]]);
 is("two in one file is amber, the one changed now its agent's", box.marks(box.changed(r, "/p", 500, 500), { "b.md": "accent" }, 500, 9).map(m => m.kind), ["accent", "waiting", "ink"]);
 is("a clash names the other one, and passes", [box.clash(r, "two", r.two[0], 405), box.clash(r, "two", r.two[0], 900), box.clash(r, "one", r.one[1], 111)], ["one", "", ""]);
 is("an agent stands where it last changed something", [box.home({ root: "/q" }, box.know(r.one, 500)), box.home({ root: "/q" }, box.know([], 5))], ["/p", "/q"]);

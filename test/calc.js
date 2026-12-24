@@ -53,7 +53,7 @@ const qml = fs.readFileSync("shell/apps/Calc/CalcPage.qml", "utf8");
 const state = {Engine, lines:["a=3","a * 2"], activeIdx:1, lensIdx:1, hideGraph:true, cleared:null, degrees:false,
     results:[], Qt:{callLater() {}}};
 const methods = qml.slice(qml.indexOf("    function recompute("),qml.indexOf("    function copyText("));
-const sheet = new Function("state","with(state) {" + methods + "return {clearSheet,undoClear,setLineText};}")(state);
+const sheet = new Function("state","with(state) {" + methods + "return {clearSheet,undoClear,setLineText,insertToken,backspaceToken};}")(state);
 sheet.clearSheet();
 check(state.lines, [""]);
 sheet.clearSheet();
@@ -64,6 +64,17 @@ sheet.clearSheet();
 sheet.setLineText(0, "5");
 sheet.undoClear();
 check(state.lines, ["5"]);
+const editor = { selectionStart: 1, selectionEnd: 2 };
+state.sheetList = { currentItem: { editor } };
+sheet.setLineText(0, "123");
+sheet.insertToken("+");
+check([state.lines[0], editor.cursorPosition], ["1+3", 2]);
+editor.selectionStart = editor.selectionEnd = 2;
+sheet.backspaceToken();
+check([state.lines[0], editor.cursorPosition], ["13", 1]);
+editor.selectionStart = 0;
+sheet.backspaceToken();
+check([state.lines[0], editor.cursorPosition], ["", 0]);
 // Feed the actual completion handler both outcomes. A request alone must never
 // display "Copied", and a previous failure must clear when retrying.
 const clip = {value:"", running:false, stdinEnabled:false};

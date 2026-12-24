@@ -986,7 +986,7 @@ class Desk:
         elif d == "paste":
             h, text = self.held, r["text"].replace("\r\n", "\n")
             if h and h["text"] == text.rstrip("\n") or h and h["text"] == text:
-                cut = h["cut"] and h["id"] == self.id
+                cut = h["cut"] and h["id"] == self.id and r.get("move", True) is True
                 if cut: self.held, got["moved"] = None, True      # cut once, pasted once, whether it could be or not
                 got["area"] = self.step(lambda: t.paste(h, r["areas"], cut))[-1]
             else:

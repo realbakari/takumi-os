@@ -440,6 +440,7 @@ FocusScope {
                             anchors.right: parent.right; anchors.bottom: parent.bottom
                             anchors.bottomMargin: (Style.fieldHeight - height) / 2
                             text: Words.tr("Make one")
+                            enabled: page.store.made !== ""
                             onClicked: { passField.text = page.store.made; passField.shown = true; page.store.make(); }
                         }
                     }
@@ -635,7 +636,8 @@ FocusScope {
                 Text {
                     width: parent.width
                     wrapMode: Text.WrapAnywhere
-                    text: page.store.made
+                    text: page.store.made || "…"
+                    textFormat: Text.PlainText
                     color: Theme.foreground
                     font.family: Style.monoFamily
                     font.pixelSize: Style.heading
@@ -643,19 +645,23 @@ FocusScope {
                 Text {
                     width: parent.width
                     wrapMode: Text.Wrap
+                    opacity: page.store.made === "" ? 0 : 1
                     text: Words.tr("{n} characters, each drawn at random: {bits} bits, which is 2 to the power {bits} guesses.", { n: page.store.length, bits: page.store.madeBits })
                     color: Theme.withAlpha(Theme.foreground, Style.textDim)
                     font.family: Style.uiFamily
                     font.pixelSize: Style.caption
                 }
-                Row {
+                Flow {
+                    width: parent.width
                     spacing: Style.stepItem
-                    Act { text: Words.tr("Shorter"); onClicked: { page.store.length = Math.max(8, page.store.length - 4); page.store.make(); } }
-                    Act { text: Words.tr("Longer"); onClicked: { page.store.length = Math.min(64, page.store.length + 4); page.store.make(); } }
+                    Act { text: Words.tr("Shorter"); enabled: page.store.length > 8; onClicked: { page.store.length -= 4; page.store.make(); } }
+                    Act { text: Words.tr("Longer"); enabled: page.store.length < 64; onClicked: { page.store.length += 4; page.store.make(); } }
                     Act { text: page.store.symbols ? Words.tr("Without signs") : Words.tr("With signs"); onClicked: { page.store.symbols = !page.store.symbols; page.store.make(); } }
                     Act { text: Words.tr("Another"); onClicked: page.store.make() }
                 }
-                Row {
+                Flow {
+                    width: parent.width
+                    enabled: page.store.made !== ""
                     spacing: Style.stepItem
                     Act { text: Words.tr("Copy"); strong: true; onClicked: page.store.copyMade() }
                     Act { text: Words.tr("Keep it in a new login"); onClicked: { const made = page.store.made; page.store.make(); page.writeLogin(null, made); } }

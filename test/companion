@@ -286,6 +286,18 @@ check "the migration brings the new defaults.kdl to an existing home, keeping th
 bash "$mig"
 check "run again, it changes nothing" '[[ $(ls "$HOME"/.config/niri/takumi/defaults.kdl.bak-* | wc -l) -eq 1 ]]'
 
+file="$HOME/.config/niri/takumi/defaults.kdl"
+cat > "$file" <<'KEYS'
+    Mod+K { spawn "qs" "-c" "takumi" "ipc" "call" "core" "keys"; }
+    Mod+Period { spawn "qs" "-c" "takumi" "ipc" "call" "core" "search" ":"; }
+    Mod+I { spawn "custom-settings"; }
+KEYS
+bash migrations/*-panel-shortcuts.sh
+check "shortcuts use the watched input and leave custom bindings alone" 'grep -Fq "%3N:keys" "$file" && grep -Fq "%3N:emoji" "$file" && grep -Fq "custom-settings" "$file"'
+cp "$file" "$t/migrated"
+bash migrations/*-panel-shortcuts.sh
+check "a second panel migration makes no change" 'cmp -s "$file" "$t/migrated"'
+
 # --- What the docs promise ---
 check "docs/intent.md and the guide say exactly what is sent when you talk" \
   'grep -qi "only the words" docs/intent.md && grep -qi "only the words" guide/the-assistant.md && grep -q "never leaves" guide/the-assistant.md'

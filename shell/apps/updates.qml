@@ -19,7 +19,7 @@ import "Updates"
 ShellRoot {
     id: root
 
-    UpdatesState { id: store }
+    UpdatesState { id: store; windowVisible: win.visible }
     readonly property alias updates: store       // for test/updates' render, as for any reader
     readonly property alias appWindow: win
     property real now: Date.now() / 1000

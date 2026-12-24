@@ -2,7 +2,7 @@
 // moment to show, the day's scale with its line, the moments themselves hour by hour, and in the footer where each
 // source stands. Keyboard first: Up and Down go moment by moment, Left and Right hour by hour, Page Up and Page
 // Down (or [ and ]) day by day, Home and End to the first and last; Tab chooses a moment's action and Enter presses
-// it, and past the last one Tab goes on to the page's own buttons; Alt+1 to 5 choose what to show; typing searches the day; Esc clears the search, then closes. Nothing animates
+// it, and past the last one Tab goes on to the page's own buttons; Alt+1 to 6 choose what to show; typing searches the day; Esc clears the search, then closes. Nothing animates
 // as you move: it is done many times a minute. See docs/earlier.md.
 import QtQuick
 import Quickshell
@@ -26,7 +26,7 @@ FocusScope {
     Keys.onPressed: event => {
         const m = page.earlier;
         const alt = event.modifiers & Qt.AltModifier, ctrl = event.modifiers & Qt.ControlModifier;
-        if (alt && event.key >= Qt.Key_1 && event.key <= Qt.Key_5) { m.filter = m.filters[event.key - Qt.Key_1].id; event.accepted = true; return; }
+        if (alt && event.key >= Qt.Key_1 && event.key < Qt.Key_1 + m.filters.length) { m.filter = m.filters[event.key - Qt.Key_1].id; event.accepted = true; return; }
         switch (event.key) {
         case Qt.Key_Up: m.step(-1); break;
         case Qt.Key_Down: m.step(1); break;
@@ -285,7 +285,7 @@ FocusScope {
         }
     }
 
-    // The first reading failed: say so in place of a blank page, with the reason and Try again.
+    // The reading failed: say so in place of a blank page, with the reason and Try again.
     ReadFailed {
         anchors.centerIn: parent
         z: 3

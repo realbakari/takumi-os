@@ -160,7 +160,9 @@ check "the file chosen is the one read" '[[ "$(WAYLAND_DISPLAY=wayland-1 takumi 
 ana=$(who "Ana Silva")
 check "a number is copied through wl-copy's input, never its arguments" '[[ "$(takumi people copy "$ana" phone)" == "Copied Ana Silva’s number" && "$(cat "$FAKE/clipboard")" == "+351 912 345 678" && "$(grep "^wl-copy" "$FAKE/calls")" == "wl-copy " ]]'
 check "nothing kept, nothing copied (4)" 'rc=0; out=$(takumi people copy "$(who Bo)" email 2>&1) || rc=$?; (( rc == 4 )) && [[ "$out" == "Bo has no email" ]]'
-said=$(takumi people email "$ana"); for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q "^xdg-open" "$FAKE/calls" 2>/dev/null && break; sleep 0.1; done
+said=$(takumi people email "$ana")
+# The detached mail launcher can take longer than one second on a busy runner.
+for _ in $(seq 50); do grep -q "^xdg-open" "$FAKE/calls" 2>/dev/null && break; sleep 0.1; done
 check "an email to someone opens a mailto: link ($said)" '[[ "$said" == "An email to Ana Silva" && "$(grep "^xdg-open" "$FAKE/calls")" == "xdg-open mailto:Ana@Example.com" ]]'
 keep "{\"id\": \"$(who Bo)\", \"email\": \"bo@example.com?bcc=x@y.z\"}" >/dev/null
 check "an address that would say more than an address is not opened (4)" 'rc=0; takumi people email "$(who Bo)" >/dev/null 2>&1 || rc=$?; (( rc == 4 )) && [[ "$(grep -c "^xdg-open" "$FAKE/calls")" == 1 ]]'

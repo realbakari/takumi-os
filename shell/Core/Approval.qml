@@ -11,6 +11,7 @@
 // when Hands will go on by itself, the seconds left in the mark with a ring running down round it. See
 // docs/approvals.md and docs/hands.md.
 import QtQuick
+import "../Look/Local.js" as Local
 import QtQuick.Shapes
 import Quickshell.Widgets
 import "../Look"
@@ -105,7 +106,7 @@ Item {
             color: Theme.tint(Style.fillField)
             Image {
                 anchors.fill: parent
-                source: parent.visible ? "file://" + face.approvals.confirmPicture : ""
+                source: parent.visible ? Local.fileUrl(face.approvals.confirmPicture) : ""
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 sourceSize.width: Math.round(parent.width * 2)

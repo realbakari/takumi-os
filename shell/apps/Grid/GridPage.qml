@@ -272,7 +272,7 @@ FocusScope {
         } else if (k === Qt.Key_Equal && (event.modifiers & Qt.AltModifier)) total("SUM");
         else if (k === Qt.Key_Delete || k === Qt.Key_Backspace) clear();
         else if (k === Qt.Key_Space && shift) sheet.choose([sheet.area[0], 0, sheet.area[2], Moves.COLS - 1], false);
-        else if (k === Qt.Key_Escape) { if (!sheet.single) sheet.go(sheet.row, sheet.col, false); store.copied = null; store.hush(); }
+        else if (k === Qt.Key_Escape) { if (!sheet.single) sheet.go(sheet.row, sheet.col, false); store.cancelCopy(); store.hush(); }
         else done = false;
         event.accepted = done;
     }

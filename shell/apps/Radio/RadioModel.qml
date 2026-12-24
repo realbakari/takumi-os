@@ -101,7 +101,7 @@ Item {
         // Recreating these rows destroys an in-progress press and resets keyboard focus.
         if (JSON.stringify(kept) !== JSON.stringify(j.kept ?? [])) kept = j.kept ?? [];
         if (JSON.stringify(heard) !== JSON.stringify(j.heard ?? [])) heard = j.heard ?? [];
-        here = j.here ?? null;
+        if (JSON.stringify(here) !== JSON.stringify(j.here ?? null)) here = j.here ?? null;
         country = j.country ?? "";
         // It started when what plays says so: mpv decodes its sound (a codec). A station whose player ended
         // before that, a few seconds after it was asked, did not start.

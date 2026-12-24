@@ -78,6 +78,11 @@ check "today is written out, and each day as the form takes it typed" \
 check "a month named by a day shows that day" '[[ "$(takumi calendar list --month 2027-02-14 | jq -r ".month | .key + \" \" + .pick")" == "2027-02 2027-02-14" ]]'
 check "a stretch that is not days is refused (2)" 'rc=0; takumi calendar list --from soon --to later >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
 
+midnight=$(keep '{"title":"Late shift","day":"2026-12-30","from":"22:00","last":"2026-12-31","to":"00:00"}')
+check "year view: an event ending at midnight does not mark the next day" \
+  '[[ "$(on 2026-12-30 2026-12-31 ".items[0] | [.day, .last_day]")" == "[\"2026-12-30\",\"2026-12-30\"]" ]]'
+takumi calendar remove "$midnight" >/dev/null
+
 # --- Keeping and changing ---
 id=$(keep '{"title": "  Standup ", "day": "2026-12-07", "from": "9", "to": "9:30", "repeat": "weekly", "alert": "10", "place": "Room 4", "note": "Bring the board"}')
 check "a kept event gets an id" '[[ "$id" =~ ^[0-9a-f]{8}$ ]]'

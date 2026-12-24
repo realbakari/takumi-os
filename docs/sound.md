@@ -48,7 +48,7 @@ wait for a drag to finish and for the change to settle, so a new stream
 cannot take over the slider mid-drag. An unchanged graph leaves the rows
 alone.
 
-The panel sends the serial it saw alongside each PipeWire ID. If the
+The panel, Audio Deck and Palette send the serial they saw alongside each PipeWire ID. If the
 graph now shows a different serial for that ID, the command refuses the
 change with exit 3. Callers that only pass an ID keep the original
 behaviour. On servers without object serials, the ID itself is the
@@ -102,7 +102,7 @@ Enter on another output makes it the default and moves everything that is
 playing to it at once, so the song you were listening to follows you to the
 headphones. Recordings stay where they are. The Core says "HDMI 1 · Sound
 goes here". Shift+Mute does the same with the next output, in a fixed order
-(by the sound server's priority, then by name), so pressing it again goes
+(by the sound server's priority, then by name, breaking ties with the node name and ID), so pressing it again goes
 round them all.
 
 ## Which app the media keys control

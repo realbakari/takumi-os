@@ -105,3 +105,57 @@ assert.equal(emoji.generation, gen + 1);
 assert.equal(emoji.planProc.running, false);
 assert.equal(emoji.plan.length, 0);
 assert.equal(calls.at(-1), "cancelled");
+
+// A single input change must identify both the grid and its filters.
+// In particular the emoji shortcut never becomes a theme substring.
+const ui = {};
+load("Open", "gridFor", ui);
+for (const q of [":", "emoji", "symbols", ":smile", "emoji sun"]) {
+    assert.equal(ui.gridFor(q).page, "emoji");
+    assert.equal(ui.gridFor(q).filter, undefined);
+}
+assert.equal(ui.gridFor("themes light").mode, "light");
+assert.equal(ui.gridFor("dark mode").mode, "dark");
+assert.equal(ui.gridFor("theme blue hour").filter, "blue hour");
+assert.equal(ui.gridFor("wallpaper").page, "themes");
+assert.equal(ui.gridFor("theme check").page, undefined);
+assert.equal(ui.gridFor("my apps").page, "apps");
+
+const home = {generation: 1, niri: {sharing: false}, homeAt: 0, homeRows: [],
+    menuFor: () => [], rank: xs => xs,
+    start(prov, cmd, gen, done) { replies[prov.kind] = done; }};
+load("Providers", "readHome", home);
+home.readHome(1);
+replies.Start([]);
+replies.Earlier([]);
+home.niri.sharing = true;
+replies.Again([{title:"private title"}]);
+assert.equal(home.homeRows.length, 0);
+delete replies.Again;
+home.readHome(1);
+assert.equal(replies.Again, undefined);
+replies.Start([{title:"welcome"}]);
+replies.Earlier([]);
+assert.equal(home.rows[0].title, "welcome");
+home.readHome(1);
+home.generation++;
+replies.Start([]);
+replies.Earlier([]);
+assert.equal(home.rows[0].title, "welcome");
+
+const actions = [];
+const keys = {Date: {now: () => 9000}, key: t => actions.push(t),
+    core: {show: () => actions.push("open"), open_: n => actions.push(n), search: q => actions.push(q)}};
+const listener = fs.readFileSync("shell/Sources/Companion.qml", "utf8");
+const pos = listener.indexOf("function shortcut(");
+assert.ok(pos >= 0);
+vm.runInNewContext(listener.slice(pos, listener.indexOf("\n    }", pos) + 6), keys);
+for (const line of ["20:apps", "8999", "8999:keys", "9000:emoji", "9000:open",
+                    "9001:close", "9001:apps:extra", "bad:themes", "9001:quick"]) keys.shortcut(line);
+assert.deepEqual(actions, [8999, "keys", ":", "open", "quick"]);
+
+const local = {};
+vm.runInNewContext(fs.readFileSync("shell/Look/Local.js", "utf8"), local);
+assert.equal(local.fileUrl("/sky [1] #50%?.png"), "file:///sky%20%5B1%5D%20%2350%25%3F.png");
+assert.equal(local.fileUrl("/photo%23"), "file:///photo%2523");
+assert.equal(local.fileUrl(""), "");

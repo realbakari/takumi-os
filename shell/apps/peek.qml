@@ -17,7 +17,8 @@ ShellRoot {
     property int sent: 0
 
     function show(path) {
-        path = path.trim();
+        // The preview service writes the exact path, without a line ending.
+        // A trailing space can distinguish it from another file next to it.
         if (path === "" || (store.peekData && store.peekData.path === path && !store.peekData.unreadable)) return;
         const name = path.replace(/\/+$/, "").replace(/^.*\//, "") || path;
         win.title = name;

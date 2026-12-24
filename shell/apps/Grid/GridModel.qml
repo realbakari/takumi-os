@@ -147,7 +147,15 @@ Scope {
     }
     function fresh(start) { visit(Object.assign({ do: "new", name: Words.tr("Table") }, start ?? {})); }
     function bring(file) { visit({ do: "import", file: file }); }
-    function change(request, then) { hush(); came = null; binned = ""; if (request.do !== "paste" || (copied !== null && copied.cut)) copied = null; unkept = true; ask(request, v => { if (!v.ok || v.missed || v.owed === false) unkept = stuck; if (then) then(v); }); }
+    function change(request, then) {
+        hush(); came = null; binned = "";
+        // Only the live cut outline authorizes moving cells. The engine can
+        // still have a matching clipboard snapshot after Escape or an edit.
+        if (request.do === "paste") request.move = !!copied?.cut;
+        if (request.do !== "paste" || request.move) cancelCopy();
+        unkept = true;
+        ask(request, v => { if (!v.ok || v.missed || v.owed === false) unkept = stuck; if (then) then(v); });
+    }
     function put(r, c, text, then) {
         waiting = { key: r + "," + c, t: text, n: count + 1 };
         turn++;
@@ -162,7 +170,18 @@ Scope {
     function putBack() { if (binned !== "") visit({ do: "unremove" }); }
     function duplicate(id) { visit({ do: "duplicate", id: id }); }
     function send(file) { ask({ do: "export", file: file }); }
-    function copy(area, cut, then) { ask({ do: "copy", area: area, cut: cut }, v => { if (v.ok) { copied = { area: area, cut: cut }; clip.value = v.copied; clip.running = true; if (then) then(); } }); }
+    property int copyTurn: 0
+    function cancelCopy() { copyTurn++; copied = null; }
+    function copy(area, cut, then) {
+        cancelCopy();
+        const turn = copyTurn;
+        ask({ do: "copy", area: area, cut: cut }, v => {
+            if (!v.ok || turn !== copyTurn) return;
+            copied = { area: area, cut: cut };
+            clip.value = v.copied; clip.running = true;
+            if (then) then();
+        });
+    }
     function quit(discard) {
         if (leaving) return;
         if (!engine.running) { left(); return; }

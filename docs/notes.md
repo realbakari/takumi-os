@@ -23,6 +23,11 @@ until the next thing is done. Under the note: **Read**, **Pin** (or **Unpin**),
 **Show in Files**, and **Take out**, which asks first, in place, and then
 moves the file to the Trash.
 
+Undoing an edit during an autosave keeps the latest text when you switch
+notes or close the window. Before moving a note to the Trash, including
+when you leave it empty, the window passes the last known revision to
+`takumi notes remove`. A file edited elsewhere stays in place.
+
 While the window stays open, Notes remembers the caret, selection direction
 and scroll offset for up to 32 recently visited files. It keeps coordinates
 in memory and restores them only when the file’s version still matches.

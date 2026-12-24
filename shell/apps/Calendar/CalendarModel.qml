@@ -79,8 +79,10 @@ Scope {
     }
     Process {
         id: finder
+        onExited: if (store.findStale && store.query.trim() !== "") Qt.callLater(store.readFound)
         stdout: StdioCollector {
             onStreamFinished: {
+                if (store.findStale) return;
                 let v = null;
                 try { v = JSON.parse(this.text); } catch (e) { v = null; }
                 // Each thing by the day it falls on (a moved one on its new day); reminders, timers and birthdays have
@@ -123,6 +125,7 @@ Scope {
     property string reading: ""              // what the reading under way was asked for
     Process {
         id: reader
+        onExited: if (store.again) { store.again = false; Qt.callLater(store.read); }
         stderr: StdioCollector { id: readerErr; onStreamFinished: if (store.readFailed) store.readWhy = (this.text || "").trim().split("\n")[0] }
         command: ["takumi", "calendar", "list", "--month", store.asked, "--agenda", String(Sizes.agendaDays)]
         stdout: StdioCollector {
@@ -147,7 +150,6 @@ Scope {
                     if (store.asked === store.reading) { store.repick = false; store.asked = v.month.key; }
                     store.loaded = true; store.readFailed = false;
                 } else if (!store.loaded) { store.readFailed = true; store.readWhy = (readerErr.text || "").trim().split("\n")[0]; }
-                if (store.again) { store.again = false; store.read(); }
             }
         }
     }
@@ -180,6 +182,7 @@ Scope {
     property bool countAgain: false
     Process {
         id: counter
+        onExited: if (store.countAgain) { store.countAgain = false; Qt.callLater(store.count, store.countYear); }
         stdout: StdioCollector {
             onStreamFinished: {
                 let v = null;
@@ -189,10 +192,10 @@ Scope {
                     let things = 0;
                     for (const item of v.items) {
                         if (item.source === "reminder" || item.source === "timer") continue;
-                        const from = String(item.start).slice(0, 10), to = String(item.end || item.start).slice(0, 10);
+                        const from = item.day, to = item.last_day ?? String(item.end || item.start).slice(0, 10);
+                        const first = from < year + "-01-01" ? year + "-01-01" : from;
                         things++;
-                        for (let day = from, n = 0; day <= to && n < 62; day = store.shift(day, 1), n++) {
-                            if (day.slice(0, 4) !== year) continue;
+                        for (let day = first, n = 0; day <= to && day.slice(0, 4) === year && n < 366; day = store.shift(day, 1), n++) {
                             full[day] = (full[day] ?? 0) + 1;
                             if (day === from || day.slice(8) === "01") months[Number(day.slice(5, 7)) - 1]++;
                         }
@@ -202,7 +205,6 @@ Scope {
                     store.fullDays = Object.keys(full).length;
                     store.fullMonth = most > 0 ? months.indexOf(most) : -1;
                 }
-                if (store.countAgain) { store.countAgain = false; store.count(store.countYear); }
             }
         }
     }

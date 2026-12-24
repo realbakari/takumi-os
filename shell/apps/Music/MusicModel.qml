@@ -17,6 +17,7 @@ Item {
     property string last: ""           // the album played last, by its id (takumi music list --json)
     property bool reading: true        // the library is being read
     property bool libraryFailed: false
+    property var upcoming: []
     property var now: ({ playing: false })
     readonly property bool playing: now.playing === true
     readonly property var song: playing ? now.song : null
@@ -34,7 +35,7 @@ Item {
     function read() { if (!asking.running) asking.running = true; }
     // quiet: read again without saying so, as while the library is empty.
     function look(quiet) { if (!quiet) reading = true; if (!library.running) library.running = true; }
-    function act(words) { Quickshell.execDetached(["takumi", "music"].concat(words)); again.restart(); }
+    function act(words) { Quickshell.execDetached(["takumi", "music"].concat(words)); refreshSoon.restart(); }
     function openDeck() { Quickshell.execDetached(["takumi", "audio", "open"]); }
     function playAlbum(id, from) { act(["play", "--album", id, "--from", String(from || 0)]); }
     function shuffleAlbum(id) { act(["play", "--shuffle", "--album", id]); }
@@ -65,9 +66,17 @@ Item {
         reading = false;
     }
 
+    function playback(j) {
+        if (!j || typeof j.playing !== "boolean" || (j.playing && !j.song)) return;
+        // A progress tick must not replace queue buttons while a listener is using them.
+        const next = j.playing && Array.isArray(j.next) ? j.next.slice(0, Sizes.nextShown) : [];
+        if (JSON.stringify(next) !== JSON.stringify(upcoming)) upcoming = next;
+        now = j;
+    }
+
     Component.onCompleted: { read(); look(); }
     Timer { interval: Sizes.every; running: true; repeat: true; onTriggered: store.read() }
-    Timer { id: again; interval: 400; onTriggered: store.read() }
+    Timer { id: refreshSoon; interval: 400; onTriggered: store.read() }
     // No songs yet: the folder is looked at again now and then, so songs copied in show without reopening.
     Timer { interval: Sizes.recheck; running: !store.reading && store.albums.length === 0; repeat: true; onTriggered: store.look(true) }
 
@@ -75,7 +84,7 @@ Item {
         id: asking
         command: ["takumi", "music", "now"]
         stdout: StdioCollector {
-            onStreamFinished: { try { store.now = JSON.parse(text); } catch (e) {} }
+            onStreamFinished: { try { store.playback(JSON.parse(text)); } catch (e) {} }
         }
     }
     Process {

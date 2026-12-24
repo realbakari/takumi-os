@@ -2,6 +2,7 @@
 // verbs for it. Moving it to the Trash asks first, in place. What a verb said shows at the foot: grey when it
 // went well, red only when it failed.
 import QtQuick
+import "../Look/Local.js" as Local
 import "../Look"
 import "../Parts"
 
@@ -68,7 +69,7 @@ Flickable {
                 id: big
                 anchors.fill: parent
                 // A picture as itself (sharp at the pane's size); a video by its frame.
-                source: !pane.capture ? "" : pane.picture ? "file://" + pane.capture.path : pane.capture.thumb ? "file://" + pane.capture.thumb : ""
+                source: !pane.capture ? "" : pane.picture ? Local.fileUrl(pane.capture.path) : pane.capture.thumb ? Local.fileUrl(pane.capture.thumb) : ""
                 sourceSize.width: Math.round(preview.width * 2)
                 // Its whole picture; one of the pane's own shape, give or take a few points, fills it to the edges.
                 readonly property real off: implicitWidth > 0 && implicitHeight > 0 ? (implicitWidth / implicitHeight) / (width / height) : 0

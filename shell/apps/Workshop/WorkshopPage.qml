@@ -80,7 +80,8 @@ FocusScope {
             id: worlds
             anchors.fill: parent
             store: page.store
-            visible: opacity > 0; opacity: page.view === "worlds" && !page.empty ? 1 : 0
+            enabled: page.view === "worlds" && !page.empty
+            visible: opacity > 0; opacity: enabled ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Style.swap } }
             onOpened: s => page.open(s)
         }
@@ -91,7 +92,8 @@ FocusScope {
             // Nobody chosen yet: whoever is on the world you were looking at.
             chosen: page.people.some(a => a.s === page.chosen) ? page.chosen : (page.people.find(a => a.at === worlds.lead && !a.over) ?? { s: "" }).s
             nameOf: r => worlds.nameOf(r)
-            visible: opacity > 0; opacity: page.view === "pages" && !page.empty ? 1 : 0
+            enabled: page.view === "pages" && !page.empty
+            visible: opacity > 0; opacity: enabled ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Style.swap } }
             onOpened: s => page.chosen = s
         }

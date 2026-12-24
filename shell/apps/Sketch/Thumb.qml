@@ -2,6 +2,7 @@
 import QtQuick
 import "../Look"
 import "../Parts"
+import "Ink.js" as Ink
 
 Pressable {
     id: thumb
@@ -25,7 +26,7 @@ Pressable {
         Image {
             anchors.fill: parent
             anchors.margins: Style.stepSnug
-            source: thumb.png ? "file://" + thumb.png : ""
+            source: thumb.png ? Ink.fileUrl(thumb.png) : ""
             sourceSize.width: Sizes.thumbWidth * 2
             fillMode: Image.PreserveAspectFit
             asynchronous: true

@@ -221,7 +221,7 @@ audio_switch() {
 audio_next() {
   local dir=$1 dump dev glyph short pct muted
   dump=$(audio_dump) || audio_fail 1 "Sound is not running"
-  dev=$(audio_devices <<< "$dump" | jq -sc --arg d "$dir" '[.[] | select(.dir == $d)] | sort_by([-.priority, .plain]) as $all
+  dev=$(audio_devices <<< "$dump" | jq -sc --arg d "$dir" '[.[] | select(.dir == $d)] | sort_by([-.priority, .plain, .name, .id]) as $all
     | ($all | length) as $n | ([$all[].default] | index(true)) as $i
     | if $n == 0 then empty else $all[(($i // -1) + 1) % $n] end')
   if [[ -z "$dev" ]]; then

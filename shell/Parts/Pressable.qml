@@ -38,7 +38,8 @@ Rectangle {
     // as text with a ghost outline; hover and press add to it.
     readonly property real restFill: raised ? (rim ? Style.fillTile : Style.fillRest) : 0
     color: pressed ? Theme.tint(restFill + Style.fillPressed) : selected ? Theme.accentTint(Style.fillSelected) : hovered ? Theme.tint(restFill + Style.fillHover) : restFill > 0 ? Theme.tint(restFill) : "transparent"
-    Behavior on color { ColorAnimation { duration: Style.recolor } }
+    property bool animateFill: true
+    Behavior on color { enabled: root.animateFill; ColorAnimation { duration: Style.recolor } }
     scale: pressed ? Style.press : 1
     Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
     Bevel {

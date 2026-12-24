@@ -23,30 +23,42 @@ declare -F power_charge_batteries >/dev/null && declare -F core_sudo >/dev/null 
 # Exit status: 0 done · 2 usage · 3 the password was not given · 5 this computer cannot hold its battery below full
 # · 1 anything else.
 
-# hold <percent>: every battery stops charging there. Where a battery also has a start threshold, charging starts
+# hold <percent> [restore]: every battery stops charging there. Where a battery also has a start threshold, charging starts
 # again below 5 points under it rather than at every percent lost. Drivers want start below end at every moment, so
 # a limit raised writes the end first and one lowered the start first. A write refused, or read back different, puts
 # every battery already touched back as it was, so a level the laptop refuses changes nothing.
 hold() {
-  local want=$1 b end start i
-  local -a done_b=() done_end=() done_start=()
+  local want=$1 policy=${2:-keep} b end start mode i
+  local -a done_b=() done_end=() done_start=() done_mode=()
   while IFS= read -r b; do
     [[ -n "$b" ]] || continue
     end=$(cat "$b/charge_control_end_threshold" 2>/dev/null || true)
     start=""; [[ -r "$b/charge_control_start_threshold" ]] && start=$(cat "$b/charge_control_start_threshold" 2>/dev/null || true)
-    done_b+=("$b"); done_end+=("$end"); done_start+=("$start")
-    if ! hold_one "$b" "$want" "$end"; then
+    mode=$(power_charge_mode "$b")
+    done_b+=("$b"); done_end+=("$end"); done_start+=("$start"); done_mode+=("$mode")
+    if ! hold_one "$b" "$want" "$end" "$mode" "$policy"; then
       for ((i = ${#done_b[@]} - 1; i >= 0; i--)); do
         hold_back "${done_b[i]}" "${done_end[i]}" "${done_start[i]}"
+        [[ -z "${done_mode[i]}" ]] || set_mode "${done_b[i]}" "${done_mode[i]}" || true
       done
       return 1
     fi
   done <<< "$(power_charge_batteries)"
+  (( ${#done_b[@]} > 0 ))
 }
 
-# hold_one <battery> <percent> <its end now>: the two thresholds written in the order its driver accepts.
+set_mode() {
+  local b=$1 mode=$2 path="$1/charge_types"
+  [[ "$(power_charge_mode "$b")" != "$mode" ]] || return 0
+  [[ ! -w "$b/charge_type" ]] || path="$b/charge_type"
+  printf '%s\n' "$mode" > "$path" 2>/dev/null || return 1
+  [[ "$(power_charge_mode "$b")" == "$mode" ]]
+}
+
+# hold_one <battery> <percent> <its end now> <mode> <keep|restore>: write the thresholds in the order its driver accepts.
 hold_one() {
-  local b=$1 want=$2 now=$3 start_ok=no
+  local b=$1 want=$2 now=$3 mode=$4 start_ok=no
+  if (( want < 100 )) && [[ -n "$mode" ]]; then set_mode "$b" Custom || return 1; fi
   (( want < 100 )) && [[ -w "$b/charge_control_start_threshold" ]] && start_ok=yes
   if [[ "$now" =~ ^[0-9]+$ ]] && (( want > now )); then
     printf '%s\n' "$want" > "$b/charge_control_end_threshold" 2>/dev/null || return 1
@@ -55,7 +67,15 @@ hold_one() {
     [[ $start_ok == no ]] || printf '%s\n' $(( want - 5 )) > "$b/charge_control_start_threshold" 2>/dev/null || return 1
     printf '%s\n' "$want" > "$b/charge_control_end_threshold" 2>/dev/null || return 1
   fi
-  [[ "$(cat "$b/charge_control_end_threshold")" == "$want" ]]
+  [[ "$(cat "$b/charge_control_end_threshold")" == "$want" ]] || return 1
+  if (( want < 100 )) && [[ -n "$mode" ]]; then
+    [[ "$(power_charge_mode "$b")" == Custom ]] || return 1
+  elif (( want == 100 )) && [[ $5 == restore && "$mode" == Custom && -r "$power_charge_file" ]]; then
+    # The previous charging policy is part of undoing a limit.
+    local old
+    old=$(awk -v battery="${b##*/}" '$1 == "mode" && $2 == battery { print $3; exit }' "$power_charge_file")
+    [[ -z "$old" ]] || set_mode "$b" "$old" || return 1
+  fi
 }
 
 # hold_back <battery> <end> <start>: a battery put back as it was before hold, in whichever order its driver takes.
@@ -94,8 +114,8 @@ once_follow() {
     [[ "$state" == plugged ]] || once_mark plugged
     hold 100 || { echo "The battery could not be let charge to 100%"; return 1; }
   elif [[ "$state" == plugged ]]; then
-    once_mark ""
     hold "$want" || { echo "The battery could not be held at $want%"; return 1; }
+    once_mark ""
   else
     hold 100 || { echo "The battery could not be let charge to 100%"; return 1; }
   fi
@@ -130,10 +150,13 @@ case "${1:-}" in
     fi
     if (( want < 100 )); then
       kept=""
-      if [[ -r "$power_charge_file" ]]; then kept=$(grep '^start ' "$power_charge_file" || true)
+      if [[ -r "$power_charge_file" ]]; then kept=$(grep -E '^(start|mode) ' "$power_charge_file" || true)
       else
         while IFS= read -r b; do
-          if [[ -n "$b" && -r "$b/charge_control_start_threshold" ]]; then kept+="start ${b##*/} $(cat "$b/charge_control_start_threshold")"$'\n'; fi
+          [[ -n "$b" ]] || continue
+          if [[ -r "$b/charge_control_start_threshold" ]]; then kept+="start ${b##*/} $(cat "$b/charge_control_start_threshold")"$'\n'; fi
+          mode=$(power_charge_mode "$b")
+          if [[ -n "$mode" && "$mode" != Custom ]]; then kept+="mode ${b##*/} $mode"$'\n'; fi
         done <<< "$(power_charge_batteries)"
       fi
       hold "$want" || { echo "This laptop would not hold its battery at $want%"; exit 6; }
@@ -142,7 +165,7 @@ case "${1:-}" in
         [[ -z "$kept" ]] || printf '%s\n' "${kept%$'\n'}"; } > "$power_charge_file"   # /var/lib/takumi/charge-limit
       systemctl enable takumi-charge-limit.service >/dev/null 2>&1 || true   # its links in /etc/systemd/system
     else
-      hold 100 || { echo "The battery could not be let charge to 100%"; exit 6; }
+      hold 100 restore || { echo "The battery could not be let charge to 100%"; exit 6; }
       unhold
       # The service stays on: without the file it does nothing, and every system made from this one agrees.
       rm -f "$power_charge_file"                                              # /var/lib/takumi/charge-limit
@@ -180,7 +203,7 @@ kept=$(power_charge_kept); kept=${kept:-100}
 if [[ -n "$(power_charge_once)" ]]; then undo_part "It holds there at once: it was charging to full this once" power charge-limit "$kept"
 else undo_note power charge-limit "$kept"; fi
 rc=0
-# The root part writes each battery's charge_control_*_threshold and /var/lib/takumi/charge-limit, and turns
+# The root part writes each battery's charge_control_*_threshold, charge_type(s) and /var/lib/takumi/charge-limit, and turns
 # on takumi-charge-limit.service (its links in /etc/systemd/system).
 out=$(core_sudo "$why" "$self" --root "$want" 2>&1) || rc=$?   # charge_control_*_threshold, /var/lib/takumi/charge-limit
 if (( rc == 6 )); then core_fail 1 "$(tail -n 1 <<< "$out")"; fi

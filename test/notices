@@ -706,6 +706,8 @@ ok("drawn as a link on the line, the rest escaped", linked("Your order shipped: 
 ls = linksIn("Meeting moved, see https://cal.example/e/42. Bring <notes>");
 ok("an address written out, without the full stop after it", ls.length === 1 && ls[0].href === "https://cal.example/e/42");
 ok("markup in the words never becomes markup", linked("see https://cal.example/e/42. Bring <b>notes</b>", ls) === 'see <a href="https://cal.example/e/42">https://cal.example/e/42</a>. Bring &lt;b&gt;notes&lt;/b&gt;');
+ls = linksIn("Read (https://docs.example/a_(b_(c))). Also [https://[::1]/page[x]], https://[::1]!");
+ok("surrounding punctuation stays outside, balanced brackets stay inside", ls.map(l => l.href).join(" ") === "https://docs.example/a_(b_(c)) https://[::1]/page[x] https://[::1]");
 ls = linksIn('<a href="file:///etc/passwd">open</a> <a href="javascript:alert(1)">run</a> <a href="mailto:ana@example.com">Ana</a>');
 ok("only web and mail links: never a file or a script", ls.length === 1 && ls[0].href === "mailto:ana@example.com");
 ok("a quote in an address cannot leave the link", linked("x", [{ text: "x", href: 'https://a.example/"onclick' }]) === '<a href="https://a.example/&quot;onclick">x</a>');

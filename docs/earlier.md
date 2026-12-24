@@ -93,7 +93,7 @@ From the top:
 | `Home` `End` | the first and the last moment |
 | `Tab` `Shift+Tab` | choose one of the moment's buttons; past the last, the page's own (what to show, the days, Turn off app history), then back to the moments |
 | `Enter` | press it (the first, unless another is chosen) |
-| `Alt+1` … `Alt+5` | Everything, Files, Copied, Messages, Apps |
+| `Alt+1` … `Alt+6` | Everything, Changes, Files, Copied, Messages, Apps |
 | typing, `/`, `Ctrl+F` | search the day |
 | `Esc` | clear the search, then show everything, then close |
 

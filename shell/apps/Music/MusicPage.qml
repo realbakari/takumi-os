@@ -300,7 +300,7 @@ Item {
             spacing: Style.stepTight
             Head { topPadding: Style.stepItem; text: Words.tr("Up next") }
             Repeater {
-                model: (page.now.next ?? []).slice(0, Sizes.nextShown)
+                model: page.store ? page.store.upcoming : []
                 // A song to come, and a cross that takes it out: shown under the pointer, on the keys' focus, or once a
                 // finger has touched the row.
                 Item {

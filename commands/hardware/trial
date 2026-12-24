@@ -9,7 +9,7 @@ words: trial test laptop hardware check sleep wake lid battery firmware brightne
 glyph: laptop
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hardware.sh" ]] && { . "$l/hardware.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hardware.sh" ]] && { . "$l/hardware.sh"; . "$l/power.sh"; break; }; done
 declare -F hw_firmware_missing >/dev/null || { echo "takumi: the hardware library is missing" >&2; exit 1; }
 # What `takumi hardware` cannot say from the parts list: how they behaved since the computer started. Each line
 # is one part, "ok" (it answers), "problem" (it is there and failed, or is missing on a laptop) or "none" (this
@@ -114,7 +114,7 @@ if [[ -n "$bat" ]]; then
   full=$(cat "$bat/energy_full" 2>/dev/null || cat "$bat/charge_full" 2>/dev/null || echo 0)
   design=$(cat "$bat/energy_full_design" 2>/dev/null || cat "$bat/charge_full_design" 2>/dev/null || echo 0)
   health="health unknown"; (( design > 0 )) && health="holds $(( full * 100 / design ))% of new"
-  limit="no charge limit"; [[ -e "$bat/charge_control_end_threshold" ]] && limit="charge limit $(cat "$bat/charge_control_end_threshold")%"
+  limit="no charge limit"; [[ -e "$bat/charge_control_end_threshold" ]] && limit="charge limit $(power_charge_limit_now "$bat")%"
   say battery ok "$(cat "$bat/capacity" 2>/dev/null || echo ?)%, $({ tr '[:upper:]' '[:lower:]' < "$bat/status"; } 2>/dev/null || echo unknown), $health, $limit"
 else say battery none "no battery"; fi
 

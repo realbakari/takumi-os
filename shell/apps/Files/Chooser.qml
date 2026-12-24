@@ -46,7 +46,10 @@ FocusScope {
         const c = Object.create(null);
         for (const item of visibleItems) if (item.kind !== "folder") c[item.name] = true;
         store.chosen = c;
-        if (!store.cursorName && marked.length) store.cursorName = marked[0].name;
+        // Enter follows the cursor. Never let Select All send it into a
+        // folder or a file that is hidden by the current type filter.
+        if (marked.length && !c[store.cursorName]) store.cursorName = marked[0].name;
+        store.anchorName = store.cursorName;
     }
     function mark(name, how) {  // a click with the keys held: Ctrl adds or takes away one, Shift a run
         const at = store.positions[name];

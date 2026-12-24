@@ -3,6 +3,7 @@
 // each shows hidden exactly as it will be saved. A press turns one off or on; dragging over the picture hides
 // anything else. Saving writes "<name> (blurred).png" beside the picture, which is never changed.
 import QtQuick
+import "../Look/Local.js" as Local
 import Quickshell
 import Quickshell.Io
 import "../Look"
@@ -113,7 +114,7 @@ Item {
         Image {
             id: photo
             anchors.fill: parent
-            source: sheet.path ? "file://" + sheet.path : ""
+            source: sheet.path ? Local.fileUrl(sheet.path) : ""
             fillMode: Image.PreserveAspectFit
             asynchronous: true
             cache: false

@@ -285,7 +285,9 @@ An alert you cancel yourself stays cancelled for that time of the event.
 <day>]`, `arm`.
 
 `list` prints one JSON line: `--from` and `--to` give `items`, each thing once
-with its `source`; `--month` gives the month laid out in weeks, the months
+with its `source`, `day` and `last_day`. These dates include each day the event
+touches in local time. Events ending at midnight leave the next day clear.
+`--month` gives the month laid out in weeks, the months
 beside it, and the day to show; `--agenda` the days ahead. Every time and date
 in it is already in words, in the clock's format (`clock.toml`), and the words
 of the form's choices come with it.

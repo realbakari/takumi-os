@@ -47,6 +47,7 @@ Item {
         return q === "" ? programs : programs.filter(p => (p.name || "").toLocaleLowerCase().includes(q));
     }
     readonly property var chosen: programs.find(p => p.id === chosenId) ?? null
+    onQueryChanged: if (chosen && !found.includes(chosen)) chosenId = -1
 
     // The programs the band names: the ones that took the most of the last two minutes, the busiest first.
     readonly property var named: {
@@ -86,7 +87,8 @@ Item {
     }
     function send(argv) { quitter.command = argv; quitter.running = true; }
     function quit(id, force) {
-        if (failed || !chosen || chosen.id !== id || chosen.kind !== "mine" || !Number.isInteger(chosen.startTicks)) return;
+        if (failed || quitter.running || !chosen || chosen.id !== id || chosen.kind !== "mine" || !Number.isInteger(chosen.startTicks)) return;
+        patience.stop();
         asked = force ? null : { id: id, startTicks: chosen.startTicks, name: chosen.name };
         said = ""; saidFor = id; saidHow = "";
         send(["takumi", "pulse", "quit", String(id), "--start-ticks=" + chosen.startTicks].concat(force ? ["--force"] : []));

@@ -10,7 +10,19 @@ Item {
     property bool muted: false
     property string name: ""           // what a screen reader calls it
     readonly property bool dragging: grip.pressed
-    readonly property int shown: grip.pressed ? grip.at : value
+    // Audio reads are asynchronous. Repeated keys must advance from the last
+    // requested level and release must not jump back while the change settles.
+    property int requested: -1
+    property var targetSerial: null
+    onTargetSerialChanged: if (requested >= 0) settle.stop()
+    readonly property int shown: grip.pressed ? grip.at : requested >= 0 ? requested : value
+    onValueChanged: if (value === requested) settle.stop()
+    Timer { id: settle; interval: Sizes.every; onRunningChanged: if (!running) fader.requested = -1 }
+    function setLevel(level) {
+        settle.restart();
+        requested = level;
+        moved(level);
+    }
     signal moved(int level)
     implicitHeight: Sizes.faderHit
     activeFocusOnTab: true
@@ -19,12 +31,12 @@ Item {
     Accessible.description: Words.percent(shown)
     Accessible.onDecreaseAction: adjust(-5)
     Accessible.onIncreaseAction: adjust(5)
-    function adjust(step) { moved(Math.max(0, Math.min(100, value + step))); }
+    function adjust(step) { setLevel(Math.max(0, Math.min(100, shown + step))); }
     Keys.onLeftPressed: event => adjust(event.modifiers & Qt.ShiftModifier ? -1 : -5)
     Keys.onRightPressed: event => adjust(event.modifiers & Qt.ShiftModifier ? 1 : 5)
     Keys.onPressed: event => {
-        if (event.key === Qt.Key_Home) moved(0);
-        else if (event.key === Qt.Key_End) moved(100);
+        if (event.key === Qt.Key_Home) setLevel(0);
+        else if (event.key === Qt.Key_End) setLevel(100);
         else return;
         event.accepted = true;
     }
@@ -62,6 +74,6 @@ Item {
         function place(x) { at = Math.max(0, Math.min(100, Math.round(100 * x / Math.max(1, width)))); }
         onPressed: mouse => { fader.forceActiveFocus(); place(mouse.x); }
         onPositionChanged: mouse => { if (pressed) place(mouse.x); }
-        onReleased: fader.moved(at)
+        onReleased: fader.setLevel(at)
     }
 }

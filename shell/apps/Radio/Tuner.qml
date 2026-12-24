@@ -145,6 +145,9 @@ Item {
     // What the scale reads, at its top left.
     Label {
         id: key
+        visible: !stationLabel.m || implicitWidth + Style.stepGroup + stationLabel.implicitWidth <= tuner.width - tuner.pad * 2
+        width: Math.max(0, Math.min(implicitWidth, tuner.width - tuner.pad * 2))
+        elide: Text.ElideRight
         text: Words.tr("Stations by distance · taller, played more today")
         font.pixelSize: Style.micro
         dim: Style.textFaint
@@ -152,10 +155,14 @@ Item {
     }
     // The name over the needle, or over the mark pointed at.
     Label {
+        id: stationLabel
+        readonly property real leftEdge: key.visible ? key.x + key.width + Style.stepGroup : tuner.pad
+        width: Math.max(0, Math.min(implicitWidth, tuner.width - leftEdge - tuner.pad))
+        elide: Text.ElideRight
         readonly property var m: tuner.pointed >= 0 && tuner.pointed < tuner.marks.length ? tuner.marks[tuner.pointed] : tuner.playingMark
         visible: m !== null
         y: 0
-        x: m ? Math.max(key.x + key.width + Style.stepGroup, Math.min(tuner.width - width, m.x - width / 2)) : 0
+        x: m ? Math.max(leftEdge, Math.min(tuner.width - width - tuner.pad, m.x - width / 2)) : 0
         text: !m ? "" : (m.count > 1 && m.s.id !== tuner.playingId
             ? Words.tr("{n} stations · {station} played most", { n: m.count, station: m.s.name }) : m.s.name) + "  " + tuner.thousands(m.d) + " km"
         font.pixelSize: Style.micro

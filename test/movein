@@ -258,6 +258,10 @@ check "bring from a Mac: Movies to Videos, the photo library's originals into Pi
 
 # Not enough space: nothing is copied, and it says how much is needed.
 rm -rf "$HOME/Music"; echo 0 > "$FAKE/free-kb"
+check "a full disk is reported as zero bytes" '[[ "$(takumi movein look "$w" | jq -r "select(.kind == \"about\") | .free")" == 0 ]]'
+echo "" > "$FAKE/free-kb"
+check "an unknown size is not a full disk" '[[ "$(takumi movein look "$w" | jq -r "select(.kind == \"about\") | .free")" == -1 ]]'
+echo 0 > "$FAKE/free-kb"
 out=$(takumi movein bring "$w" music; echo "rc=$?")
 check "bring: not enough space says so before copying anything, 7" '[[ "$out" == *"full 5 0"*"rc=7" && ! -e "$HOME/Music/song.mp3" ]]'
 rm -f "$FAKE/free-kb"

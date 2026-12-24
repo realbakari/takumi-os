@@ -25,6 +25,7 @@ Item {
     // An update the window started is preparing from the press until takumi update says how it ended; its last
     // question (restart now?) is then the Ready view's, not the step rail's. A look (Look now) is not an update.
     property bool updating: false
+    property bool windowVisible: true
     property real pressedAt: 0
     readonly property string end: watch.end || ""
     readonly property bool ended: end === "ready" || end === "done" || end === "failed" || end === "cancelled"
@@ -75,13 +76,17 @@ Item {
     function later() { if (talk.question) talk.reply("no"); }
     function openLog() { Quickshell.execDetached(["xdg-open", stateDir + "/update.log"]); }
 
+    function answerPrompt() {
+        const q = talk.question;
+        if (!q) return;
+        // A restart, retry or space question can arrive after the window closed.
+        if (!windowVisible) { talk.reply("no"); return; }
+        if (q.kind === "confirm" && !q.careful && (q.prompt === Words.tr("Prepare it?") || q.prompt === "Prepare it?")) talk.reply("yes");
+    }
     // The question takumi update asks before it builds anything: pressing Prepare was the answer.
     Connections {
         target: talk
-        function onQuestionChanged() {
-            const q = talk.question;
-            if (q && q.kind === "confirm" && !q.careful && (q.prompt === Words.tr("Prepare it?") || q.prompt === "Prepare it?")) talk.reply("yes");
-        }
+        function onQuestionChanged() { store.answerPrompt(); }
         function onFinished(code) {
             store.checkFailed = !store.updating && code !== 0;
             store.updating = false;

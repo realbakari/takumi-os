@@ -29,7 +29,7 @@ Item {
     // --- Where: the places this computer can read now (takumi movein find), read again while the page is open,
     // since a drive can be plugged in at any moment. ---
     property var places: []
-    property real free: 0
+    property real free: -1     // unknown until measured, zero means no space left
     property bool placesRead: false
     readonly property var drives: places.filter(p => p.kind === "drive")
     readonly property var clouds: places.filter(p => p.kind === "cloud")
@@ -157,7 +157,7 @@ Item {
                 if (lookProc.ticket !== move.ticket) return;
                 let o; try { o = JSON.parse(line); } catch (e) { return; }
                 if (o.kind === "home") move.homes = move.homes.concat([o]);
-                else if (o.kind === "about") { move.home = o; move.free = o.free || move.free; move.page = "what"; }
+                else if (o.kind === "about") { move.home = o; move.free = o.free ?? -1; move.page = "what"; }
                 else if (o.kind === "browser") move.browserFound = move.browserFound.concat([o]);
                 else if (o.kind === "wifi") move.wifiFound = o;
                 else if (o.kind === "wallpaper") move.wallpaper = o.path;
@@ -184,7 +184,7 @@ Item {
     readonly property var chosen: folders.filter(f => f.on)
     readonly property bool measuring: chosen.some(f => f.bytes < 0)
     readonly property real chosenBytes: chosen.reduce((s, f) => s + Math.max(0, f.bytes), 0)
-    readonly property bool fits: free <= 0 || chosenBytes <= free
+    readonly property bool fits: free < 0 || chosenBytes <= free
 
     // --- Apps (takumi movein apps), and getting them (takumi app get, one after another). ---
     property var apps: []
@@ -347,7 +347,7 @@ Item {
                     move.now = Date.now();
                     if (move.startedAt === 0) { move.startedAt = move.now; move.startedBytes = move.bytesDone; }
                 }
-                else if (word === "full") { move.needBytes = Number(rest.split(" ")[0]) || 0; move.free = Number(rest.split(" ")[1]) || move.free; move.bringState = "full"; }
+                else if (word === "full") { move.needBytes = Number(rest.split(" ")[0]) || 0; move.free = Number(rest.split(" ")[1]); move.bringState = "full"; }
                 else if (word === "gone") { move.goneText = rest; move.bringState = "gone"; }
                 else if (word === "failed") { move.failText = rest; move.bringState = "failed"; }
                 else if (word === "stopped") move.bringState = "stopped";

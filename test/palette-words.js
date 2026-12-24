@@ -32,11 +32,9 @@ const undoWord = "undo";   // Words.tr("Undo") in English
 const letGoWord = "let go";   // Words.tr("Let go") in English
 const builtin = eval("[" + cut(providersQml, "readonly property var builtin: [", "\n    ]"));
 const bigChangeFits = eval("(function " + cut(providersQml, "function bigChangeFits", "\n    }") + ")");
-const galleryWords = eval(cut(openQml, "readonly property var galleryWords: ", "]"));
-const typedModeRe = eval(cut(openQml, "const m = trimmedQuery.match(", "$/"));
+const gridFor = eval("(function gridFor" + cut(openQml, "function gridFor", "\n    }") + ")");
 function gallery(q) {
-    return galleryWords.includes(q) || typedModeRe.test(q) ||
-        ((/^(themes?|look) /.test(q)) && !/^themes?\s+(from|pick|browsers?|prompt|check|list)\b/.test(q));
+    return gridFor(q).page === "themes";
 }
 
 function rows(argv) {

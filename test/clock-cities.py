@@ -15,6 +15,7 @@ with tempfile.TemporaryDirectory() as tmp:
             {"city": "Tokyo station", "zone": "Asia/Tokyo"}]
 
     def run(action="load", city="", value="", *, fail=False):
+        prior = json.loads(path.read_text()) if action == "remove" and not fail else []
         proc = subprocess.run([sys.executable, "shell/apps/Clock/cities.py", str(path),
                                json.dumps(seed), "0", "Asia/Tokyo", action, city, value],
                               text=True, capture_output=True)
@@ -23,6 +24,11 @@ with tempfile.TemporaryDirectory() as tmp:
             assert proc.returncode == 1 and data["error"]
             return
         assert proc.returncode == 0, data
+        if action == "remove":
+            at = next(i for i, item in enumerate(prior) if item["city"] == city)
+            assert data["removed"] == dict(prior[at], at=at)
+        else:
+            assert data["removed"] is None
         assert data["home"] == [35.65, 139.74], data
         assert all(c["offset"] == 32400 for c in data["cities"])
         return [c["city"] for c in data["cities"]]

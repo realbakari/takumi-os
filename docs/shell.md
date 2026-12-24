@@ -90,7 +90,7 @@ controls. Closing eases back to the capsule in 120 ms, or immediately with
 reduced motion.
 
 Quick settings, Today, Displays, Connections and Ask and agents use
-`PanelRefresh.qml` for passive reads. Reopening within five seconds shows the
+`PanelRefresh.qml` for passive reads. Reopening within 15 seconds shows the
 last reading and starts a refresh after 160 ms if the panel is still open.
 Explicit actions and device change signals keep their own timing.
 

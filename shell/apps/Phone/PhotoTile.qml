@@ -2,6 +2,7 @@
 // while it comes, or for a kind Qt cannot draw, such as HEIC); a press picks it to copy, and a picked one has the
 // accent's outline and a check.
 import QtQuick
+import "../Look/Local.js" as Local
 import "../Look"
 import "../Parts"
 
@@ -19,7 +20,7 @@ Pressable {   // keys: the arrows, then Space
         anchors.fill: parent
         anchors.margins: tile.picked ? Sizes.ring + Style.stepHair : 0
         radius: tile.radius - anchors.margins
-        source: tile.photo.video || !tile.photo.path ? "" : "file://" + encodeURI(tile.photo.path)
+        source: tile.photo.video || !tile.photo.path ? "" : Local.fileUrl(tile.photo.path)
         sharp: 1.5
     }
     Column {

@@ -8,7 +8,17 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; kata checks skipped)"; exit 0; }
 repo=$PWD; status=0; n=0
-if command -v node >/dev/null; then node docs/examples/folio/verify.cjs; fi
+if command -v node >/dev/null; then
+    node docs/examples/folio/verify.cjs
+    node <<'JS'
+const assert = require("node:assert/strict");
+const source = require("fs").readFileSync("shell/apps/Kata/KataModel.qml", "utf8");
+const duplicateNames = new Function(source.match(/^    function duplicateNames\(paths\) \{[\s\S]*?^    \}/m)[0] + "; return duplicateNames;")();
+assert.equal(duplicateNames([]), false);
+assert.equal(duplicateNames(["/work/data.json", "/downloads/data.json"]), true);
+assert.equal(duplicateNames(["/work/data.json", "/downloads/data.csv"]), false);
+JS
+fi
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-kata.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 t=$(cd "$t" && pwd -P)
 export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_BACKLIGHT=$t/backlight TAKUMI_POWER_SUPPLY=$t/supply TAKUMI_APPS_DIRS=$t/apps TAKUMI_LANGUAGE=en TAKUMI_CLOSE_WAIT=1

@@ -38,6 +38,7 @@ Scope {
     property var original: null
     property bool asProject: false
     property var assets: []
+    readonly property bool conflictingAssets: duplicateNames(assets)
     readonly property bool choosing: picker.running
     signal created()
 
@@ -299,6 +300,10 @@ Scope {
         original = draft;
         refining = from;
     }
+    // Files are copied to the project root, even when chosen from different folders.
+    function duplicateNames(paths) {
+        return new Set(paths.map(path => path.split("/").pop())).size !== paths.length;
+    }
     function chooseAssets() {
         if (file || choosing || making || (refining && original?.kind !== "project")) return;
         hush();
@@ -323,7 +328,7 @@ Scope {
         }
     }
     function build(name, description) {
-        if (file !== "" || choosing || !description.trim() || Array.from(description).length > 4000) return;
+        if (file !== "" || choosing || conflictingAssets || !description.trim() || Array.from(description).length > 4000) return;
         const options = refining ? ["--from", refining] : [asProject || assets.length ? "--project" : "--auto"];
         for (const path of assets) options.push("--asset", path);
         make(["takumi", "kata", "build", name.trim(), "--progress"].concat(options), description);

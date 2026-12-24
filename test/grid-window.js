@@ -7,6 +7,7 @@ const source = fs.readFileSync("shell/apps/Grid/GridModel.qml", "utf8");
 const requests = [];
 const model = vm.createContext({
     engine: { running: true, write: line => requests.push(JSON.parse(line)) },
+    clip: { running: false }, copied: null, copyTurn: 0,
     count: 0, asked: {}, info: { revision: 3 }, waiting: null, afterEdit: null,
     openId: "Stock.grid", binned: "", turn: 0, leaving: false, switching: false,
     stuck: false, unkept: false, writeError: "", said: "", failed: false,
@@ -18,6 +19,23 @@ for (const fn of source.matchAll(/^    function \w+\(.*?\) \{(?:.*\}(?= *(?:\/\/
 }
 const reply = data => model.hear(JSON.stringify(data));
 const answer = data => reply({ n: requests.at(-1).n, ok: true, ...data });
+model.copy([0, 0, 0, 0], true);
+model.cancelCopy();
+answer({ copied: "one" });
+assert.equal(model.copied, null, "a late reply cannot reinstate an escaped cut");
+const paste = () => {
+    model.change({ do: "paste", areas: [[1, 0, 1, 0]], text: "one" });
+    answer({ owed: false });
+    return requests.at(-1).move;
+};
+model.copy([0, 0, 0, 0], true);
+answer({ copied: "one" });
+model.cancelCopy();
+assert.equal(paste(), false);
+model.copy([0, 0, 0, 0], true);
+answer({ copied: "one" });
+assert.equal(paste(), true);
+assert.equal(paste(), false);
 reply({ kept: false, say: "Write failed" });
 assert.equal(model.writeError, "Write failed");
 for (const act of [() => model.quit(false), model.fresh, () => model.open("Other.grid"),

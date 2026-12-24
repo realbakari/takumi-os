@@ -34,3 +34,22 @@ move(-1, "0-3");
 state.columns = 1;
 move(1, "0-4");
 move(1, "1-0");
+
+// A thumbnail for a previous capture with the same name can finish after a replacement.
+const functions = source.slice(source.indexOf("    function parse("), source.indexOf("    function dayKey("));
+const library = {maker:{running:false}, signature:"", loaded:false, recording:false, tried:{}, wanted:"",
+    selected:"/same", current:null, where:{"/same":[0,0]}, byPath:{}, days:{get:()=>({items:{setProperty(){}}})}};
+library.rebuild = items => { library.byPath["/same"] = items[0]; };
+const update = new Function("library","with(library){" + functions + "return {apply,improve};}")(library);
+const row = (time, size, thumbnail="") => ["/same","image",time,size,thumbnail,0,0,""].join("\t");
+update.apply([row(10,20)]);
+assert.equal(library.maker.running,true);
+library.maker.running = false;
+update.apply([row(10,20)]);
+assert.equal(library.maker.running,false);
+update.apply([row(10,30)]);
+assert.equal(library.maker.running,true);
+update.improve(row(10,20,"outdated"));
+assert.equal(library.current.thumb,"");
+update.improve(row(10,30,"current"));
+assert.equal(library.current.thumb,"current");

@@ -12,7 +12,7 @@ Item {
     readonly property bool custom: store?.original?.kind === "project"
     readonly property bool wide: width >= Sizes.split && (!revising || custom)
     readonly property int length: Array.from(description.text).length
-    readonly property bool ready: !busy && length <= 4000 && description.text.trim() !== ""
+    readonly property bool ready: !busy && !store.conflictingAssets && length <= 4000 && description.text.trim() !== ""
     readonly property var files: store?.assets ?? []
     function template(app) {
         if (busy) return;
@@ -153,7 +153,7 @@ Item {
                         spacing: Style.stepGroup
                         Label {
                             width: parent.width - remove.width - parent.spacing
-                            text: parent.modelData.split("/").pop()
+                            text: library.store?.conflictingAssets ? parent.modelData : parent.modelData.split("/").pop()
                             elide: Text.ElideMiddle
                             anchors.verticalCenter: parent.verticalCenter
                             Accessible.description: parent.modelData
@@ -167,6 +167,13 @@ Item {
                             onClicked: library.store.assets = library.files.filter((_, i) => i !== parent.index)
                         }
                     }
+                }
+                Label {
+                    visible: !!library.store?.conflictingAssets
+                    width: parent.width
+                    text: Words.tr("Two files have the same name. Remove one or rename it before adding it again.")
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideNone
                 }
                 Label {
                     width: parent.width

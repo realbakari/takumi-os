@@ -79,6 +79,20 @@ QtObject {
         command: ["sh", "-c", 'touch "$1"', "sh", companion.keyFile]
         onExited: keyWatch.path = companion.keyFile
     }
+    // Named shortcuts use the same ordered stream as the space key, but
+    // never count towards its hold threshold. Only fixed navigation targets
+    // are accepted here. Free text and commands stay on the ordinary IPC.
+    function shortcut(line) {
+        const parts = line.split(":");
+        const at = Number(parts[0]);
+        if (!(at > 0 && Math.abs(Date.now() - at) < 5000)) return;
+        if (parts.length === 1) { key(at); return; }
+        if (parts.length !== 2) return;
+        const name = parts[1];
+        if (name === "open") core.show();
+        else if (["apps", "themes", "emoji"].includes(name)) core.search(name === "emoji" ? ":" : name);
+        else if (["quick", "today", "keys", "sound", "display", "network", "cockpit", "messages", "spaces"].includes(name)) core.open_(name);
+    }
     property int keyLines: -1          // lines of the file already judged; -1 until it is first read
     property FileView keyWatch: FileView {
         watchChanges: true
@@ -89,8 +103,7 @@ QtObject {
             const lines = text().split("\n").filter(l => l.trim() !== "");
             if (companion.keyLines < 0 || lines.length < companion.keyLines) companion.keyLines = companion.keyLines < 0 ? lines.length : 0;
             for (let i = companion.keyLines; i < lines.length; i++) {
-                const at = Number(lines[i]);
-                if (at > 0 && Math.abs(Date.now() - at) < 5000) companion.key(at);
+                companion.shortcut(lines[i]);
             }
             companion.keyLines = lines.length;
             companion.keyTidy.restart();

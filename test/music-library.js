@@ -29,3 +29,17 @@ assert.equal(span(3569), "59 min");
 assert.equal(span(3570), "1 h 0 min");
 assert.equal(span(7199), "2 h 0 min");
 assert.equal(span(7230), "2 h 1 min");
+
+const player = {Sizes: {nextShown: 2}, now: {}, upcoming: []};
+const play = new Function("state", "with(state){" + body + "return playback;}")(player);
+const first = {playing: true, song: {t:"One"}, next: [{t:"Two"}, {t:"Three"}, {t:"Four"}], at: 5};
+play(first);
+const next = player.upcoming;
+assert.deepEqual(next, first.next.slice(0,2));
+play({...JSON.parse(JSON.stringify(first)), at:6});
+assert.equal(player.upcoming, next);
+assert.equal(player.now.at, 6);
+play({playing: true, song: null});
+assert.equal(player.now.at, 6);
+play({playing: false});
+assert.deepEqual(player.upcoming, []);

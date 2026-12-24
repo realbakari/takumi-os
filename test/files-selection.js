@@ -2,6 +2,12 @@
 // for a sort, a filter or a watcher update. Qt normally evaluates these bindings.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const paths = new Function(fs.readFileSync("shell/apps/Shared/DropFiles.js", "utf8") + "\nreturn paths;")();
+assert.deepEqual(paths(undefined), []);
+assert.deepEqual(paths(["file:///a%20b.png", "file://other.host/photo.png", "file://localhostX/tmp",
+    "file:///bad%ZZ", "file:///bad%0Aname", "file:///bad%00name", "file:///bad%0Dname",
+    "file:///ambiguous?x", "file:///ambiguous#x", "https://localhost/example",
+    "FILE://LOCALHOST/tmp/%23good%3F%25.jpg"]), ["/a b.png", "/tmp/#good?%.jpg"]);
 const src = fs.readFileSync("shell/apps/Files/FilesModel.qml", "utf8");
 const view = new Function("items", "store", "showHidden", "order",
     src.match(/readonly property var view: \{([\s\S]*?)\n    \}/)[1]);

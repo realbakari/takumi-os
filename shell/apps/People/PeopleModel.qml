@@ -45,6 +45,7 @@ Scope {
     property bool again: false
     Process {
         id: reader
+        onExited: if (store.again) { store.again = false; Qt.callLater(store.read); }
         stderr: StdioCollector { id: readerErr; onStreamFinished: if (store.readFailed) store.readWhy = (this.text || "").trim().split("\n")[0] }
         command: ["takumi", "people", "list"]
         stdout: StdioCollector {
@@ -56,11 +57,10 @@ Scope {
                     store.problem = v.problem ?? "";
                     store.format = v.format ?? "";
                     store.here = v.offset ?? 0;
-                    store.people = v.people;
+                    if (JSON.stringify(store.people) !== JSON.stringify(v.people)) store.people = v.people;
                     store.clock = Date.now() / 1000;
                     store.loaded = true; store.readFailed = false;
                 } else if (!store.loaded) { store.readFailed = true; store.readWhy = (readerErr.text || "").trim().split("\n")[0]; }
-                if (store.again) { store.again = false; store.read(); }
             }
         }
     }

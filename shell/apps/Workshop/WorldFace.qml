@@ -57,7 +57,7 @@ Item {
     // What is on the world, given to it anew when something changed.
     function dress() {
         if (!ready || !store) return;
-        const t = store.t, now = {}, look = [], flying = [];
+        const t = store.t, now = Object.create(null), look = [], flying = [];
         for (const a of agents) {
             const k = a.know;
             if (!k.cur || k.cur.root !== root) continue;

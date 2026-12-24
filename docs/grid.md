@@ -85,6 +85,7 @@ is written in its place, nothing is written over that: the line says so, and
 | Ctrl+S | commit the current edit and retry a pending write |
 | Ctrl+Z, Ctrl+Shift+Z | undo, redo |
 | Ctrl+C, Ctrl+X, Ctrl+V | copy, cut, paste, to and from other programs too |
+| Escape after a cut | cancel the move. Pasting a copy leaves the source cells intact |
 | Ctrl+D, Ctrl+R | carry the first row down, the first column right |
 | Alt+= | the sum of the numbers above, or of what is chosen, under it |
 | F4 | in a formula, hold the row, the column, both or neither |

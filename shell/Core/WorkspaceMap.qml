@@ -53,8 +53,9 @@ FocusScope {
     }
     function reset() {
         moving = null;
-        selectedId = -1;
-        Qt.callLater(() => { if (active && !moving) select(rows.find(r => r.current) ?? rows[0]); });
+        const current = rows.find(r => r.current) ?? rows[0];
+        if (current) select(current);
+        else { selectedId = -1; selectedWindow = -1; }
     }
     function beginMove(id) {
         const w = niri.windows.find(v => v.id === id && v.workspace_id === owner.workspace?.id);
@@ -90,8 +91,11 @@ FocusScope {
         rail.keyboard = false;
         rail.cursorMinute = -1;
         if (!moving) reset();
-        if (!niri.sharing && !samples.running) samples.running = true;
         Qt.callLater(() => { if (active) map.forceActiveFocus(); });
+    }
+    PanelRefresh {
+        active: map.active && !map.niri.sharing
+        onRequested: if (!samples.running) samples.running = true
     }
     readonly property bool sourceLost: active && !!moving && (!niri.connected
         || owner.workspace?.id !== moving.home
@@ -216,6 +220,7 @@ FocusScope {
             height: map.rowSize - Style.stepSnug
             radius: Style.tileRadius
             selected: picked && !rail.keyboard
+            animateFill: false
             accessibleName: !space ? "" : !map.moving ? map.titleOf(space)
                 : space.fresh ? Words.tr("Move to a new workspace") : Words.tr("Move to workspace {name}", {name: space.name || String(space.idx)})
             onClicked: if (space) { map.select(space); if (!map.moving) map.commit(); }

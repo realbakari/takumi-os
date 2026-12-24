@@ -46,7 +46,9 @@ Rectangle {
             width: parent.width
             font.pixelSize: Style.caption
             dim: Style.textFaint
-            wrapMode: Text.WordWrap
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
             text: peek.said
         }
     }
@@ -54,7 +56,7 @@ Rectangle {
     // --- The thing itself ---
     Item {
         id: stage
-        anchors { left: parent.left; right: parent.right; top: peek.beside ? title.bottom : parent.top; bottom: readings.top; margins: Style.stepBlock }
+        anchors { left: parent.left; right: parent.right; top: peek.beside ? title.bottom : parent.top; bottom: details.top; margins: Style.stepBlock }
         clip: true
         Image {
             id: picture
@@ -172,51 +174,59 @@ Rectangle {
     }
 
     // --- The readings, each in full ---
-    Grid {
-        id: readings
+    Scroller {
+        id: details
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Style.stepBlock }
-        columns: peek.width >= Sizes.peekTwo ? 2 : 1
-        columnSpacing: Style.stepRegion
-        rowSpacing: Style.stepGroup
-        readonly property int cell: columns === 2 ? (width - columnSpacing) / 2 : width
-        component Reading: Column {
-            property string head: ""
-            property string value: ""
-            property bool mono: true
-            width: readings.cell
-            visible: value !== ""
-            spacing: Style.stepHair
-            Head { text: parent.head }
-            Label {
-                width: parent.width
-                text: parent.value
-                font.family: parent.mono ? Style.monoFamily : Style.uiFamily
-                font.pixelSize: Style.caption
-                dim: Style.textDim
-                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                elide: Text.ElideNone
+        height: Math.min(readings.implicitHeight, Math.max(0, (peek.height - (peek.beside ? title.y + title.height : 0)) * 0.5))
+        ground: peek.color
+        foot: 0
+        Connections { target: peek; function onDChanged() { details.toTop(); } }
+        Grid {
+            id: readings
+            width: parent.width
+            columns: peek.width >= Sizes.peekTwo ? 2 : 1
+            columnSpacing: Style.stepRegion
+            rowSpacing: Style.stepGroup
+            readonly property int cell: columns === 2 ? (width - columnSpacing) / 2 : width
+            component Reading: Column {
+                property string head: ""
+                property string value: ""
+                property bool mono: true
+                width: readings.cell
+                visible: value !== ""
+                spacing: Style.stepHair
+                Head { text: parent.head }
+                Label {
+                    width: parent.width
+                    text: parent.value
+                    font.family: parent.mono ? Style.monoFamily : Style.uiFamily
+                    font.pixelSize: Style.caption
+                    dim: Style.textDim
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    elide: Text.ElideNone
+                }
             }
+            Reading { head: Words.tr("Kind"); mono: false; value: peek.d ? peek.store.kindWords(peek.k, peek.d.lang) : "" }
+            Reading {
+                head: Words.tr("Size")
+                // A file that went, or cannot be read, has no size: the stage says why, and no reading is made up.
+                value: !peek.d ? "" : peek.k === "folder" ? (peek.d.count !== undefined ? Words.n(peek.d.count, "{n} item", "{n} items") : "")
+                     : !Number.isFinite(peek.d.size) ? ""
+                     : peek.store.size(peek.d.size) + (peek.d.size >= 1024 ? " · " + Words.tr("{n} bytes", { n: peek.bytes(peek.d.size) }) : "")
+            }
+            Reading { head: Words.tr("Changed"); value: peek.d ? peek.store.exactly(peek.d.modified) : "" }
+            Reading {
+                head: peek.k === "pdf" ? Words.tr("Pages") : peek.k === "video" || peek.k === "audio" ? Words.tr("Runs for") : peek.texty ? Words.tr("Lines")
+                    : peek.k === "archive" ? Words.tr("Holds") : Words.tr("Pixels")
+                value: !peek.d ? "" : peek.holds ? Words.n(peek.d.files, "{n} file", "{n} files")
+                                        + (peek.d.folders > 0 ? " · " + Words.n(peek.d.folders, "{n} folder", "{n} folders") : "")
+                                        + (peek.d.bytes > 0 ? " · " + Words.tr("{size} once taken out", { size: peek.store.size(peek.d.bytes) }) : "")
+                     : peek.k === "picture" && picture.status === Image.Ready ? Words.tr("{w} × {h}", { w: picture.implicitWidth, h: picture.implicitHeight })
+                     : peek.k === "pdf" && peek.d.pages ? String(peek.d.pages)
+                     : (peek.k === "video" || peek.k === "audio") && peek.d.seconds ? peek.clockOf(peek.d.seconds) + (peek.d.width ? " · " + peek.d.width + " × " + peek.d.height : "")
+                     : peek.texty && peek.d.lines ? String(peek.d.lines) : peek.texty && peek.d.whole === false ? Words.tr("more than shown") : ""
+            }
+            Reading { head: Words.tr("Where"); value: peek.d ? peek.store.said(peek.d.path.replace(/\/[^\/]*$/, "") || "/") : "" }
         }
-        Reading { head: Words.tr("Kind"); mono: false; value: peek.d ? peek.store.kindWords(peek.k, peek.d.lang) : "" }
-        Reading {
-            head: Words.tr("Size")
-            // A file that went, or cannot be read, has no size: the stage says why, and no reading is made up.
-            value: !peek.d ? "" : peek.k === "folder" ? (peek.d.count !== undefined ? Words.n(peek.d.count, "{n} item", "{n} items") : "")
-                 : !Number.isFinite(peek.d.size) ? ""
-                 : peek.store.size(peek.d.size) + (peek.d.size >= 1024 ? " · " + Words.tr("{n} bytes", { n: peek.bytes(peek.d.size) }) : "")
-        }
-        Reading { head: Words.tr("Changed"); value: peek.d ? peek.store.exactly(peek.d.modified) : "" }
-        Reading {
-            head: peek.k === "pdf" ? Words.tr("Pages") : peek.k === "video" || peek.k === "audio" ? Words.tr("Runs for") : peek.texty ? Words.tr("Lines")
-                : peek.k === "archive" ? Words.tr("Holds") : Words.tr("Pixels")
-            value: !peek.d ? "" : peek.holds ? Words.n(peek.d.files, "{n} file", "{n} files")
-                                    + (peek.d.folders > 0 ? " · " + Words.n(peek.d.folders, "{n} folder", "{n} folders") : "")
-                                    + (peek.d.bytes > 0 ? " · " + Words.tr("{size} once taken out", { size: peek.store.size(peek.d.bytes) }) : "")
-                 : peek.k === "picture" && picture.status === Image.Ready ? Words.tr("{w} × {h}", { w: picture.implicitWidth, h: picture.implicitHeight })
-                 : peek.k === "pdf" && peek.d.pages ? String(peek.d.pages)
-                 : (peek.k === "video" || peek.k === "audio") && peek.d.seconds ? peek.clockOf(peek.d.seconds) + (peek.d.width ? " · " + peek.d.width + " × " + peek.d.height : "")
-                 : peek.texty && peek.d.lines ? String(peek.d.lines) : peek.texty && peek.d.whole === false ? Words.tr("more than shown") : ""
-        }
-        Reading { head: Words.tr("Where"); value: peek.d ? peek.store.said(peek.d.path.replace(/\/[^\/]*$/, "") || "/") : "" }
     }
 }

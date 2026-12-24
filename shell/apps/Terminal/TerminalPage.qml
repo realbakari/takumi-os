@@ -76,10 +76,13 @@ Item {
         tabs = tabs.concat([h]);
         show(h);
     }
+    function focusCurrent() {
+        if (pane && !pane.closing) pane.focusScreen();
+    }
     function show(h) {
         tab = h;
         if (h && windowActive) h.waiting = false;
-        if (h && h.current) Qt.callLater(() => h.current.focusScreen());
+        if (h && h.current) Qt.callLater(focusCurrent);
     }
     function holderOf(item) { let i = item; while (i && i.tabId === undefined) i = i.parent; return i; }
     function panesOf(node) { return !node ? [] : node.isSplit ? panesOf(node.first).concat(panesOf(node.second)) : [node]; }
@@ -95,7 +98,7 @@ Item {
         s.first = p;
         s.second = q;
         h.current = q;
-        Qt.callLater(() => q.focusScreen());
+        Qt.callLater(focusCurrent);
     }
 
     // A pane goes: its partner takes the split's place; the last pane takes its tab; the last tab, the window.
@@ -118,8 +121,11 @@ Item {
         at.first = null; at.second = null;
         p.destroy();
         at.destroy();
-        h.current = panesOf(other)[0];
-        if (tab === h) Qt.callLater(() => h.current.focusScreen());
+        // A background job finishing in a sibling split must not steal the cursor.
+        if (h.current === p) {
+            h.current = panesOf(other)[0];
+            if (tab === h) Qt.callLater(focusCurrent);
+        }
     }
 
     function closePane() { if (pane) pane.askClose(); }

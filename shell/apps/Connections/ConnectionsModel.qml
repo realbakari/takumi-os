@@ -39,7 +39,7 @@ Item {
         return link.country ? link.country : link.code ? link.code : Words.tr("somewhere not known");   // a country the place table lacks is its two letters
     }
     function named(program) { return program === "" ? Words.tr("Programs that are not yours") : program; }
-    function key(link) { return [link.proto, link.to, link.port, link.program, link.pid, link.way].join("|"); }
+    function key(link) { return JSON.stringify([link.proto, link.to, link.port, link.program, link.pid, link.way]); }
     function stamp() { return Style.formatTime(new Date(), true); }
 
     property string query: ""
@@ -57,6 +57,7 @@ Item {
         if (held) return;
         // These keys come from outside QML. Even "constructor" is a valid program name.
         const links = v.links ?? [], by = Object.create(null), at = Object.create(null), now = Object.create(null), when = stamp();
+        const counts = Object.create(null);
         let world = 0, network = 0, self = 0, unplaced = 0;
         for (const l of links) {
             if (l.kind === "world") { world++; if (!l.code) unplaced++; } else if (l.kind === "network") network++; else self++;
@@ -70,7 +71,10 @@ Item {
                 s.count++;
                 if (s.programs.indexOf(l.program) < 0) s.programs.push(l.program);
             }
-            now[key(l)] = l;
+            // Parallel connections from one process to the same service have the same endpoint.
+            const endpoint = key(l);
+            counts[endpoint] = (counts[endpoint] ?? 0) + 1;
+            now[endpoint + "|" + counts[endpoint]] = l;
         }
         // What opened and what closed since the last reading. The first reading logs nothing: those were
         // already open when you looked.

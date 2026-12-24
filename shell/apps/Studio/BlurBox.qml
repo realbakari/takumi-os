@@ -2,6 +2,7 @@
 // takumi studio blur preview) inside an outline of the accent; off, a quiet outline and the picture as it is.
 // A press turns it on or off.
 import QtQuick
+import "../Look/Local.js" as Local
 import "../Look"
 
 Item {
@@ -37,7 +38,7 @@ Item {
             y: -box.ry * box.k
             width: box.pw
             height: box.ph
-            source: box.hidden ? "file://" + box.hidden : ""
+            source: box.hidden ? Local.fileUrl(box.hidden) : ""
             fillMode: Image.Stretch
             asynchronous: true
             cache: true

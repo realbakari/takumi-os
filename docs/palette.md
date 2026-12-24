@@ -423,7 +423,12 @@ caches static catalogues (`apps`, `commands`, `keys`, `themes`) in memory per
 session for synchronous filtering. Populated indexes recheck after 160 ms if the Palette stays open.
 During a burst of openings within five seconds, the other catalogues are
 reused if available. Apps and themes keep their unfiltered grids after the
-first visit so icons and sample pictures can stay loaded. An emoji grid
+first visit so icons and sample pictures can stay loaded. One query parser
+chooses the grid and its filter together, so entering Emoji cannot briefly
+apply its colon to the theme list. The empty Palette can reuse its last
+complete set of results for 15 seconds, checking again after 160 ms on a
+return visit. Starting or stopping screen sharing clears those results and
+invalidates pending responses immediately. An emoji grid
 asks only the emoji provider and keeps its unfiltered page. Leaving the
 Palette cancels pending lookups and ignores late replies. Elsewhere
 the Palette gates dynamic topic providers by

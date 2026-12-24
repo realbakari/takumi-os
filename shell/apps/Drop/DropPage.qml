@@ -5,6 +5,7 @@
 // the list says what Drop does. A narrow window puts the code on top. Every mark is something the page said
 // (DropModel.qml); what has not happened is not drawn. See docs/drop.md.
 import QtQuick
+import "../Shared/DropFiles.js" as DropFiles
 import "../Look"
 import "../Parts"
 
@@ -89,8 +90,7 @@ Flickable {   // ends: at the window's edge, past its margin (drop.qml)
         anchors.fill: parent
         keys: ["text/uri-list"]
         onDropped: d => {
-            const files = (d.urls ?? []).map(u => String(u)).filter(u => u.startsWith("file://"))
-                .map(u => decodeURIComponent(u.replace(/^file:\/\/(localhost)?/, "")));
+            const files = DropFiles.paths(d.urls);
             if (files.length) { page.store.add(files); d.accept(); }
         }
     }

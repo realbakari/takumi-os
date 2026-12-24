@@ -202,7 +202,7 @@ movein_human() {
 }
 
 # movein_free: bytes free in this home.
-movein_free() { { df -Pk "$HOME" 2>/dev/null || true; } | awk 'NR == 2 { printf "%.0f\n", $4 * 1024 }'; }
+movein_free() { { df -Pk "$HOME" 2>/dev/null || true; } | awk 'NR == 2 && $4 ~ /^[0-9]+$/ { printf "%.0f\n", $4 * 1024 }'; }
 
 # movein_lines <file>: a text file the old computer wrote, as plain lines: Windows PowerShell writes UTF-16
 # with a byte order mark unless told otherwise, and every Windows line ends in a carriage return.

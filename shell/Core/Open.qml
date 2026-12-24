@@ -88,27 +88,30 @@ Item {
         const most = apps.slice().sort((a, b) => ((h[b.id] ?? 0) - (h[a.id] ?? 0)) || (pick(a.id) - pick(b.id)));
         return most.slice(0, Style.appColumns - 2).concat([{ id: "apps:settings", title: Words.tr("Settings"), glyph: "toggle" }, { id: "apps:all", title: Words.tr("All apps"), glyph: "apps" }]);
     }
-    readonly property bool browsing: !talk && !card && ["apps", "all apps", "applications", "my apps"].includes(field.text.trim().toLowerCase())
     readonly property string trimmedQuery: field.text.trim().toLowerCase()
-    // The words a Mac or Windows person reaches for open the gallery too: "appearance", "wallpaper", "dark mode".
-    readonly property var galleryWords: ["theme", "themes", "look", "appearance", "wallpaper", "wallpapers", "desktop picture", "desktop background"]
-    readonly property bool browsingThemes: {
-        if (talk || card || browsing) return false;
-        const q = trimmedQuery;
-        if (galleryWords.includes(q) || typedMode !== "") return true;
-        if ((q.startsWith("theme ") || q.startsWith("themes ") || q.startsWith("look ")) &&
-            !/^themes?\s+(from|pick|browsers?|prompt|check|list)\b/.test(q)) return true;
-        return false;
-    }
     property string themeModeFilter: "all" // "all", "dark", "light"
-    // "dark theme", "theme light", "dark mode": the words choose the filter, and its pill shows it.
-    readonly property string typedMode: {
-        const m = trimmedQuery.match(/^(?:(dark|light) (?:themes?|mode|appearance)|(?:themes?|look|appearance) (dark|light))$/);
-        return m ? (m[1] || m[2]) : "";
+    // Parse the destination once. If the filter and the destination observe
+    // different keystrokes, ":" briefly filters 80 themes to five, tears
+    // down the gallery, then recreates all its thumbnails on the way out.
+    function gridFor(q) {
+        if (["apps", "all apps", "applications", "my apps"].includes(q)) return { page: "apps" };
+        if ([":", "emoji", "emojis", "symbols"].includes(q)) return { page: "emoji" };
+        if (q.startsWith(":") || q.startsWith("emoji ")) return { page: "emoji", emoji: q };
+        const m = q.match(/^(?:(dark|light) (?:themes?|mode|appearance)|(?:themes?|look|appearance) (dark|light))$/);
+        if (m) return { page: "themes", mode: m[1] || m[2] };
+        if (["theme", "themes", "look", "appearance", "wallpaper", "wallpapers", "desktop picture", "desktop background"].includes(q))
+            return { page: "themes" };
+        if (/^(?:themes?|look) /.test(q) && !/^themes?\s+(from|pick|browsers?|prompt|check|list)\b/.test(q))
+            return { page: "themes", filter: q.replace(/^(?:themes?|look)\s+/, "") };
+        return {};
     }
+    readonly property var gridQuery: talk || card ? ({}) : gridFor(trimmedQuery)
+    readonly property bool browsing: gridQuery.page === "apps"
+    readonly property bool browsingThemes: gridQuery.page === "themes"
+    readonly property bool browsingEmoji: gridQuery.page === "emoji"
+    readonly property string typedMode: gridQuery.mode || ""
     readonly property string galleryMode: typedMode || themeModeFilter
-    // The words after "theme" or "look" that narrow the gallery ("theme nord"); none for the words that only open it.
-    readonly property string galleryFilter: typedMode !== "" || galleryWords.includes(trimmedQuery) ? "" : trimmedQuery.replace(/^(themes?|look)\s*/, "").trim()
+    readonly property string galleryFilter: gridQuery.filter || ""
     function pickMode(m) { if (typedMode) field.text = "theme"; themeModeFilter = m; }
     // How many themes each filter holds, for the words typed after "theme": the pills say it.
     readonly property var galleryCounts: {
@@ -125,8 +128,11 @@ Item {
     property bool visitedThemes: false
     property bool visitedApps: false
     onBrowsingChanged: if (browsing) visitedApps = true
+    // The same unfiltered array must stay bound across grid switches. A
+    // new JS array, even with identical entries, drops every Qt delegate.
+    readonly property bool filteringThemes: browsingThemes && (galleryMode !== "all" || galleryFilter !== "")
     readonly property var galleryThemes: {
-        if (!browsingThemes) return visitedThemes ? providers.cachedThemes : [];
+        if (!filteringThemes) return visitedThemes ? providers.cachedThemes : [];
         const base = providers.cachedThemes.length > 0 ? providers.cachedThemes
                    : providers.rows.filter(r => String(r.id ?? "").startsWith("theme:"));
         const q = galleryFilter;
@@ -139,12 +145,9 @@ Item {
             return q === "" || providers.matchesQuery(r, q);
         });
     }
-    readonly property bool browsingEmoji: {
-        if (talk || card || browsing || browsingThemes) return false;
-        const q = trimmedQuery;
-        return q.startsWith(":") || q === "emoji" || q === "emojis" || q === "symbols" || q.startsWith("emoji ");
-    }
-    readonly property var emojiItems: browsingEmoji && providers.emojiQuery === trimmedQuery ? providers.rows : []
+    readonly property string emojiFilter: gridQuery.emoji || ""
+    readonly property var emojiItems: !emojiFilter ? providers.initialEmoji
+        : providers.emojiQuery === emojiFilter ? providers.rows : []
     readonly property bool showStrip: !talk && !card && !browsing && !browsingThemes && !browsingEmoji && field.text === "" && apps.length > 0
     property int stripIndex: -1            // a tile in the row of apps is current, not a row
     // What the Palette starts runs apart from the shell: when memory runs out it can be stopped alone, before the
@@ -700,6 +703,11 @@ Item {
         onOpened: app => pane.openApp(app)
     }
 
+    function gridHeight(header, shown) {
+        const room = shown ? height : most;
+        return Math.max(0, room - header - fieldBox.height - Style.space(16));
+    }
+
     // "apps": every app, A to Z, in a grid that scrolls. Typing on finds one by name instead.
     Item {
         id: browseHead
@@ -728,7 +736,8 @@ Item {
     AppGrid {
         id: browse
         visible: pane.browsing
-        anchors { left: parent.left; right: parent.right; top: browseHead.bottom; bottom: pane.fromTop ? parent.bottom : fieldBox.top; leftMargin: Style.space(10); rightMargin: Style.space(10); bottomMargin: Style.space(pane.fromTop ? 10 : 6) }
+        anchors { left: parent.left; right: parent.right; top: browseHead.bottom; leftMargin: Style.space(10); rightMargin: Style.space(10); }
+        height: pane.gridHeight(browseHead.height, visible)
         full: true
         apps: pane.visitedApps ? pane.apps : []
         onVisibleChanged: if (visible && apps.length) {
@@ -860,7 +869,8 @@ Item {
     ThemeGrid {
         id: themeGrid
         visible: pane.browsingThemes
-        anchors { left: parent.left; right: parent.right; top: themeHead.bottom; bottom: pane.fromTop ? parent.bottom : fieldBox.top; leftMargin: Style.space(10); rightMargin: Style.space(10); bottomMargin: Style.space(pane.fromTop ? 10 : 6) }
+        anchors { left: parent.left; right: parent.right; top: themeHead.bottom; leftMargin: Style.space(10); rightMargin: Style.space(10); }
+        height: pane.gridHeight(themeHead.height, visible)
         themes: pane.galleryThemes
         onPreviewRequested: slug => { if (pane.active && pane.browsingThemes) Theme.preview(slug); }
         onChosen: row => {
@@ -914,8 +924,13 @@ Item {
     EmojiGrid {
         id: emojiGrid
         visible: pane.browsingEmoji
-        anchors { left: parent.left; right: parent.right; top: emojiHead.bottom; bottom: pane.fromTop ? parent.bottom : fieldBox.top; leftMargin: Style.space(10); rightMargin: Style.space(10); bottomMargin: Style.space(pane.fromTop ? 10 : 6) }
+        anchors { left: parent.left; right: parent.right; top: emojiHead.bottom; leftMargin: Style.space(10); rightMargin: Style.space(10); }
+        height: pane.gridHeight(emojiHead.height, visible)
         items: pane.emojiItems
+        onVisibleChanged: if (visible && items.length) {
+            currentIndex = 0;
+            positionViewAtBeginning();
+        }
         onItemsChanged: currentIndex = items.length ? 0 : -1
         onChosen: row => {
             if (!row) return;

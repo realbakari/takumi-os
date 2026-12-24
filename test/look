@@ -205,7 +205,11 @@ out=$(run takumi font set ui "noto sans")
 check "the interface font, by any case ($out)" '[[ "$out" == "0|Interface font: Noto Sans" ]] && grep -qx "font_ui = \"Noto Sans\"" "$HOME/.config/takumi/shell.toml"'
 check "GTK gets it from GNOME's settings" 'grep -qx "gsettings set org.gnome.desktop.interface font-name Noto Sans 11" "$FAKE/calls" && grep -qx "gsettings set org.gnome.desktop.interface document-font-name Noto Sans 11" "$FAKE/calls"'
 check "every other app through fontconfig: the link and the alias" '[[ "$(readlink "$HOME/.config/fontconfig/conf.d/60-takumi-fonts.conf")" == "$HOME/.local/state/takumi/look/fontconfig.conf" ]] && grep -q "<prefer><family>Noto Sans</family></prefer>" "$HOME/.local/state/takumi/look/fontconfig.conf"'
+font_rules="$HOME/.config/fontconfig/conf.d/60-takumi-fonts"
+unlink "$font_rules.conf"
+printf '%s\n' '<fontconfig/>' > "$font_rules.conf"
 takumi font set mono "fira code" >/dev/null
+check "font changes keep personal rules and still install the generated aliases" '[[ ! -L "$font_rules.conf" && "$(cat "$font_rules.conf")" == "<fontconfig/>" && "$(readlink "$font_rules-generated.conf")" == "$HOME/.local/state/takumi/look/fontconfig.conf" ]]'
 check "the code font reaches foot and GTK" 'grep -qx "font=Fira Code:size=11" "$HOME/.local/state/takumi/look/foot-theme.ini" && grep -qx "gsettings set org.gnome.desktop.interface monospace-font-name Fira Code 11" "$FAKE/calls"'
 check "the other lines of shell.toml are kept" '[[ "$(grep -c "^font_" "$HOME/.config/takumi/shell.toml")" == 2 ]]'
 check "a font that is not here: 3 and where to get it" '[[ "$(run takumi font set ui "IBM Plex")" == "3|IBM Plex is not on this computer. Get it: takumi font get \"IBM Plex\"" && "$(run takumi font set ui Nope)" == "3|No font called Nope on this computer. takumi font list shows the ones here" ]]'

@@ -59,7 +59,7 @@ function size(e) { return e.add === null || e.add === undefined ? 24 : e.add + (
 
 // The files changed in one project by time t: one entry a file, with who changed it and how much, the oldest first.
 function changed(records, root, t, now) {
-    const by = {}, late = Math.min(t, now ?? t);
+    const by = Object.create(null), late = Math.min(t, now ?? t);
     for (const s in records) for (const e of records[s]) {
         if (e.k !== "file" || e.t > t || e.root !== root) continue;
         const o = by[e.rel] ?? (by[e.rel] = { rel: e.rel, folder: folder(e.rel), name: name(e.rel), size: 0, t: 0, who: [], add: 0, del: 0 });
@@ -73,7 +73,8 @@ function changed(records, root, t, now) {
 function marks(files, now, t, most) {
     return files.slice(-most).map(f => ({ folder: f.folder, name: f.name, rel: f.rel,
         height: Math.min(0.42, 0.07 + Math.sqrt(f.size) * 0.024), light: 0.38 + 0.62 * Math.exp(-(t - f.t) / 420),
-        kind: f.who.length > 1 ? "waiting" : now[f.rel] ? now[f.rel] : "ink", now: now[f.rel] !== undefined }));
+        kind: f.who.length > 1 ? "waiting" : Object.prototype.hasOwnProperty.call(now, f.rel) ? now[f.rel] : "ink",
+        now: Object.prototype.hasOwnProperty.call(now, f.rel) }));
 }
 // Who else changed the file this agent is in, not long ago: a session, or "".
 function clash(records, session, file, t) {

@@ -103,6 +103,12 @@ takumi voice listen [--until-quiet]   the Core's ear (hidden): what it heard, as
 
 ## How it works
 
+**Panel shortcuts.** The Core also accepts lines like `1735000000000:quick`
+in the same file for navigation. The timestamp is followed by a fixed panel
+name. Quick settings, keyboard shortcuts, workspaces and emoji use this
+path to avoid starting a new IPC client for each press. These lines never
+count as a repeat of the voice key.
+
 **The key.** niri runs a key's action when it goes down, never when it comes
 up, and repeats it while it is held: the first time after the repeat delay
 (280 ms in Takumi's `defaults.kdl`), then every 25 ms. niri 26.04 has no

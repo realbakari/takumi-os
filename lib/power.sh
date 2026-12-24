@@ -630,10 +630,28 @@ power_charge_batteries() {
   done
   return 0
 }
+# Some drivers retain unused thresholds in other modes. Only interpret
+# charge_type when the driver explicitly offers Custom (sysfs-class-power).
+power_charge_mode() {
+  local b=$1 modes active
+  [[ -r "$b/charge_types" ]] || return 0
+  modes=$(cat "$b/charge_types" 2>/dev/null) || return 0
+  [[ " $modes " == *" Custom "* || " $modes " == *" [Custom] "* ]] || return 0
+  if [[ -r "$b/charge_type" ]] && active=$(cat "$b/charge_type" 2>/dev/null) && [[ -n "$active" ]]; then
+    printf '%s\n' "${active// /_}"
+  elif [[ "$modes" == *"["*"]"* ]]; then
+    active=${modes#*[}; printf '%s\n' "${active%%]*}"
+  fi
+}
+
 # power_charge_limit_now: where the first such battery stops charging (100 is full), or nothing without one.
 power_charge_limit_now() {
-  local b; b=$(power_charge_batteries); b=${b%%$'\n'*}
-  [[ -z "$b" ]] || cat "$b/charge_control_end_threshold"
+  local b mode
+  if [[ -n "${1:-}" ]]; then b=$1; else b=$(power_charge_batteries); b=${b%%$'\n'*}; fi
+  [[ -n "$b" ]] || return 0
+  mode=$(power_charge_mode "$b")
+  if [[ -n "$mode" && "$mode" != Custom ]]; then echo 100
+  else cat "$b/charge_control_end_threshold"; fi
 }
 # power_charge_kept: the limit kept in the file (80), or nothing when none is kept.
 power_charge_kept() {

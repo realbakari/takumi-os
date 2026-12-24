@@ -4,6 +4,7 @@
 // field's sweep is the one thing that moves while it works) or "error" (the subtitle is red: that password did not
 // work). A row armed for a second Enter says so in amber: it waits on you.
 import QtQuick
+import "../Look/Local.js" as Local
 import Quickshell
 import "../Look"
 import "../Look/Rank.js" as Rank
@@ -127,7 +128,7 @@ Pressable {
             visible: row.previewPath !== ""
             anchors.fill: parent
             anchors.margins: Style.hairline
-            source: row.previewPath ? "file://" + row.previewPath : ""
+            source: row.previewPath ? Local.fileUrl(row.previewPath) : ""
             fillMode: Image.PreserveAspectCrop
             sourceSize: Qt.size(Style.previewSlotWidth * 2, Style.iconSlot * 2)
             asynchronous: true

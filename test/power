@@ -473,6 +473,32 @@ check "a number outside 50 to 100, or not a number, is usage (2)" 'for w in 49 1
 check "the Palette offers the number asked for" '[[ "$(commands/palette/power "charge limit 70" | jq -r "select(.id == \"power:charge:70\") | .run | join(\" \")")" == "takumi power charge-limit 70" ]] && [[ -z "$(commands/palette/power "charge limit 60" | jq -r "select(.id == \"power:charge:60\") | .id")" ]]'
 said=$(talk '' commands/power/charge-limit 100)
 check "100: charges to full, the old start threshold back, the choice gone (the service then does nothing)" '[[ "$said" == *"done The battery charges to 100% again"* && "$(cat "$bat/charge_control_end_threshold") $(cat "$bat/charge_control_start_threshold")" == "100 96" && ! -e "$root/var/lib/takumi/charge-limit" ]]'
+# A driver can leave old thresholds behind while its active mode ignores them.
+echo 80 > "$bat/charge_control_end_threshold"; echo 75 > "$bat/charge_control_start_threshold"
+echo 'Trickle Fast [Standard] Adaptive Custom' > "$bat/charge_types"
+check "other mode: the stale number is not a limit in Health or the Palette" \
+  '[[ "$(lib power_cell_json | jq -r .limit)" == 100 && "$(commands/palette/power battery | jq -r "select(.id == \"power:charge\") | .run[3]")" == 80 ]]'
+echo 'Trickle Fast Standard Adaptive [Custom]' > "$bat/charge_types"
+check "Custom from charge_types alone uses the limit" '[[ "$(lib power_charge_limit_now)" == 80 ]]'
+echo 'Trickle Fast [Standard] Adaptive' > "$bat/charge_types"
+check "a driver without Custom continues to use its threshold" '[[ "$(lib power_charge_limit_now)" == 80 ]]'
+echo 'Trickle Fast [Standard] Adaptive Custom' > "$bat/charge_types"
+echo Standard > "$bat/charge_type"
+chmod a-w "$bat/charge_type" "$bat/charge_types"
+said=$(talk '' commands/power/charge-limit 80)
+chmod u+w "$bat/charge_type" "$bat/charge_types"
+check "refused mode change is a failure, never reported as held" '[[ "$said" == *"would not hold its battery at 80%"*"rc=1" && "$(lib power_charge_limit_now)" == 100 && ! -e "$kept" ]]'
+chmod a-w "$bat/charge_control_end_threshold"
+said=$(talk '' commands/power/charge-limit 60)
+chmod u+w "$bat/charge_control_end_threshold"
+check "refused threshold restores both the start and the old mode" '[[ "$said" == *"rc=1" && "$(cat "$bat/charge_control_start_threshold") $(cat "$bat/charge_type")" == "75 Standard" && ! -e "$kept" ]]'
+said=$(talk '' commands/power/charge-limit 80)
+check "same threshold but inactive: the command enables it and remembers the previous mode" '[[ "$said" == *"rc=0" && "$(cat "$bat/charge_type") $(lib power_charge_limit_now)" == "Custom 80" ]] && grep -qx "mode BAT0 Standard" "$kept"'
+echo Adaptive > "$bat/charge_type"; commands/power/charge-limit --apply
+check "a firmware reset on wake restores the mode too" '[[ "$(cat "$bat/charge_type")" == Custom ]]'
+said=$(talk '' commands/power/charge-limit 100)
+check "permanently lifting the limit restores the old charging policy" '[[ "$said" == *"rc=0" && "$(cat "$bat/charge_type")" == Standard && ! -e "$kept" ]]'
+
 rm -rf "${TAKUMI_POWER_SUPPLY:?}"; mkdir -p "$TAKUMI_POWER_SUPPLY"; said=$(talk '' commands/power/charge-limit 80)
 check "no battery: says so, 5" '[[ "$said" == *"This computer has no battery"*"rc=5" ]]'
 

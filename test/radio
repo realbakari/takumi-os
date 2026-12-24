@@ -10,9 +10,8 @@ command -v jq >/dev/null && command -v python3 >/dev/null && command -v curl >/d
 repo=$PWD; status=0; n=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-radio.XXXXXX")
 t=$(cd "$t" && pwd -P)
-port=$(( 20000 + RANDOM % 20000 ))
 export HOME=$t/home XDG_RUNTIME_DIR=$t/run XDG_CACHE_HOME=$t/cache XDG_CONFIG_HOME=$t/config XDG_STATE_HOME=$t/state
-export TAKUMI_RADIO_SERVER=http://127.0.0.1:$port TAKUMI_ZONEINFO=$t/zoneinfo TAKUMI_COUNTRIES=$t/countries.tsv TAKUMI_MPV=$t/bin/mpv TAKUMI_RADIO_VOLUME=0
+export TAKUMI_ZONEINFO=$t/zoneinfo TAKUMI_COUNTRIES=$t/countries.tsv TAKUMI_MPV=$t/bin/mpv TAKUMI_RADIO_VOLUME=0
 mkdir -p "$t/bin" "$HOME" "$XDG_RUNTIME_DIR" "$t/zoneinfo" "$t/srv"
 export PATH="$t/bin:$repo/bin:$PATH"
 check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
@@ -27,13 +26,11 @@ printf '# cc\tlat\tlon\nFR\t46\t2\n' > "$t/countries.tsv"
 cat > "$t/srv/server.py" <<'PY'
 import json, sys, urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
-port, log = int(sys.argv[1]), sys.argv[2]
+ready, log = sys.argv[1:]
 def st(i, name, cc, lat=None, lon=None, url=None, clicks=10, tags="jazz"):
     return {"stationuuid": i, "name": name, "url_resolved": url or "http://127.0.0.1:%d/stream/%s" % (port, i), "homepage": "https://example.org/",
             "state": "", "country": "France" if cc == "FR" else "", "countrycode": cc, "geo_lat": lat, "geo_long": lon,
             "codec": "AAC", "bitrate": 128, "tags": tags, "votes": 1, "clickcount": clicks, "lastcheckok": 1}
-NEAR = [st("aa-1", " Paris Jazz ", "FR", 48.85, 2.35, clicks=50), st("bb-2", "Somewhere FM", "FR", clicks=20),
-        st("cc-3", "Nowhere", "ZZ", clicks=5), st("dd-4", "Not a stream", "FR", url="ftp://example.org/x")]
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
@@ -51,13 +48,31 @@ class H(BaseHTTPRequestHandler):
             self.send_response(404); self.end_headers(); return
         b = json.dumps(body).encode()
         self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b)
-HTTPServer(("127.0.0.1", port), H).serve_forever()
+server = HTTPServer(("127.0.0.1", 0), H)
+port = server.server_port
+NEAR = [st("aa-1", " Paris Jazz ", "FR", 48.85, 2.35, clicks=50), st("bb-2", "Somewhere FM", "FR", clicks=20),
+        st("cc-3", "Nowhere", "ZZ", clicks=5), st("dd-4", "Not a stream", "FR", url="ftp://example.org/x")]
+with open(ready, "w") as f:
+    print(port, file=f)
+server.serve_forever()
 PY
-python3 -I "$t/srv/server.py" "$port" "$t/asked" &
+python3 -I "$t/srv/server.py" "$t/ready" "$t/asked" &
 server=$!
 disown "$server" 2>/dev/null || true   # its end, at exit, is not reported as a job's
-trap 'kill $server 2>/dev/null; [[ -f "$t/run/takumi/radio/mpv.pid" ]] && kill "$(cat "$t/run/takumi/radio/mpv.pid")" 2>/dev/null; rm -rf "${t:?}"' EXIT
-for _ in $(seq 50); do curl -s -o /dev/null "http://127.0.0.1:$port/json/stations/byuuid/x" && break; sleep 0.1; done
+cleanup() {
+  kill "$server" 2>/dev/null || true
+  if [[ -f "$t/run/takumi/radio/mpv.pid" ]]; then kill "$(cat "$t/run/takumi/radio/mpv.pid")" 2>/dev/null || true; fi
+  rm -rf "${t:?}"
+}
+trap cleanup EXIT
+for _ in $(seq 100); do
+  [[ ! -s "$t/ready" ]] || break
+  kill -0 "$server" 2>/dev/null || break
+  sleep 0.05
+done
+[[ -s "$t/ready" ]] || { echo "   FAIL: Radio's test directory did not start"; exit 1; }
+read -r port < "$t/ready"
+export TAKUMI_RADIO_SERVER=http://127.0.0.1:$port
 : > "$t/asked"
 
 # mpv: says how it was started, and answers on its socket like mpv's JSON IPC.

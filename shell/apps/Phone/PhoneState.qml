@@ -90,7 +90,8 @@ Item {
             for (const l of reader.lines) { try { list.push(JSON.parse(l)); } catch (e) {} }
             const was = ps.phone ? ps.phone.id + "|" + ps.phone.connected : "";
             ps.daemonDown = list.some(p => p.daemon === "down");
-            ps.phones = list.filter(p => !!p.id);
+            const paired = list.filter(p => !!p.id);
+            if (JSON.stringify(ps.phones) !== JSON.stringify(paired)) ps.phones = paired;
             ps.loaded = true;
             const now = ps.phone ? ps.phone.id + "|" + ps.phone.connected : "";
             if (now !== was) ps.sectionOpened();
@@ -135,6 +136,7 @@ Item {
         generation++;
         threadsJob = messagesJob = notesJob = photosJob = null;
         threadsState = notesState = photosState = "";
+        threadsWhy = messagesWhy = photosWhy = "";
         threads = []; openThread = ""; messages = []; messagesLoading = false;
         drafts = ({}); pending = ({});
         notes = []; photos = []; picked = ({}); shown = Sizes.pageSize;
@@ -173,7 +175,13 @@ Item {
     function act(doing, argv, then) {
         if (busy) { say(oneAtATime()); return; }
         busy = doing; said = doing; saidBad = false; saidTimer.stop();
-        run(argv, (code, out, err) => { busy = ""; if (then) then(code, out, err); else say(told(code, out, err, Words.tr("Done")), code !== 0); });
+        const started = generation;
+        run(argv, (code, out, err) => {
+            busy = "";
+            if (started !== generation) return;
+            if (then) then(code, out, err);
+            else say(told(code, out, err, Words.tr("Done")), code !== 0);
+        });
     }
 
     function ring() {
@@ -236,7 +244,7 @@ Item {
             if (code !== 0) { threadsState = threads.length ? "ok" : "failed"; threadsWhy = told(code, out, err, Words.tr("{name} did not answer", { name: name })); return; }
             const list = [];
             for (const l of out) { try { list.push(JSON.parse(l)); } catch (e) {} }
-            threads = list;
+            if (JSON.stringify(threads) !== JSON.stringify(list)) threads = list;
             threadsState = "ok";
             if (!current) openConversation(list.length ? list[0].thread : "");
             else loadMessages();
@@ -265,7 +273,7 @@ Item {
             for (const l of out) { try { list.push(JSON.parse(l)); } catch (e) {} }
             // A text just sent stays shown until the phone's own copy of it arrives.
             if (sending && list.some(m => m.mine && m.body === sending)) pending = Object.assign({}, pending, { [want]: "" });
-            messages = list;
+            if (JSON.stringify(messages) !== JSON.stringify(list)) messages = list;
         });
     }
     function reply(text) {
@@ -312,14 +320,14 @@ Item {
             if (code !== 0) { notesState = notes.length ? "ok" : "failed"; return; }
             const list = [];
             for (const l of out) { try { list.push(JSON.parse(l)); } catch (e) {} }
-            notes = list;
+            if (JSON.stringify(notes) !== JSON.stringify(list)) notes = list;
             notesState = "ok";
         });
     }
     function dismiss(id) {
         // Gone from the list at once; the phone is told, and the next read says if it kept it.
         notes = notes.filter(n => n.id !== id);
-        run(["takumi", "phone", "notifications", "--dismiss", id].concat(phoneArgs), (code, out, err) => { if (code !== 0) { say(told(code, out, err, Words.tr("The phone kept it")), true); loadNotes(); } });
+        readDevice(["takumi", "phone", "notifications", "--dismiss", id].concat(phoneArgs), (code, out, err) => { if (code !== 0) { say(told(code, out, err, Words.tr("The phone kept it")), true); loadNotes(); } });
     }
     function dismissAll() {
         act(Words.tr("Dismissing…"), ["takumi", "phone", "notifications", "--dismiss-all"].concat(phoneArgs), (code, out, err) => { say(told(code, out, err, Words.tr("Dismissed")), code !== 0); loadNotes(); });
@@ -348,7 +356,7 @@ Item {
             if (code !== 0) { photosState = "failed"; photosWhy = told(code, out, err, Words.tr("{name} did not open its folders", { name: name })); return; }
             const list = [];
             for (const l of out) { try { list.push(JSON.parse(l)); } catch (e) {} }
-            photos = list;
+            if (JSON.stringify(photos) !== JSON.stringify(list)) photos = list;
             photosState = "ok";
             const keep = {};
             for (const p of list) if (picked[p.path]) keep[p.path] = true;
@@ -377,16 +385,18 @@ Item {
         run(["takumi", "phone", "send", "--copied"], (code, out, err) => { copied = code === 0 ? out.filter(l => l.trim()) : []; });
     }
     function sendFiles(files) {
+        if (!can("send")) return;
         const list = files.filter(f => f);
         if (!list.length) return;
         const doing = list.length === 1 ? Words.tr("Sending {name}…", { name: list[0].split("/").pop() }) : Words.n(list.length, "Sending {n} file…", "Sending {n} files…");
         act(doing, ["takumi", "phone", "send"].concat(phoneArgs, list), (code, out, err) => say(told(code, out, err, Words.tr("Sent")), code !== 0));
     }
     function sendCopied() {
-        act(Words.tr("Sending what you copied…"), ["takumi", "phone", "send"].concat(phoneArgs), (code, out, err) => say(told(code, out, err, Words.tr("Sent")), code !== 0));
+        // Only the files shown here. The clipboard may since have changed.
+        sendFiles(copied);
     }
     function chooseFiles() {
-        run(["takumi", "files", "choose", "--several", "--title", Words.tr("Send to {name}", { name: name })], (code, out, err) => {
+        readDevice(["takumi", "files", "choose", "--several", "--title", Words.tr("Send to {name}", { name: name })], (code, out, err) => {
             if (code === 0) sendFiles(out.filter(l => l.trim()));
         });
     }

@@ -135,12 +135,8 @@ QtObject {
         cityRequest("add", targetCity, targetZone);
     }
 
-    function removeCity(city) {
-        const at = cities.findIndex(c => c.city === city);
-        removed = at >= 0 ? { city: city, zone: cities[at].zone, at: at } : null;
-        cityRequest("remove", city, "");
-    }
-    property var removed: null           // the city the last remove took out, for Undo
+    // The helper returns the actual removed row and position under the file lock.
+    function removeCity(city) { cityRequest("remove", city, ""); }
     // Undo puts it back where it was, by its own zone (cities.py restore).
     function undoRemove() {
         const r = noticeUndo;
@@ -259,7 +255,7 @@ QtObject {
                     for (var i = 0; i < coming.length; i++) {
                         if (coming[i] && coming[i].kind === "timer") timers.push(coming[i]);
                     }
-                    model.activeTimers = timers;
+                    if (JSON.stringify(model.activeTimers) !== JSON.stringify(timers)) model.activeTimers = timers;
                     model.cityRequest("load", "", "");
                 } catch (e) {}
             }
@@ -278,13 +274,13 @@ QtObject {
                     model.answered(cityProc.action);
                     return;
                 }
-                model.cities = result.cities;
+                if (JSON.stringify(model.cities) !== JSON.stringify(result.cities)) model.cities = result.cities;
                 if (Array.isArray(result.places))
                     model.places = result.places.map(p => ({ city: p[0], others: p[1] ? String(p[1]).split(", ") : [],
                                                              country: p[2], zone: p[3], lat: p[4], lon: p[5] }));
                 model.homePlace = result.home ? { lat: result.home[0], lon: result.home[1] } : null;
                 if (cityProc.action === "move" || cityProc.action === "place") model.cityMoved(cityProc.city);
-                if (cityProc.action === "remove") model.flash(model.said("Removed {name}", { name: cityProc.city }), false, model.removed);
+                if (cityProc.action === "remove") model.flash(model.said("Removed {name}", { name: cityProc.city }), false, result.removed);
                 if (cityProc.action === "add" || cityProc.action === "restore") {
                     model.flash(model.said("Added {name}", { name: result.city || cityProc.city }));
                     model.cityAdded(result.city || cityProc.city);

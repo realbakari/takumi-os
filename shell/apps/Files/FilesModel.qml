@@ -7,6 +7,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../Look"
+import "../Shared/DropFiles.js" as DropFiles
 
 Item {
     id: store
@@ -583,8 +584,7 @@ Item {
     // Files let go on the window or on a place: from this window they move, from anywhere else they are copied,
     // so nothing leaves where another app put it unless you say so. Let go on the Trash, it goes in the Trash.
     function letGo(d, into) {
-        const paths = (d.urls ?? []).map(u => String(u)).filter(u => u.startsWith("file://"))
-            .map(u => decodeURIComponent(u.replace(/^file:\/\/(localhost)?/, "")));
+        const paths = DropFiles.paths(d.urls);
         if (!paths.length || !into) return;
         d.accept();
         const fromHere = draggingOut;

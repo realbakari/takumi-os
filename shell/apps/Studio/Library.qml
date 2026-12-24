@@ -21,7 +21,7 @@ Item {
     property var current: null         // the selected capture
     property int columns: 1            // tiles in a row, for the arrow keys
     property string signature: ""
-    property var tried: ({})           // paths --make has had a go at, so a file it cannot read is not tried forever
+    property var tried: ({})           // file versions --make has had a go at, so a file it cannot read is not tried forever
     property bool watchNew: false      // select the next capture that arrives (one we asked for)
     property string wanted: ""         // a capture to select once it is listed (takumi studio open <file>, a screenshot taken)
     readonly property ListModel days: ListModel {}
@@ -86,8 +86,9 @@ Item {
             else current = byPath[selected];
         } else if (wanted && byPath[wanted]) { select(wanted); wanted = ""; }
         loaded = true;
-        if (!maker.running && list.some(c => (!c.thumb || !c.w) && !tried[c.path])) {
-            for (const c of list) tried[c.path] = true;
+        if (!maker.running && list.some(c => (!c.thumb || !c.w || !c.h) && tried[c.path] !== c.epoch + ":" + c.bytes)) {
+            tried = {};
+            for (const c of list) tried[c.path] = c.epoch + ":" + c.bytes;
             maker.running = true;
         }
     }
@@ -96,7 +97,8 @@ Item {
         const c = parse(line);
         if (!c || !byPath[c.path] || !where[c.path]) return;
         const old = byPath[c.path];
-        if (old.thumb === c.thumb && old.w === c.w && old.seconds === c.seconds) return;
+        if (old.epoch !== c.epoch || old.bytes !== c.bytes) return;
+        if (old.thumb === c.thumb && old.w === c.w && old.h === c.h && old.seconds === c.seconds) return;
         old.thumb = c.thumb; old.w = c.w; old.h = c.h; old.seconds = c.seconds;
         const at = where[c.path], items = days.get(at[0]).items;
         items.setProperty(at[1], "thumb", c.thumb);

@@ -59,7 +59,9 @@ Unsent replies stay in memory with their conversation, including when the
 phone refuses a send. A successful send clears the matching draft unless it
 has since been edited. Changing phones discards the drafts and pending
 previews, and ignores late conversation, notification and photo reads from
-the previous device.
+the previous device. A file chooser opened for that phone cannot send to
+the new one. **Send it** and **Send them** send the paths shown on the
+page even if the clipboard has since changed.
 
 Keys: `Ctrl+1` to `Ctrl+5` the sections; Up and Down move between
 conversations or notifications at once (nothing glides for a key pressed

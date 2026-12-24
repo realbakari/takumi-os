@@ -127,14 +127,14 @@ def zone_of(city, value):
 
 def edit(items, action, city, value):
     if action == "load":
-        return city
+        return city, None
     names = [item["city"].casefold() for item in items]
     if action == "add":
         city, value = zone_of(city, value)
         if city.casefold() in names:
             raise Refused("{name} is already listed", city)
         items.append({"city": city, "zone": value})
-        return city
+        return city, None
     if action == "restore":   # Undo after a remove: the city back where it was, by its own zone
         zone, _, at = value.partition("\t")
         zone = canonical(zone)
@@ -143,13 +143,13 @@ def edit(items, action, city, value):
         if city.casefold() in names:
             raise Refused("{name} is already listed", city)
         items.insert(min(int(at), len(items)), {"city": city, "zone": zone})
-        return city
+        return city, None
 
     if city.casefold() not in names:
         raise ValueError("City no longer listed")
     i = names.index(city.casefold())
     if action == "remove":
-        items.pop(i)
+        return city, dict(items.pop(i), at=i)
     elif action == "move" and value in ("-1", "1"):
         j = i + int(value)
         if 0 <= j < len(items):
@@ -158,7 +158,7 @@ def edit(items, action, city, value):
         items.insert(min(int(value), len(items) - 1), items.pop(i))
     else:
         raise ValueError("Unknown city action")
-    return city
+    return city, None
 
 
 def saved(path, seed, action, city, value):
@@ -175,7 +175,7 @@ def saved(path, seed, action, city, value):
                 isinstance(item, dict) and all(isinstance(item.get(k), str) and item[k]
                                                for k in ("city", "zone")) for item in items):
             raise ValueError("Invalid city list")
-        name = edit(items, action, city, value)
+        name, removed = edit(items, action, city, value)
         if first or action != "load":
             with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as tmp:
                 try:
@@ -184,7 +184,7 @@ def saved(path, seed, action, city, value):
                     os.replace(tmp.name, path)
                 finally:
                     Path(tmp.name).unlink(missing_ok=True)
-        return items, name
+        return items, name, removed
     finally:
         os.close(directory)
 
@@ -217,9 +217,9 @@ def describe(items, base, home, rows=None):
 if __name__ == "__main__":
     path, seed, base, home, action, city, value = sys.argv[1:]
     try:
-        cities, name = saved(Path(path), json.loads(seed), action, city, value)
+        cities, name, removed = saved(Path(path), json.loads(seed), action, city, value)
         rows = table()
-        out = dict(describe(cities, int(base), home, rows), city=name)
+        out = dict(describe(cities, int(base), home, rows), city=name, removed=removed)
         if action == "load":   # the window suggests from the same table as it types (ClockPage.qml)
             out["places"] = [[r["city"], ", ".join(r["others"]), r["country"], r["zone"], r["lat"], r["lon"]] for r in rows]
         print(json.dumps(out))

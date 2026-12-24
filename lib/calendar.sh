@@ -1033,7 +1033,7 @@ def gather(lo, hi, own, subs, around):
         else:
             span = "%s %s – %s %s" % (d_m(f), hm(a), d_m(l), hm(b))
         it = dict(it, allday=allday, start=a.isoformat() if allday else sdt(a), end=b.isoformat() if allday else sdt(b))
-        whole.append(dict(it, day=f.isoformat(), time=span))
+        whole.append(dict(it, day=f.isoformat(), last_day=l.isoformat(), time=span))
         d = max(f, lo)
         while d <= min(l, hi):
             if allday:

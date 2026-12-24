@@ -2,6 +2,7 @@
 // copied as text goes across ready to paste there. The drop area is the page's subject: it takes the accent's faint
 // wash only while files are held over it.
 import QtQuick
+import "../Shared/DropFiles.js" as DropFiles
 import "../Look"
 import "../Parts"
 
@@ -75,8 +76,7 @@ Item {
                     anchors.fill: parent
                     keys: ["text/uri-list"]
                     onDropped: d => {
-                        const files = (d.urls ?? []).map(u => String(u)).filter(u => u.startsWith("file://"))
-                        .map(u => decodeURIComponent(u.replace(/^file:\/\/(localhost)?/, "")));
+                        const files = DropFiles.paths(d.urls);
                         if (files.length) { page.ps.sendFiles(files); d.accept(); }
                     }
                 }
@@ -115,7 +115,7 @@ Item {
                     height: Sizes.buttonBig
                     Label {
                         anchors.left: parent.left
-                        anchors.right: copiedButton.left
+                        anchors.right: copiedButton.visible ? copiedButton.left : parent.right
                         anchors.rightMargin: Style.stepBlock
                         anchors.verticalCenter: parent.verticalCenter
                         text: page.copiedCount === 0 ? Words.tr("No files copied. Copy some in Files with Super+C and they show here.")

@@ -5,7 +5,7 @@ const body = source.slice(source.indexOf("    function step("), source.indexOf("
 const programs = source.match(/readonly property var programs: (.*)/)[1];
 const sent = [];
 const state = {
-    chosenId: -1, byMemory: false, loaded: false, failed: false, now: null,
+    chosenId: -1, byMemory: false, loaded: false, failed: false, now: null, patience: {stop() {}},
     past: [], beat: 0, titles: {}, Sizes: {kept: 60}, quitter: {set command(argv) { sent.push(argv); }, running: false}, said: "", saidFor: -1, saidHow: "", asked: null, opened: null,
     Words: {tr: (s, a) => s.replace(/\{(\w+)\}/g, (_, k) => a[k])},
     get chosen() { return this.programs.find(p => p.id === this.chosenId); },
@@ -27,7 +27,9 @@ state.byMemory = false;
 read(b,a);
 model.quit(a.id, true);
 model.quit(b.id, false);
+model.quit(b.id, true); // no second signal while the first is in flight
 assert.deepEqual(sent, [["takumi", "pulse", "quit", "12", "--start-ticks=70"]]);
+state.quitter.running = false;
 read({...b, startTicks: 71},a);
 assert.equal(state.chosenId, -1);
 model.quit(b.id, true);
@@ -45,6 +47,7 @@ state.chosenId = a.id;
 model.quit(a.id, false);
 assert.deepEqual(sent[sent.length - 1], ["takumi", "pulse", "quit", "11", "--start-ticks=50"]);
 model.heard(0, "Asked firefox to quit (3 processes)\n", "");
+state.quitter.running = false;
 assert.equal(state.said, "Asked firefox to quit (3 processes)");
 assert.equal(state.saidFor, 11);
 assert.equal(state.saidHow, "");
@@ -55,6 +58,7 @@ assert.match(state.said, /has not quit/);
 // One that quit is not said again; a refused quit says its complaint, in red.
 model.quit(a.id, false);
 model.heard(0, "Asked it to quit (1 process)", "");
+state.quitter.running = false;
 read(b);
 model.lookAgain();
 assert.equal(state.saidHow, "");

@@ -67,7 +67,12 @@ Item {
         keeper.restart();
     }
     // Named when its first part comes, or when a picture is pasted, which goes beside it.
-    function named() { if (path === "") path = folder + "/" + Qt.formatDateTime(new Date(), "yyyy-MM-dd HH.mm.ss") + ".json"; }
+    property double lastStamp: 0
+    function named() {
+        if (path !== "") return;
+        lastStamp = Math.max(Date.now(), lastStamp + 1);
+        path = folder + "/" + Qt.formatDateTime(new Date(lastStamp), "yyyy-MM-dd HH.mm.ss.zzz") + ".json";
+    }
 
     // --- Choosing parts, and what is done to them: each one step to undo ---
 
@@ -223,6 +228,7 @@ Item {
         opened();
     }
     signal opened()
+    onOpened: { pasted = 0; pastedLast = ""; paster.destination = ""; }
 
     // --- Pictures, and parts copied and pasted ---
 
@@ -265,18 +271,21 @@ Item {
     function paste(view, at, files) {
         if (paster.running) return;
         named();
+        paster.destination = path;
         paster.lines = []; paster.view = view; paster.at = at;
         paster.command = ["takumi", "sketch", "paste", path].concat(files || []);
         paster.running = true;
     }
     Process {
         id: paster
+        property string destination: ""
         property var lines: []
         property var view: [0, 0, 0, 0]
         property var at: null
         stdout: SplitParser { onRead: line => paster.lines.push(line) }
         stderr: SplitParser { onRead: line => paster.lines.push(line) }
         onExited: (code, status) => {
+            if (!destination || destination !== model.path) return;
             if (code !== 0) { model.say(model.last(paster.lines, Words.tr("Nothing could be pasted")), code !== 3); return; }
             model.place(paster.lines, paster.view, paster.at);
         }

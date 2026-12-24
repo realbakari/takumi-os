@@ -91,18 +91,28 @@ FocusScope {
 
     function insertToken(tok) {
         var cur = lines[activeIdx] || "";
+        const edit = sheetList.currentItem?.editor;
+        const start = edit ? edit.selectionStart : cur.length;
+        const end = edit ? edit.selectionEnd : cur.length;
         if (tok === "(") {
-            var opens = (cur.match(/\(/g) || []).length;
-            var closes = (cur.match(/\)/g) || []).length;
-            if (opens > closes && cur.length > 0 && /[0-9a-zA-Z)%]/.test(cur[cur.length - 1])) tok = ")";
+            const before = cur.slice(0, start);
+            var opens = (before.match(/\(/g) || []).length;
+            var closes = (before.match(/\)/g) || []).length;
+            if (opens > closes && /[0-9a-zA-Z)%]$/.test(before)) tok = ")";
         }
-        setLineText(activeIdx, cur + tok);
+        setLineText(activeIdx, cur.slice(0, start) + tok + cur.slice(end));
+        if (edit) edit.cursorPosition = start + tok.length;
     }
 
     function backspaceToken() {
         var cur = lines[activeIdx] || "";
         if (cur.length > 0) {
-            setLineText(activeIdx, cur.slice(0, cur.length - 1));
+            const edit = sheetList.currentItem?.editor;
+            const end = edit ? edit.selectionEnd : cur.length;
+            if (!end) return;
+            const start = edit && edit.selectionStart < end ? edit.selectionStart : end - 1;
+            setLineText(activeIdx, cur.slice(0, start) + cur.slice(end));
+            if (edit) edit.cursorPosition = start;
         } else if (lines.length > 1 && activeIdx > 0) {
             var next = lines.slice();
             next.splice(activeIdx, 1);
@@ -407,6 +417,7 @@ FocusScope {
                     delegate: FocusScope {
                         id: rowCol
                         required property int index
+                        readonly property alias editor: exprInput
                         readonly property var res: (index < page.results.length) ? page.results[index] : null
                         readonly property bool isCurrent: index === page.activeIdx
                         readonly property bool lensOpen: index === page.lensIdx && res && res.ok && !res.graphable
@@ -448,6 +459,7 @@ FocusScope {
                                     font.pixelSize: Style.subtitle
                                     clip: true
                                     focus: true
+                                    persistentSelection: true
 
                                     onTextEdited: page.setLineText(rowCol.index, text)
                                     onActiveFocusChanged: if (activeFocus) page.activeIdx = rowCol.index

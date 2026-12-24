@@ -79,4 +79,4 @@ while IFS='|' read -r id _ name _; do
   jq -cn --arg id "$id" --arg l "$name" --arg p "$f" '{kind: "cloud", id: $id, label: $l, detail: "A folder in your home", state: "open", path: $p}'
 done < <(drive_clouds)
 
-jq -cn --arg b "$(movein_free)" '{kind: "free", bytes: ($b | tonumber? // 0)}'
+jq -cn --arg b "$(movein_free)" '{kind: "free", bytes: ($b | tonumber? // -1)}'

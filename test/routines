@@ -408,6 +408,7 @@ out=$(TAKUMI_CORE=1 "$repo/commands/intent/ask" "explain")
 check "the Core still has a single short answer" '[[ "$(said "$out")" == "done "* && ${#out} -lt 420 ]] && ! grep -qE "^(card|decide|step) " <<< "$out"'
 
 # What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+export TAKUMI_CHANGES_WAIT=1   # Finish the undo record before each filesystem snapshot.
 . test/goes-back.sh
 goes_skip+='|/fake/'
 takumi routine resume evening >/dev/null 2>&1 || true
