@@ -31,7 +31,11 @@ and `Ctrl+3` for Models. Under the Ask field the current engine and
 model open Models. **Earlier** or Ctrl+B toggles the history sidebar, which
 overlays the transcript on narrow screens. Ctrl+F searches the loaded requests
 and replies locally. Enter goes to the first match. Escape clears a search,
-then closes the sidebar. Scrolling back or inspecting details pauses automatic
+then closes the sidebar. The bin beside a conversation deletes it after
+confirmation. **Clear history** asks before deleting all conversations.
+Both remove associated Undo records and leave completed actions in place.
+On narrow screens, a successful deletion closes the sidebar and returns
+focus to the draft. Scrolling back or inspecting details pauses automatic
 scrolling. The down arrow, a new request or an approval returns to the latest
 conversation.
 

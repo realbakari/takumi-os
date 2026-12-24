@@ -98,6 +98,9 @@ Item {
         function onDeleteFailed(code) { history.failed(code); }
         function onDeleted(rid) {
             history.reset();
+            // The drawer disables the composer. Close it before restoring
+            // keyboard focus even when a different conversation was deleted.
+            page.overlay = false;
             if (rid === "--all" || rid === page.selectedId) list.resume();
             // The last response also lives in the footer until another request starts.
             if (!page.talk.live && (rid === "--all" || page.talk.runId === rid)) {

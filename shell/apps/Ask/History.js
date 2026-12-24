@@ -41,20 +41,23 @@ function legacyAnswer(text) {
 }
 
 function runs(text, keep, map) {
-    var byId = {}, order = [];
+    var byId = Object.create(null), order = [];
     var lines = String(text).split("\n");
     for (var i = 0; i < lines.length; i++) {
         if (!lines[i].trim()) continue;
         var e;
         try { e = JSON.parse(lines[i]); } catch (err) { continue; }
-        if (!e || typeof e !== "object" || !e.id || e.via === "mcp") continue;
+        if (!e || typeof e !== "object" || typeof e.id !== "string" || !e.id || e.id === "--all"
+                || e.via === "mcp" || "focus_draft" in e) continue;
         var r = byId[e.id];
         if (!r) {
             r = byId[e.id] = { id: e.id, at: e.at || "", request: "", kind: "ask", routine: "", steps: [], said: "", stopped: "", kept: [] };
             order.push(e.id);
         }
         if (typeof e.request === "string") r.request = e.request;
-        if (e.via === "routine") { r.kind = "routine"; r.routine = e.routine || ""; r.request = r.request || e.routine || ""; }
+        if (e.via === "routine" && typeof e.routine === "string") {
+            r.kind = "routine"; r.routine = e.routine; r.request = r.request || r.routine;
+        }
         if (typeof e.ran === "string") {
             var ok = e.status === 0;
             // A step asked about before it ran is the same step: its card turns from asked to done.
@@ -85,6 +88,8 @@ function runs(text, keep, map) {
         if (typeof e.said === "string") r.said = legacy ? legacyAnswer(e.said) : e.said;
         if (typeof e.stopped === "string") r.stopped = legacy ? legacyAnswer(e.stopped) : e.stopped;
     }
+    // An orphaned answer or a record from another app must not displace a conversation.
+    order = order.filter(function (id) { return byId[id].request || byId[id].steps.length; });
     var out = [];
     for (var m = Math.max(0, order.length - keep); m < order.length; m++) {
         var run = byId[order[m]];
@@ -95,7 +100,6 @@ function runs(text, keep, map) {
             // The Core approves a batch at once, but stops on the first error.
             if (run.batchFailed && st.state === "approved") st.state = "skipped";
         }
-        if (!run.request && run.steps.length === 0) continue;
         // What it changed (takumi intent undo's rule): a step that worked and was approved, or says how it goes back,
         // unless it says there is nothing to put back.
         run.changes = run.steps.filter(function (x) { return x.state === "done" && (x.approved || x.undo) && x.undo !== "nothing"; });

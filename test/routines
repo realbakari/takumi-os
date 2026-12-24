@@ -312,6 +312,9 @@ for (const r of runs.slice(2)) {
     assert.equal(r.stopped,"The action did not finish. Nothing changed.");
 }
 const replay = events => h.runs(events.map(e => JSON.stringify({id:"old",...e})).join("\n"),1,map)[0];
+assert.equal(replay([{request:"Visible"}, {id:"other",said:"orphan"}, {id:"draft",focus_draft:true,request:"other app"},
+    {id:["--all"],request:"bad id"}, {id:"--all",request:"reserved"}]).request,"Visible");
+assert.equal(replay([{id:"constructor",ran:"takumi pulse",status:0}]).steps.length,1);
 const proposal = "It will happen once you approve it. No phone is paired.";
 const actions = [{asked:["takumi app remove example"],approved:true},{ran:"takumi app remove example",status:0}];
 assert.equal(replay([...actions,{said:proposal+" Removed Test App."}]).said,"No phone is paired. Removed Test App.");

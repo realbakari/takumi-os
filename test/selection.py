@@ -396,6 +396,14 @@ def check_ask(folder):
     key(Qt.Key_Escape)
     assert not window.property("historyOpen")
     assert window.activeFocusItem().property("text") == draft
+    # Deleting a different conversation used to leave the drawer open
+    # while moving keyboard focus to the disabled composer.
+    window.searchHistory()
+    click("Delete · Which apps are running")
+    window.deleted("second")
+    QTest.qWait(100)
+    assert not window.property("historyOpen")
+    assert window.activeFocusItem().property("text") == draft
     key(Qt.Key_A, Qt.ControlModifier)
     key(Qt.Key_Backspace)
     window.missingSpeechModel()

@@ -30,6 +30,7 @@ AppWindow {
     readonly property bool historyOpen: askPage.historyOpen
     readonly property string selectedId: askPage.selectedId
     function searchHistory() { askPage.searchHistory(); }
+    function deleted(rid: string) { book.deleted(rid); }
     property string destination: ""
     readonly property bool waiting: session.question !== null
     readonly property bool declined: session.declined
