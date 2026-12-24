@@ -121,6 +121,13 @@ class VirtualPointer:
             self.display.connect()
         except Exception as e:
             raise Unavailable(f"no Wayland display to connect to: {e}") from e
+        try:
+            self._bind(Manager, WlSeat)
+        except Exception:
+            self.display.disconnect()
+            raise
+
+    def _bind(self, Manager, WlSeat):
         found = {}
 
         def on_global(registry, name, interface, version):
@@ -133,7 +140,6 @@ class VirtualPointer:
         registry.dispatcher["global"] = on_global
         self.display.roundtrip()
         if "manager" not in found:
-            self.display.disconnect()
             raise Unavailable("the compositor offers no virtual pointer (zwlr_virtual_pointer_manager_v1)")
         seat = registry.bind(found["seat"][0], WlSeat, 1) if "seat" in found else None
         self.manager = registry.bind(found["manager"][0], Manager, min(found["manager"][1], 2))

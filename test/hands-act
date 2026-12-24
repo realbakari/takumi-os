@@ -643,6 +643,15 @@ pywayland.__version__ = "0.4.20"
 for m in [m for m in sys.modules if m.startswith("takumi_wl")]: del sys.modules[m]
 vpointer.VirtualPointer().close()
 check("a new pywayland makes it again", len(lines(os.path.join(FAKE, "generated"))) == 2)
+from pywayland.client import Display
+class Interrupted(Display):
+    def roundtrip(self):
+        raise OSError("display went away")
+del pywayland.LOG[:]
+try:
+    vpointer.VirtualPointer(Interrupted()); check("a failed registry round trip is reported", False)
+except OSError:
+    check("partial setup disconnects exactly once", pywayland.LOG == [("display", "connect"), ("display", "disconnect")])
 os.environ["FAKE_PYW_NOMANAGER"] = "1"
 try:
     vpointer.VirtualPointer(); check("a compositor without the manager is Unavailable", False)

@@ -738,6 +738,31 @@ th.join(5)
 e2.look_now()
 if box.get("answer") != "yes" or CountingSee.calls != 1:
     fail.append("answered: it looks again")
+# Stop and planning failure must release the device even if it is still
+# reachable from the engine at interpreter shutdown.
+for failure in ("", "plan", "close"):
+    session = engine.Engine(None, See(), Act)
+    closed = []
+    def close():
+        closed.append(True)
+        if failure == "close":
+            raise RuntimeError(failure)
+    session.hands.close = close
+    def start():
+        if failure == "plan":
+            raise RuntimeError(failure)
+        session.stop("asked")
+    session.load_manifest = start
+    try:
+        session.run()
+    except RuntimeError as exc:
+        if str(exc) != failure:
+            raise
+    else:
+        if failure:
+            fail.append("lost the engine error: " + failure)
+    if closed != [True] or os.path.exists(session.path("pid")):
+        fail.append("engine did not release its pointer and session: " + failure)
 for f in fail:
     print("hands: " + f)
 sys.exit(1 if fail else 0)

@@ -1522,7 +1522,12 @@ class Engine:
                 if not self.stopping:
                     self.set_state("listening", self.step if self.mode == "working" and self.step else self.say("listening"))
         finally:
-            self.finish()
+            # Wayland proxies must be destroyed before their display. Python
+            # can collect them in the opposite order at interpreter shutdown.
+            try:
+                self.hands.close()
+            finally:
+                self.finish()
 
 
 def adapter_for(info: dict, run: str):
