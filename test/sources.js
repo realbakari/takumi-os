@@ -157,14 +157,14 @@ const handler = from => {
   const text = /\}\s*\}\s*$/.test(cl[i]) && /SplitParser \{ onRead/.test(cl[i])
     ? cl[i].trim().replace(/^stdout: SplitParser \{ onRead: /, "return ").replace(/\s*\}$/, "")
     : block(cl, i).trim().replace(/^onRead: /, "return ");
-  return new Function("companion", text);
+  return new Function("companion", "Words", text);
 };
 const c = { mode: "listening", level: 0, detail: "", ear: { cancelled: false, heard: "", last: "" } };
-const ear = handler(/property Process ear/)(c), mouth = handler(/property Process mouth/)(c);
-ear("level 50");
+const readCore = handler(/property Process ear/)(c, {tr:x=>"local "+x}), mouth = handler(/property Process mouth/)(c);
+readCore("level 50");
 ok("the ear moves the face while it listens", c.level === 0.5);
 c.ear.cancelled = true; c.mode = ""; c.level = 0; c.detail = "";
-ear("level 80"); ear("note Writing it down…"); ear("heard hello");
+readCore("level 80"); readCore("note Writing it down…"); readCore("heard hello");
 ok("a cancelled ear's last lines are dropped", c.level === 0 && c.detail === "" && c.ear.heard === "");
 c.ear.cancelled = false; c.mode = "listening";
 mouth("level 90");
@@ -259,21 +259,56 @@ ok("the voice moves the face while it speaks", c.level === 0.9);
   core.reply(core.answer.text);
   ok("a new prompt cannot inherit Reveal", !core.reveal && !core.answer.text && !core.talk.step);
 
+  const inputLines = [], sent = [], signals = [];
+  const recorder = {running:false, signal:n=>signals.push(n), write:text=>inputLines.push(text)};
   const ear = {mode:"", level:0, heardWords:"", problem:"", needsSetup:false, cancelled:false,
-    restartOnExit:false, proc:{running:false,signal:()=>{}}, heard:()=>ok("cancelled recording was sent",false)};
+    starting:false, pending:"", proc:recorder, heard:t=>sent.push(t), Words:{tr:x=>"local "+x}};
   ear.ear = ear;
-  const exited = bind("apps/Ask/Ear", ear, ["begin","untilQuiet","cancel"])(/onExited:/, ["exitCode"]);
-  for (const cancel of ["before","after","never"]) {
-    ear.begin(true);
-    ear.untilQuiet();
-    if (cancel === "before") ear.cancel();
-    ear.proc.running = false;
-    exited(0);
-    if (cancel === "after") ear.cancel();
-    while (later.length) later.shift()();
-    ok("voice tap with cancellation " + cancel, ear.proc.running === (cancel === "never"));
-    if (ear.proc.running) ok("a tap listens until silence", ear.proc.command.includes("--until-quiet"));
-  }
+  const mic = bind("apps/Ask/Ear", ear, ["begin","release","dismiss","cancel"]);
+  const started = mic(/onStarted:/, []), readMic = mic(/onRead:/, ["line"]);
+  const exited = mic(/onExited:/, ["exitCode"]);
+  function endMic(code) { recorder.running = false; exited(code); }
+  ear.begin(true); ear.release(true);
+  ok("release before start is queued", ear.starting && !inputLines.length);
+  started();
+  ok("a tap keeps the first recording", inputLines.join("") === "until-quiet\n" && !signals.length && recorder.running);
+  readMic("heard  Hello from Ask  "); endMic(0);
+  ok("one transcript arrives", sent.length === 1 && sent[0] === "Hello from Ask");
+  ear.begin(true); started(); ear.release(false);
+  ok("a hold writes once on release", ear.mode === "writing" && inputLines[1] === "stop\n");
+  ear.cancel(); readMic("heard late"); endMic(0);
+  ok("stop ignores a late transcript", signals[0] === 15 && sent.length === 1 && !ear.mode);
+  ear.begin(true); ear.release(true); ear.cancel(); started(); endMic(3);
+  ok("Escape during startup withdraws a tap and ignores setup", signals.length === 2 && inputLines.length === 2 && !ear.needsSetup && !ear.problem);
+  ear.begin(false); started();
+  ok("keyboard activation waits for silence", recorder.command.includes("--until-quiet"));
+  endMic(3);
+  ok("missing model offers a setup action", ear.needsSetup && ear.problem);
+  ear.dismiss();
+  ok("dismiss clears a stale microphone warning", !ear.needsSetup && !ear.problem);
+  ear.begin(false); started(); readMic("No microphone found"); readMic(""); endMic(1);
+  ok("a device error is translated", ear.problem === "local No microphone found" && !ear.needsSetup);
+  ear.begin(false); started(); endMic(4);
+  ok("silence offers a retry and sends nothing", ear.problem.includes("Nothing heard") && sent.length === 1);
+
+  const speaker = {ear:{...recorder, starting:false}, mode:"", get hearing(){return this.mode === "listening";}, byKey:false, level:0, words:"", detail:"",
+    letGo:{restart(){},stop(){}}, keyState:{lastKey:100,letGo:false}, finishingHold:false,
+    core:{close(){},search:q=>speaker.query=q}, quiet(){}, Words:{tr:x=>"local "+x}, HandsState:{shown:false}, Hold:{gapMax:700}};
+  speaker.companion = speaker;
+  bind("Sources/Companion",speaker,["listen","cancel","stop","clear","key"]);
+  const callbacks = bind("Sources/Companion",speaker.ear,[]);
+  speaker.ear.companion = speaker;
+  speaker.ear.Words = speaker.Words;
+  const startCore = callbacks(/onStarted:/, []), exitCore = callbacks(/onExited: code => \{$/, ["code"]);
+  speaker.listen(true); speaker.stop(); startCore();
+  ok("Core release before startup still stops listening", inputLines[2] === "stop\n");
+  speaker.cancel(); speaker.ear.running = false; exitCore(3);
+  speaker.key(125);
+  ok("repeating a cancelled hold does not reopen or send", !speaker.mode && !speaker.query && !speaker.ear.running);
+  speaker.listen(true); startCore(); speaker.ear.running = false; exitCore(3); speaker.key(150);
+  ok("a missing model opens translated setup only once", speaker.query === "local Set up dictation" && !speaker.ear.running);
+  c.mode = "listening"; readCore("note Writing it down…"); readCore("heard  hello  ");
+  ok("automatic transcription leaves listening and trims words", c.mode === "writing" && c.detail === "local Writing it down…" && c.ear.heard === "hello");
 
   const writes = [], done = [];
   const t = {proc:{gen:1,running:true,signal:()=>{},write:v=>writes.push(v)}, generation:1,

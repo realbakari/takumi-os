@@ -30,7 +30,11 @@ package_takumi-base() {
   depends=('bash' 'jq' 'python' 'niri' 'keyd' 'foot' 'networkmanager' 'pipewire' 'pipewire-pulse' 'wireplumber' 'btrfs-progs' 'pacman-contrib')
   optdepends=(
     'takumi-shell: Quickshell Sky, Core, Lock and Greeter'
-    'takumi-themes: 55 contrast-checked phase themes and skies'
+    'takumi-themes: contrast-checked phase themes and skies'
+    'whisper-cpp: local speech recognition where packaged'
+    'wtype: type dictated words'
+    'wl-clipboard: clipboard delivery for dictation'
+    'speech-dispatcher: spoken replies'
     'takumi-hardware: declarative hardware profiles and speaker tunings'
     'cliphist: clipboard history in the Palette'
     'qalculate: inline calculator in the Palette'

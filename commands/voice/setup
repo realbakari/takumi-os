@@ -26,19 +26,49 @@ name=${1:-$(voice_pick)}
 command -v curl >/dev/null || core_fail 1 "Setting up dictation needs curl"
 trap 'exit 143' TERM INT
 
-if ! command -v whisper-cli >/dev/null; then
-  pacman -Si whisper-cpp >/dev/null 2>&1 || core_fail 1 "Dictation needs whisper-cpp, which this computer's software sources do not carry"
-  core_confirm "Dictation needs whisper-cpp, which turns speech into text on this computer. Install it?" || core_fail 3 "Nothing changed"
-  core_note "Installing whisper-cpp…"
-  log="$HOME/.local/state/takumi/install.log"; mkdir -p "${log%/*}"
-  # sudo: pacman installs the whisper-cpp package, /usr/bin/whisper-cli and its libraries under /usr/lib
-  core_sudo "$(words "Installing {name} needs your password" name="whisper-cpp")" pacman -S --needed --noconfirm whisper-cpp >> "$log" 2>&1 ||
-    core_fail 1 "$(words "whisper-cpp did not install. What happened is in {log}" log="$log")"
-  command -v whisper-cli >/dev/null || core_fail 1 "$(words "whisper-cpp did not install. What happened is in {log}" log="$log")"
+# Build just the CPU recognizer, as the caller. Do not put downloaded
+# code on PATH or run a build script as root. https://github.com/ggml-org/whisper.cpp
+build_engine() (
+  set -euo pipefail
+  local work
+  mkdir -p "$voice_dir/bin" || exit 1
+  work=$(mktemp -d "$voice_dir/.engine.XXXXXXXX") || exit 1
+  trap 'rm -rf -- "${work:?}"' EXIT
+  cd "$work" || exit 1
+  curl -q -fsSL --retry 2 -o source.tar.gz https://codeload.github.com/ggml-org/whisper.cpp/tar.gz/refs/tags/v1.9.6 </dev/null || exit 1
+  echo '7ab15dc88022d2425ad94dcffd8abbf1b6d7018089b4e48d6b40780738e0b445  source.tar.gz' | sha256sum -c - || exit 1
+  tar -xzf source.tar.gz || exit 1
+  cmake -S whisper.cpp-1.9.6 -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+    -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF -DGGML_NATIVE=OFF || exit 1
+  cmake --build build --target whisper-cli --parallel 2 || exit 1
+  build/bin/whisper-cli --help >/dev/null 2>&1 || exit 1
+  mv -f build/bin/whisper-cli "$voice_dir/bin/whisper-cli"
+)
+
+log="$HOME/.local/state/takumi/install.log"
+mkdir -p "${log%/*}"
+failed() { core_fail 1 "$(words "whisper-cpp did not install. What happened is in {log}" log="$log")"; }
+if ! voice_engine >/dev/null; then
+  if pacman -Si whisper-cpp >/dev/null 2>&1; then
+    core_confirm "Dictation needs whisper-cpp, which turns speech into text on this computer. Install it?" || core_fail 3 "Nothing changed"
+    core_note "Installing whisper-cpp…"
+    # sudo: pacman installs /usr/bin/whisper-cli and its libraries under /usr/lib
+    core_sudo "$(words "Installing {name} needs your password" name="whisper-cpp")" pacman -S --needed --noconfirm whisper-cpp >> "$log" 2>&1 || failed
+  else
+    core_confirm "Download and build whisper.cpp here? Takumi will install any missing build tools first. This can take several minutes." || core_fail 3 "Nothing changed"
+    core_note "Installing whisper-cpp…"
+    if ! command -v cmake >/dev/null || ! command -v c++ >/dev/null || ! command -v make >/dev/null; then
+      # sudo: pacman installs /usr/bin/cmake, /usr/bin/g++ and /usr/bin/make with their libraries.
+      core_sudo "$(words "Installing {name} needs your password" name="cmake, gcc, make")" pacman -S --needed --noconfirm cmake gcc make >> "$log" 2>&1 || failed
+    fi
+    build_engine >> "$log" 2>&1 || failed
+  fi
 fi
+engine=$(voice_engine) || failed
+"$engine" --help </dev/null >/dev/null 2>&1 || { echo "Cannot start $engine" >> "$log"; failed; }
 
 file="$voice_dir/ggml-$name.bin"
-if [[ ! -s "$file" ]]; then
+if [[ ! -s "$file" || "$(voice_sha1 "$file")" != "$(voice_field "$name" 3)" ]]; then
   mb=$(voice_mb "$name")
   core_confirm "$(words "Download the speech model, {size} MB? It stays on this computer, and so does your voice." size="$mb")" || core_fail 3 "Nothing was downloaded"
   mkdir -p "$voice_dir"
@@ -69,4 +99,6 @@ if [[ ! -s "$file" ]]; then
   mv -f "$part" "$file"
 fi
 voice_save "$name"
-core_done "Dictation is ready: press Super+H, speak, then press it again"
+words -v ready "Dictation is ready: press Super+H, speak, then press it again"
+if [[ ${TAKUMI_SESSION_MOD:-} == Alt || -f "${TAKUMI_VM_MARK:-/etc/takumi/vm}" ]]; then ready=${ready//Super+H/Alt+H}; fi
+core_done "$ready"

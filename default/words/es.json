@@ -1323,7 +1323,6 @@
   "Crash details copied": "Detalles del fallo copiados",
   "Details copied": "Detalles copiados",
   "Dictation is ready: press Super+H, speak, then press it again": "El dictado está listo: pulsa Super+H, habla y vuelve a pulsarlo",
-  "Dictation needs whisper-cpp, which this computer's software sources do not carry": "El dictado necesita whisper-cpp, que las fuentes de software de este equipo no tienen",
   "Dictation needs whisper-cpp, which turns speech into text on this computer. Install it?": "El dictado necesita whisper-cpp, que convierte la voz en texto en este equipo. ¿Instalarlo?",
   "Disconnecting from Tailscale…": "Desconectando de Tailscale…",
   "Downloading the speech model…": "Descargando el modelo de voz…",
@@ -8856,5 +8855,10 @@
   "Capsule": "Cápsula",
   "The firmware still has its maker's keys, so Takumi cannot add its own yet. Clearing them may not have been saved, or the firmware put them back": "El firmware aún tiene las claves del fabricante, así que Takumi todavía no puede añadir las suyas. Puede que el borrado no se guardara o que el firmware las restaurara",
   "Under Secure Boot, open Key Management. Turn off Factory Key Provision if it is there, clear the keys, do not restore the factory keys, then save and exit": "En Secure Boot, abre Key Management. Desactiva Factory Key Provision si aparece, borra las claves, no restaures las de fábrica y luego guarda y sal",
-  "If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched": "Si Takumi no arranca después, desactiva Secure Boot en los ajustes del firmware. Tus archivos no se tocan"
+  "If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched": "Si Takumi no arranca después, desactiva Secure Boot en los ajustes del firmware. Tus archivos no se tocan",
+  "Download and build whisper.cpp here? Takumi will install any missing build tools first. This can take several minutes.": "¿Descargar y compilar whisper.cpp aquí? Takumi instalará primero las herramientas que falten. Puede tardar varios minutos.",
+  "The microphone is muted": "El micrófono está silenciado",
+  "Unmute it in Sound and try again.": "Actívalo en Sonido e inténtalo de nuevo.",
+  "The microphone is muted. Unmute it in Sound and try again.": "El micrófono está silenciado. Actívalo en Sonido e inténtalo de nuevo.",
+  "The microphone stopped recording. Check the input in Sound.": "El micrófono dejó de grabar. Comprueba la entrada en Sonido."
 }

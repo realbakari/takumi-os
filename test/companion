@@ -33,7 +33,10 @@ open(my $o, '>', $file) or die; binmode $o; select((select($o), $| = 1)[0]);
 print $o "RIFF" . pack('V', 0) . "WAVEfmt " . pack('VvvVVvv', 16, 1, 1, 16000, 32000, 2, 16) . "data" . pack('V', 0);
 $SIG{INT} = sub { say_("pw-record stopped"); close $o; exit 0 };
 $SIG{TERM} = sub { say_("pw-record ended"); close $o; exit 0 };
+sleep 1 while -e "$fake/header-only";
+my $frames = 0;
 while (1) {
+  exit 1 if -e "$fake/disconnect" && ++$frames > 7;
   my $v = @plan ? shift @plan : 20;
   print $o pack('s<*', map { $_ % 2 ? $v : -$v } 1 .. 1600);
   select(undef, undef, undef, 0.1);
@@ -73,7 +76,7 @@ cp "$FAKE/../RHVoice-test" "$T_BIN/RHVoice-test"
 FAKE
 printf '#!/bin/sh\nprintf "pacman %%s\\n" "$*" >> "$FAKE/calls"; [ -e "$FAKE/repo-has-rhvoice" ]\n' > "$t/bin/pacman"
 printf '#!/bin/sh\nprintf "qs %%s\\n" "$*" >> "$FAKE/calls"; [ ! -e "$FAKE/no-shell" ]\n' > "$t/bin/qs"
-printf '#!/bin/sh\ncase "$1" in get-default-source) cat "$FAKE/source" ;; esac\n' > "$t/bin/pactl"
+printf '#!/bin/sh\ncase "$1" in get-default-source) cat "$FAKE/source" ;; get-source-mute) [ ! -e "$FAKE/muted" ] || echo "Mute: yes" ;; esac\n' > "$t/bin/pactl"
 printf '#!/bin/sh\nprintf "curl %%s\\n" "$*" >> "$FAKE/calls"; exit 7\n' > "$t/bin/curl"
 printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices"\n' > "$t/commands/notice/main"
 printf '#!/bin/sh\nprintf "intent %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/commands/intent/ask"
@@ -164,6 +167,12 @@ check "no microphone: exit 1, nothing recorded" '[[ $rc == 1 && "$(lastline)" ==
 reset; touch "$FAKE/pw-fail"
 listen ""
 check "a microphone that does not start: exit 1" '[[ $rc == 1 && "$(lastline)" == "The microphone did not start" ]]'
+reset; : > "$FAKE/muted"; listen ""
+check "voice input tells how to unmute and never starts recording" '[[ $rc == 1 && "$(lastline)" == "The microphone is muted."* ]] && ! called pw-record'
+reset; : > "$FAKE/header-only"; listen "" --until-quiet
+check "a live recorder with just a WAV header is not a working microphone" '[[ $rc == 1 && "$(lastline)" == "The microphone did not start" && -z "$(ls "$XDG_RUNTIME_DIR")" ]] && ! called whisper-cli'
+reset; : > "$FAKE/disconnect"; listen "" --until-quiet
+check "losing the microphone discards an incomplete spoken request" '[[ $rc == 1 && "$(lastline)" == "The microphone stopped recording."* && -z "$(ls "$XDG_RUNTIME_DIR")" ]] && ! called whisper-cli'
 
 reset
 listen 1.6
@@ -171,7 +180,7 @@ check "the key let go: what was said, as the last line, exit 0" '[[ $rc == 0 && 
 check "levels while it listens, loud while you speak, then 0" \
   'grep -q "^level [0-9]" <<< "$out" && (( $(grep "^level" <<< "$out" | cut -d " " -f 2 | sort -n | tail -n 1) >= 90 )) && [[ "$(grep "^level" <<< "$out" | tail -n 1)" == "level 0" ]]'
 check "it says it is writing it down" 'grep -qx "note Writing it down…" <<< "$out"'
-check "16 kHz, one channel, named for the sound rows" 'grep -q "pw-record --rate 16000 --channels 1 --format s16 -P {\"application.name\":\"Takumi\",\"media.name\":\"Talking to Takumi\"}" "$FAKE/calls"'
+check "16 kHz, one channel, named for the sound rows, pinned to the checked microphone" 'grep -q "pw-record --rate 16000 --channels 1 --format s16 -P {\"application.name\":\"Takumi\",\"media.name\":\"Talking to Takumi\"} --target alsa_input.pci.analog-stereo" "$FAKE/calls"'
 check "the recorder was asked to finish its file" 'called "pw-record stopped"'
 check "the model writes it down on this computer, with dictation's model" 'grep -q "whisper-cli -m $models/ggml-small.bin -f $XDG_RUNTIME_DIR/takumi-talk-.*\.wav -l auto" "$FAKE/calls"'
 check "the recording is gone, and nothing is left in memory" '[[ -z "$(ls "$XDG_RUNTIME_DIR")" ]]'
@@ -194,6 +203,13 @@ check "until quiet: speech, then a second of quiet, stops by itself ($took s)" '
 reset; printf '40 quiet\n' > "$FAKE/pattern"
 listen "" --until-quiet
 check "until quiet: nothing said for a while, nothing heard" '[[ $rc == 4 ]] && ! called whisper-cli'
+
+reset; rc=0
+out=$(printf 'until-quiet\n' | commands/voice/listen 2>&1) || rc=$?
+check "a tap switches to automatic stop on the same live recording" '[[ $rc == 0 && "$(lastline)" == "heard Turn on the night light." && $(grep -c "^pw-record --rate " "$FAKE/calls") == 1 && -z "$(ls "$XDG_RUNTIME_DIR")" ]]'
+reset; printf '60 loud\n' > "$FAKE/pattern"; rc=0
+out=$({ printf 'until-quiet\n'; sleep 1.4; printf '\n'; } | commands/voice/listen 2>&1) || rc=$?
+check "a second press can still stop automatic listening while speech continues" '[[ $rc == 0 && "$(lastline)" == "heard Turn on the night light." && $(grep -c "^level " <<< "$out") -lt 40 && -z "$(ls "$XDG_RUNTIME_DIR")" ]]'
 
 reset
 # Hold stdin open like the Core does. Signal the listener itself only once

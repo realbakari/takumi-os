@@ -1322,7 +1322,6 @@
   "Crash details copied": "クラッシュの詳細をコピーしました",
   "Details copied": "詳細をコピーしました",
   "Dictation is ready: press Super+H, speak, then press it again": "音声入力の準備ができました。Super+H を押して話し、もう一度押してください",
-  "Dictation needs whisper-cpp, which this computer's software sources do not carry": "音声入力には whisper-cpp が必要ですが、このコンピュータのソフトウェア提供元にはありません",
   "Dictation needs whisper-cpp, which turns speech into text on this computer. Install it?": "音声入力には、このコンピュータ上で音声を文字に変える whisper-cpp が必要です。インストールしますか?",
   "Disconnecting from Tailscale…": "Tailscale から切断しています…",
   "Downloading the speech model…": "音声モデルをダウンロードしています…",
@@ -8642,5 +8641,10 @@
   "Capsule": "カプセル",
   "The firmware still has its maker's keys, so Takumi cannot add its own yet. Clearing them may not have been saved, or the firmware put them back": "ファームウェアにメーカーの鍵が残っているため、Takumi はまだ自分の鍵を追加できません。消去が保存されなかったか、ファームウェアが鍵を元に戻した可能性があります",
   "Under Secure Boot, open Key Management. Turn off Factory Key Provision if it is there, clear the keys, do not restore the factory keys, then save and exit": "Secure Boot の Key Management を開きます。Factory Key Provision があればオフにし、鍵を消去し、工場出荷時の鍵は復元せずに、保存して終了してください",
-  "If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched": "その後 Takumi が起動しない場合は、ファームウェア設定で Secure Boot をオフにしてください。ファイルには影響しません"
+  "If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched": "その後 Takumi が起動しない場合は、ファームウェア設定で Secure Boot をオフにしてください。ファイルには影響しません",
+  "Download and build whisper.cpp here? Takumi will install any missing build tools first. This can take several minutes.": "このコンピュータで whisper.cpp をダウンロードしてビルドしますか？ Takumi が不足しているビルドツールを先にインストールします。数分かかる場合があります。",
+  "The microphone is muted": "マイクがミュートされています",
+  "Unmute it in Sound and try again.": "サウンドでミュートを解除してから、もう一度お試しください。",
+  "The microphone is muted. Unmute it in Sound and try again.": "マイクがミュートされています。サウンドでミュートを解除してから、もう一度お試しください。",
+  "The microphone stopped recording. Check the input in Sound.": "マイクの録音が停止しました。サウンドの入力を確認してください。"
 }

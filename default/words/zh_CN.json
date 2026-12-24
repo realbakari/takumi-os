@@ -1311,7 +1311,6 @@
   "Crash details copied": "已复制崩溃详情",
   "Details copied": "已复制详情",
   "Dictation is ready: press Super+H, speak, then press it again": "听写已就绪：按 Super+H，说话，然后再按一次",
-  "Dictation needs whisper-cpp, which this computer's software sources do not carry": "听写需要 whisper-cpp，但这台电脑的软件源里没有它",
   "Dictation needs whisper-cpp, which turns speech into text on this computer. Install it?": "听写需要 whisper-cpp，它在这台电脑上把语音转成文字。要安装吗？",
   "Disconnecting from Tailscale…": "正在断开 Tailscale…",
   "Downloading the speech model…": "正在下载语音模型…",
@@ -8631,5 +8630,10 @@
   "Capsule": "胶囊",
   "The firmware still has its maker's keys, so Takumi cannot add its own yet. Clearing them may not have been saved, or the firmware put them back": "固件中仍有制造商的密钥，因此 Takumi 还不能添加自己的密钥。可能是清除操作没有保存，或者固件又恢复了这些密钥",
   "Under Secure Boot, open Key Management. Turn off Factory Key Provision if it is there, clear the keys, do not restore the factory keys, then save and exit": "在 Secure Boot 下打开 Key Management。如果有 Factory Key Provision，请将其关闭，清除密钥，不要恢复出厂密钥，然后保存并退出",
-  "If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched": "如果之后 Takumi 无法启动，请在固件设置中关闭 Secure Boot。你的文件不受影响"
+  "If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched": "如果之后 Takumi 无法启动，请在固件设置中关闭 Secure Boot。你的文件不受影响",
+  "Download and build whisper.cpp here? Takumi will install any missing build tools first. This can take several minutes.": "在本机下载并编译 whisper.cpp 吗？Takumi 会先安装缺少的编译工具。这可能需要几分钟。",
+  "The microphone is muted": "麦克风已静音",
+  "Unmute it in Sound and try again.": "请在声音设置中取消静音，然后重试。",
+  "The microphone is muted. Unmute it in Sound and try again.": "麦克风已静音。请在声音设置中取消静音，然后重试。",
+  "The microphone stopped recording. Check the input in Sound.": "麦克风已停止录音。请检查声音设置中的输入设备。"
 }

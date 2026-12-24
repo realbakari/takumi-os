@@ -314,6 +314,22 @@ def check_ask(folder):
     assert window.property("historyOpen")
     click("Earlier")
     assert not window.property("historyOpen")
+    # The stand-in delays Process.started indefinitely. A quick tap must
+    # preserve the recording and Escape must withdraw it before startup.
+    mic = find(window.contentItem(), "Hold to talk").center().toPoint()
+    image = window.grabWindow()
+    assert any(image.pixelColor(x, y).lightness() > 100
+               for y in range(round((mic.y() - 8) * scale), round((mic.y() + 8) * scale))
+               for x in range(round((mic.x() - 8) * scale), round((mic.x() + 8) * scale))), "Invisible microphone"
+    QTest.mouseClick(window, Qt.RightButton, Qt.NoModifier, mic)
+    assert not window.property("recording")
+    QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, mic)
+    assert window.property("recording") == "listening" and window.property("queued") == "until-quiet\n"
+    assert find(window.contentItem(), "Hold to talk").center().toPoint() == mic
+    QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, mic)
+    assert window.property("recording") == "writing" and window.property("queued") == "stop\n"
+    key(Qt.Key_Escape)
+    assert not window.property("recording") and not window.property("queued")
     window.searchHistory()
     key(Qt.Key_K)
     key(Qt.Key_Return)
@@ -379,6 +395,16 @@ def check_ask(folder):
     assert window.property("historyOpen")
     key(Qt.Key_Escape)
     assert not window.property("historyOpen")
+    assert window.activeFocusItem().property("text") == draft
+    key(Qt.Key_A, Qt.ControlModifier)
+    key(Qt.Key_Backspace)
+    window.missingSpeechModel()
+    QTest.qWait(100)
+    click("Set up dictation")
+    assert window.property("destination") == "takumi voice setup"
+    assert not find(window.contentItem(), "Set up dictation")
+    click("Edit request")
+    key(Qt.Key_Exclam)
     assert window.activeFocusItem().property("text") == draft
 
     # An incoming decision must surface even while the search drawer owns

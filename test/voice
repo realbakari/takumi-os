@@ -71,7 +71,7 @@ cp "$FAKE/../whisper-cli" "$T_BIN/whisper-cli"
 FAKE
 printf '#!/bin/sh\nprintf "pacman %%s\\n" "$*" >> "$FAKE/calls"; [ -e "$FAKE/repo-has-whisper" ]\n' > "$t/bin/pacman"
 printf '#!/bin/sh\nprintf "qs %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/qs"
-printf '#!/bin/sh\ncase "$1" in get-default-source) cat "$FAKE/source" ;; esac\n' > "$t/bin/pactl"
+printf '#!/bin/sh\ncase "$1" in get-default-source) cat "$FAKE/source" ;; get-source-mute) [ ! -e "$FAKE/muted" ] || echo "Mute: yes" ;; esac\n' > "$t/bin/pactl"
 cat > "$t/bin/wl-copy" <<'FAKE'
 #!/bin/sh
 printf 'wl-copy %s\n' "$*" >> "$FAKE/calls"
@@ -116,6 +116,7 @@ check "4 GiB: base" '[[ "$(lib voice_pick)" == base ]]'
 check "sizes as a file manager shows them" '[[ "$(lib voice_mb base) $(lib voice_mb small) $(lib voice_mb large-v3-turbo-q5_0)" == "149 489 574" ]]'
 check "the speech model's marks for silence are left out" '[[ "$(printf " Hello there.\n [BLANK_AUDIO]\n How are you?\n" | lib voice_clean)" == "Hello there. How are you?" ]]'
 wav 16000 8000 > "$t/loud.wav"; wav 16000 20 > "$t/quiet.wav"
+check "speech buffered between meter polls is heard but a missing reading never admits silence" 'lib voice_heard "$t/loud.wav" 0 && ! lib voice_heard "$t/quiet.wav" ""'
 check "the level of speech, of a quiet room, of nothing" '(( $(lib voice_level "$t/loud.wav") >= 90 )) && [[ "$(lib voice_level "$t/quiet.wav")" == 0 && "$(lib voice_level "$t/none.wav")" == 0 ]]'
 check "no model before setup" '[[ -z "$(lib voice_model)" ]]'
 ready; cp "$t/model" "$models/ggml-base.bin"
@@ -156,8 +157,23 @@ if ! PATH=${PATH#"$t/bin:"} command -v whisper-cli >/dev/null; then
   said=$(talk 'yes\nyes\n' setup)
   check "no whisper-cpp: asked, installed with the password asked in the Core, then the model" '[[ "$(head -n 2 <<< "$said")" == "$(printf "%s\n" "confirm Dictation needs whisper-cpp, which turns speech into text on this computer. Install it?" "note Installing whisper-cpp…")" && "$said" == *"done Dictation is ready"*"rc=0" ]] && grep -qx "sudo -A pacman -S --needed --noconfirm whisper-cpp why=Installing whisper-cpp needs your password" "$FAKE/calls"'
   reset; rm -f "$t/bin/whisper-cli"
+  said=$(talk 'no\n' setup)
+  check "no package: decline the build before installing or downloading" '[[ "$said" == *"confirm Download and build whisper.cpp"*"rc=3" ]] && ! grep -Eq "^(sudo|curl)" "$FAKE/calls"'
+  printf 'bad source' > "$FAKE/curl-content"
   said=$(talk 'yes\n' setup)
-  check "no whisper-cpp, and the software sources lack it: 1" '[[ "$said" == *"Dictation needs whisper-cpp, which this computer'"'"'s software sources do not carry"*"rc=1" ]] && ! grep -q "^sudo" "$FAKE/calls"'
+  check "no package: unverified source is never installed" '[[ "$said" == *"whisper-cpp did not install"*"rc=1" && ! -e "$models/bin/whisper-cli" ]]'
+  reset; ready; mkdir -p "$models/bin"; mv "$t/bin/whisper-cli" "$models/bin/whisper-cli"
+  said=$(talk '' setup small)
+  check "a working private recognizer is reused without modifying PATH" '[[ "$said" == *"done Dictation is ready"*"rc=0" ]] && ! grep -Eq "^(sudo|curl)" "$FAKE/calls"'
+  printf 'bad model' > "$models/ggml-small.bin"
+  said=$(talk 'no\n' setup small)
+  check "a damaged installed model needs a verified replacement" '[[ "$said" == *"confirm Download the speech model"*"rc=3" ]]'
+  cp "$t/model" "$FAKE/curl-content"
+  said=$(talk 'yes\n' setup small)
+  check "repair replaces the old file after verification" '[[ "$said" == *"done Dictation is ready"*"rc=0" ]] && cmp "$t/model" "$models/ggml-small.bin"'
+  : > "$FAKE/whisper-fail"
+  said=$(talk '' setup small)
+  check "a recognizer that cannot start never reports ready" '[[ "$said" == *"whisper-cpp did not install"*"rc=1" ]]'
   reset; rm -f "$t/bin/whisper-cli"; : > "$FAKE/repo-has-whisper"
   said=$(talk 'no\n' setup)
   check "no whisper-cpp, install declined: 3" '[[ "$said" == *"Nothing changed"*"rc=3" ]] && ! grep -q "^sudo" "$FAKE/calls"'
@@ -167,16 +183,20 @@ fi
 reset
 res=$(run main)
 check "not set up: 3, and the Core opens on the row that sets it up ($res)" '[[ "$res" == "3|Dictation is not set up yet: takumi voice setup" ]] && grep -qx "qs -c takumi ipc --any-display call core search set up dictation" "$FAKE/calls" && ! grep -q pw-record "$FAKE/calls"'
+echo '@DEFAULT_SOURCE@' > "$FAKE/source"
+check "an unresolved server default is not a real microphone" '[[ -z "$(lib voice_mic)" ]]'
 ready; echo alsa_output.pci.analog-stereo.monitor > "$FAKE/source"
 res=$(run main)
 check "no microphone: 1, said ($res)" '[[ "$res" == "1|No microphone found" ]] && grep -q "^micOff|No microphone found|" "$FAKE/notices"'
+reset; ready; : > "$FAKE/muted"; res=$(run main)
+check "dictation leaves a muted microphone off" '[[ "$res" == "1|The microphone is muted."* ]] && ! listening && ! grep -q pw-record "$FAKE/calls"'
 reset; ready
 res=$(run main)
 check "listening ($res)" '[[ "$res" == "0|Listening" ]] && listening && grep -q "^mic|Listening…|Super+H again to stop|0|" "$FAKE/notices"'
 # The recorder starts asynchronously. Its first line may land after the
 # listening marker, especially during a busy login.
 waitfor 'grep -q "^pw-record " "$FAKE/calls"' || true
-check "the recorder: 16 kHz, one channel, named Dictation for the sound rows" 'grep -qx "pw-record --rate 16000 --channels 1 --format s16 -P {\"application.name\":\"Dictation\",\"media.name\":\"Dictation\"} $XDG_RUNTIME_DIR/takumi-voice.wav" "$FAKE/calls"'
+check "the recorder: 16 kHz, one channel, named Dictation on the selected input" 'grep -qx "pw-record --rate 16000 --channels 1 --format s16 -P {\"application.name\":\"Dictation\",\"media.name\":\"Dictation\"} --target alsa_input.pci.analog-stereo $XDG_RUNTIME_DIR/takumi-voice.wav" "$FAKE/calls"'
 check "the level shows while it listens" 'waitfor "grep -q \"^mic|Listening…|Super+H again to stop|[1-9][0-9]*|\" \"\$FAKE/notices\""'
 check "started again: still the one" '[[ "$(run main start)" == "0|Already listening" && "$(grep -c "^pw-record --rate" "$FAKE/calls")" -eq 1 ]]'
 printf '8\n7\n8\n' > "$FAKE/windows"; : > "$FAKE/notices"

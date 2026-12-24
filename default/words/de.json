@@ -1326,7 +1326,6 @@
   "Crash details copied": "Absturzdetails kopiert",
   "Details copied": "Details kopiert",
   "Dictation is ready: press Super+H, speak, then press it again": "Diktieren ist bereit: Drück Super+H, sprich und drück es dann noch einmal",
-  "Dictation needs whisper-cpp, which this computer's software sources do not carry": "Diktieren braucht whisper-cpp, das die Softwarequellen dieses Computers nicht anbieten",
   "Dictation needs whisper-cpp, which turns speech into text on this computer. Install it?": "Diktieren braucht whisper-cpp, das auf diesem Computer Sprache in Text verwandelt. Installieren?",
   "Disconnecting from Tailscale…": "Verbindung mit Tailscale wird getrennt…",
   "Downloading the speech model…": "Das Sprachmodell wird heruntergeladen…",
@@ -8859,5 +8858,10 @@
   "Capsule": "Kapsel",
   "The firmware still has its maker's keys, so Takumi cannot add its own yet. Clearing them may not have been saved, or the firmware put them back": "Die Firmware hat noch die Schlüssel des Herstellers, daher kann Takumi seine eigenen noch nicht hinzufügen. Vielleicht wurde das Löschen nicht gespeichert, oder die Firmware hat sie wiederhergestellt",
   "Under Secure Boot, open Key Management. Turn off Factory Key Provision if it is there, clear the keys, do not restore the factory keys, then save and exit": "Öffne unter Secure Boot das Key Management. Schalte Factory Key Provision aus, falls vorhanden, lösche die Schlüssel, stelle die Werksschlüssel nicht wieder her, dann speichere und beende",
-  "If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched": "Wenn Takumi danach nicht startet, schalte Secure Boot in den Firmware-Einstellungen aus. Deine Dateien bleiben unberührt"
+  "If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched": "Wenn Takumi danach nicht startet, schalte Secure Boot in den Firmware-Einstellungen aus. Deine Dateien bleiben unberührt",
+  "Download and build whisper.cpp here? Takumi will install any missing build tools first. This can take several minutes.": "whisper.cpp hier herunterladen und kompilieren? Takumi installiert zuerst fehlende Entwicklungswerkzeuge. Das kann einige Minuten dauern.",
+  "The microphone is muted": "Das Mikrofon ist stummgeschaltet",
+  "Unmute it in Sound and try again.": "Hebe die Stummschaltung unter Ton auf und versuche es erneut.",
+  "The microphone is muted. Unmute it in Sound and try again.": "Das Mikrofon ist stummgeschaltet. Hebe die Stummschaltung unter Ton auf und versuche es erneut.",
+  "The microphone stopped recording. Check the input in Sound.": "Das Mikrofon hat die Aufnahme beendet. Prüfe den Eingang unter Ton."
 }

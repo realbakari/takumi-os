@@ -70,6 +70,7 @@ forwarded to `localhost:2222`. Everything below works against a running VM:
 | `test/vm install` | unattended: boot the installer headless, provision, run the Takumi installer, power off |
 | `test/vm run` | boot the installed disk full screen, on a macOS desktop of its own: swipe sideways with three fingers (or Control and an arrow key) to go between it and your other windows; `TAKUMI_VM_WINDOW=1` opens a window instead |
 | `test/vm run --headless` | boot the installed disk without a window |
+| `test/vm run --microphone` | Attach the host microphone and speakers for voice input. The host may request microphone permission. A guest reboot keeps its existing virtual sound card. Only a new interactive VM launch with this flag adds input. |
 | `test/vm run --sound` | the same, with the VM's sound coming out of this computer (Core Audio on a Mac, PipeWire or PulseAudio on Linux). Without it the VM has a sound card that plays into nothing, so Radio says nothing can be heard; headless is always silent |
 | `test/vm ssh [cmd]` | a shell or a command as the takumi user (VM-only password from the provisioner) |
 | `test/vm shot <file.png>` | save what the screen shows |

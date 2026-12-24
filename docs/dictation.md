@@ -27,7 +27,13 @@ the percent, and the Core says "Dictation is ready". If the download stops
 stopped.
 
 When the computer lacks whisper-cpp, the program that turns speech into text,
-the same row asks to install it first and asks for your password in the Core.
+the same row offers to install it. If no package is available, setup asks
+before installing missing build tools and compiling the CPU version of
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) for the current user.
+It checks the source archive against a pinned SHA-256 digest before extracting
+it. Only the package manager needs your password. The local executable lives
+under `~/.local/share/takumi/voice/bin`. Setup verifies that the recognizer
+starts and rechecks an existing model before reporting success.
 
 The model depends on the computer's memory:
 
@@ -59,8 +65,8 @@ The microphone is recorded into memory (`$XDG_RUNTIME_DIR`), written down by
 the model on this computer, and deleted as soon as it has been written down.
 Dictation keeps no transcript file. The words reach the app through
 `wtype`'s standard input, never on a command line where other users could
-read them. A successful direct delivery leaves your clipboard alone. The one thing
-downloaded is the model, once, from whisper.cpp's own models
+read them. A successful direct delivery leaves your clipboard alone. Setup fetches
+the model from the upstream project
 (`huggingface.co/ggerganov/whisper.cpp`), and it is checked against the SHA-1
 whisper.cpp publishes for it before it is used.
 
@@ -80,11 +86,13 @@ takumi voice setup [model]          whisper-cpp and the speech model, asked for 
 
 1. `pw-record` records the microphone in use at 16 kHz, one channel, the
    rate the model listens at, named "Dictation" so the sound rows say who has
-   the microphone. Three times a second the level of the last tenth of a
+   the microphone. A muted input stays muted, and listening starts only
+   when the selected input provides samples. Three times a second the level of the last tenth of a
    second becomes the notice's meter (-55 dB of full scale is empty, -10 dB
    full), and the loudest moment is kept.
 2. The second press notes the window in front, stops the recorder and reads
-   the recording. Under half a second, or never louder than about -46 dB, is
+   the recording. If the meter missed the speech, Takumi also checks the
+   finished recording in tenths of a second. Under half a second, or never louder than about -46 dB, is
    nothing heard: a model given silence makes words up.
 3. `whisper-cli -m <model> -f <recording> -l auto -t <threads> -nt -np -sns`
    writes it down, on up to eight of the processor's threads, with its marks
@@ -110,8 +118,6 @@ meter, the start and the recording. The models live in
 - Words appearing while you speak: they come when you stop.
 - Spoken punctuation and commands ("new line", "delete that").
 - Choosing the language in the Core: it is set in `voice.toml`.
-- An ARM computer: Arch Linux ARM does not package whisper-cpp, so setup
-  says so and stops there.
 
 ## Testing
 

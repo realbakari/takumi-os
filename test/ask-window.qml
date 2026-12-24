@@ -50,6 +50,12 @@ AppWindow {
     AskState { id: book; engine: "claude"; watching: true }
     Talk { id: session }
     Ear { id: mic }
+    readonly property string recording: mic.mode
+    readonly property string queued: mic.pending
+    function missingSpeechModel() {
+        mic.problem = "Talking needs dictation’s speech model on this computer first.";
+        mic.needsSetup = true;
+    }
     AskPage {
         id: askPage
         maximumMeasure: preferences.measure
@@ -58,6 +64,7 @@ AppWindow {
         talk: session
         ear: mic
         store: book
+        onAct: (argv, words) => frame.destination = argv.join(" ")
         onOpenRoutines: frame.destination = "routines"
         onOpenModels: frame.destination = "models"
     }

@@ -10,9 +10,17 @@
 voice_run="${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}"
 voice_marker="$voice_run/takumi-voice"
 voice_dir="$HOME/.local/share/takumi/voice"
+# Prefer the distribution's CLI. The verified local build is private to
+# dictation so its directory never has to be added to the user's PATH.
+voice_engine() {
+  command -v whisper-cli && return 0
+  [[ -x "$voice_dir/bin/whisper-cli" ]] || return 1
+  printf '%s\n' "$voice_dir/bin/whisper-cli"
+}
 voice_config="$HOME/.config/takumi/voice.toml"
 voice_url="${TAKUMI_VOICE_URL:-https://huggingface.co/ggerganov/whisper.cpp/resolve/main}"
 voice_hint="Super+H again to stop"
+if [[ ${TAKUMI_SESSION_MOD:-} == Alt || -f "${TAKUMI_VM_MARK:-/etc/takumi/vm}" ]]; then voice_hint=${voice_hint//Super+H/Alt+H}; fi
 voice_limit=300   # seconds: a dictation left running stops by itself and is typed
 voice_talk_limit=60   # seconds: talking to Takumi stops by itself and is sent
 voice_patience=${TAKUMI_VOICE_PATIENCE:-80}   # tenths of a second with nothing said before "Talk to Takumi" gives up
@@ -98,8 +106,23 @@ voice_listening() {
 voice_mic() {
   local s
   s=$(LC_ALL=C pactl get-default-source 2>/dev/null || true)
-  case "$s" in "" | *.monitor | auto_null*) return 0 ;; esac
+  case "$s" in "" | @DEFAULT_SOURCE@ | @DEFAULT_MONITOR@ | *.monitor | auto_null*) return 0 ;; esac
   printf '%s\n' "$s"
+}
+voice_muted() {
+  [[ "$(LC_ALL=C pactl get-source-mute "$1" 2>/dev/null || true)" == "Mute: yes" ]]
+}
+
+# A recorder can stay alive with only a WAV header when it cannot link
+# to its input. Wait up to two seconds for actual samples.
+voice_started() {
+  local i
+  for (( i=0; i<20; i++ )); do
+    kill -0 "$1" 2>/dev/null || return 1
+    if [[ -s "$2" ]] && (( $(wc -c < "$2") >= 44 + 320 )); then return 0; fi
+    sleep 0.1
+  done
+  return 1
 }
 
 # voice_spawn <command...>: started on its own; its pid in voice_pid.
@@ -147,7 +170,9 @@ voice_transcribe() {
   local model out
   model=$(voice_model)
   [[ -n "$model" ]] || return 1
-  out=$(whisper-cli -m "$model" -f "$1" -l "$(voice_language)" -t "$(voice_threads)" -nt -np -sns 2>/dev/null) || return 1
+  local engine
+  engine=$(voice_engine) || return 1
+  out=$("$engine" -m "$model" -f "$1" -l "$(voice_language)" -t "$(voice_threads)" -nt -np -sns 2>/dev/null) || return 1
   printf '%s\n' "$out" | voice_clean
 }
 
@@ -171,10 +196,12 @@ voice_focus() {
 
 # --- Talking to Takumi (docs/voice.md): the Core listens, Intent acts, and the answer can be spoken ---
 
-# voice_record <recording>: pw-record started on the microphone in use, at the rate the speech model listens
+# voice_record <recording> <source> [dictation]: pw-record on the microphone in use, at the rate the speech model listens
 # at; its pid in voice_pid. The name is what the Core's sound rows show while it listens.
 voice_record() {
-  voice_spawn pw-record --rate 16000 --channels 1 --format s16 -P '{"application.name":"Takumi","media.name":"Talking to Takumi"}' "$1"
+  local properties='{"application.name":"Takumi","media.name":"Talking to Takumi"}'
+  if [[ ${3:-} == dictation ]]; then properties='{"application.name":"Dictation","media.name":"Dictation"}'; fi
+  voice_spawn pw-record --rate 16000 --channels 1 --format s16 -P "$properties" --target "$2" "$1"
 }
 # voice_end <pid>: the recorder finishes its file.
 voice_end() {
@@ -185,7 +212,20 @@ voice_end() {
 # voice_heard <recording> <loudest>: true when the recording holds speech: half a second at least, louder than
 # a quiet room at its loudest.
 voice_heard() {
-  [[ -s "$1" ]] && (( $(wc -c < "$1" | tr -d ' ') >= 44 + 16000 && ${2:-0} >= voice_quiet ))
+  [[ -s "$1" ]] && (( $(wc -c < "$1") >= 44 + 16000 )) || return 1
+  (( ${2:-0} >= voice_quiet )) && return 0
+  # Samples can land between meter polls or only when the recorder closes.
+  # Check the finished file in 100 ms windows before discarding a quiet take.
+  od -An -v -t d2 -j 44 "$1" 2>/dev/null | awk -v quiet="$voice_quiet" '
+    BEGIN { threshold = 32768 * 10 ^ ((quiet * .45 - 55) / 20) }
+    { for (i = 1; i <= NF; ++i) {
+        sum += $i * $i
+        if (++n == 1600) {
+          if (sum >= n * threshold * threshold) heard = 1
+          n = sum = 0
+        }
+      } }
+    END { exit !heard }'
 }
 
 # Spoken replies: RHVoice, from Arch's repositories, makes the voice on this computer; pw-play plays it.

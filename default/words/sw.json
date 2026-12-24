@@ -1426,7 +1426,6 @@
   "Crash details copied": "Maelezo ya hitilafu yamenakiliwa",
   "Details copied": "Maelezo yamenakiliwa",
   "Dictation is ready: press Super+H, speak, then press it again": "Imla iko tayari: bonyeza Super+H, ongea, kisha bonyeza tena",
-  "Dictation needs whisper-cpp, which this computer's software sources do not carry": "Imla inahitaji whisper-cpp, ambayo vyanzo vya programu vya kompyuta hii havina",
   "Dictation needs whisper-cpp, which turns speech into text on this computer. Install it?": "Imla inahitaji whisper-cpp, inayogeuza sauti kuwa maandishi kwenye kompyuta hii. Isakinishwe?",
   "Disconnecting from Tailscale…": "Inatenganisha na Tailscale…",
   "Downloading the speech model…": "Inapakua modeli ya sauti…",
@@ -8959,5 +8958,10 @@
   "Capsule": "Kapsuli",
   "The firmware still has its maker's keys, so Takumi cannot add its own yet. Clearing them may not have been saved, or the firmware put them back": "Firmware bado ina funguo za mtengenezaji, kwa hiyo Takumi haiwezi kuongeza zake bado. Huenda kufuta hakukuhifadhiwa, au firmware ilizirudisha",
   "Under Secure Boot, open Key Management. Turn off Factory Key Provision if it is there, clear the keys, do not restore the factory keys, then save and exit": "Chini ya Secure Boot, fungua Key Management. Zima Factory Key Provision ikiwa ipo, futa funguo, usirudishe funguo za kiwandani, kisha hifadhi na utoke",
-  "If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched": "Ikiwa Takumi haitawaka baadaye, zima Secure Boot katika mipangilio ya firmware. Faili zako haziguswi"
+  "If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched": "Ikiwa Takumi haitawaka baadaye, zima Secure Boot katika mipangilio ya firmware. Faili zako haziguswi",
+  "Download and build whisper.cpp here? Takumi will install any missing build tools first. This can take several minutes.": "Pakua na ujenge whisper.cpp hapa? Takumi itasakinisha kwanza zana zinazokosekana za kujenga programu. Hii inaweza kuchukua dakika chache.",
+  "The microphone is muted": "Maikrofoni imenyamazishwa",
+  "Unmute it in Sound and try again.": "Washa maikrofoni kwenye Sauti na ujaribu tena.",
+  "The microphone is muted. Unmute it in Sound and try again.": "Maikrofoni imenyamazishwa. Washa maikrofoni kwenye Sauti na ujaribu tena.",
+  "The microphone stopped recording. Check the input in Sound.": "Maikrofoni imeacha kurekodi. Angalia ingizo kwenye Sauti."
 }

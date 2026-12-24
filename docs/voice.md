@@ -129,9 +129,14 @@ again, the key was let go and what you said is sent.
 
 **Listening.** `takumi voice listen` records the microphone in use with
 `pw-record` at 16 kHz, one channel, named "Talking to Takumi" for the sound
-rows. Ten times a second it prints `level <0-100>` from the last tenth of a
+rows. It checks for mute and binds to the selected input. A recorder that
+delivers no samples within two seconds fails. If it exits while listening,
+Takumi discards the partial request. Ten times a second it prints
+`level <0-100>` from the last tenth of a
 second (-55 dB of full scale is empty, -10 dB full), which the bars follow. A
-line on its stdin (the key let go) stops it; `--until-quiet` stops after two
+line on its stdin stops it, except `until-quiet` which keeps the same
+recording open and switches to automatic stop. A second press can still
+stop the recording. Like `--until-quiet`, automatic stop waits for two
 tenths of speech and a second of quiet. Under half a second, or never louder
 than about -46 dB, is nothing heard. Otherwise `whisper-cli` writes it down
 with dictation's model (`lib/voice.sh`, as dictation does) and it prints

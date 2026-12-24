@@ -38,10 +38,13 @@ QtObject {
 
     // --- The key: each press judged by the one before it (Look/Hold.js) ---
     property var keyState: Hold.fresh()
+    property bool finishingHold: false
     function key(at) {
         at = at || Date.now();
-        // The same key still repeating after it was judged let go (a busy computer): not a new press.
-        if (mode === "writing" && at - keyState.lastKey < Hold.gapMax) { keyState = Object.assign({}, keyState, { lastKey: at }); return; }
+        // Escape, a missing model, or a disconnected mic can end recording
+        // before the held key stops repeating. Do not reopen the recorder.
+        if ((finishingHold || mode === "writing") && at - keyState.lastKey < Hold.gapMax) { keyState = Object.assign({}, keyState, { lastKey: at }); return; }
+        finishingHold = false;
         const r = Hold.press(keyState, at, core.openOn !== "", hearing && byKey);
         keyState = r.state;
         switch (r.action) {
@@ -53,7 +56,7 @@ QtObject {
         }
     }
     // The Core saw a key go up or another key go down: the next press of Super+Space is a new one.
-    function keySeen() { keyState = Object.assign({}, keyState, { letGo: true }); if (hearing && byKey) stop(); }
+    function keySeen() { finishingHold = false; keyState = Object.assign({}, keyState, { letGo: true }); if (hearing && byKey) stop(); }
     // One press came after the Palette opened and no second followed: a new press, which closes it.
     property Timer holdCheck: Timer {
         interval: 250
@@ -122,7 +125,8 @@ QtObject {
 
     // --- Listening ---
     function listen(held) {
-        if (ear.running) return;
+        if (ear.starting || ear.running || mode === "asking") return;
+        ear.starting = true; ear.cancelled = false; ear.heard = ""; ear.last = "";
         if (held) letGo.restart();
         quiet();
         byKey = !!held;
@@ -136,40 +140,51 @@ QtObject {
         if (!hearing) return;
         letGo.stop();
         mode = "writing"; detail = Words.tr("Writing it down…"); level = 0;
-        if (ear.running) ear.write("stop\n");
+        if (!ear.starting && ear.running) ear.write("stop\n");
     }
     // Esc while it listens or writes down: nothing is written down or sent.
     function cancel() {
         letGo.stop();
-        if (ear.running) { ear.cancelled = true; ear.signal(15); }
+        if (byKey && !keyState.letGo) finishingHold = true;
+        ear.cancelled = true;
+        if (!ear.starting && ear.running) ear.signal(15);
         clear();
     }
     property Process ear: Process {
         property bool cancelled: false
+        property bool starting: false
         property string heard: ""
         property string last: ""
         stdinEnabled: true
-        onRunningChanged: if (running) { cancelled = false; heard = ""; last = ""; }
+        onStarted: {
+            starting = false;
+            if (cancelled) companion.ear.signal(15);
+            else if (companion.mode === "writing") companion.ear.write("stop\n");
+        }
         // Lines still coming from an ear that was cancelled (Esc) are stale: they would put its level and notes back
         // on a Core that has moved on.
         stdout: SplitParser {
             onRead: line => {
                 if (companion.ear.cancelled) return;
-                if (line.startsWith("level ")) { companion.level = Math.min(1, Number(line.slice(6)) / 100); return; }
-                if (line.startsWith("note ")) { companion.detail = line.slice(5); return; }
-                if (line.startsWith("heard ")) { companion.ear.heard = line.slice(6); return; }
-                companion.ear.last = line;
+                if (line.startsWith("level ")) { companion.level = Math.max(0, Math.min(1, Number(line.slice(6)) / 100 || 0)); return; }
+                if (line.startsWith("note ")) { companion.mode = "writing"; companion.detail = Words.tr(line.slice(5)); return; }
+                if (line.startsWith("heard ")) { companion.ear.heard = line.slice(6).trim(); return; }
+                if (line.trim()) companion.ear.last = line.trim();
             }
         }
         onExited: code => {
+            starting = false;
             if (cancelled) return;
+            companion.letGo.stop();
+            if (companion.byKey && !companion.keyState.letGo) companion.finishingHold = true;
+            companion.byKey = false;
             if (code === 0 && heard !== "") { companion.ask(heard); return; }
             if (code === 3) {
                 companion.clear();
-                companion.core.search("set up dictation");
+                companion.core.search(Words.tr("Set up dictation"));
                 return;
             }
-            companion.answer(code === 4 ? Words.tr("Nothing heard") : (last || Words.tr("That did not work")),
+            companion.answer(code === 4 ? Words.tr("Nothing heard") : (last ? Words.tr(last) : Words.tr("That did not work")),
                              code === 4 ? Words.tr("speak a little closer, then try again") : "", code === 4 ? "puzzled" : "sad", false);
         }
     }

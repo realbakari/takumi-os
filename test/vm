@@ -5,6 +5,7 @@
 #   test/vm iso              boot the archboot aarch64 installer with a fresh disk, in a window
 #   test/vm run [--headless] boot the installed disk, full screen (TAKUMI_VM_WINDOW=1: in a window;
 #                            headless: no window, serial log in the VM dir)
+#   test/vm run --microphone  connect the host microphone and speakers (requires host permission)
 #   test/vm run --sound      the same, with the VM's sound coming out of this computer (silent otherwise)
 #   test/vm serial           boot the installed disk on this terminal's serial console
 #   test/vm ssh [command]    a shell or a command in the running VM, as the takumi user
@@ -24,7 +25,16 @@
 set -euo pipefail
 
 cmd=${1:-run}; shift || true
-headless=0 sound=0; for a in "$@"; do [[ "$a" == --headless ]] && headless=1; [[ "$a" == --sound ]] && sound=1; done
+headless=0 sound=0 microphone=0
+if [[ "$cmd" != ssh && "$cmd" != type ]]; then
+  for a in "$@"; do
+    case "$a" in
+      --headless) headless=1 ;;
+      --sound) sound=1 ;;
+      --microphone) if [[ "$cmd" == run ]]; then microphone=1; sound=1; fi ;;
+    esac
+  done
+fi
 serial_dev=${TAKUMI_VM_SERIAL:-}
 [[ "$cmd" == serial ]] && { cmd=run; headless=1; serial_dev=${serial_dev:-mon:stdio}; }
 
@@ -232,9 +242,13 @@ args=(
   -netdev user,id=n0,hostfwd=tcp:127.0.0.1:"$sport"-:22 -device virtio-net-pci,netdev=n0
   -virtfs local,path="$repo",mount_tag=takumi,security_model=mapped-xattr,id=takumi
   -device qemu-xhci -device usb-kbd
-  -device intel-hda -device hda-output,audiodev=snd0
+  -device intel-hda
   -monitor "tcp:127.0.0.1:$mport,server,nowait"
 )
+# Output-only stays the default, including with --sound. Headless runs never
+# attach a host input, even if given the microphone flag.
+if (( microphone && ! headless )); then args+=(-device "hda-duplex,audiodev=snd0")
+else args+=(-device "hda-output,audiodev=snd0"); fi
 # The sound card is always there, so apps find speakers; it plays into nothing unless --sound asks for this
 # computer's own output (Core Audio on a Mac, PipeWire or PulseAudio on Linux). Headless never makes a sound.
 # shellcheck disable=SC2054  # QEMU's own commas, inside one argument

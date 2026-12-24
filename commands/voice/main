@@ -46,12 +46,11 @@ finish() {
   local win loudest text rc=0
   win=$(voice_window)    # where you were when you stopped: the words go there
   end_recording
-  loudest=$(cat "$voice_marker.loudest" 2>/dev/null || echo 100)
+  loudest=$(cat "$voice_marker.loudest" 2>/dev/null || echo 0)
   rm -f "$voice_marker.loudest"
   # Under half a second, or never louder than a quiet room: no words to write down (a model given silence
   # makes some up).
-  [[ -s "$wav" ]] || nothing_heard
-  (( $(wc -c < "$wav" | tr -d ' ') >= 44 + 16000 && ${loudest:-100} >= voice_quiet )) || nothing_heard
+  voice_heard "$wav" "$loudest" || nothing_heard
   takumi notice mic "Writing it down…" "" -1 60 >/dev/null 2>&1 || true
   if ! text=$(voice_transcribe "$wav"); then
     rm -f "$wav"
@@ -92,7 +91,7 @@ fi
 case "$what" in stop | cancel) echo "Not listening"; exit 0 ;; esac
 
 # Not set up: the Core opens on the row that sets it up, with the model's size.
-if ! command -v whisper-cli >/dev/null || [[ -z "$(voice_model)" ]]; then
+if ! voice_engine >/dev/null || [[ -z "$(voice_model)" ]]; then
   qs -c takumi ipc --any-display call core search "set up dictation" >/dev/null 2>&1 || true
   echo "Dictation is not set up yet: takumi voice setup" >&2
   exit 3
@@ -101,19 +100,25 @@ if ! command -v pw-record >/dev/null; then
   takumi notice warn "Dictation needs pw-record" "it comes with PipeWire's audio tools" -1 >/dev/null 2>&1 || true
   echo "Dictation needs pw-record" >&2; exit 1
 fi
-if [[ -z "$(voice_mic)" ]]; then
+mic=$(voice_mic)
+if [[ -z "$mic" ]]; then
   takumi notice micOff "No microphone found" "plug one in, or choose one under Sound" -1 4 >/dev/null 2>&1 || true
   echo "No microphone found" >&2; exit 1
+fi
+if voice_muted "$mic"; then
+  takumi notice micOff "The microphone is muted" "Unmute it in Sound and try again." -1 4 >/dev/null 2>&1 || true
+  echo "The microphone is muted. Unmute it in Sound and try again." >&2; exit 1
 fi
 mkdir -p "$voice_run"
 wav="$voice_run/takumi-voice.wav"
 rm -f "$wav" "$voice_marker.loudest"
 # 16 kHz, one channel: what the speech model listens to. The name is what the Core's sound rows show while it
 # listens ("Dictation is using the microphone").
-voice_spawn pw-record --rate 16000 --channels 1 --format s16 -P '{"application.name":"Dictation","media.name":"Dictation"}' "$wav"
+voice_record "$wav" "$mic" dictation
 rec=$voice_pid
-sleep 0.3
-if ! kill -0 "$rec" 2>/dev/null; then
+if ! voice_started "$rec" "$wav"; then
+  kill -TERM "$rec" 2>/dev/null || true
+  rm -f "$wav"
   takumi notice warn "The microphone did not start" "" -1 >/dev/null 2>&1 || true
   echo "The microphone did not start" >&2; exit 1
 fi

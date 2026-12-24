@@ -43,6 +43,8 @@ Column {
     readonly property var waitingCard: talk && talk.question && talk.waitingCard ? talk.waitingCard : null
     readonly property bool working: talk !== null && talk.live && !question && !waitingCard
     readonly property bool recording: ear !== null && ear.mode !== ""
+    Shortcut { sequence: "Escape"; enabled: composer.visible && composer.recording; onActivated: composer.ear.cancel() }
+    onVisibleChanged: if (!visible && recording) ear.cancel()
     readonly property bool confirming: question?.kind === "confirm"
     readonly property bool locked: working || waitingCard !== null || confirming || recording || !ready
     // A command can exit or replace a password prompt without an answer.
@@ -64,7 +66,13 @@ Column {
     readonly property bool canRecall: !locked && !masking && !talk?.live && !input.inputMethodComposing && !input.text
     readonly property bool canBrowse: visible && ready && !talk?.live && !question && !waitingCard && !masking && !recording && !input.inputMethodComposing
     onCanBrowseChanged: if (!canBrowse && actions?.visible) actions.dismiss()
-    Connections { target: input; function onTextChanged() { if (!composer.instant) composer.pick = ""; } }
+    Connections {
+        target: input
+        function onTextChanged() {
+            if (!composer.instant) composer.pick = "";
+            if (input.text && composer.ear?.problem) composer.ear.dismiss();
+        }
+    }
     function recall(request) {
         // Restore the question only. Answers, commands and past approvals
         // never enter the draft or leave the computer through this action.
@@ -133,6 +141,18 @@ Column {
         Timer { id: clock; property real now: Date.now(); interval: 250; repeat: true; running: composer.question !== null && composer.question.deadline > 0; onTriggered: now = Date.now() }
     }
 
+    // Setup is a local command. Its download and installation questions use
+    // the ordinary confirmation flow, without sending anything to Intent.
+    AskButton {
+        visible: !!composer.ear?.needsSetup && composer.canRecall
+        text: Words.tr("Set up dictation")
+        onClicked: {
+            composer.ear.dismiss();
+            composer.focusField();
+            composer.act(["takumi", "voice", "setup"], text);
+        }
+    }
+
     Rectangle {
         id: bar
         width: composer.width
@@ -170,6 +190,9 @@ Column {
             onClicked: actions.show()
             Icon {
                 anchors.centerIn: parent
+                // These controls never scroll. A clipped software layer can
+                // leave the glyph blank on a scaled display.
+                layer.enabled: false
                 name: "cross"
                 rotation: 45
                 color: Theme.foreground
@@ -178,7 +201,7 @@ Column {
 
         // The microphone: held, it listens until let go; its five bars follow your voice in the accent, the one
         // thing that moves while it listens.
-        Pressable {
+        Rectangle {
             id: mic
             anchors.right: go.left
             anchors.rightMargin: Style.stepHair
@@ -186,12 +209,20 @@ Column {
             visible: !composer.question && !composer.waitingCard && !composer.working
             width: bar.control; height: width
             radius: Style.slotRadius
-            raised: false
+            color: pressed ? Theme.tint(Style.fillPressed) : pointer.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
+            readonly property bool pressed: pointer.pressed
             enabled: composer.ready && !!composer.ear && !input.text && !input.preeditText && !composer.talk?.live
             opacity: enabled ? 1 : Style.textFaint
-            accessibleName: Words.tr("Hold to talk")
+            readonly property string accessibleName: Words.tr("Hold to talk")
+            Accessible.role: Accessible.Button
+            Accessible.name: accessibleName
             // From the keyboard it listens until you stop speaking, and the line has the keys again: Esc there ends it.
-            function listen() { if (visible && enabled && !composer.recording) { composer.ear.begin(false); input.forceActiveFocus(); } }
+            function listen() {
+                if (!visible || !enabled) return;
+                if (composer.recording) composer.ear.release(false);
+                else composer.ear.begin(false);
+                input.forceActiveFocus();
+            }
             activeFocusOnTab: true
             FocusRing {}
             Keys.onPressed: event => {
@@ -200,18 +231,28 @@ Column {
                 listen();
             }
             Accessible.onPressAction: listen()
-            property real downAt: 0
-            onPressedChanged: {
-                if (!composer.ear) return;
-                if (pressed) { downAt = Date.now(); composer.ear.begin(true); }
-                else if (Date.now() - downAt < AskStyle.holdTap && composer.ear.mode === "listening") {
-                    // A tap: listen until you stop speaking instead.
-                    composer.ear.untilQuiet();
-                } else composer.ear.release();
+            // A lost grab and a right click must never send a recording.
+            MouseArea {
+                id: pointer
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                property real downAt: 0
+                onPressed: mouse => {
+                    if (composer.ear.mode === "writing") { mouse.accepted = false; return; }
+                    // A second tap ends the phrase immediately.
+                    if (composer.recording) { downAt = 0; return; }
+                    downAt = Date.now();
+                    input.forceActiveFocus();
+                    composer.ear.begin(true);
+                }
+                onCanceled: composer.ear?.cancel()
+                onReleased: composer.ear?.release(Date.now() - downAt < AskStyle.holdTap)
             }
             Icon {
                 anchors.centerIn: parent
                 visible: !composer.ear || composer.ear.mode !== "listening"
+                layer.enabled: false
                 name: "mic"
                 size: Style.icon
                 color: Theme.withAlpha(Theme.foreground, Style.textDim)
@@ -381,7 +422,9 @@ Column {
             anchors.right: parent.right
             anchors.rightMargin: bar.inset
             visible: !composer.confirming && !composer.waitingCard
-            width: stopping ? stopWord.implicitWidth + Style.stepBlock : bar.control
+            // A translated Stop label must not push the microphone out from
+            // under a held pointer. Reserve one button for each while recording.
+            width: stopWord.visible ? stopWord.implicitWidth + Style.stepBlock : bar.control
             height: bar.control
             anchors.verticalCenter: parent.verticalCenter
             radius: Style.slotRadius
@@ -398,15 +441,16 @@ Column {
             }
             Icon {
                 anchors.centerIn: parent
-                visible: !go.stopping
-                name: "send"
+                visible: !stopWord.visible
+                layer.enabled: false
+                name: composer.recording ? "stop" : "send"
                 size: Style.icon
                 color: go.sendable ? Theme.accentInk : Theme.withAlpha(Theme.foreground, Style.textDim)
             }
             Label {
                 id: stopWord
                 anchors.centerIn: parent
-                visible: go.stopping
+                visible: go.stopping && !composer.recording
                 text: Words.tr("Stop")
                 font.weight: Font.DemiBold
             }

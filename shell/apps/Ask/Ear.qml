@@ -15,29 +15,32 @@ Item {
     property string problem: ""         // why it heard nothing it could write down, in words
     property bool needsSetup: false     // dictation's speech model is not on the computer yet
     property bool cancelled: false
-    property bool restartOnExit: false
+    property bool starting: false
+    property string pending: ""
     signal heard(string words)
 
     function begin(held) {
-        if (proc.running || restartOnExit) return;
-        mode = "listening"; level = 0; heardWords = ""; problem = ""; needsSetup = false; cancelled = false;
+        if (starting || proc.running || mode !== "") return;
+        starting = true; pending = ""; proc.last = ""; cancelled = false;
+        level = 0; heardWords = ""; dismiss(); mode = "listening";
         proc.command = held ? ["takumi", "voice", "listen"] : ["takumi", "voice", "listen", "--until-quiet"];
         proc.running = true;
     }
-    // A short press changes recording mode. Wait for the old recorder
-    // to release the microphone, and let Escape withdraw the restart.
-    function untilQuiet() {
-        if (!proc.running || cancelled) return;
-        restartOnExit = true;
-        cancelled = true;
-        proc.signal(15);
+    function dismiss() { problem = ""; needsSetup = false; }
+    // Keep the same recording across a tap, including the first syllable.
+    // A quick release can arrive before Quickshell has opened stdin.
+    function release(tapped) {
+        if (cancelled || mode !== "listening") return;
+        const command = tapped ? "until-quiet\n" : "stop\n";
+        if (starting) pending = command;
+        else if (proc.running) proc.write(command);
+        if (!tapped) mode = "writing";
     }
-    function release() { if (proc.running && !cancelled && mode === "listening") { proc.write("\n"); mode = "writing"; } }
     // Esc, or the window closing: nothing is written down or sent.
     function cancel() {
-        restartOnExit = false;
+        pending = "";
         cancelled = true;
-        if (proc.running) proc.signal(15);
+        if (!starting && proc.running) proc.signal(15);
         mode = ""; level = 0; heardWords = "";
     }
 
@@ -45,7 +48,12 @@ Item {
         id: proc
         property string last: ""
         stdinEnabled: true
-        onRunningChanged: if (running) last = ""
+        onStarted: {
+            ear.starting = false;
+            if (ear.cancelled) proc.signal(15);
+            else if (ear.pending) proc.write(ear.pending);
+            ear.pending = "";
+        }
         stdout: SplitParser {
             onRead: line => {
                 if (ear.cancelled) return;
@@ -56,22 +64,14 @@ Item {
             }
         }
         onExited: (exitCode, exitStatus) => {
-            if (ear.restartOnExit) {
-                Qt.callLater(() => {
-                    if (!ear.restartOnExit) return;
-                    ear.restartOnExit = false;
-                    ear.begin(false);
-                });
-                return;
-            }
-            const wasCancelled = ear.cancelled;
+            ear.starting = false; ear.pending = "";
             ear.mode = ""; ear.level = 0;
-            if (wasCancelled) return;
+            if (ear.cancelled) return;
             if (exitCode === 0 && ear.heardWords !== "") { ear.heard(ear.heardWords); return; }
             ear.needsSetup = exitCode === 3;
             ear.problem = exitCode === 4 ? Words.tr("Nothing heard. Hold the microphone and speak, then let go.")
                 : exitCode === 3 ? Words.tr("Talking needs dictation’s speech model on this computer first.")
-                : (proc.last || Words.tr("The microphone did not work."));
+                : (proc.last ? Words.tr(proc.last) : Words.tr("The microphone did not work."));
         }
     }
 }

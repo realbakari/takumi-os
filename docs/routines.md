@@ -91,10 +91,11 @@ cancels recording and transcription before a request is sent.
 The microphone on the right of the field listens while it is held, as `Super+Space`
 does ([voice.md](voice.md)): five bars follow your voice in the accent, "Let
 go to send", "Writing it down on this computer…", and the words become the
-request. A short press listens until you stop speaking. Ask waits for the
-first recorder to exit before starting this mode. Esc, leaving the Ask
-page or starting a command cancels recording and any pending restart. Send is the arrow at
-the field's right; while Intent works it is **Stop**.
+request. A tap keeps the same recording open until you stop speaking or tap
+the microphone again. Esc, the square Stop button, leaving the Ask page or
+starting a command cancels the recording. If the speech model is missing,
+**Set up dictation** opens the local installation and download prompts in
+Ask. After setup, press the microphone again when you are ready to speak.
 
 With no engine set up, or when Intent answers that it is not set up (exit 3:
 no key, Claude Code missing), the page does not fail: it says why and offers
