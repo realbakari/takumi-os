@@ -34,6 +34,10 @@ and again only after it has been above 20 %. BlueZ announces all of it
 before the desktop started is no news. To see the battery all the time, keep it
 in the capsule: `takumi core keep headphones` ([shell.md](shell.md#readings-you-keep)).
 
+Paired headphones and speakers take over playback each time they connect,
+including at login. The shell waits for the matching [sound output](sound.md#bluetooth-headsets)
+independently of the battery notice. Disconnecting cancels that wait.
+
 ## Pairing
 
 `takumi bluetooth pair <address>` is a conversation (`lib/core.sh`). It runs

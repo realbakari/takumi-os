@@ -2,6 +2,7 @@
 // Once more when one runs low. BlueZ says all of it, so nothing is asked on a clock. See docs/bluetooth.md.
 import QtQuick
 import Quickshell.Bluetooth
+import Quickshell.Io
 import "../Look"
 
 QtObject {
@@ -31,6 +32,12 @@ QtObject {
             required property var modelData
             readonly property bool here: modelData.connected && modelData.paired
             readonly property int level: modelData.batteryAvailable ? Math.round(modelData.battery * 100) : -1
+            // The output can arrive after BlueZ, even at login when notices are quiet. Stop
+            // waiting on disconnect. A battery change must never undo a manual output choice.
+            property Process route: Process {
+                command: ["takumi", "audio", "bluetooth", device.modelData.address]
+                running: device.here && !!device.modelData.address && !/^(input-|phone$)/.test(device.modelData.icon)
+            }
             property bool toldLow: false
             onHereChanged: {
                 toldLow = false;

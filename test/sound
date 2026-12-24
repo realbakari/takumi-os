@@ -74,6 +74,7 @@ cat > "$t/bin/wpctl" <<'EOF'
 #!/bin/sh
 printf 'wpctl %s\n' "$*" >> "$FAKE/calls"
 [ -e "$FAKE/down" ] && exit 1
+[ "$1" = set-default ] && [ -e "$FAKE/not-ready" ] && exit 1
 case "$1" in
   get-volume) case "$2" in *SINK*) cat "$FAKE/sink" ;; *) [ -s "$FAKE/source" ] || exit 1; cat "$FAKE/source" ;; esac ;;
 esac
@@ -229,6 +230,37 @@ out=$(commands/audio/output hdmi || true)
 check "switching sets the default ($out)" 'called "wpctl set-default 61" && [[ "$out" == "Sound goes to HDMI 1" ]]'
 check "switching moves what plays, not what records" 'called "pw-metadata 70 target.object 161" && ! grep -q "pw-metadata 71" "$FAKE/calls"'
 check "switching says so in the Core" 'noticed "display|HDMI 1|Sound goes here|"'
+
+# Reconnect during playback. The microphone and a second identically named headset
+# appear first. The delayed output only carries its address on its card.
+reset
+mkdir "$t/quick"
+cat > "$t/quick/sleep" <<'EOF'
+#!/bin/sh
+echo wait >> "$FAKE/calls"
+rm -f "$FAKE/not-ready"
+if [ -e "$FAKE/later" ]; then mv "$FAKE/later" "$FAKE/dump.json"; fi
+EOF
+chmod +x "$t/quick/sleep"
+follow() { PATH="$t/quick:$PATH" takumi audio bluetooth "$@"; }
+jq '. + [{"id": 52, "type": "PipeWire:Interface:Device", "info": {"props": {"device.api":"bluez5", "api.bluez5.address":"AA:BB:CC:DD:EE:01"}}},
+          {"id": 65, "type": "PipeWire:Interface:Node", "info": {"props": {"device.id":52, "media.class":"Audio/Source", "node.name":"bluez_input.AA_BB_CC_DD_EE_01.0"}}}]' "$t/dump.orig" > "$FAKE/dump.json"
+jq '. + [{"id": 66, "type": "PipeWire:Interface:Node", "info": {"props": {"device.id":52, "media.class":"Audio/Sink", "node.name":"bluez_output.headset",
+          "node.description":"WH-1000XM4", "object.serial":266}}}]' "$FAKE/dump.json" > "$FAKE/later"
+check "wait for this headset, move current playback once, no recordings or duplicate notice" 'follow aa:bb:cc:dd:ee:01 && [[ "$(cat "$FAKE/calls")" == $'"'"'wait\nwpctl set-default 66\npw-metadata 70 target.object 266'"'"' && ! -s "$FAKE/notices" ]]'
+reset
+jq '(.[] | select(.id == 40) | .metadata[0].value.name) = "bluez_output.AA_BB.1"' "$t/dump.orig" > "$FAKE/dump.json"
+check "Pulse chose it already but the song was pinned to the speakers" 'follow AA:BB:CC:DD:EE:FF && called "pw-metadata 70 target.object 162"'
+reset
+jq '(.[] | select(.id == 62) | .info.props) |= (del(."api.bluez5.address") | ."node.name" = "bluez_output.AA_BB_CC_DD_EE_02.1")' "$t/dump.orig" > "$FAKE/dump.json"
+check "address only in the node name" 'follow AA:BB:CC:DD:EE:02 && called "wpctl set-default 62"'
+reset
+touch "$FAKE/not-ready"
+jq '(.[] | select(.id == 62)) |= (.id = 86 | .info.props["object.serial"] = 291)' "$t/dump.orig" > "$FAKE/later"
+check "a failed first switch retries on the new profile without moving to a stale serial" 'follow AA:BB:CC:DD:EE:FF && called "wpctl set-default 62" && called "wpctl set-default 86" && called "pw-metadata 70 target.object 291" && ! called "pw-metadata 70 target.object 162" && [[ ! -s "$FAKE/notices" ]]'
+reset
+check "a name is never an address" 'rc=0; follow WH-1000XM4 2>/dev/null || rc=$?; [[ $rc == 2 && ! -s "$FAKE/calls" ]]'
+check "no matching sink times out quietly, leaving the other headset alone" 'rc=0; follow AA:BB:CC:DD:EE:03 || rc=$?; [[ $rc == 3 && ! -s "$FAKE/notices" ]] && ! grep -vq "^wait$" "$FAKE/calls"'
 reset
 rc=0; out=$(commands/audio/output nowhere) || rc=$?
 check "no such output: 3 and words ($out)" '[[ $rc -eq 3 && "$out" == "There is no output called nowhere" ]]'

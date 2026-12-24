@@ -99,7 +99,8 @@ audio_devices() {
     ([.[] | select(.type == "PipeWire:Interface:Metadata" and .props["metadata.name"] == "default")
           | .metadata[]? | select(.key == "default.audio.sink" or .key == "default.audio.source") | {(.key): .value.name}] | add // {}) as $def
     | (map(select(.type == "PipeWire:Interface:Device")
-           | {key: (.id | tostring), value: {api: prop("device.api"), desc: prop("device.description"), routes: (.info.params.Route // [])}}) | from_entries) as $devs
+           | {key: (.id | tostring), value: {api: prop("device.api"), desc: prop("device.description"), routes: (.info.params.Route // []),
+                 address: (prop("api.bluez5.address") // prop("device.string"))}}) | from_entries) as $devs
     | [ .[] | select(.type == "PipeWire:Interface:Node" and prop("node.name") != "auto_null" and prop("node.name") != "takumi-recording" and ((prop("filter.smart") | truthy) | not))
         | (prop("media.class") // "") as $class
         | (if ($class | startswith("Audio/Sink")) then "out" elif ($class | startswith("Audio/Source")) then "in" else empty end) as $dir
@@ -117,7 +118,11 @@ audio_devices() {
            short: ($plain | sub("^Bluetooth: "; "")), glyph: glyph($dir; $called),
            default: (prop("node.name") == $def[if $dir == "out" then "default.audio.sink" else "default.audio.source" end]),
            priority: (prop("priority.session") // 0 | tonumber? // 0), percent: ($p | percent), muted: ($p.mute == true),
-           route: ($route.name // ""), bluetooth: ($api == "bluez5"), address: (prop("api.bluez5.address") // ""), codec: $codec,
+           route: ($route.name // ""), bluetooth: ($api == "bluez5"), codec: $codec,
+           address: (if $api == "bluez5" then
+                       first((prop("api.bluez5.address"), $d.address, ((prop("node.name") // "") | split(".")[1]))
+                             | strings | gsub("_"; ":") | select(test("^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"))) // ""
+                     else "" end),
            codecWords: (if $codec == "" then "" else codec_words($codec; prop("api.bluez5.profile")) end)} ]
     | sort_by([(if .dir == "out" then 0 else 1 end), (if .default then 0 else 1 end), -.priority, .plain]) | .[]'
 }
@@ -166,7 +171,7 @@ audio_fail() {
   printf '%s\n' "$said"; exit "$1"
 }
 
-# audio_move <out|in> <device line> <dump>: make it the default and move every stream of that kind to it.
+# audio_move <out|in> <device line> <dump> [quiet]: make it the default and move every stream of that kind to it.
 # The streams are pinned with pw-metadata rather than left to follow the default, so a stream that an app
 # or another tool pointed elsewhere moves too. A recording of the desktop sound stays where it is.
 audio_move() {
@@ -176,7 +181,10 @@ audio_move() {
     s=$(audio_devices <<< "$dump" | jq -r --arg d "$dir" 'select(.dir == $d and .default) | .plain' | head -n 1)
     [[ -z "$s" || "$s" == "$plain" ]] || undo_note audio "$(if [[ $dir == out ]]; then echo output; else echo input; fi)" "$s"
   fi
-  wpctl set-default "$id" >/dev/null 2>&1 || audio_fail 1 "$(words "Could not switch to {name}" name="$plain")"
+  if ! wpctl set-default "$id" >/dev/null 2>&1; then
+    [[ ${4:-} != quiet ]] || return 1   # still connecting, try again with a fresh graph
+    audio_fail 1 "$(words "Could not switch to {name}" name="$plain")"
+  fi
   while IFS= read -r s; do
     if [[ -n "$s" ]]; then pw-metadata "$s" target.object "$serial" >/dev/null 2>&1 || true; fi
   done <<< "$(audio_streams <<< "$dump" | jq -r --arg d "$dir" 'select(.dir == $d and (.monitor | not)) | .id')"

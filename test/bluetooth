@@ -77,6 +77,35 @@ out=$(TAKUMI_CORE=1 takumi bluetooth connect AA:BB:CC:00:00:02 2>&1 || true)
 check "connecting sends no notice of its own: the shell says every device that connects (shell/Sources/Devices.qml)" '! grep -n "takumi notice" commands/bluetooth/connect && grep -q "Devices { core: coreState }" shell/shell.qml'
 check "connecting says so in the Core" 'grep -q "^done Connected to Keyboard K380$" <<< "$out"'
 
+# Replay the device delegate's bindings, including a reconnect before the notice timer settles.
+if command -v node >/dev/null; then
+  node <<'NODE'
+const assert = require("node:assert/strict");
+const source = require("node:fs").readFileSync("shell/Sources/Devices.qml", "utf8");
+const here = new Function("modelData", "return " + source.match(/bool here: (.+)/)[1]);
+const route = source.split("property Process route: Process {")[1];
+const active = new Function("device", "return " + route.match(/running: (.+)/)[1]);
+const command = new Function("device", "return " + route.match(/command: (.+)/)[1]);
+const address = "AA:BB:CC:00:00:01";
+const modelData = {address, connected: true, paired: true, icon: "audio-headset"};
+function routed() {
+    const device = {modelData, here: here(modelData)};
+    return active(device) ? command(device) : null;
+}
+const expected = ["takumi", "audio", "bluetooth", address];
+assert.deepEqual(routed(), expected);
+modelData.connected = false;
+assert.equal(routed(), null);
+modelData.connected = true;
+assert.deepEqual(routed(), expected);
+modelData.icon = "input-keyboard";
+assert.equal(routed(), null);
+modelData.icon = "audio-card";
+modelData.paired = false;
+assert.equal(routed(), null);
+NODE
+fi
+
 # Privacy on in BlueZ's main.conf, so controllers that need it keep their pairing; a choice already there stays.
 priv() { bash -c '. lib/bluetooth.sh; bt_with_privacy' <<< "$1"; }
 stock=$(printf '[General]\n#Name = BlueZ\n#Privacy = off\n\n[Policy]\n#AutoEnable=true')

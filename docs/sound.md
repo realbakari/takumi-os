@@ -259,9 +259,14 @@ minutes, and BlueZ has no folder for extra settings, so Takumi leaves
 `/etc/bluetooth/main.conf` alone. `default/pipewire/pipewire-pulse.conf.d/60-takumi-new-devices.conf`
 (in `/usr/share/pipewire/pipewire-pulse.conf.d/`) loads PipeWire's
 [module-switch-on-connect](https://docs.pipewire.org/page_pulse_module_switch_on_connect.html)
-with HDMI left out: a new device becomes the default, and a device you
-picked in the Core stays until the next one connects. The codec is the
-node's `api.bluez5.codec`.
+with HDMI left out. Changing the default alone can leave an existing stream
+pinned to the speakers. On a paired device's connection, `Devices.qml` runs
+`takumi audio bluetooth <address>` once, including during login. It gives the
+output about ten seconds to appear, matching the Bluetooth address on the node,
+its card or the node name. It sets that output as default and moves playback
+streams just like a manual choice. It leaves recording and volume alone.
+Disconnecting stops the wait. Once routed, a later manual choice holds
+until the next connection. The codec is the node's `api.bluez5.codec`.
 
 **Realtime.** PipeWire raises its audio threads to realtime priority through
 RealtimeKit (`rtkit`), so sound does not crackle while the computer is busy.
