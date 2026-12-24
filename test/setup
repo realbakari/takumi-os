@@ -118,6 +118,7 @@ cat > "$t/lsblk.json" <<'J'
 J
 fake lsblk 'if [[ "$*" == "-J -b -o "* ]]; then cat "$T/lsblk.json"; exit 0; fi
 case "$*" in
+  "-srno TYPE,PATH /dev/disk/by-uuid/TEST-ISO") cat "$T/backing" ;;
   "-ndo TYPE /dev/vda") echo disk ;; "-ndo TYPE /dev/vda2") echo part ;; "-ndo TYPE /dev/mapper/takumi") echo crypt ;;
   "-bndo SIZE /dev/vda") echo "${FAKE_SIZE:-42949672960}" ;;
   "-nlo PATH /dev/vda") printf "/dev/vda\n/dev/vda1\n/dev/vda2\n" ;;
@@ -251,6 +252,22 @@ refused() {   # $1: what it should say; the rest: answers
   grep -Eq '^(wipefs|sfdisk --append|cryptsetup luksFormat)' "$CALLS" && bad "erased the disk after refusing: $1" || ok
 }
 refused "That way to install is unknown" "$(jq -c 'del(.mode)' <<< "$answers")"
+export TAKUMI_LIVE_MEDIA="$t/iso-uuid"
+echo TEST-ISO > "$TAKUMI_LIVE_MEDIA"
+printf 'dm /dev/mapper/ventoy\npart /dev/vda1\ndisk /dev/vda\npart /dev/sda1\ndisk /dev/sda\n' > "$t/backing"
+takumi setup disks | jq -es 'any(.[]; .path == "/dev/nvme0n1") and all(.[]; .path != "/dev/vda" and .path != "/dev/sda")' >/dev/null && ok || bad "a backing disk was offered"
+refused "That is the setup disc itself" "$answers"
+echo 'disk /dev/vda' > "$t/backing"
+refused "That is the setup disc itself" "$answers"
+echo 'rom /dev/sr0' > "$t/backing"
+takumi setup disks | jq -es 'any(.[]; .path == "/dev/vda")' >/dev/null && ok || bad "an optical drive hid a destination"
+echo 'dm /dev/mapper/ventoy' > "$t/backing"
+takumi setup disks > "$t/unresolved" && bad "accepted an unresolved mapping" || ok
+[[ ! -s "$t/unresolved" ]] && ok || bad "offered targets with unknown backing"
+refused "The packages on the setup disc cannot be read" "$answers"
+rm -f "$t/backing"
+refused "The packages on the setup disc cannot be read" "$answers"
+unset TAKUMI_LIVE_MEDIA
 refused "The disk changed" "$(jq -c 'del(.identity)' <<< "$answers")"
 refused "The disk changed" "${answers/erase/beside}"
 echo 13 > "$t/block/vda/diskseq"

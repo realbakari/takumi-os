@@ -203,7 +203,11 @@ The screen sends the install its answers as one JSON line and the password
 on the next, on its input; the password is never on a command line. The
 answers require an explicit `mode` (erase or beside) and the `identity` from
 `takumi setup disks`. Setup checks the kernel disk sequence, device path, size
-and partition details before unmounting and again before partitioning. The
+and partition details before unmounting and again before partitioning.
+For live media, Setup follows the device dependencies back to every backing
+disk and excludes each one, even when the image is mapped over a USB
+partition. If it cannot identify the backing drive, it offers no targets
+and refuses installation. The
 answers carry `locale` (the language), and `"owner":"later"` for someone
 else. `takumi setup owner apply` is spoken to the same way. The
 install answers one line at a time: `step <words>`, `progress <0-100>`,

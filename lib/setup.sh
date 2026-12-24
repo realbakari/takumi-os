@@ -68,15 +68,19 @@ setup_console_keymap() {
   printf '%s' "${k:-us}"
 }
 
-# The disk the setup disc itself is on, so it is never offered: by the disc's UUID.
-setup_media_disk() {
-  local uuid dev pk
-  uuid=$(cat /etc/takumi/live-media 2>/dev/null) || return 0
-  dev=$(readlink -f "/dev/disk/by-uuid/$uuid" 2>/dev/null) || return 0
-  [[ -b "$dev" ]] || return 0
-  pk=$(lsblk -ndo PKNAME "$dev" 2>/dev/null)
-  printf '%s' "${pk:+/dev/$pk}"
-  [[ -n "$pk" ]] || printf '%s' "$dev"
+# Follow every backing device of a mapped image, including partitions.
+# An optical disc is safe to identify too. An unresolved live source is not.
+setup_media_disks() {
+  local mark=${TAKUMI_LIVE_MEDIA:-/etc/takumi/live-media} uuid devices
+  if [[ ! -e "$mark" ]]; then
+    if setup_is_live; then return 1; fi
+    return 0
+  fi
+  uuid=$(cat "$mark") || return 1
+  [[ "$uuid" =~ ^[A-Za-z0-9_-]+$ ]] || return 1
+  devices=$(lsblk -srno TYPE,PATH "/dev/disk/by-uuid/$uuid") || return 1
+  awk '($1 == "disk" || $1 == "rom") && $2 ~ /^\/dev\// && !seen[$2]++ { found=1; print $2 }
+       END { if (!found) exit 1 }' <<< "$devices"
 }
 
 # --- The language (docs/setup.md). glibc's own list of what it can make: /usr/share/i18n/SUPPORTED.

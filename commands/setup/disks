@@ -14,6 +14,7 @@ set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 for l in /usr/share/takumi/lib/setup.sh "$here/../../lib/setup.sh"; do [[ -f "$l" ]] && { . "$l"; break; }; done
 export LC_ALL=C.UTF-8
+live=$(setup_media_disks) || exit 1
 # Linux assigns a new sequence even when a replacement inherits the same path.
 sequences=$(
   for f in "${TAKUMI_SETUP_BLOCK:-/sys/block}"/*/diskseq; do
@@ -24,7 +25,7 @@ sequences=$(
   done | jq -Rn '[inputs | split("\t") | {key: .[0], value: .[1]}] | from_entries'
 )
 lsblk -J -b -o NAME,PATH,TYPE,SIZE,START,TRAN,MODEL,RM,RO,HOTPLUG,FSTYPE,LABEL,PARTTYPENAME,UUID,PARTUUID,PTUUID \
-  | jq -c --argjson sequences "$sequences" --arg live "$(setup_media_disk)" --argjson min $(( 30 * 1000 * 1000 * 1000 )) '
+  | jq -c --argjson sequences "$sequences" --arg live "$live" --argjson min $(( 30 * 1000 * 1000 * 1000 )) '
   def yes: . == true or . == "1" or . == 1;
   def bytes: if . >= 1e12 then ((. / 1e11 | floor) / 10 | tostring | sub("\\.0$"; "")) + " TB" else ((. / 1e9 | floor | tostring) + " GB") end;
   def holds:
@@ -47,7 +48,8 @@ lsblk -J -b -o NAME,PATH,TYPE,SIZE,START,TRAN,MODEL,RM,RO,HOTPLUG,FSTYPE,LABEL,P
     | ([range(0; $starts | length) | ($starts[.] - $ends[.])] | max) as $gap
     | if $gap > 0 then $gap * 512 else 0 end;
   .blockdevices[]
-  | select(.type == "disk" and (.ro | yes | not) and .path != $live and (.name | test("^(zram|loop|ram)") | not))
+  | .path as $path
+  | select(.type == "disk" and (.ro | yes | not) and ($live | split("\n") | index($path) == null) and (.name | test("^(zram|loop|ram)") | not))
   | $sequences[.name] as $seq
   | (.size >= $min and $seq != null) as $ok
   | { path, size,
