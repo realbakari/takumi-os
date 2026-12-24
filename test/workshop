@@ -30,7 +30,7 @@ mkdir -p "$t/proc/self"
 py=$(XDG_RUNTIME_DIR="$t/sample-run" TAKUMI_PROC="$t/proc" python3 -I - "$repo/lib/workshop" <<'PY' 2>&1
 import sys, time, io, contextlib
 sys.path.insert(0, sys.argv[1])
-import watch
+import common, watch
 from common import AGENTS, PROC, HOME, write
 from discovery import TICKS, PAGE
 
@@ -121,6 +121,10 @@ with f.open("a") as feed:
 check(poll()[0][0]["goal"] == "Fresh" and len(w.evs["codex-p28"]) == 1, "bad records ignored and partial line held")
 with f.open("a") as feed: feed.write("\n")
 check(poll()[0][0]["goal"] == "Later", "completed line after corruption")
+common.MOST = 1
+common.note("codex-p28", *[dict(k="turn", t=i, goal="Rotated") for i in range(5, 25)])
+check(poll()[0][0]["goal"] == "Rotated" and not any(e.get("goal") == "Fresh" for e in w.evs["codex-p28"]),
+      "an in-place rotation that regrew past the old offset replaces the previous turns")
 process(28, "codex", parent=27, start=20)
 write(AGENTS / "codex-p28.json", dict(session, start=20))
 f.unlink()

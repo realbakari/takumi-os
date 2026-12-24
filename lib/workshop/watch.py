@@ -184,22 +184,28 @@ class Watch:
         # A hook reuses the session name when a process number comes round
         # again. The new file can already be as long as the previous one.
         owner = (s["pid"], s.get("start"), s["since"])
-        previous, at = self.at.get(name, (None, 0))
+        previous, at, prefix = self.at.get(name, (None, 0, b""))
         if previous and previous[0] != owner:
             self.evs[name] = []; say(k="again", s=name)
             del self.at[name]
-            previous, at = None, 0
+            previous, at, prefix = None, 0, b""
         try:
             with open(f, "rb") as g:
                 fcntl.flock(g, fcntl.LOCK_SH | fcntl.LOCK_NB)
                 st = os.fstat(g.fileno())
                 identity = (owner, st.st_dev, st.st_ino)
-                if previous and (previous != identity or st.st_size < at):
-                    at = 0; self.evs[name] = []; say(k="again", s=name)
+                # note() drops the older half in place. After a burst it
+                # can grow past the old offset before the next poll. Check
+                # the start of the committed lines before resuming there.
+                if previous and (previous != identity or st.st_size < at or os.pread(g.fileno(), len(prefix), 0) != prefix):
+                    at, prefix = 0, b""
+                    self.evs[name] = []; say(k="again", s=name)
+                if previous == identity and at and st.st_size == at: return []
                 g.seek(at); raw = g.read()
         except OSError: return []  # moved to past/ or being written; retry next poll
         cut = raw.rfind(b"\n") + 1
-        self.at[name] = (identity, at + cut)
+        prefix += raw[:min(cut, 256 - len(prefix))]
+        self.at[name] = (identity, at + cut, prefix)
         out = []
         for line in raw[:cut].splitlines():
             try: event = json.loads(line)
