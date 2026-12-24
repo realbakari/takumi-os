@@ -87,7 +87,7 @@ FocusScope {
     function overview() { core.close(); niri.action(["toggle-overview"]); }
     onActiveChanged: {
         query = "";
-        if (!active) { moving = null; rail.counts = []; return; }
+        if (!active) { moving = null; return; }
         rail.keyboard = false;
         rail.cursorMinute = -1;
         if (!moving) reset();

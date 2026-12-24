@@ -2252,7 +2252,6 @@
   "Sending files to it is turned off for {name} in KDE Connect.": "KDE Connect 中已为 {name} 关闭发送文件。",
   "Sending is not shared here": "发送功能没有共享到这里",
   "Sending the clipboard…": "正在发送剪贴板…",
-  "Sending what you copied…": "正在发送你拷贝的内容…",
   "Sending {name}…": "正在发送 {name}…",
   "Sending {n} files…": {
     "other": "正在发送 {n} 个文件…"

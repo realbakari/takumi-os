@@ -22,6 +22,7 @@ Rectangle {
     }
     function several() {
         response = "";
+        model.clearSelection();
         dialog.heading = "Offer files";
         dialog.mode = "open";
         dialog.multiple = true;

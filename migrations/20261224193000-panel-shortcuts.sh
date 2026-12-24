@@ -14,6 +14,7 @@ awk '
     } else if (/\{ spawn "qs" "-c" "takumi" "ipc" "call" "core" "search" ":"; \}$/) panel="emoji"
     if (panel != "") {
       sub(/\{ spawn "qs" .*/, "")
+      if ($0 !~ / repeat=/) sub(/^[ ]+[^ ]+/, "& repeat=false")
       print $0 "{ spawn-sh \"date +%s%3N:" panel " >> \\\"$XDG_RUNTIME_DIR/takumi-core-key\\\"\"; }"
       next
     }

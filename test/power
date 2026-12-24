@@ -499,6 +499,20 @@ check "a firmware reset on wake restores the mode too" '[[ "$(cat "$bat/charge_t
 said=$(talk '' commands/power/charge-limit 100)
 check "permanently lifting the limit restores the old charging policy" '[[ "$said" == *"rc=0" && "$(cat "$bat/charge_type")" == Standard && ! -e "$kept" ]]'
 
+printf '%s\n' 'limit=80' 'start BAT0 96' > "$kept"
+commands/power/charge-limit --apply
+check "wake upgrades a limit saved before modes were tracked" 'grep -qx "mode BAT0 Standard" "$kept" && grep -qx "start BAT0 96" "$kept"'
+second=$TAKUMI_POWER_SUPPLY/BAT1
+cp -R "$bat" "$second"
+echo Adaptive > "$second/charge_type"; echo 94 > "$second/charge_control_start_threshold"; echo 100 > "$second/charge_control_end_threshold"
+said=$(talk '' commands/power/charge-limit 80)
+check "a second battery still needs its limit when the first is already held" '[[ "$said" == *"rc=0" && "$(cat "$second/charge_type")" == Custom ]] && grep -qx "mode BAT1 Adaptive" "$kept" && grep -qx "start BAT1 94" "$kept"'
+echo Standard > "$second/charge_type"
+commands/power/charge-limit --apply
+check "another wake never duplicates the original values" '[[ "$(grep -c "^mode " "$kept")" == 2 && "$(grep -c "^start " "$kept")" == 2 ]]'
+said=$(talk '' commands/power/charge-limit 100)
+check "removing an upgraded limit restores both batteries independently" '[[ "$said" == *"rc=0" && "$(cat "$bat/charge_type") $(cat "$bat/charge_control_start_threshold")" == "Standard 96" && "$(cat "$second/charge_type") $(cat "$second/charge_control_start_threshold")" == "Adaptive 94" ]]'
+
 rm -rf "${TAKUMI_POWER_SUPPLY:?}"; mkdir -p "$TAKUMI_POWER_SUPPLY"; said=$(talk '' commands/power/charge-limit 80)
 check "no battery: says so, 5" '[[ "$said" == *"This computer has no battery"*"rc=5" ]]'
 

@@ -2263,7 +2263,6 @@
   "Sending files to it is turned off for {name} in KDE Connect.": "KDE Connect で {name} へのファイル送信がオフになっています。",
   "Sending is not shared here": "送信はここに共有されていません",
   "Sending the clipboard…": "クリップボードを送っています…",
-  "Sending what you copied…": "コピーしたものを送っています…",
   "Sending {name}…": "{name} を送っています…",
   "Sending {n} files…": {
     "other": "{n} 個のファイルを送っています…"

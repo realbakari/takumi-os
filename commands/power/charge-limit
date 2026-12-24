@@ -28,7 +28,11 @@ declare -F power_charge_batteries >/dev/null && declare -F core_sudo >/dev/null 
 # a limit raised writes the end first and one lowered the start first. A write refused, or read back different, puts
 # every battery already touched back as it was, so a level the laptop refuses changes nothing.
 hold() {
-  local want=$1 policy=${2:-keep} b end start mode i
+  local want=$1 policy=${2:-keep} b end start mode i failed=no records=""
+  if (( want < 100 )) && [[ -r "$power_charge_file" ]]; then
+    records=$(grep -E '^(start|mode) ' "$power_charge_file" || true)
+    [[ -z "$records" ]] || records+=$'\n'
+  fi
   local -a done_b=() done_end=() done_start=() done_mode=()
   while IFS= read -r b; do
     [[ -n "$b" ]] || continue
@@ -36,15 +40,37 @@ hold() {
     start=""; [[ -r "$b/charge_control_start_threshold" ]] && start=$(cat "$b/charge_control_start_threshold" 2>/dev/null || true)
     mode=$(power_charge_mode "$b")
     done_b+=("$b"); done_end+=("$end"); done_start+=("$start"); done_mode+=("$mode")
-    if ! hold_one "$b" "$want" "$end" "$mode" "$policy"; then
-      for ((i = ${#done_b[@]} - 1; i >= 0; i--)); do
-        hold_back "${done_b[i]}" "${done_end[i]}" "${done_start[i]}"
-        [[ -z "${done_mode[i]}" ]] || set_mode "${done_b[i]}" "${done_mode[i]}" || true
-      done
-      return 1
+    # A saved limit from an earlier release may have only the start.
+    # Remember each original value once, including batteries added later.
+    if (( want < 100 )); then
+      if [[ -n "$start" && $'\n'"$records" != *$'\n'"start ${b##*/} "* ]]; then records+="start ${b##*/} $start"$'\n'; fi
+      if [[ -n "$mode" && $'\n'"$records" != *$'\n'"mode ${b##*/} "* ]]; then records+="mode ${b##*/} $mode"$'\n'; fi
     fi
+    if ! hold_one "$b" "$want" "$end" "$mode" "$policy"; then failed=yes; break; fi
   done <<< "$(power_charge_batteries)"
-  (( ${#done_b[@]} > 0 ))
+  (( ${#done_b[@]} > 0 )) || return 1
+  if [[ "$failed" == no ]]; then
+    (( want < 100 )) || return 0
+    save_limit "$want" "$records" && return 0
+  fi
+  for ((i = ${#done_b[@]} - 1; i >= 0; i--)); do
+    hold_back "${done_b[i]}" "${done_end[i]}" "${done_start[i]}"
+    [[ -z "${done_mode[i]}" ]] || set_mode "${done_b[i]}" "${done_mode[i]}" || true
+  done
+  return 1
+}
+
+# Publish only after every battery accepted the change. Reinstating a
+# limit after a one-time charge also clears its once marker here.
+save_limit() {
+  local tmp data
+  data="# Takumi: the battery stops charging here (takumi power charge-limit, docs/power.md)."$'\n'"limit=$1"$'\n'"$2"
+  if [[ -f "$power_charge_file" ]] && printf '%s' "$data" | cmp -s - "$power_charge_file"; then return 0; fi
+  mkdir -p "${power_charge_file%/*}" || return 1
+  tmp=$(mktemp "$power_charge_file.XXXXXX") || return 1
+  if printf '%s' "$data" > "$tmp" && chmod 644 "$tmp" && mv "$tmp" "$power_charge_file"; then return 0; fi
+  rm -f "$tmp"
+  return 1
 }
 
 set_mode() {
@@ -98,7 +124,7 @@ unhold() {
   done <<< "$(grep '^start ' "$power_charge_file" || true)"
 }
 
-# once_mark <plugged|waiting|"">: the kept file rewritten whole with that once line, or without one.
+# once_mark <plugged|waiting>: the kept file rewritten whole with that once line.
 once_mark() {
   local rest
   rest=$(grep -v '^once=' "$power_charge_file" || true)
@@ -115,7 +141,6 @@ once_follow() {
     hold 100 || { echo "The battery could not be let charge to 100%"; return 1; }
   elif [[ "$state" == plugged ]]; then
     hold "$want" || { echo "The battery could not be held at $want%"; return 1; }
-    once_mark ""
   else
     hold 100 || { echo "The battery could not be let charge to 100%"; return 1; }
   fi
@@ -149,20 +174,7 @@ case "${1:-}" in
       exit 0
     fi
     if (( want < 100 )); then
-      kept=""
-      if [[ -r "$power_charge_file" ]]; then kept=$(grep -E '^(start|mode) ' "$power_charge_file" || true)
-      else
-        while IFS= read -r b; do
-          [[ -n "$b" ]] || continue
-          if [[ -r "$b/charge_control_start_threshold" ]]; then kept+="start ${b##*/} $(cat "$b/charge_control_start_threshold")"$'\n'; fi
-          mode=$(power_charge_mode "$b")
-          if [[ -n "$mode" && "$mode" != Custom ]]; then kept+="mode ${b##*/} $mode"$'\n'; fi
-        done <<< "$(power_charge_batteries)"
-      fi
       hold "$want" || { echo "This laptop would not hold its battery at $want%"; exit 6; }
-      mkdir -p "${power_charge_file%/*}"
-      { printf '%s\n' "# Takumi: the battery stops charging here (takumi power charge-limit, docs/power.md)." "limit=$want"
-        [[ -z "$kept" ]] || printf '%s\n' "${kept%$'\n'}"; } > "$power_charge_file"   # /var/lib/takumi/charge-limit
       systemctl enable takumi-charge-limit.service >/dev/null 2>&1 || true   # its links in /etc/systemd/system
     else
       hold 100 restore || { echo "The battery could not be let charge to 100%"; exit 6; }
@@ -194,7 +206,11 @@ if [[ "$want" == once ]]; then
   exit 0
 fi
 # Already so: 100 with no limit kept; a limit kept and held, not lifted for once.
-if [[ "$(power_charge_limit_now)" == "$want" ]] && { { (( want == 100 )) && [[ ! -f "$power_charge_file" ]]; } || { (( want < 100 )) && [[ -f "$power_charge_file" && -z "$(power_charge_once)" ]]; }; }; then
+all_held=yes
+while IFS= read -r b; do
+  if [[ "$(power_charge_limit_now "$b")" != "$want" ]]; then all_held=no; break; fi
+done <<< "$(power_charge_batteries)"
+if [[ "$all_held" == yes ]] && { { (( want == 100 )) && [[ ! -f "$power_charge_file" ]]; } || { (( want < 100 )) && [[ -f "$power_charge_file" && -z "$(power_charge_once)" ]]; }; }; then
   if (( want == 100 )); then core_done "The battery already charges to 100%"; else core_done "$(words "The battery already stops at {percent}%" percent="$want")"; fi
   exit 0
 fi

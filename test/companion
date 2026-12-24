@@ -294,6 +294,7 @@ cat > "$file" <<'KEYS'
 KEYS
 bash migrations/*-panel-shortcuts.sh
 check "shortcuts use the watched input and leave custom bindings alone" 'grep -Fq "%3N:keys" "$file" && grep -Fq "%3N:emoji" "$file" && grep -Fq "custom-settings" "$file"'
+check "holding a panel key opens it once" 'grep -Fq "Mod+K repeat=false" "$file" && grep -Fq "Mod+Period repeat=false" "$file" && grep -Fq "Mod+I { spawn" "$file"'
 cp "$file" "$t/migrated"
 bash migrations/*-panel-shortcuts.sh
 check "a second panel migration makes no change" 'cmp -s "$file" "$t/migrated"'

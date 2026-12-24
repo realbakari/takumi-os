@@ -132,19 +132,20 @@ home.niri.sharing = true;
 replies.Again([{title:"private title"}]);
 assert.equal(home.homeRows.length, 0);
 delete replies.Again;
+delete replies.Earlier;
 home.readHome(1);
 assert.equal(replies.Again, undefined);
+assert.equal(replies.Earlier, undefined);
 replies.Start([{title:"welcome"}]);
-replies.Earlier([]);
 assert.equal(home.rows[0].title, "welcome");
 home.readHome(1);
 home.generation++;
 replies.Start([]);
-replies.Earlier([]);
 assert.equal(home.rows[0].title, "welcome");
 
 const actions = [];
-const keys = {Date: {now: () => 9000}, key: t => actions.push(t),
+let cancelled = 0, released = 0;
+const keys = { holdCheck: {stop: () => cancelled++}, keySeen: () => released++, Date: {now: () => 9000}, key: t => actions.push(t),
     core: {show: () => actions.push("open"), open_: n => actions.push(n), search: q => actions.push(q)}};
 const listener = fs.readFileSync("shell/Sources/Companion.qml", "utf8");
 const pos = listener.indexOf("function shortcut(");
@@ -159,3 +160,39 @@ vm.runInNewContext(fs.readFileSync("shell/Look/Local.js", "utf8"), local);
 assert.equal(local.fileUrl("/sky [1] #50%?.png"), "file:///sky%20%5B1%5D%20%2350%25%3F.png");
 assert.equal(local.fileUrl("/photo%23"), "file:///photo%2523");
 assert.equal(local.fileUrl(""), "");
+
+assert.equal(cancelled, 4);
+assert.equal(released, 4);
+
+// Two rapid openings share a pending request. A previous window's late
+// reply cannot become an action on the currently focused window.
+const wins = [{id: 7, app_id: "a"}, {id: 8, app_id: "b"}];
+const pending = [];
+const menus = {niri: {windows: wins}, menuCache: {}, readingMenus: {}, menuProvider: {},
+    gridOnly: true, start(prov, argv, gen, done) { pending.push(done); }};
+load("Providers", "readMenu", menus);
+menus.readMenu(wins[0]);
+menus.readMenu(wins[0]);
+menus.readMenu(wins[1]);
+assert.equal(pending.length, 2);
+pending[1](["second"]);
+pending[0](["first"]);
+assert.deepEqual(menus.menuRows, ["second"]);
+assert.deepEqual(menus.menuCache[7], ["first"]);
+
+// After expiry the previous rows are off-screen. Even an identical
+// response must repopulate that list.
+home.rows = [];
+home.readHome(home.generation);
+replies.Start([{title:"welcome"}]);
+assert.equal(home.rows[0].title, "welcome");
+const sameRows = home.rows;
+home.readHome(home.generation, true);
+replies.Start([{title:"welcome"}]);
+assert.equal(home.rows, sameRows);
+
+const faces = {DesktopEntries: {applications: {values: [{id: "takumi-files", name: "Files"}]}}};
+load("../Look/Faces", "appOf", faces);
+assert.equal(faces.appOf("org.quickshell", "Choose in Files", true), "takumi-files");
+assert.equal(faces.appOf("org.quickshell", "Private.pdf", false), "takumi:Private.pdf");
+assert.equal(faces.appOf("org.quickshell", "Private.pdf", true), "takumi:Takumi");

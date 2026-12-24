@@ -271,6 +271,7 @@ Item {
         id: setupView
         anchors.fill: list
         visible: page.needsSetup
+        enabled: list.enabled
         clip: true
         contentHeight: Math.max(height, setup.implicitHeight + AskStyle.pad * 2)
         boundsBehavior: Flickable.StopAtBounds

@@ -106,7 +106,8 @@ takumi voice listen [--until-quiet]   the Core's ear (hidden): what it heard, as
 **Panel shortcuts.** The Core also accepts lines like `1735000000000:quick`
 in the same file for navigation. The timestamp is followed by a fixed panel
 name. Quick settings, keyboard shortcuts, workspaces and emoji use this
-path to avoid starting a new IPC client for each press. These lines never
+path to avoid starting a new IPC client for each press. Holding a panel key
+opens its panel once and cancels a pending voice-key toggle. These lines never
 count as a repeat of the voice key.
 
 **The key.** niri runs a key's action when it goes down, never when it comes

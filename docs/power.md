@@ -430,7 +430,9 @@ Removing it restores the previous mode if Takumi changed it. Charging to
 full once leaves the mode in place.
 
 The choice is kept in `/var/lib/takumi/charge-limit`, which every room
-shares, with each start threshold as it was so 100% puts it back.
+shares, with the original start threshold and charging mode for each battery.
+Reapplying a limit fills in missing values for older installations and
+new batteries without replacing any original values.
 `takumi-charge-limit.service` sets the limit again at each start and after
 waking, because some laptops forget it; `takumi power charge-limit` turns
 the service on, and without the file it does nothing.

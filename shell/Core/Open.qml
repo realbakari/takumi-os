@@ -274,6 +274,7 @@ Item {
         query: field.text
         gridOnly: !pane.active || pane.browsing || pane.browsingThemes
         emojiOnly: pane.browsingEmoji
+        onMenuNeeded: providers.readMenu(pane.niri.focusedWindow())
         onAppsLoaded: rows => pane.showApps(rows)
     }
 
@@ -323,7 +324,6 @@ Item {
             Theme.peekCache = ({});
             field.text = pane.core.query; pane.core.query = "";
             providers.checkCatalogues();
-            providers.readMenu(pane.niri.focusedWindow());
             providers.refresh();
             armed = ""; card = null; pinnedId = ""; altHeld = false; stripIndex = -1; themeModeFilter = "all";
             strip.pointer = Qt.point(-1, -1); browse.pointer = Qt.point(-1, -1);   // a pointer resting there takes nothing

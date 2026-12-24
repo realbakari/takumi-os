@@ -428,7 +428,9 @@ chooses the grid and its filter together, so entering Emoji cannot briefly
 apply its colon to the theme list. The empty Palette can reuse its last
 complete set of results for 15 seconds, checking again after 160 ms on a
 return visit. Starting or stopping screen sharing clears those results and
-invalidates pending responses immediately. An emoji grid
+invalidates pending responses immediately. During a share, the Palette
+omits notice and clipboard history and uses app names for window results.
+Grids leave the focused app's menu unread until a list needs it. An emoji grid
 asks only the emoji provider and keeps its unfiltered page. Leaving the
 Palette cancels pending lookups and ignores late replies. Elsewhere
 the Palette gates dynamic topic providers by

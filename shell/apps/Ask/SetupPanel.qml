@@ -71,14 +71,11 @@ Column {
                 enabled: !(panel.talk && panel.talk.live)
                 accessibleName: modelData.title
                 onClicked: panel.setUp(modelData.engine)
-                Label {
+                Centred {
                     id: titleLabel
                     anchors.centerIn: parent
                     width: Math.max(1, parent.width - 2 * Style.stepItem)
                     text: choice.modelData.title
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                    elide: Text.ElideNone
                     font.weight: choice.labelWeight
                     color: choice.primary && choice.enabled ? Theme.accentInk : Theme.foreground
                 }

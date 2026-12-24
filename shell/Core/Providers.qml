@@ -24,14 +24,14 @@ QtObject {
     property Timer homeRead: Timer {
         interval: 160
         property int ticket
-        onTriggered: if (ticket === providers.generation) providers.readHome(ticket)
+        onTriggered: if (ticket === providers.generation) providers.readHome(ticket, true)
     }
     property Connections privacy: Connections {
         target: providers.niri
         function onSharingChanged() {
             providers.homeRows = [];
             providers.homeAt = 0;
-            if (!providers.gridOnly && providers.query.trim() === "") providers.refresh();
+            if (!providers.gridOnly && !providers.emojiOnly) providers.refresh();
         }
     }
     property string emojiQuery: ""
@@ -183,6 +183,9 @@ QtObject {
     property var menuCache: ({})
     property var menuRows: []
     property int menuWindow: -1
+    property var readingMenus: ({})
+    signal menuNeeded()
+    property bool needsMenu: true
     function readMenu(w) {
         menuWindow = w ? w.id : -1;
         menuRows = w ? (menuCache[w.id] ?? []) : [];
@@ -190,34 +193,22 @@ QtObject {
         const kept = {};
         for (const x of niri.windows) if (menuCache[x.id]) kept[x.id] = menuCache[x.id];
         menuCache = kept;
-        if (!w || !w.app_id) return;
-        menuProc.running = false;
-        menuProc.win = w.id;
-        menuProc.command = ["takumi", "app", "menu", "rows", String(w.app_id), String(w.pid ?? 0)];
-        menuProc.running = true;
-    }
-    property Process menuProc: Process {
-        property int win: -1
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const out = [], win = providers.menuProc.win;
-                for (const line of this.text.split("\n")) {
-                    if (!line) continue;
-                    try { out.push(providers.shaped(providers.menuProvider, JSON.parse(line))); } catch (e) {}
-                }
-                const next = Object.assign({}, providers.menuCache);
-                next[win] = out;
-                providers.menuCache = next;
-                if (win !== providers.menuWindow) return;
-                providers.menuRows = out;
-                if (providers.gridOnly || providers.emojiOnly) return;
-                // In place of the kept rows, without asking the other providers again.
-                const q = providers.query.trim(), l = providers.fold(q);
-                if (providers.menuOnly(l)) { providers.refresh(); return; }
-                providers.acc = providers.acc.filter(r => r.provider !== "Menu").concat(providers.menuFor(q));
-                providers.rows = providers.rank(providers.acc);
-            }
-        }
+        if (!w || !w.app_id || readingMenus[w.id]) return;
+        const win = w.id;
+        readingMenus[win] = true;
+        start(menuProvider, ["takumi", "app", "menu", "rows", String(w.app_id), String(w.pid ?? 0)], -1, out => {
+            delete readingMenus[win];
+            if (!niri.windows.some(x => x.id === win)) return;
+            menuCache[win] = out;
+            if (win !== menuWindow) return;
+            menuRows = out;
+            if (gridOnly || emojiOnly || Rank.settingsQuery(query)) return;
+            // In place of the kept rows, without asking the other providers again.
+            const q = query.trim();
+            if (menuOnly(fold(q))) { refresh(); return; }
+            acc = acc.filter(r => r.provider !== "Menu").concat(menuFor(q));
+            rows = rank(acc);
+        });
     }
     function isAction(r) { return String(r.id ?? "").indexOf(":action:") > 0; }
     // "menu" alone, while the app shares one: its commands and nothing else.
@@ -278,6 +269,7 @@ QtObject {
         warmCache();
     }
     function suspend() {
+        needsMenu = true;
         generation++;
         debounce.stop();
         recheck.stop();
@@ -313,21 +305,22 @@ QtObject {
         rows = rank(acc);
     }
 
-    function readHome(gen) {
+    function readHome(gen, showingCached) {
         const result = [];
         const shared = niri.sharing === true;
-        let pending = shared ? 2 : 3;
+        let pending = shared ? 1 : 3;
         const keep = r => {
             if (generation !== gen || shared !== (niri.sharing === true)) return;
             result.push(...r);
             if (--pending !== 0) return;
-            homeRows = result;
             homeAt = Date.now();
+            if (showingCached && JSON.stringify(homeRows) === JSON.stringify(result)) return;
+            homeRows = result;
             acc = menuFor("").concat(result);
             rows = rank(acc);
         };
         start({ kind: "Start", weight: 1.0, icon: "cmd" }, ["takumi", "palette", "index", "start", ""], gen, keep);
-        start({ kind: "Earlier", weight: 0.85, icon: "bell", appIcons: true }, ["takumi", "palette", "earlier", ""], gen, keep);
+        if (!shared) start({ kind: "Earlier", weight: 0.85, icon: "bell", appIcons: true }, ["takumi", "palette", "earlier", ""], gen, keep);
         if (!shared) start({ kind: "Again", weight: 1.0, icon: "history", appIcons: true }, ["takumi", "palette", "again", ""], gen, keep);
     }
 
@@ -341,6 +334,7 @@ QtObject {
             return;
         }
         const q = query.trim(), gen = generation, l = fold(q);
+        if (!emojiOnly && !q.startsWith(":") && needsMenu) { needsMenu = false; menuNeeded(); }
         // A settings request has a fixed destination. Never replace it with
         // a shortcut hint or a reset command while local providers load.
         if (Rank.settingsQuery(q)) {
@@ -381,12 +375,14 @@ QtObject {
         let first = menuFor(q);
         // Windows: answered from the niri service, no process, with spatial workspace & column badge.
         for (const w of niri.windows) {
-            if (!fold((w.title ?? "") + " " + (w.app_id ?? "")).includes(l)) continue;
+            const app = Faces.appOf(w.app_id, w.title, niri.sharing);
+            const name = Faces.nameOf(app);
+            const title = !niri.sharing && w.title ? Words.tr(w.title) : name;
+            if (!fold(title + " " + (w.app_id ?? "")).includes(l)) continue;
             const ws = niri.workspaces.find(x => x.id === w.workspace_id);
             const col = w.layout?.pos_in_scrolling_layout ? Words.tr("column {n}", { n: w.layout.pos_in_scrolling_layout[0] }) : (w.is_floating ? Words.tr("floating") : "");
-            const app = Faces.appOf(w.app_id, w.title), name = Faces.nameOf(app);
-            const loc = [ws ? Words.tr("Workspace {n}", { n: ws.idx }) : "", col, name !== w.title ? name : ""].filter(s => s).join(" · ");
-            first.push({ id: "win:" + w.id, title: w.title ? Words.tr(w.title) : name, subtitle: loc, appIcon: Faces.iconOf(app), icon: "globe", kind: "Window", score: 1.0,
+            const loc = [ws ? Words.tr("Workspace {n}", { n: ws.idx }) : "", col, name !== title ? name : ""].filter(s => s).join(" · ");
+            first.push({ id: "win:" + w.id, title: title, subtitle: loc, appIcon: Faces.iconOf(app), icon: "globe", kind: "Window", score: 1.0,
                        run: ["niri", "msg", "action", "focus-window", "--id", String(w.id)] });
         }
         // Intent & Agent Cockpit quick jump when searching cockpit / agent / transcript.
@@ -412,6 +408,7 @@ QtObject {
 
         // Dynamic providers: only launch those whose domain matches the query (the cached ones join when they are read, `arrived`).
         for (const prov of builtin) {
+            if (niri.sharing && ["Earlier", "Clipboard"].includes(prov.kind)) continue;
             if (prov.cached || (prov.accept && !prov.accept(q, l))) continue;
             start(prov, prov.cmd(q), gen, r => { acc = acc.concat(r.filter(x => bigChangeFits(x, q))); rows = rank(acc); refreshLater(prov, r, gen); });
         }

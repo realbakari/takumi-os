@@ -37,7 +37,7 @@ FocusScope {
     // position by verse instead, after the delegates have their new heights.
     property int anchorVerse: -1
     onTextWidthChanged: {
-        if (anchorVerse >= 0 && textWidth > 0 && pendingIndex < 0 && !page.moving)
+        if (anchorVerse >= 0 && textWidth > 0 && pendingIndex < 0 && !track.running && !page.moving)
             show(anchorVerse, "top");
     }
     function interruptJump() {

@@ -339,12 +339,12 @@ binds {
     // never lets them go on.
     Mod+Alt+Period repeat=false allow-when-locked=true hotkey-overlay-title="Stop every agent" { spawn "takumi" "agent" "stop"; }
     // Super+I, the key Windows opens Settings with (Super+A is select all: docs/harmony-keys.md).
-    Mod+I hotkey-overlay-title="Quick settings" { spawn-sh "date +%s%3N:quick >> \"$XDG_RUNTIME_DIR/takumi-core-key\""; }
+    Mod+I repeat=false hotkey-overlay-title="Quick settings" { spawn-sh "date +%s%3N:quick >> \"$XDG_RUNTIME_DIR/takumi-core-key\""; }
     // Emoji where Windows (Win+. and Win+;) and macOS (Ctrl+Cmd+Space) keep them; clipboard history on Super+P
     // (Super+V and its friends are paste: docs/harmony-keys.md).
-    Mod+Period hotkey-overlay-title="Emoji" { spawn-sh "date +%s%3N:emoji >> \"$XDG_RUNTIME_DIR/takumi-core-key\""; }
-    Mod+Semicolon { spawn-sh "date +%s%3N:emoji >> \"$XDG_RUNTIME_DIR/takumi-core-key\""; }
-    Mod+Ctrl+Space { spawn-sh "date +%s%3N:emoji >> \"$XDG_RUNTIME_DIR/takumi-core-key\""; }
+    Mod+Period repeat=false hotkey-overlay-title="Emoji" { spawn-sh "date +%s%3N:emoji >> \"$XDG_RUNTIME_DIR/takumi-core-key\""; }
+    Mod+Semicolon repeat=false { spawn-sh "date +%s%3N:emoji >> \"$XDG_RUNTIME_DIR/takumi-core-key\""; }
+    Mod+Ctrl+Space repeat=false { spawn-sh "date +%s%3N:emoji >> \"$XDG_RUNTIME_DIR/takumi-core-key\""; }
     Mod+P hotkey-overlay-title="Clipboard history" { spawn "qs" "-c" "takumi" "ipc" "call" "core" "search" "clipboard"; }
     // The apps you chose for each kind (takumi app default, docs/apps.md).
     Mod+Return hotkey-overlay-title="Terminal" { spawn "takumi" "app" "open" "terminal"; }
@@ -355,8 +355,8 @@ binds {
     Mod+Shift+B hotkey-overlay-title="A new browser window" { spawn "takumi" "app" "open" "browser"; }
     Mod+Q { close-window; }
     Mod+L hotkey-overlay-title="Lock" { spawn "takumi" "lock"; }
-    Mod+K hotkey-overlay-title="Keys" { spawn-sh "date +%s%3N:keys >> \"$XDG_RUNTIME_DIR/takumi-core-key\""; }
-    Mod+Shift+Slash { spawn-sh "date +%s%3N:keys >> \"$XDG_RUNTIME_DIR/takumi-core-key\""; }
+    Mod+K repeat=false hotkey-overlay-title="Keys" { spawn-sh "date +%s%3N:keys >> \"$XDG_RUNTIME_DIR/takumi-core-key\""; }
+    Mod+Shift+Slash repeat=false { spawn-sh "date +%s%3N:keys >> \"$XDG_RUNTIME_DIR/takumi-core-key\""; }
     // Notices (docs/notifications.md): Super+Shift+Space acts on the one on show (the app's own action, or
     // Copy for a code); Super+Escape puts them all away.
     Mod+Shift+Space hotkey-overlay-title="Act on the notice" { spawn "qs" "-c" "takumi" "ipc" "call" "notices" "act"; }

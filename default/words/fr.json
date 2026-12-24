@@ -2272,7 +2272,6 @@
   "Sending files to it is turned off for {name} in KDE Connect.": "L’envoi de fichiers est désactivé pour {name} dans KDE Connect.",
   "Sending is not shared here": "L’envoi n’est pas partagé ici",
   "Sending the clipboard…": "Envoi du presse-papiers…",
-  "Sending what you copied…": "Envoi de ce que vous avez copié…",
   "Sending {name}…": "Envoi de {name}…",
   "Sending {n} files…": {
     "one": "Envoi de {n} fichier…",

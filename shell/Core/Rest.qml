@@ -61,7 +61,7 @@ Item {
         ? niri.windows.find(w => w.id === workspace.active_window_id) ?? null : null
     readonly property var app: window ? entryOf(appOf(window.app_id, window.title)) : null
     // Whose window it is, its icon and its name are asked of Look/Faces.qml, as the Palette and Earlier ask it.
-    function appOf(appId, title) { return Faces.appOf(appId, title); }
+    function appOf(appId, title) { return Faces.appOf(appId, title, niri.sharing); }
     function entryOf(appId) { return Faces.entryOf(appId); }
     function iconFor(appId, entry) { return Faces.iconOf(appId, entry); }
     function nameFor(appId, entry) { return Faces.nameOf(appId, entry); }

@@ -124,15 +124,16 @@ font_apply() {
   mkdir -p "${font_conf%/*}"
   # A person may have replaced the generated link with their own rules.
   # Use a second name in that case. Never follow, unlink or overwrite them.
-  local alias_file
+  local alias_file available=""
   for alias_file in "$font_conf" "${font_conf%.conf}-generated.conf"; do
     if [[ -L "$alias_file" && "$(readlink "$alias_file")" == "$font_look/fontconfig.conf" ]]; then
+      available=""
       break
-    elif [[ ! -e "$alias_file" && ! -L "$alias_file" ]]; then
-      ln -s "$font_look/fontconfig.conf" "$alias_file"
-      break
+    elif [[ -z "$available" && ! -e "$alias_file" && ! -L "$alias_file" ]]; then
+      available=$alias_file
     fi
   done
+  [[ -z "$available" ]] || ln -s "$font_look/fontconfig.conf" "$available"
   # Qt apps take the families and the size from qt6ct's and qt5ct's settings (lib/qt.sh).
   declare -F qt_apply >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/qt.sh"
   qt_apply || true

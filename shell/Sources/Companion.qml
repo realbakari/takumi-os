@@ -89,9 +89,14 @@ QtObject {
         if (parts.length === 1) { key(at); return; }
         if (parts.length !== 2) return;
         const name = parts[1];
+        const panels = ["quick", "today", "keys", "sound", "display", "network", "cockpit", "messages", "spaces"];
+        const grids = ["apps", "themes", "emoji"];
+        if (name !== "open" && !panels.includes(name) && !grids.includes(name)) return;
+        holdCheck.stop();
+        keySeen();
         if (name === "open") core.show();
-        else if (["apps", "themes", "emoji"].includes(name)) core.search(name === "emoji" ? ":" : name);
-        else if (["quick", "today", "keys", "sound", "display", "network", "cockpit", "messages", "spaces"].includes(name)) core.open_(name);
+        else if (grids.includes(name)) core.search(name === "emoji" ? ":" : name);
+        else core.open_(name);
     }
     property int keyLines: -1          // lines of the file already judged; -1 until it is first read
     property FileView keyWatch: FileView {

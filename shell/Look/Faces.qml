@@ -42,12 +42,13 @@ Singleton {
     // windows: niri knows them all as org.quickshell. Each is its takumi-*.desktop entry whose Name is the window's
     // title. One without an entry (a file in Peek) goes by its title: Quickshell is what draws it, not a name for
     // anyone to read.
-    function appOf(appId, title) {
+    function appOf(appId, title, sharing) {
         if (appId !== "org.quickshell") return appId ?? "";
         // The terminal's other window (takumi window drop), and Files' chooser (shell/apps/chooser.qml)
         const name = title === "Drop-down" ? "Terminal" : title === "Choose in Files" ? "Files" : title;
         for (const e of DesktopEntries.applications.values) if (e.id.startsWith("takumi-") && e.name === name) return e.id;
-        return "takumi:" + (title || "Takumi");
+        // A preview title can be a private filename.
+        return sharing ? "takumi:Takumi" : "takumi:" + (title || "Takumi");
     }
     function entryOf(appId) { return appId && !appId.startsWith("takumi:") ? (DesktopEntries.byId(appId) ?? DesktopEntries.heuristicLookup(appId)) : null; }
     // Its icon: Takumi's own drawing, else the icon its .desktop file names, else one named like the app.

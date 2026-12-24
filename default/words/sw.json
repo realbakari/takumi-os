@@ -2373,7 +2373,6 @@
   "Sending files to it is turned off for {name} in KDE Connect.": "Kutuma faili kwake kumezimwa kwa {name} katika KDE Connect.",
   "Sending is not shared here": "Kutuma hakushirikiwi hapa",
   "Sending the clipboard…": "Inatuma ubao wa kunakili…",
-  "Sending what you copied…": "Inatuma ulichonakili…",
   "Sending {name}…": "Inatuma {name}…",
   "Sending {n} files…": {
     "one": "Inatuma faili {n}…",
