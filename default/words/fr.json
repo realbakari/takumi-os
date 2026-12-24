@@ -8855,5 +8855,8 @@
   "Let go of a reading in the capsule": "Lâcher une mesure de la capsule",
   "Reading kept in the capsule": "Mesure gardée dans la capsule",
   "Reading let go from the capsule": "Mesure lâchée de la capsule",
-  "Capsule": "Capsule"
+  "Capsule": "Capsule",
+  "The firmware still has its maker's keys, so Takumi cannot add its own yet. Clearing them may not have been saved, or the firmware put them back": "Le firmware a encore les clés du fabricant, Takumi ne peut donc pas encore ajouter les siennes. L’effacement n’a peut-être pas été enregistré, ou le firmware les a remises",
+  "Under Secure Boot, open Key Management. Turn off Factory Key Provision if it is there, clear the keys, do not restore the factory keys, then save and exit": "Sous Secure Boot, ouvrez Key Management. Désactivez Factory Key Provision s’il est présent, effacez les clés, ne restaurez pas les clés d’usine, puis enregistrez et quittez",
+  "If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched": "Si Takumi ne démarre pas ensuite, désactivez Secure Boot dans les réglages du firmware. Vos fichiers ne sont pas touchés"
 }

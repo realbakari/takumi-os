@@ -7,6 +7,10 @@ set -euo pipefail
 if rooms_encrypted; then
   sudo install -Dm644 "$TAKUMI_PATH/etc/mkinitcpio.conf.d/takumi-encrypt.conf" /etc/mkinitcpio.conf.d/takumi-encrypt.conf   # /etc/mkinitcpio.conf.d/takumi-encrypt.conf
 fi
+# With Secure Boot a room is one signed image, and systemd prepares records in the security chip from the initramfs:
+# it waits for the chip first (docs/boot.md).
+sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/system/systemd-tpm2-setup-early.service.d/takumi.conf" /etc/systemd/system/systemd-tpm2-setup-early.service.d/takumi.conf
+sudo install -Dm644 "$TAKUMI_PATH/etc/mkinitcpio.conf.d/takumi-tpm.conf" /etc/mkinitcpio.conf.d/takumi-tpm.conf   # /etc/mkinitcpio.conf.d/takumi-tpm.conf
 if ! command -v plymouth >/dev/null; then
   echo "boot: plymouth is not installed; the computer starts with text"
   if rooms_encrypted; then

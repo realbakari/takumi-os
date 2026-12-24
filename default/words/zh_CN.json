@@ -8628,5 +8628,8 @@
   "Let go of a reading in the capsule": "放下胶囊中的一个读数",
   "Reading kept in the capsule": "胶囊中保留的读数",
   "Reading let go from the capsule": "从胶囊放下的读数",
-  "Capsule": "胶囊"
+  "Capsule": "胶囊",
+  "The firmware still has its maker's keys, so Takumi cannot add its own yet. Clearing them may not have been saved, or the firmware put them back": "固件中仍有制造商的密钥，因此 Takumi 还不能添加自己的密钥。可能是清除操作没有保存，或者固件又恢复了这些密钥",
+  "Under Secure Boot, open Key Management. Turn off Factory Key Provision if it is there, clear the keys, do not restore the factory keys, then save and exit": "在 Secure Boot 下打开 Key Management。如果有 Factory Key Provision，请将其关闭，清除密钥，不要恢复出厂密钥，然后保存并退出",
+  "If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched": "如果之后 Takumi 无法启动，请在固件设置中关闭 Secure Boot。你的文件不受影响"
 }

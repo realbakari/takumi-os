@@ -474,10 +474,18 @@ reset; efivar SecureBoot 0
 check "off: the row says how" '[[ "$(rows "secure boot" | jq -c "[.title, .subtitle]")" == "[\"Turn on Secure Boot\",\"Off · Enter shows how\"]" ]]'
 said=$(talk 'yes\n' commands/security/secure-boot)
 check "off: how to reach setup mode, then the firmware's settings" \
-  '[[ "$(said_lines "$said")" == "note In the firmware settings, under Secure Boot, choose Reset to Setup Mode or Clear All Keys, keep Secure Boot on, then come back here|confirm Restart into the firmware settings now?|done Restarting into the firmware settings|rc=0|" ]] && grep -q "^systemctl reboot --firmware-setup$" "$CALLS"'
+  '[[ "$(said_lines "$said")" == "note In the firmware settings, under Secure Boot, choose Reset to Setup Mode or Clear All Keys, keep Secure Boot on, then come back here|note If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched|confirm Restart into the firmware settings now?|done Restarting into the firmware settings|rc=0|" ]] && grep -q "^systemctl reboot --firmware-setup$" "$CALLS"'
 : > "$CALLS"
 said=$(talk 'no\n' commands/security/secure-boot)
 check "off, and you say no: nothing changed" '[[ "$said" == *"Nothing changed. Secure Boot is off."*"rc=1" ]] && ! grep -q "^systemctl" "$CALLS"'
+
+check "back with the maker's keys still there: what usually keeps them, not the same words again" \
+  '[[ "$(said_lines "$said")" == "note The firmware still has its maker'"'"'s keys, so Takumi cannot add its own yet. Clearing them may not have been saved, or the firmware put them back|note Under Secure Boot, open Key Management. Turn off Factory Key Provision if it is there, clear the keys, do not restore the factory keys, then save and exit|note If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched|confirm Restart into the firmware settings now?|"* ]]'
+efivar SetupMode 1; said=$(talk 'no\n' commands/security/secure-boot)
+efivar SetupMode 0; said=$(talk 'no\n' commands/security/secure-boot)
+check "once the firmware was ready for keys, a later time starts from the first words" '[[ "$said" == "note In the firmware settings, under Secure Boot, choose Reset to Setup Mode"* ]]'
+efivar SecureBoot 1
+check "off, and you say no: not remembered as having been there" '[[ ! -e "$HOME/.local/state/takumi/secure-boot-asked" ]]'
 
 # --- What takumi doctor says about Secure Boot and modules DKMS built
 doc() { (. lib/security.sh; security_doctor) | tr '\n' '|'; }

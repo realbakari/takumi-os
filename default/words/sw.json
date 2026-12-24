@@ -8956,5 +8956,8 @@
   "Let go of a reading in the capsule": "Achilia kipimo kwenye kapsuli",
   "Reading kept in the capsule": "Kipimo kilichowekwa kwenye kapsuli",
   "Reading let go from the capsule": "Kipimo kilichoachiliwa kutoka kapsuli",
-  "Capsule": "Kapsuli"
+  "Capsule": "Kapsuli",
+  "The firmware still has its maker's keys, so Takumi cannot add its own yet. Clearing them may not have been saved, or the firmware put them back": "Firmware bado ina funguo za mtengenezaji, kwa hiyo Takumi haiwezi kuongeza zake bado. Huenda kufuta hakukuhifadhiwa, au firmware ilizirudisha",
+  "Under Secure Boot, open Key Management. Turn off Factory Key Provision if it is there, clear the keys, do not restore the factory keys, then save and exit": "Chini ya Secure Boot, fungua Key Management. Zima Factory Key Provision ikiwa ipo, futa funguo, usirudishe funguo za kiwandani, kisha hifadhi na utoke",
+  "If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched": "Ikiwa Takumi haitawaka baadaye, zima Secure Boot katika mipangilio ya firmware. Faili zako haziguswi"
 }
