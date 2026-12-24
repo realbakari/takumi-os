@@ -39,6 +39,9 @@ Singleton {
     readonly property int rocks:        7                    // temporary files drawn one by one; the rest are one more
     readonly property int moons:        5
     readonly property int thingWide:    Style.space(136)
+    readonly property int limitWide:    Style.space(120)     // what is left of a limit, as a line
+    readonly property int limitsAll:    Style.space(560)     // a page this high shows every limit of an agent
+    readonly property int limitName:    Style.space(80)      // so the lines of two agents start level
     readonly property int stepHigh:     Style.space(4)       // a step of an agent's, as a bar
     readonly property real airRest:     0.35                 // the air round a world where nobody works
     readonly property int nudge:        Style.space(24)      // a press of Shift and an arrow turns it this far
@@ -68,6 +71,7 @@ Singleton {
     readonly property int fall:         900                  // a file that was cleared falls (ms)
     readonly property int typing:       2600                 // the lines of a change come in (ms)
     readonly property int hold:         2600                 // a world turned by hand stays this long after you let go (ms)
+    readonly property int limitsEvery:  30000                // what the agents have left is worked out again (ms)
     readonly property int hush:         7000                 // what an action said stays (ms)
     readonly property real turning:     1.9                  // how quickly a world turns to face its work, and settles
 }

@@ -91,7 +91,7 @@ QtObject {
                 const held = (h ?? "").split("\t").filter(a => a !== "");
                 if (held.join("\t") !== poll.heldBy.join("\t")) poll.heldBy = held;
                 const more = (x ?? "no 0 0").trim().split(" ");
-                poll.dictating = more[0] === "yes"; poll.timerAt = Number(more[1]) || 0; poll.remote = Number(more[2]) || 0;
+                poll.dictating = more[0] === "yes"; if (!poll.timerNewer) poll.timerAt = Number(more[1]) || 0; poll.remote = Number(more[2]) || 0;
                 const marks = (p ?? "no no no").split(" ");
                 poll.micMuted = marks[2] === "yes";
                 const vw = (w ?? "").trim(), sp = vw.indexOf(" ");
@@ -151,6 +151,10 @@ QtObject {
     // One run at a time. A refresh asked for while one runs (a volume key, a link coming up) is not dropped: the
     // running one may have read before the change, so one more run follows it, however many were asked for.
     property bool again: false
+    // A timer the Palette just started counts at once. A run already under way may have read the list before it, so what
+    // that one says of timers is passed over; the run after it is believed.
+    property bool timerNewer: false
+    function timerStarted(at) { timerNewer = proc.running; timerAt = at; refresh(); }
     function refresh() { if (proc.running) again = true; else proc.running = true; }
-    function ran() { if (again) { again = false; Qt.callLater(refresh); } }
+    function ran() { timerNewer = false; if (again) { again = false; Qt.callLater(refresh); } }
 }

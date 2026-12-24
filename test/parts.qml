@@ -387,6 +387,8 @@ Item {
                 property bool noticeThumb: false
                 property string noticeImage: ""
                 property string noticeCode: ""
+                property double noticeCodeAt: 0
+                property string codeCopied: ""
                 function plain(s) { return s; }
                 function holdNotice(v) {}
             }
@@ -453,6 +455,60 @@ Item {
             const label = saying(made.notice, made.notice.detailMarkup);
             verify(label.truncated && label.lineCount === 2, label.lineCount + " lines");
             verify(made.notice.height < 2 * Style.coreHeight, made.notice.height + " high");
+        }
+        // The Core at rest, as a notice reads it (Core/Rest.qml): a song, a timer, a microphone in use.
+        Component {
+            id: resting
+            QtObject {
+                property int pressed: 0
+                property var player: ({ trackTitle: "A song with rather a long name to it", isPlaying: true, canTogglePlaying: true, togglePlaying: () => pressed += 1 })
+                property var poll: ({ recording: false, recordingSince: 0, focusState: "", focusEnds: 0, focusLeft: 0, timerAt: Date.now() / 1000 + 600, captureApp: "Studio" })
+                property var privacy: ({ capturing: false, screen: false, video: false, microphone: true, what: "microphone", ran: "4:12" })
+                function clockWords(secs) { return Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0"); }
+            }
+        }
+        function test_the_time_and_the_song_stay_data() {
+            return [{ tag: "a laptop", wide: 1366, song: true, any: true }, { tag: "a small screen", wide: 700, song: false, any: true }, { tag: "a phone's width", wide: 390, song: false, any: false }];
+        }
+        function test_the_time_and_the_song_stay(row) {
+            say("Ana", "Are we still on for three?", row.wide);
+            const alone = made.notice.width;
+            made.notice.owner = resting.createObject(made);
+            wait(60);
+            const time = saying(made.notice, Style.formatTime(new Date())), song = saying(made.notice, "A song with rather a long name to it");
+            compare(time !== null, row.any); compare(song !== null, row.song);
+            compare(made.notice.width > alone, row.any);
+            verify(made.notice.width <= row.wide - 2 * Style.gap, made.notice.width + " wide on a screen of " + row.wide);
+            compare(made.notice.height, Style.coreHeight);
+            if (!row.any) return;
+            const words = saying(made.notice, "Are we still on for three?");
+            verify(!words.truncated && time.mapToItem(made.notice, 0, 0).x > words.mapToItem(made.notice, words.width, 0).x, "the time stands after the words");
+            verify(time.mapToItem(made.notice, time.width, 0).x <= made.notice.width - Style.corePadRight, "and inside the Core");
+        }
+        // The privacy mark is said even where nothing else has room.
+        function test_the_privacy_mark_stays() {
+            say("Ana", "Are we still on for three?", 390);
+            const at = resting.createObject(made);
+            at.privacy = { capturing: true, screen: false, video: false, microphone: true, what: "microphone", ran: "4:12" };
+            const alone = made.notice.width;
+            made.notice.owner = at; wait(60);
+            verify(made.notice.width > alone || made.notice.height > Style.coreHeight, "no room was made for it");
+            verify(made.notice.width <= 390 - 2 * Style.gap);
+            made.width = 1366; wait(60);
+            verify(saying(made.notice, "microphone · 4:12") !== null, "with words where they fit");
+            verify(saying(made.notice, "Studio") !== null, "and who it is");
+        }
+        function test_a_code_says_copied_in_its_place() {
+            made = speaking.createObject(null);
+            made.core.noticeCode = "482913"; made.core.noticeCodeAt = Date.now();
+            say("Sign-in code", "Your verification code is 482913");
+            const chip = chips(made.notice)[0], wide = chip.width;
+            verify(saying(made.notice, "482") && saying(made.notice, "913"), "the digits are in groups");
+            compare(chip.spoken, "Copy 482913");
+            const foot = l => l.mapToItem(chip, 0, 0).y + Math.round(l.baselineOffset);
+            compare(foot(saying(chip, "Copy")), foot(saying(chip, "913")), "Copy stands on the digits' line");
+            made.core.codeCopied = "482913"; wait(30);
+            verify(saying(made.notice, "Copied") !== null); compare(chip.width, wide);
         }
         // A code to copy, three buttons and more waiting: on a narrow screen they wrap below the words, all of them inside
         // the Core, and a notice that was away comes back the same.

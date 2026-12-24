@@ -446,7 +446,7 @@ check "same-mode GTK4 switches bounce color-scheme, set accent-color, and reload
 # --- Quick settings and the Core: light, not loud; quiet until it matters.
 check "a switch on is a faint wash and a hairline of the accent, never a solid disc, and its name is not bold" '! grep -q "Theme.withAlpha(Theme.accent, area.pressed" shell/Core/Tile.qml && grep -q "Theme.accentTint(area.pressed && !tile.overWords ? Style.fillTileOn" shell/Core/Tile.qml && ! grep -q "Font.DemiBold" shell/Core/Tile.qml'
 check "the switches do not rise in, a cable is not a lit switch, and Look names the theme by its title" '! grep -q "arrive()" shell/Core/Tile.qml shell/Core/Quick.qml && grep -q "on: !cabled && quick.st.wifi === \"on\"" shell/Core/Quick.qml && grep -q "detail: Theme.title" shell/Core/Quick.qml && grep -q "title=%s" lib/theme.sh'
-check "the open Core alone does not glow: the glow is for asking, saying, hearing and working" 'grep -q "readonly property bool lit: win.approving || win.noticing || win.voicing || pane.working" shell/Core/Core.qml'
+check "the open Core alone does not glow: the glow is for files held over it, asking, saying, hearing and working" 'grep -q "readonly property bool lit: win.catching || win.approving || win.noticing || win.voicing || pane.working" shell/Core/Core.qml'
 
 # --- Today, Messages, Sound and Displays: real words, nothing cut short, one accent.
 check "Today names the theme by its title, and a city's difference has its own line so nothing is cut short" 'grep -q "\" · \" + Theme.title" shell/Core/Today.qml && grep -q "id: cityDiff" shell/Core/Today.qml'

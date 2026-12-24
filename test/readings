@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# The readings the capsule keeps (lib/readings.sh, takumi core keep|drop|readings, docs/shell.md "Readings you keep"):
+# three at most, each kept once, in shell.toml beside your other settings; the weather only after a yes; a city by its
+# name; what is on next, and how little of it is said while you share; what an agent has left; the Palette's rows; and
+# every one of them put back. In a home of its own, with a zone table of its own. bash 3.2 with jq, python3.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null && command -v python3 >/dev/null || { echo "   (jq or python3 not installed; reading checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-readings.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+export HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_ZONEINFO=$t/zoneinfo TZ=UTC LC_ALL=C TAKUMI_LANGUAGE=en
+unset LANG TAKUMI_CORE XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME WAYLAND_DISPLAY DISPLAY NIRI_SOCKET TAKUMI_UNDO_FILE TAKUMI_AGENT_STATE TAKUMI_NOW CODEX_HOME
+mkdir -p "$HOME/.config/takumi" "$XDG_RUNTIME_DIR" "$t/bin" "$TAKUMI_ZONEINFO/Asia" "$TAKUMI_ZONEINFO/Europe"
+export PATH="$t/bin:$repo/bin:$PATH"
+printf '%s\n' "JP	Japan" "FR	France" > "$TAKUMI_ZONEINFO/iso3166.tab"
+printf '%s\n' "JP	+353916+1394441	Asia/Tokyo" "FR	+4852+00220	Europe/Paris" > "$TAKUMI_ZONEINFO/zone.tab"
+: > "$TAKUMI_ZONEINFO/Asia/Tokyo"; : > "$TAKUMI_ZONEINFO/Europe/Paris"
+# Nothing here reaches the internet, a device or a desktop.
+for c in curl bluetoothctl notify-send qs busctl; do printf '#!/usr/bin/env bash\nexit 1\n' > "$t/bin/$c"; chmod +x "$t/bin/$c"; done
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+. test/goes-back.sh
+toml=$HOME/.config/takumi/shell.toml; printf '# mine\nrest_media = true\n' > "$toml"; cp "$toml" "$t/was"
+row() { takumi core readings --json | jq -c "$1"; }
+
+check "none is kept: nothing to say, and no row" '[[ "$(row .)" == "[]" ]]'
+rc=0; takumi core keep xyzzy >/dev/null 2>&1 || rc=$?
+check "a name that is no reading is refused and nothing is written ($rc)" '[[ $rc == 4 ]] && cmp -s "$toml" "$t/was"'
+takumi core keep Tokyo >/dev/null
+check "a city by its name, beside your other settings" 'grep -qx "readings = \\[\"city:Asia/Tokyo:Tokyo\"\\]" "$toml" && grep -qx "# mine" "$toml" && grep -qx "rest_media = true" "$toml"'
+takumi core keep tokyo >/dev/null
+check "kept twice is kept once" '[[ "$(grep -c Tokyo "$toml")" == 1 && "$(grep -o "city:" "$toml" | wc -l | tr -d " ")" == 1 ]]'
+check "a city is told by its place on the clock, not by a figure that would be old" '[[ "$(row ".[0] | [.tag, (.offset | type), has(\"figure\"), .open]")" == "[\"Tokyo\",\"number\",false,\"today\"]" ]]'
+rc=0; echo no | takumi core keep weather >/dev/null 2>&1 || rc=$?
+check "the weather is not asked of anybody without a yes ($rc)" '[[ $rc == 3 ]] && ! grep -q weather "$toml"'
+
+# What is on next: its name for you, and only that there is something while the screen is shared.
+takumi core keep next >/dev/null
+check "nothing on: kept, and it takes no place" '[[ "$(row length)" == 1 ]]'
+takumi calendar add "Dentist tomorrow at 14:30" >/dev/null
+check "next: the moment, the name, and a form without the name" '[[ "$(row ".[1] | [(.at | type), (.say | startswith(\"Dentist\")), (.quiet | test(\"Dentist\") | not)]")" == "[\"number\",true,true]" ]]'
+takumi calendar add "Bakery tomorrow at 9:00" >/dev/null
+check "next: one that comes before it takes its place at once" '[[ "$(row ".[1].say")" == "\"Bakery"* ]]'
+
+# What an agent has left, and three at most.
+now=$(date +%s)
+printf '{"rate_limits":{"five_hour":{"used_percentage":40,"resets_at":%s}}}' "$((now + 7200))" | takumi agent statusline >/dev/null
+takumi core keep claude >/dev/null
+check "an agent: its figure, and it opens the Workshop" '[[ "$(row ".[2] | [.tag, .figure, .open]")" == "[\"Claude\",\"60%\",\"workshop\"]" ]]'
+cp "$toml" "$t/three"; rc=0; out=$(takumi core keep Paris 2>&1) || rc=$?
+check "a fourth is refused, says which to let go, and changes nothing ($rc)" '[[ $rc == 5 && "$out" == *"The time in Tokyo"* ]] && cmp -s "$toml" "$t/three"'
+rows=$(takumi palette readings capsule)
+check "the Palette offers to let go of the three and no fourth" '[[ "$(jq -r ".run[2]" <<< "$rows" | sort | uniq -c | tr -s " ")" == " 3 drop" ]]'
+
+# Back again, every file compared.
+takumi core drop claude >/dev/null
+goes_back core keep Paris
+goes_back core drop next
+goes_back --part "It comes back last in the row" --but "/shell.toml " core drop Tokyo
+takumi core drop next >/dev/null 2>&1 || true; takumi core drop all >/dev/null
+check "all of them let go leaves your other settings" 'grep -qx "rest_media = true" "$toml" && [[ "$(row .)" == "[]" ]]'
+rc=0; takumi core drop Tokyo >/dev/null 2>&1 || rc=$?
+check "one that is not kept cannot be let go ($rc)" '[[ $rc == 4 ]]'
+rc=0; takumi core drop >/dev/null 2>&1 || rc=$?
+check "drop alone says how ($rc)" '[[ $rc == 2 ]]'
+
+echo "   $n reading checks in a home of their own"
+exit $status

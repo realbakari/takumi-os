@@ -21,6 +21,7 @@ ShellRoot {
     CoreState { id: coreState; niri: niriService; companion: companionService }
     Companion { id: companionService; core: coreState }
     Notices { id: noticesService; core: coreState }
+    Devices { core: coreState }
     Approvals { id: approvalsService }
 
     Variants {

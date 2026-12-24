@@ -532,6 +532,9 @@ lib/agents.sh                                 /usr/share/takumi/lib/            
 $XDG_RUNTIME_DIR/takumi/agents/<session>.json one running agent: who, where, since when, working, waiting or idle, its window
 $XDG_RUNTIME_DIR/takumi/agents/claude-hooks.json  the hooks Claude Code is started with (takumi agent run)
 $XDG_RUNTIME_DIR/takumi/agents.json           every running agent, newest first, for the rings in the Core at rest and your work (Super+O): its steps, what it did, files changed
+~/.local/state/takumi/agents/limits/claude.json what Claude Code last said is left of its limits; told: which low limits were said already
+$XDG_RUNTIME_DIR/takumi/carried.json          where the files are that the Core carries (takumi files carry)
+$XDG_RUNTIME_DIR/takumi/next.json             what is on next, for the reading in the Core, worked out again after ten minutes or a change
 $XDG_RUNTIME_DIR/takumi/agents/<session>.changed  how many files its last turn changed
 ```
 

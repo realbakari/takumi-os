@@ -15,7 +15,7 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/takumi-parts.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/home" "$tmp/Core"
 cp -R shell/Look shell/Parts shell/apps/Shared shell/apps/Calendar shell/apps/Earlier shell/apps/Deck shell/apps/Calc "$tmp/"
-cp shell/Core/Notice.qml shell/Core/NoticeChip.qml "$tmp/Core/"
+cp shell/Core/{Notice,NoticeChip,CodeChip,CodeDigits,Beside,Segment}.qml "$tmp/Core/"
 python3 test/standins.py "$tmp"
 failed=0
 for name in parts pages; do

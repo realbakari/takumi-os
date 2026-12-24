@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Keep a reading in the capsule: the weather, a city's time, what is on next, headphones' battery or what an agent has left; three at most
+usage: [weather|next|headphones|claude|codex|<city>]
+example: takumi core keep weather
+example: takumi core keep Tokyo
+risk: 0
+thing: Reading kept in the capsule
+undo: said
+says: first
+converse: yes
+title: Keep a reading in the capsule
+words: core capsule reading readings keep pin show glance widget weather city time next event battery headphones limit limits claude codex
+glyph: pin
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/readings.sh" ]] && { for f in core clock weather calendar bluetooth agents limits readings; do . "$l/$f.sh"; done; break; }; done
+declare -F readings_find >/dev/null && declare -F core_ask >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# A conversation: asks what to keep when nothing is named, and again when it is not known. The list is one line of
+# ~/.config/takumi/shell.toml, which the shell watches (lib/readings.sh, docs/shell.md "Readings you keep"). One that has
+# nothing to say yet is kept all the same, and stands in the capsule once it has.
+# Exit status: 0 kept, or already there · 1 it could not be saved · 3 no answer came · 4 not known · 5 three are kept.
+want="$*"
+[[ -n "$want" ]] || core_ask want "Keep what? The weather, a city, next, headphones, claude or codex" || core_fail 3 "Nothing was kept"
+kept=(); while IFS= read -r k; do kept+=("$k"); done < <(readings_kept)
+while :; do
+  rc=0; key=$(readings_find "$want") || rc=$?
+  (( rc == 0 )) && break
+  if (( rc == 4 )); then words -v why "{place} has several time zones: try {zones}" place="$want" zones="$key"
+  else words -v why "Nothing to keep by the name {name}" name="$want"; fi
+  core_in_core || core_fail 4 "$why"
+  core_wrong "$why"
+  core_ask want "Keep what? The weather, a city, next, headphones, claude or codex" || core_fail 3 "Nothing was kept"
+done
+name=$(readings_name "$key")
+for k in ${kept[@]+"${kept[@]}"}; do
+  [[ "$k" != "$key" ]] || { core_done "$(words "{name}: kept in the capsule already" name="$name")"; exit 0; }
+done
+if (( ${#kept[@]} >= readings_most )); then
+  core_fail 5 "$(words "The capsule keeps three at most: let go of one first, such as {name}" name="$(readings_name "${kept[0]}")")"
+fi
+# The weather asks a service on the internet, so it is off until you say so, here as in Today (takumi weather on).
+if [[ "$key" == weather ]] && ! weather_shown; then
+  core_confirm "Turn the weather on? Open-Meteo is asked for it, at most every half hour" || core_fail 3 "Nothing was kept"
+  undo_part "The weather stays on in Today" core drop "$key"
+  weather_save true "$(weather_setting place)" "$(weather_setting units)"; weather_again
+else undo_note core drop "$key"; fi   # the way back (lib/undo.sh)
+readings_write ${kept[@]+"${kept[@]}"} "$key" || core_fail 1 "It could not be saved"
+if [[ -n "$(readings_json "$key")" ]]; then core_done "$(words "{name}: kept in the capsule" name="$name")"
+else core_done "$(words "{name}: kept, and shown once there is something to say" name="$name")"; fi

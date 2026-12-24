@@ -45,6 +45,7 @@ QtObject {
 
     // Dynamic providers gated by domain relevance so ordinary searches stay instant and jitter-free.
     readonly property string undoWord: Words.tr("Undo").toLowerCase()
+    readonly property string letGoWord: Words.tr("Let go").toLowerCase()   // the right button on a reading opens the Palette with it
     readonly property var builtin: [
         { kind: "App",       weight: 1.0,  appIcons: true, cached: "apps",     cmd: q => ["takumi", "palette", "index", "apps", q] },
         { kind: "Command",   weight: 0.8,  icon: "cmd",    cached: "commands", cmd: q => ["takumi", "palette", "index", "commands", q] },
@@ -108,6 +109,9 @@ QtObject {
           accept: (q, l) => q.length >= 3 && hasAny(l, ["focus", "deep work", "concentrate", "pomodoro", "do not disturb", "dnd", "quiet"]) },
         { kind: "Time",      weight: 0.9,  icon: "clock",  cmd: q => ["takumi", "palette", "time", q],
           accept: (q, l) => q.length >= 2 && hasAny(l, ["time", "clock", "zone", "timezone", "city", "weather", "timer", "remind", "reminder", "alarm", "12", "24", "hour", "date", "update", "upgrade", "software"]) },
+        // What the Core at rest keeps to glance at (docs/shell.md, "Readings you keep").
+        { kind: "Capsule",   weight: 0.95, icon: "pin",    cmd: q => ["takumi", "palette", "readings", q],
+          accept: (q, l) => q.length >= 3 && hasAny(l, ["capsule", "core", "reading", "readings", "keep", "glance", "pin", "weather", "limit", "limits", "claude", "codex", "headphone"]) || l.startsWith(letGoWord) },
         { kind: "Defaults",  weight: 0.85, icon: "globe",  cmd: q => ["takumi", "palette", "defaults", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["default", "browser", "terminal", "editor", "files", "mail", "video", "music", "open with"]) },
         { kind: "Quit",      weight: 0.9,  icon: "cross",  appIcons: true, cmd: q => ["takumi", "palette", "quit", q],

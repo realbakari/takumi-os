@@ -335,7 +335,7 @@ defs=$(grep -oE "(property [a-z]+ |function )[a-zA-Z_]+" "$cs" | awk '{ print $N
 missing=""
 for f in notice announce offer shot message activateNotice actNotice invokeNoticeAction nextNotice dismissNotice clearNotices holdNotice copyCode \
          noticeActive noticeIcon noticeTitle noticeDetail noticeValue noticeImage noticeThumb noticeOpen noticeCode noticeActions noticeGroup noticeMore \
-         noticeSerial noticesHeld quiet; do grep -qx "$f" <<< "$defs" || missing+=" $f"; done
+         noticeSerial noticesHeld quiet keptCode codeCopied dropCode; do grep -qx "$f" <<< "$defs" || missing+=" $f"; done
 check "CoreState keeps the notice calls and adds the queue's:$missing" '[[ -z "$missing" ]]'
 used=$(grep -ohE "\bcore\.[a-zA-Z_]+" shell/Core/Notice.qml | sed 's/^core\.//' | sort -u)
 missing=""; for u in $used; do grep -qx "$u" <<< "$defs" || missing+=" $u"; done
@@ -367,6 +367,7 @@ for (i = 0; i < src.length; i++) {
   if ((m = l.match(/^    property (var|bool|int|double|string) (\w+): (.+?)(\s+\/\/.*)?$/))) props[m[2]] = eval("(" + m[3] + ")");
   else if ((m = l.match(/^    readonly property \w+ (\w+): (.+?)(\s+\/\/ [^"]*)?$/))) bindings.push([m[1], m[2]]);
   else if ((m = l.match(/^    function (\w+)\(/))) { const [text, end] = block(i, l.replace(/^    function (\w+)\(/, "$1: function(")); funcs.push(text); i = end; }
+  else if ((m = l.match(/^    onSharingChanged: (.+)$/))) funcs.push("onSharingChanged: function() { " + m[1] + " }");
   else if (/^    onQuietChanged: \{/.test(l)) { const [text, end] = block(i, l.replace(/^    onQuietChanged: \{/, "onQuietChanged: function() {")); funcs.push(text); i = end; }
 }
 let now = 1000000; Date.now = () => now;
@@ -380,7 +381,7 @@ const NotificationUrgency = { Low: 0, Normal: 1, Critical: 2 };
 const Style = (() => {
   const src = fs.readFileSync(process.argv[2].replace(/Sources\/CoreState\.qml$/, "Look/Style.qml"), "utf8");
   const body = src.match(/\n    function holdFor\(words\) \{\n([\s\S]*?)\n    \}\n/)[1];
-  const st = { noticeHold: 1800 };
+  const st = { noticeHold: 1800, codeStay: 60000, codeCopied: 1200 };
   st.holdFor = new Function("words", "noticeHold", body).bind(null);
   const f = st.holdFor; st.holdFor = w => f(w, st.noticeHold);
   return st;
@@ -398,6 +399,7 @@ const broughtForward = [];
 const state = Object.assign({ niri: { focusedOutput: "DP-1" }, openOn: "", query: "", view: "" }, props);
 state.flashTimer = { interval: 0, running: false, restart() { this.running = true; }, stop() { this.running = false; } };
 state.copier = { running: false, environment: null };
+for (const k of ["codeTimer", "copiedTimer"]) state[k] = { interval: 0, running: false, restart() { this.running = true; }, stop() { this.running = false; } };
 for (const [name, expr] of bindings) {
   const f = new Function("state", "Quickshell", "with (state) { return (" + expr + "); }");
   Object.defineProperty(state, name, { get: () => f(state, Quickshell) });
@@ -466,8 +468,47 @@ const o1 = note("Bank", "Sign-in code", "Your verification code is 482913", { ac
 state.message(o1);
 ok("a code is found", state.noticeCode === "482913");
 state.actNotice();
-ok("the key copies the code through the environment and the message is done", state.copier.running && state.copier.environment.TAKUMI_COPY === "482913" && log.includes("dismiss Sign-in code") && state.noticeTitle === "Copied 482913");
+ok("the key copies the code through the environment", state.copier.running && state.copier.environment.TAKUMI_COPY === "482913");
+ok("nothing says Copied before it is", state.codeCopied === "" && state.noticeActive);
+state.copyEnded(true);
+ok("then it says so where the code stands, and the message is still there to say it", state.codeCopied === "482913" && state.noticeCode === "482913" && state.copiedTimer.running);
+state.codeDone();
+ok("and a moment later the message is done, and the code with it", log.includes("dismiss Sign-in code") && !state.noticeActive && state.keptCode === null && state.codeCopied === "");
+
+// A code outlives its message: eight seconds as a notice, then alone in the Core at rest until its minute is up.
+const code = (app, digits, o) => { const n = note(app, "Sign-in code for " + app, "Your verification code is " + digits, o); state.message(n); return n; };
+code("Mail", "114477");
+tick(7000);
+ok("a code's message stays eight seconds", state.noticeActive && state.noticeCode === "114477");
+tick(1500);
+ok("then the code waits at rest, and the line counts from when it came", !state.noticeActive && state.keptCode.code === "114477" && state.keptCode.app === "Mail" && state.codeTimer.running && state.codeTimer.interval === 51500);
+state.message(note("Mail", "Lunch?", "At one"));
+ok("another message does not take it", state.noticeTitle === "Lunch?" && state.keptCode !== null);
+state.clearNotices();
+ok("the clear key puts it away too", state.keptCode === null && !state.codeTimer.running);
+code("Mail", "114477"); tick(8500);
+state.copier.running = false;
+state.actNotice();
+ok("the key copies the one at rest", state.copier.environment.TAKUMI_COPY === "114477" && state.copier.running);
+state.copyEnded(false);
+ok("a copy that failed says so, in red, and the code is still there", state.noticeIcon === "warn" && state.noticeTitle === "The code could not be copied" && state.keptCode !== null && state.codeCopied === "");
 state.endFlash();
+state.actNotice(); state.copyEnded(true); state.codeDone();
+ok("copied at rest, it goes", state.keptCode === null && !state.noticeActive);
+code("Mail", "114477"); tick(8500);
+code("Bank", "20261224");
+ok("a newer code takes the older one's place", state.keptCode === null && state.noticeCode === "20261224");
+state.message(note("Bank", "Welcome back", "You signed in"));
+tick(5000); tick(5000);
+ok("a code under the same app's next message is kept as well", state.keptCode && state.keptCode.code === "20261224");
+state.dropCode();
+code("Mail", "114477"); state.dismissNotice();
+ok("put away by hand, it is gone", state.keptCode === null && !state.noticeActive);
+code("Mail", "114477");
+state.niri.sharing = true; state.onSharingChanged();
+ok("sharing the screen takes the message with the code off it at once", !state.noticeActive && state.keptCode !== null && state.sharing);
+state.niri.sharing = false; state.dropCode();
+ok("a code reads in groups", JSON.stringify(["1234", "12345", "482913", "1234567", "20261224", ""].map(Messages.codeParts)) === JSON.stringify([["1234"], ["12345"], ["482", "913"], ["123", "4567"], ["2026", "1224"], []]));
 const d1 = note("Files", "Copied 3 files", "", { actions: [["default", "Show"]] });
 state.message(d1);
 state.actNotice();

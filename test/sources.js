@@ -109,10 +109,11 @@ ok("another window closing leaves focus where it is", niri.focusedWindowId === 8
 {
   const lines = read("shell/Core/Core.qml").split("\n");
   const binding = name => block(lines, after(lines, 0, new RegExp(" " + name + ": "))).split(/: (.*)/s)[1];
-  const hidden = binding("hidden"), resting = binding("resting"), withdrawn = binding("withdrawn"), overWork = binding("overWork");
+  const hidden = binding("hidden"), filled = binding("filled"), resting = binding("resting"), withdrawn = binding("withdrawn"), overWork = binding("overWork");
   const blur = binding("BackgroundEffect.blurRegion"), margin = binding("edgeMargin");
   const check = new Function("niri", "output", "Style", "Theme", "noticing", "open", `
     const approving = false, voicing = false, width = 1366, height = 52, glass = {};
+    const filled = (() => ${filled})();
     const hidden = (() => ${hidden})();
     const overWork = ${overWork};
     const win = { approving, voicing, noticing, open, hidden, overWork };

@@ -1,8 +1,8 @@
 // A notice: the Core widens to say one thing and settles back. Takumi's own (volume, brightness, a theme, a
 // command that ran; `takumi notice` over IPC) and messages from apps share it: an app's icon with the number
 // of its messages waiting, a picture (a screenshot), a colour (an icon written as "#5ad7ff"), a meter, a
-// one-time code to copy, the app's own buttons, and "3 more" when others wait behind it. The pointer resting
-// on it keeps it. A press acts on it (opens what it is about, or the app's default action), the right button
+// one-time code to copy, the app's own buttons, and "3 more" when others wait behind it. The time, the song and what else
+// was at rest stay at its end (Beside.qml). The pointer resting on it keeps it. A press acts on it (opens what it is about, or the app's default action), the right button
 // puts it away, and so does a flick sideways (a drag, or two fingers on a touchpad); "3 more" brings the next one.
 // See docs/notifications.md.
 import QtQuick
@@ -15,6 +15,8 @@ import "../Parts"
 Item {
     id: notice
     required property var core
+    property var owner: null           // the Core at rest, whose time and song stay beside the words (Beside.qml)
+    signal todayRequested()
     readonly property bool swatch: /^#[0-9a-fA-F]{6}$/.test(core.noticeIcon)
     readonly property var actions: core.noticeActions ?? []
     // Something failed (Takumi's own notices say so with the warn mark): the mark in the danger ink and a red
@@ -64,7 +66,9 @@ Item {
     }
     // Measure against the output, never the capsule while it is animating.
     readonly property int inset: Style.corePadLeft + Style.corePadRight + Style.stepTight
-    readonly property int room: Math.max(1, (notice.Window.width || Style.space(1280)) - Style.gap * 2 - inset)
+    readonly property int whole: Math.max(1, (notice.Window.width || Style.space(1280)) - Style.gap * 2 - inset)
+    readonly property int kept: beside.any ? Math.ceil(beside.implicitWidth) + Style.stepGroup : 0
+    readonly property int room: Math.max(1, whole - kept)
     readonly property int controlsWidth: {
         let width = 0;
         for (const chip of controls.children) {
@@ -107,7 +111,7 @@ Item {
     readonly property bool splitText: detailWidth > 0 && (wordy || titleWidth + row.spacing + detailWidth > titleRoom)
     // The column a title and the detail under it share, no wider than the longer of them needs.
     readonly property int column: Math.min(textRoom, Math.max(Math.ceil(titleSet.contentWidth) + repeats, Math.ceil(detailSet.contentWidth)))
-    implicitWidth: inset + Math.min(room, stacked ? Math.max(Math.ceil(row.implicitWidth), controlsWidth)
+    implicitWidth: inset + kept + Math.min(room, stacked ? Math.max(Math.ceil(row.implicitWidth), controlsWidth)
         : Math.ceil(row.implicitWidth) + (controlsWidth ? controlsWidth + row.spacing : 0))
     implicitHeight: row.height + (stacked ? controls.implicitHeight + Style.stepGroup : 0)
     width: implicitWidth
@@ -118,12 +122,15 @@ Item {
                       core.noticeMore > 0 ? Words.tr("{n} more", { n: core.noticeMore }) : ""].filter(s => s !== "").join(", ")
     // A screen reader says each new notice (Qt's announcements, from Qt 6.8; before that it says nothing more).
     function speak() {
-        const words = notice.Accessible.name;
+        say(notice.Accessible.name);
+    }
+    function say(words) {
         if (!words || !notice.visible) return;
         try { if (typeof notice.Accessible.announce === "function") notice.Accessible.announce(words); } catch (e) {}
     }
     onVisibleChanged: if (visible) speak()
-    Connections { target: notice.core; function onNoticeSerialChanged() { flickOut.stop(); settle.stop(); notice.flick = 0; notice.speak(); } }
+    Connections { target: notice.core; function onNoticeSerialChanged() { flickOut.stop(); settle.stop(); notice.flick = 0; notice.speak(); }
+                  function onCodeCopiedChanged() { if (notice.core.codeCopied) notice.say(Words.tr("Copied")); } }
 
     // Flicked away. A drag sideways (a finger, or the pointer held down) or two fingers swiped on a touchpad carry
     // the notice with the hand, fading as it goes; let go past a third of its width, or with a quick throw, and it
@@ -211,6 +218,22 @@ Item {
         }
     }
 
+    // What stays put while a message is flicked away: it was there before the message and it is there after.
+    Beside {
+        id: beside
+        owner: notice.owner
+        room: notice.whole
+        x: notice.width - Style.corePadRight - width
+        y: Math.round((row.height - height) / 2)
+        onTodayRequested: notice.todayRequested()
+    }
+
+    // The message itself, cut where that begins while it is carried sideways.
+    Item {
+    id: message
+    width: notice.width - (notice.kept ? notice.kept + Style.corePadRight - Style.stepGroup : 0)
+    height: notice.height
+    clip: notice.flick !== 0 && notice.kept > 0
     Row {
         id: row
         x: Style.corePadLeft + Style.space(2)
@@ -349,10 +372,14 @@ Item {
         y: notice.stacked ? row.height : Math.round((row.height - implicitHeight) / 2)
         width: Math.min(notice.room, notice.controlsWidth)
         // "Your code is 482913": copy it without opening the app.
-        ActionChip {
+        CodeChip {
             id: codeChip
+            serial: notice.core.noticeSerial
+            limit: notice.room
             visible: notice.core.noticeCode !== ""
-            text: Words.tr("Copy {code}", { code: notice.core.noticeCode })
+            code: notice.core.noticeCode
+            at: notice.core.noticeCodeAt
+            copied: visible && notice.core.codeCopied === notice.core.noticeCode
             onActivated: notice.core.copyCode()
         }
         // The app's own buttons ("Reply", "Mark as read", "See why"), at most three. Only the first is in the
@@ -381,6 +408,7 @@ Item {
             text: Words.tr("{n} more", { n: notice.core.noticeMore })
             onActivated: notice.core.nextNotice()
         }
+    }
     }
 
     // The pointer resting anywhere on the notice keeps it. On top and taking no button, so presses reach the

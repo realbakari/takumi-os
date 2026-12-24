@@ -124,4 +124,10 @@ function senderWindow(windows, app, entry) {
 // A one-time code is offered for copying only while it can still work: `keep` ms after it came.
 function copyable(e, now, keep) { return !!(e && e.code) && now - e.at < keep; }
 
-if (typeof module !== "undefined") module.exports = { dayStart: dayStart, today: today, groups: groups, different: different, rows: rows, step: step, first: first, last: last, copyable: copyable, same: same, collapse: collapse, senderWindow: senderWindow, twinWindow: twinWindow };
+// A code in the groups a person reads it in: 482 913, 1234 5678; one of four or five stays whole.
+function codeParts(code) {
+    const c = String(code || ""), half = Math.floor(c.length / 2);
+    return c.length < 6 ? (c ? [c] : []) : [c.slice(0, half), c.slice(half)];
+}
+
+if (typeof module !== "undefined") module.exports = { codeParts: codeParts, dayStart: dayStart, today: today, groups: groups, different: different, rows: rows, step: step, first: first, last: last, copyable: copyable, same: same, collapse: collapse, senderWindow: senderWindow, twinWindow: twinWindow };

@@ -18,7 +18,9 @@ declare -F agents_write >/dev/null && declare -F apps_agent_bin >/dev/null || { 
 #                 Notification is waiting, but only for one that asks you something: Claude Code also sends one a
 #                 minute after it finished, which is no question. Stop is idle. Its list of steps is asked for
 #                 (CLAUDE_CODE_ENABLE_TODO_TOOLS, https://code.claude.com/docs/en/tools-reference), so the desktop
-#                 can say which step it is on (docs/the-strip.md, "Your work"); a value of your own is kept
+#                 can say which step it is on (docs/the-strip.md, "Your work"); a value of your own is kept. With no
+#                 status line of yours it is given one, takumi agent statusline: the only place it says what is left
+#                 of its limits (docs/workshop.md, "Limits")
 #   Codex         -c notify=… (its config's notify program, https://github.com/openai/codex/blob/main/docs/config.md):
 #                 each finished turn is idle
 #   OpenCode      no hooks yet: the Core shows it while it runs, working until it ends

@@ -43,6 +43,9 @@ Sources/Niri.qml      one `niri msg --json event-stream`: workspaces, windows, l
 Sources/Poll.qml      battery, volume, network (link, signal, sign-in pages), the modes and what is running (dictation, a timer, remote help) every 10 s, never overlapping
 Sources/CoreState.qml where the Core is open, its starting query, and its notices: Takumi's own and the queue of apps' messages
 Sources/Notices.qml   the notification server: apps' messages, written to notices.jsonl; do not disturb
+Sources/Readings.qml  the readings you keep in the Core at rest, asked at the turn of the minute while there are any
+Sources/Carried.qml   the files the Core carries for you, and what happens when they are dropped (files.md)
+Sources/Devices.qml   Bluetooth devices, said as they connect and when one runs low (bluetooth.md)
 Sources/Companion.qml talking to Takumi: the held key, the Core's ear, the words handed to Intent, the answer said aloud (docs/voice.md)
 Sources/Approvals.qml the questions the Core asks (docs/approvals.md); AgentAct.js beside it says an agent's act, and Look/Undo.js whether it can be put back, checked by test/approvals and test/undo
 Parts/                Label, Icon, SignalIcon, Emblem, AppIcon (every app's icon, on Takumi's plate), Pressable, Switch (the one on/off), Arrival, Trace (the light along the Core's top edge as it opens),
@@ -89,9 +92,9 @@ another from the field up, and Quick settings' tiles in a wave from the top left
 
 | State | Shows | Size |
 |---|---|---|
-| **Rest** | emblem · the app you are in and its window's title (a press searches it, the right button opens its window's menu) · with nothing open, "Search" and the five apps you open most from the Palette (the everyday ones until you have opened some; a press opens one; they give way to the window as soon as one opens) · an app icon for each of the strip's columns and floating windows when there are two or more (a press goes there, the middle button closes it, the right button opens its menu) · workspace numbers, or the names you gave, when there is more than one · what is playing · date and time · background apps · a conversation still working after the Core was closed (a turning ring, whose it is and what it is doing now; a press opens the Core on it, and the Core's rim stays lit meanwhile) · the screen shared in a call ("Sharing", amber; a press opens the Palette on what it shows and stopping it) · a recording in progress (amber, breathing, with its time; a press stops it) · remote help (a person; amber while someone is connected; a press offers to stop it) · dictation listening (a moving wave; a press stops it) · a running timer (what is left; a press opens Today) · the keyboard layout when there is more than one (a press goes to the next) · the modes you turned on (do not disturb, staying awake, the night light) · on the setup disc, looking around first, a quiet "Install" (a press opens the Palette on "Install Takumi", [iso.md](iso.md)) · network (in words when something is in the way, amber while a sign-in page waits on you) · battery (a steady bolt beside it while charging) · volume · just inside it, while Hands works the computer with you ([hands.md](hands.md)), its pointer mark and words in full ink, still ("Hands · listening", "Hands · Drafting the email", "Hands · paused, you have it"), a small dim bolt at its fastest pace, then the stop mark, which stops it (a Tab stop wherever the Core holds the keyboard), both kept in the pill while the Core is away · and in the outermost slot, last, the privacy mark while an app records the microphone, takes the camera or captures the screen: its mark in full ink, still, with words, who, what and for how long ("Studio · microphone · 4:12"), and the same pill with the same words at that edge while the Core is tucked or hidden behind a full-screen window; each part shows only with something to say, lights under the pointer and has a word above it. One mark moves at a time: a recording, then dictation, then a conversation working, then a VPN connecting, then the song; the others hold still, and with nothing going on nothing moves, the emblem neither. Amber marks what concerns you and waits on you (the screen seen by others, a recording, a battery at 15% or less, a sign-in page, the microphone muted while an app wants it); red is kept for what failed, and charging is a bolt, not a colour. The battery's number is tabular and its % dimmer than it | as wide as its content, 52 tall |
+| **Rest** | emblem · the app you are in and its window's title (a press searches it, the right button opens its window's menu) · with nothing open, "Search" and the five apps you open most from the Palette (the everyday ones until you have opened some; a press opens one; they give way to the window as soon as one opens) · an app icon for each of the strip's columns and floating windows when there are two or more (a press goes there, the middle button closes it, the right button opens its menu) · workspace numbers, or the names you gave, when there is more than one · what is playing · date and time · a one-time code for a minute after it came (a press copies it) · background apps · a conversation still working after the Core was closed (a turning ring, whose it is and what it is doing now; a press opens the Core on it, and the Core's rim stays lit meanwhile) · the screen shared in a call ("Sharing", amber; a press opens the Palette on what it shows and stopping it) · a recording in progress (amber, breathing, with its time; a press stops it) · remote help (a person; amber while someone is connected; a press offers to stop it) · dictation listening (a moving wave; a press stops it) · a running timer (what is left; a press opens Today) · the keyboard layout when there is more than one (a press goes to the next) · the modes you turned on (do not disturb, staying awake, the night light) · on the setup disc, looking around first, a quiet "Install" (a press opens the Palette on "Install Takumi", [iso.md](iso.md)) · network (in words when something is in the way, amber while a sign-in page waits on you) · battery (a steady bolt beside it while charging) · volume · just inside it, while Hands works the computer with you ([hands.md](hands.md)), its pointer mark and words in full ink, still ("Hands · listening", "Hands · Drafting the email", "Hands · paused, you have it"), a small dim bolt at its fastest pace, then the stop mark, which stops it (a Tab stop wherever the Core holds the keyboard), both kept in the pill while the Core is away · and in the outermost slot, last, the privacy mark while an app records the microphone, takes the camera or captures the screen: its mark in full ink, still, with words, who, what and for how long ("Studio · microphone · 4:12"), and the same pill with the same words at that edge while the Core is tucked or hidden behind a full-screen window; each part shows only with something to say, lights under the pointer and has a word above it. One mark moves at a time: a recording, then dictation, then a conversation working, then a VPN connecting, then the song; the others hold still, and with nothing going on nothing moves, the emblem neither. Amber marks what concerns you and waits on you (the screen seen by others, a recording, a battery at 15% or less, a sign-in page, the microphone muted while an app wants it); red is kept for what failed, and charging is a bolt, not a colour. The battery's number is tabular and its % dimmer than it | as wide as its content, 52 tall |
 | **Talking** | the face opened into a wave that follows a voice, and beside it what it heard (quoted) and then its answer, with a line under them: "Let go to send", "Writing it down…", the step Intent is on; a light runs along the edge while Intent thinks ([voice.md](voice.md)). Over the capsule and its notices, under the Palette | as wide as its words, 560 at most, 52 tall |
-| **Notice** | an icon, a title, a detail, and a meter, a code to copy or an app's buttons; "3 more" when others wait | as wide as the notice, 52 tall; Takumi's own stay as long as they take to read (1 s and a quarter-second a word, 1.8 to 6 s), 5 s for a message (8 with buttons) |
+| **Notice** | an icon, a title, a detail, and a meter, a code to copy or an app's buttons; "3 more" when others wait; at its end what was at rest: what is counted, the song, the time, the privacy mark ([notifications.md](notifications.md)) | as wide as the notice, 52 tall; Takumi's own stay as long as they take to read (1 s and a quarter-second a word, 1.8 to 6 s), 5 s for a message (8 with buttons or a code) |
 | **Palette** | results stacked upward (a row fades as it passes the edge), visual Theme Gallery, Emoji Grid, App Grid, Intent's plan, the field | 640 wide, as tall as its content (200 to 500) |
 | **Quick settings** | two rows of four disc switches (Wi-Fi, or Network on a computer with no Wi-Fi card that is on a cable, Bluetooth, do not disturb, night light, stay awake, microphone, power mode, Look): a disc takes a faint wash and a hairline of the accent while on (a cable is a fact, so Network on a cable stays unlit) and a ring leaves it when it changes; the switches are there at once, with no wave, because Quick settings opens many times a day; Look names the theme in use by its own title; a press on the disc switches it, a press on its words opens its topic; sound and brightness levels, and with two screens or more but no backlight a Displays door in their place that says how many screens and whether this one is mirrored (Mirror itself is in Displays, so the switches stay two even rows); what is playing (click to focus player), capture tools; in the header four discs of one shape: Everything today (the earlier mark; the bell is Do not disturb's), Ask and agents (its own pulse mark, not the quote mark of Text capture), lock, and the four ways to stop; on a laptop the battery's words open what used it in place of the switches (the last day as a line, time on battery, screen on, percent used, average draw: [power.md](power.md)) | 440 wide, as tall as its content |
 | **Today** | the day, the day's arc (the sun's path over the horizon from when dawn starts to when night does, and under it through the night, by the hours in `phase.toml`; the part already travelled in the accent; an orb where the clock is, a disc by day and a ring by night; an hour scale under the horizon, a tick every three hours and a longer one every six, lit up to now), the month in whole weeks (press a date to see what is set for it, with a dot on dates that have a reminder, and "Add reminder"), coming up, what apps said earlier and the way to Everything today | 372 wide, as tall as its content |
@@ -292,6 +295,12 @@ Open details:
   they are; `note` is shown
   under the row while it works; `wrong` shakes the field, outlines it red and
   empties it; `done` closes the Core and says the text as a notice;
+  `began <kind> <epoch>` (`core_began`), said before `done`, names what was
+  started and when it ends: for a timer the Core closes straight onto its mark
+  at rest, lit, with the `done` words above it for as long as they take to
+  read, unless the mark could not be seen there (the Core tucked or behind a
+  window that fills the screen, a message waiting, a sooner timer in its
+  place), when they are a notice as ever;
   `progress <counted> <of> <words>` (`core_progress`; `of` is 0 when not
   known) counts tries: the Core grows a fingertip above the row
   (`Core/Fingerprint.qml`, the one command that sends it is
@@ -406,6 +415,31 @@ two fingers or one, the arrows, and Page Up and Page Down. Its exclusive zone is
 it takes exclusive keyboard focus, and a separate full-screen scrim on the
 top layer dims the windows and closes the Core on click. The shadow is drawn
 by the shell, so niri's layer shadows are off for `takumi-*` namespaces.
+
+### Readings you keep
+
+Three readings at most stand in the Core at rest, beside the time, and only
+those you chose (`takumi core keep`, or "capsule" in the Palette):
+
+| Reading | Shows | A press opens |
+|---|---|---|
+| `weather` | the temperature now | Today |
+| a city | its time | Today |
+| `next` | when the next thing on is, or its day | Today |
+| `headphones` | the lowest battery of what is connected | quick settings |
+| `claude`, `codex` | what is left of the limit with the least left | the Workshop |
+
+- They are keys on one line of `shell.toml`, `readings = [...]`. `lib/readings.sh`
+  works each out and `Sources/Readings.qml` asks at the turn of the minute, and
+  not at all while none is kept. A city's time comes from the Core's own clock.
+- Each keeps the width of the widest figure of its kind, so nothing moves as it
+  changes. One with nothing to say takes no place. The words above it are the
+  whole of it, with its age when that is more than a minute.
+- On a narrow screen a kept reading outlasts the date and the song. The last one
+  gives way first.
+- While the screen is shared, `next` says when, not what.
+- The weather stays off until you say yes to it, here as in Today.
+- The right button opens the Palette at "Let go", with a row for each.
 
 ### The whole screen for the windows
 

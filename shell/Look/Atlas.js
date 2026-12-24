@@ -57,4 +57,25 @@ function stamp(m) {
     return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 }
 
-if (typeof module !== "undefined") module.exports = { rows, minute, stamp };
+// Typing in the map finds a window: every word typed starts a word of the app's name or the window's title. The rows keep
+// only what fits, and best is the one Enter goes to: a name that starts with what was typed before a title that holds
+// it, and of two alike not the one you are in. words: tile -> [name, title].
+function found(rows, query, words) {
+    const fold = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const typed = fold(query).split(/\s+/).filter(w => w), out = [];
+    let best = null, most = 0;
+    const starts = (hay, w) => { for (let i = hay.indexOf(w); i >= 0; i = hay.indexOf(w, i + 1)) if (i === 0 || !/[\p{L}\p{N}]/u.test(hay[i - 1]) || /[^\u0000-\u024f]/.test(w)) return true; return false; };
+    for (const r of rows) {
+        const tiles = r.tiles.filter(t => {
+            const [name, title] = words(t).map(fold);
+            if (!typed.length || !typed.every(w => starts(name, w) || starts(title, w))) return false;
+            const score = (name.startsWith(typed.join(" ")) ? 4 : typed.every(w => starts(name, w)) ? 3 : 2) - (r.current && t.current ? 0.5 : 0);
+            if (score > most) { most = score; best = { space: r.id, window: t.id }; }
+            return true;
+        });
+        if (tiles.length) out.push(Object.assign({}, r, { tiles: tiles }));
+    }
+    return { rows: out, best: best, count: out.reduce((n, r) => n + r.tiles.length, 0) };
+}
+
+if (typeof module !== "undefined") module.exports = { rows, found, minute, stamp };

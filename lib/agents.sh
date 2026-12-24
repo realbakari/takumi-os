@@ -128,9 +128,10 @@ agents_stepped() {
     | (if .plan then .plan |= map(select(.text != "")) else . end)' <<< "$1"
 }
 
-# agents_hooks <agent>: the settings that make it say what it does (takumi agent hook), as JSON.
+# agents_hooks <agent>: the settings that make it say what it does (takumi agent hook), as JSON; and for Claude Code opened
+# in this folder, a status line that keeps what is left of its limits, when you have none of your own.
 agents_hooks() {
-  python3 -I -c 'import json, sys; sys.path.insert(0, sys.argv[1]); from connect import groups; print(json.dumps({"hooks": {e: [g] for e, g in groups(sys.argv[2]).items()}}))' "$(dirname "${BASH_SOURCE[0]}")/workshop" "$1"
+  python3 -I -c 'import json, sys; sys.path.insert(0, sys.argv[1]); from connect import opened; print(json.dumps(opened(sys.argv[2], sys.argv[3])))' "$(dirname "${BASH_SOURCE[0]}")/workshop" "$1" "$PWD"
 }
 agents_sum_if_live() { if [[ -d "$agents_dir" ]]; then agents_sum 2>/dev/null || true; fi; return 0; }   # after a grant changes
 
