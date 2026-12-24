@@ -41,6 +41,19 @@ Scope {
     readonly property bool choosing: picker.running
     signal created()
 
+    // What is being built, while it is (takumi kata build --progress). Text to read, never loaded or saved from here.
+    property string phase: ""                // "", thinking, writing, checking
+    property var written: []                 // the files so far: { path, bytes }
+    property string writingTo: ""            // the one being written
+    property int elapsed: 0                  // seconds since it began, and since the last word of it
+    property int silent: 0
+    property string wish: ""                 // a change asked for meanwhile: made when this one is saved
+    property string unsent: ""               // one still being typed when it was
+    property var texts: ({})
+    signal grew(string path, string piece)
+    signal restarted()
+    signal returned(string text)             // a request that was not carried out, to edit and send again
+
     function open(to) {
         if (busy >= 0 || waiting.length || making || choosing) return;
         refining = "";
@@ -79,6 +92,7 @@ Scope {
                                && v.seen && Array.isArray(v.files) && v.files.length)) {
                         if (store.confirmingRun && store.shown?.seen !== v.seen) store.confirmingRun = false;
                         store.shown = v; store.readFailed = false; store.look();
+                        if (store.wish) Qt.callLater(store.granted);
                     } else {
                         store.confirmingRun = false;
                         store.readFailed = true;
@@ -305,7 +319,49 @@ Scope {
         if (file !== "" || choosing || !description.trim() || Array.from(description).length > 4000) return;
         const options = refining ? ["--from", refining] : [asProject || assets.length ? "--project" : "--auto"];
         for (const path of assets) options.push("--asset", path);
-        make(["takumi", "kata", "build", name.trim()].concat(options), description);
+        make(["takumi", "kata", "build", name.trim(), "--progress"].concat(options), description);
+    }
+    // Ask for a change to the project that is open, from its own page. The new copy opens when it is ready.
+    function change(description) {
+        if (!description.trim() || Array.from(description).length > 4000) return false;
+        refine();
+        if (!refining) return false;
+        build("", description);
+        return building;
+    }
+    function takeUnsent() {
+        if (wish) return "";                 // the next build shows it again
+        const text = unsent;
+        unsent = "";
+        return text;
+    }
+    function granted() {
+        if (!wish || making || file === "" || !shown || readFailed) return;
+        const text = wish;
+        wish = "";
+        if (!change(text)) { failed = true; saidBy = 0; said = Words.tr("That did not work"); }
+    }
+    function heard(line) {
+        let v = null;
+        if (line.startsWith("{")) try { v = JSON.parse(line); } catch (e) { return; }
+        if (!v) { if (line.trim()) maker.made = line.trim(); return; }
+        silent = 0;
+        if (v.phase) phase = v.phase;
+        if (v.again) { texts = {}; written = []; writingTo = ""; restarted(); }
+        if (v.file === undefined) return;
+        const path = v.file || Words.tr("Draft");
+        texts[path] = (texts[path] ?? "") + v.add;
+        const row = { path, bytes: texts[path].length };
+        written = written.some(f => f.path === path) ? written.map(f => f.path === path ? row : f) : written.concat([row]);
+        // Said before the page turns to a new file, which it then reads whole.
+        grew(path, v.add);
+        writingTo = path;
+    }
+    Timer {
+        interval: 1000; repeat: true; running: store.building
+        property double since: 0
+        onRunningChanged: if (running) since = Date.now()
+        onTriggered: { store.elapsed = Math.round((Date.now() - since) / 1000); store.silent++; }
     }
     function stopBuild() {
         if (!building || stopping) return;
@@ -316,6 +372,8 @@ Scope {
         if (making || busy >= 0) return;
         hush();
         stopping = false;
+        phase = ""; texts = {}; written = []; writingTo = ""; elapsed = 0; silent = 0;
+        maker.made = "";
         maker.prompt = prompt || "";
         maker.stdinEnabled = maker.prompt !== "";
         making = true;
@@ -325,26 +383,32 @@ Scope {
     Process {
         id: maker
         property string prompt: ""
+        property string made: ""
         onStarted: {
             if (store.stopping) maker.signal(15);
             else if (prompt !== "") write(prompt);
             stdinEnabled = false;
         }
-        stdout: StdioCollector { id: made }
+        stdout: SplitParser { onRead: line => store.heard(line) }
         stderr: StdioCollector { id: makerErr }
         onExited: code => Qt.callLater(store.settled, code)
     }
     function settled(code) {
-        const generated = building;
+        const generated = building, request = maker.prompt;
         making = false;
         maker.prompt = "";
+        const to = maker.made;
+        // Nothing typed is lost: the request comes back, with the change asked for meanwhile under it.
+        if (generated && (stopping || code !== 0 || to === "")) {
+            returned([request, wish, unsent.trim()].filter(t => t).join("\n\n"));
+            wish = unsent = "";
+        }
         if (stopping) {
             stopping = false;
             saidBy = -1; said = Words.tr("Stopped");
             lister.running = true;
             return;
         }
-        const to = made.text.trim();
         if (code === 0 && to !== "") {
             created();
             open(to);

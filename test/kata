@@ -911,6 +911,16 @@ case "$text" in
   Wait) exec sleep 20 ;;
   Broken) reply=invalid ;;
   Refine*) printf '%s\n' "$request" > "$FAKE/refined"; reply=$'app "My clock"\n  show time\n  show battery' ;;
+  Slow)
+    say() { jq -cn --arg s "$1" '{type:"stream_event",event:{type:"content_block_delta",delta:{type:"text_delta",text:$s}}}'; }
+    printf '{"type":"stream_event","event":{"type":"message_start"}}\n'; sleep 0.6
+    say '{"title":"Slow","files":{"Main.qml":"import QtQuick\nimport Quickshell\nShellRoot { Win'; sleep 1
+    say 'dow { visible: true } }\n","Logic.js":"function one() {}\n'; touch "$FAKE/half"
+    for _ in $(seq 1 100); do [[ ! -e "$FAKE/go" ]] || break; sleep 0.1; done
+    say 'function two() {}\n"}}'
+    reply=$(jq -cn '{title:"Slow",files:{"Main.qml":"import QtQuick\nimport Quickshell\nShellRoot { Window { visible: true } }\n","Logic.js":"function one() {}\nfunction two() {}\n"}}') ;;
+  "Make it blue") printf '%s\n' "$request" > "$FAKE/blue"; reply=$(jq -cn '{title:"Slow",files:{"Logic.js":"function blue() {}\n"}}') ;;
+  "Make it red") printf '%s\n' "$request" > "$FAKE/red"; reply=$(jq -cn '{title:"Slow",files:{"Logic.js":"function red() {}\n"}}') ;;
   Custom) reply=$(jq -cn '{title:"Planner",files:{"Main.qml":"import QtQuick\nimport Quickshell\nimport \"Logic.js\" as Logic\nShellRoot { Window { visible: true; title: Logic.title() } }\n","Logic.js":"function title() { return \"Today\"; }\n"}}') ;;
   Tomorrow) printf '%s\n' "$request" > "$FAKE/planner"; reply=$(jq -cn '{title:"Planner",files:{"Logic.js":"function title() { return \"Tomorrow\"; }\n"}}') ;;
   *) reply=$'app "My clock"\n  show time' ;;
@@ -971,10 +981,38 @@ open(sys.argv[1], "w").write(s[:i] + """
                 const files = kataModel.shown.files;
                 console.log("T project revision", files.some(f => f.path === "Main.qml" && f.change === "kept"),
                     files.some(f => f.path === "Logic.js" && f.change === "changed" && f.text.includes("Tomorrow")), kataModel.confirmingRun);
+                kataModel.open("");
+            }],
+            // Files are there to read while they are written, and a change asked for meanwhile is made next.
+            [() => button("description").visible, () => { if (!kataModel.asProject) button("project-mode").toggled(); ask("Slow"); }],
+            [() => kataModel.phase === "thinking", () => console.log("T thinking", button("build-phase").text, button("build-time").text)],
+            [() => kataModel.written.length === 1, () => console.log("T first file", button("build-phase").text, button("build-source").path, button("build-source").count)],
+            [() => kataModel.written.length === 2, () => {
+                console.log("T second file", button("build-source").path, button("build-source").count);
+                button("build-file-0").clicked();
+            }],
+            [() => button("build-source").path === "Main.qml", () => {
+                console.log("T reading", button("build-source").count, kataModel.texts["Main.qml"].includes("Window { visible"));
+                button("wish").text = "Make it blue"; button("wish").accepted();
+                console.log("T wished", button("wished").text);
+                release.running = true;
+            }],
+            [() => kataModel.shown?.files?.some(f => (f.text ?? "").includes("blue")), () => {
+                original = kataModel.file;
+                console.log("T made next", kataModel.name, kataModel.wish === "");
+                button("change").text = "Make it red"; button("make-change").clicked();
+            }],
+            [() => kataModel.file !== original && kataModel.shown?.files?.some(f => (f.text ?? "").includes("red")), () => {
+                console.log("T made here", kataModel.name, button("change").text === "", kataModel.confirmingRun);
+                button("change").text = "Broken"; button("make-change").clicked();
+            }],
+            [() => !kataModel.making && kataModel.failed, () => {
+                console.log("T kept words", button("description").text, !!kataModel.refining);
                 Qt.quit();
             }]
         ]
         interval: 100; repeat: true; running: true
+        readonly property Process release: Process { command: ["touch", Quickshell.env("FAKE") + "/go"] }
         onTriggered: if (step < steps.length && steps[step][0]()) steps[step++][1]();
     }
 }
@@ -989,7 +1027,15 @@ T generated My clock agent 1
 T revision true battery
 T generated project true false
 T preview true
-T project revision true true false" ]] && [[ $(wc -l < "$FAKE/project-runs") == 2 ]] && grep -q "show time" "$FAKE/refined" && grep -q "Today" "$FAKE/planner"'
+T project revision true true false
+T thinking Thinking… 0:00
+T first file Writing Main.qml… Main.qml 3
+T second file Logic.js 2
+T reading 4 true
+T wished Next change: Make it blue
+T made next Slow 2 true
+T made here Slow 3 true false
+T kept words Broken true" ]] && [[ $(wc -l < "$FAKE/project-runs") == 2 ]] && grep -q "show time" "$FAKE/refined" && grep -q "Today" "$FAKE/planner"'
   check "no build UI errors" '! grep -E "ERROR|TypeError|ReferenceError|is not a type|Unable to assign" "$t/window"'
   # Only the checked-in test driver is loaded as QML. Open this declarative
   # app through the normal model, resize, then save an edit while typing.
@@ -1223,6 +1269,21 @@ rc=0; printf 'My battery' | takumi kata build Status >/dev/null 2>&1 || rc=$?
 check "even syntactically valid truncated output is refused" '[[ $rc == 5 && ! -e "$HOME/.config/takumi/kata/status.kata" ]] && jq -e '"'"'has("tools") == false and has("tool_choice") == false'"'"' "$FAKE/body" >/dev/null'
 printf 'engine = "claude"\n' > "$model"
 rm -f "$t/bin/curl" "$t/bin/secret-tool"
+# What is being written is said while it is, piece by piece, and is what the answer holds.
+jq -cn '{title:"Live",files:{"Main.qml":"import QtQuick\nimport Quickshell\nShellRoot { Window { title: \"é \\\\ 😀\" } }\n","Logic.js":"function a() { return {\"files\": 1} }\n"}}' > "$FAKE/reply"
+fake claude 'cat > /dev/null
+printf "%s\n" "{\"type\":\"stream_event\",\"event\":{\"type\":\"message_start\"}}"
+jq -ncra --rawfile s "$FAKE/reply" '"'"'range(0; $s | length; 7) as $i | {type:"stream_event",event:{type:"content_block_delta",delta:{type:"text_delta",text:$s[$i:$i+7]}}}'"'"'
+jq -ncr --rawfile s "$FAKE/reply" '"'"'{type:"result",subtype:"success",stop_reason:"end_turn",result:$s}'"'"''
+printf 'Say it as you go' | takumi kata build Live --project --progress > "$t/live"
+check "a build says each file as it is written, then its path: $(cut -c1-120 "$t/live")" '[[ "$(tail -n 1 "$t/live")" == */live/Main.qml && "$(sed \$d "$t/live" | jq -r "select(.phase) | .phase" | tr "\n" " ")" == *"writing checking " ]] && [[ "$(sed \$d "$t/live" | jq -sc "reduce (.[] | select(has(\"file\"))) as \$p ({}; .[\$p.file] += \$p.add)")" == "$(jq -c .files "$FAKE/reply")" ]]'
+check "without --progress only the path is printed" '[[ "$(printf "Quietly" | takumi kata build Quietly --project)" == "$projects/quietly/Main.qml" ]]'
+fake claude 'cat > /dev/null; touch "$FAKE/started"; exec sleep 20'
+rc=0; TAKUMI_KATA_QUIET=1 takumi kata build Silent --progress <<< "Say nothing" > "$t/silent" 2>&1 || rc=$?
+check "an assistant that says nothing at all is stopped, and said: $(cat "$t/silent")" '[[ $rc == 5 && ! -e "$HOME/.config/takumi/kata/silent.kata" ]] && grep -q "did not answer in time" "$t/silent"'
+fake claude 'cat > /dev/null; for i in 1 2 3 4 5 6; do echo "{}"; sleep 0.5; done; jq -ncr '"'"'{type:"result",subtype:"success",result:"app \"Long\"\n  show time"}'"'"''
+check "one that takes long but keeps on is not" '[[ "$(TAKUMI_KATA_QUIET=2 takumi kata build Long <<< "Take your time")" == */long.kata ]]'
+fake claude 'cat > /dev/null; touch "$FAKE/started"; exec sleep 20'
 touch "$FAKE/wait"
 cancel_build() {
   local rc=0 build_pid

@@ -18,6 +18,7 @@ intent_id=""        # groups this run's lines in the transcript
 intent_seen=0       # lines of the MCP server's events already shown as notes
 intent_text=""      # the model's last words
 intent_max_time=180 # seconds one request may take
+intent_max_quiet=0  # seconds Claude Code may write nothing before it is stopped; 0 waits. Only for a streamed answer
 intent_tries=3      # attempts when the service is busy or out of reach
 
 # --- Settings: ~/.config/takumi/intent.toml, one `key = "value"` per line (engine, model, endpoint) ---
@@ -653,7 +654,7 @@ intent_stopped() {  # [what it said]: intent_why for a Claude Code that stopped
   if [[ -n "$1" ]]; then words -v intent_why "Claude Code stopped: {why}" why="$1"; else words -v intent_why "Claude Code stopped"; fi
 }
 intent_claude() {
-  local in=$1 bin model rc=0 res err
+  local in=$1 bin model rc=0 res err size last=0 heard=$SECONDS quiet=no
   shift
   bin=$(intent_claude_bin) || { intent_ready claude; return $?; }
   model=$(intent_get model)
@@ -661,9 +662,18 @@ intent_claude() {
   if [[ -n "$model" ]]; then set -- "$@" --model "$model"; fi
   ( cd "$intent_state" && exec "$bin" "$@" 3<&- ) < "$in" > "$intent_tmp/answer" 2> "$intent_tmp/claude.err" &
   intent_child=$!
-  while kill -0 "$intent_child" 2>/dev/null; do intent_follow; sleep 0.3; done
+  while kill -0 "$intent_child" 2>/dev/null; do
+    intent_follow
+    if (( intent_max_quiet )); then
+      size=$(wc -c < "$intent_tmp/answer" 2>/dev/null || echo 0)
+      if (( size != last )); then last=$size heard=$SECONDS
+      elif (( SECONDS - heard >= intent_max_quiet )); then quiet=yes; kill "$intent_child" 2>/dev/null || true; break; fi
+    fi
+    sleep 0.3
+  done
   wait "$intent_child" || rc=$?
   intent_child=""
+  if [[ $quiet == yes ]]; then words -v intent_why "{who} did not answer in time. Try again." who="Claude Code"; return 5; fi
   intent_follow
   # One JSON object (an array of messages from some versions); a stray line around it is skipped.
   res=$(jq -cR 'fromjson? | if type == "array" then (map(select(.type? == "result")) | last) else . end
@@ -677,7 +687,8 @@ intent_claude() {
   fi
   intent_subtype=$(jq -r '.subtype // ""' <<< "$res")
   intent_text=$(jq -r '.result // ""' <<< "$res")
-  jq -c . <<< "$res" > "$intent_tmp/answer"
+  # Put in its place whole: Kata's reader may still be at the end of the streamed one (lib/kata/live.py).
+  jq -c . <<< "$res" > "$intent_tmp/answer.new" && mv "$intent_tmp/answer.new" "$intent_tmp/answer"
   if [[ "$(jq -r '.is_error // false' <<< "$res")" == true || $rc -ne 0 ]] && [[ "$intent_subtype" != error_max_turns ]]; then
     case "$intent_text" in
       *login*|*"log in"*|*"sign in"*|*uthenticat*|*"API key"*|*"api key"*)

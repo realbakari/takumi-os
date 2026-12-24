@@ -8661,5 +8661,16 @@
   "Build": "Criar",
   "What do you want to build?": "O que você quer criar?",
   "Ctrl+Enter to build": "Ctrl+Enter para criar",
-  "Send the description and any selected source file to the assistant?": "Enviar a descrição e o arquivo-fonte, se selecionado, ao assistente?"
+  "Send the description and any selected source file to the assistant?": "Enviar a descrição e o arquivo-fonte, se selecionado, ao assistente?",
+  "Writing {name}…": "Escrevendo {name}…",
+  "Draft": "Rascunho",
+  "Make this change": "Fazer esta mudança",
+  "Next change: {text}": "Próxima mudança: {text}",
+  "Something to change? It is made as soon as this version is saved": "Quer mudar algo? Será feito assim que esta versão for salva",
+  "The files show here while they are written. Large projects can take ten minutes or more.": "Os arquivos aparecem aqui enquanto são escritos. Projetos grandes podem levar dez minutos ou mais.",
+  "{who} did not answer in time. Try again.": "{who} não respondeu a tempo. Tente de novo.",
+  "Nothing new for {n} minutes. The assistant may still be thinking.": {
+    "one": "Nada de novo há {n} minuto. O assistente talvez ainda esteja pensando.",
+    "other": "Nada de novo há {n} minutos. O assistente talvez ainda esteja pensando."
+  }
 }

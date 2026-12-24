@@ -13,7 +13,12 @@ Item {
     Library {
         anchors.fill: parent
         store: page.store
-        visible: !!page.store && page.store.file === ""
+        visible: !!page.store && page.store.file === "" && !page.store.building
+    }
+    BuildView {
+        anchors.fill: parent
+        store: page.store
+        visible: !!page.store?.building
     }
     ProjectView {
         anchors.fill: parent

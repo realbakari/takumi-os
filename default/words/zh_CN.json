@@ -8446,5 +8446,15 @@
   "Build": "创建",
   "What do you want to build?": "你想创建什么？",
   "Ctrl+Enter to build": "按 Ctrl+Enter 创建",
-  "Send the description and any selected source file to the assistant?": "要将描述和所选的源文件（如有）发送给助手吗？"
+  "Send the description and any selected source file to the assistant?": "要将描述和所选的源文件（如有）发送给助手吗？",
+  "Writing {name}…": "正在写 {name}…",
+  "Draft": "草稿",
+  "Make this change": "进行此更改",
+  "Next change: {text}": "下一个更改：{text}",
+  "Something to change? It is made as soon as this version is saved": "想改点什么？此版本保存后会立即进行",
+  "The files show here while they are written. Large projects can take ten minutes or more.": "文件在写入时会显示在这里。大型项目可能需要十分钟或更久。",
+  "{who} did not answer in time. Try again.": "{who} 未及时回应。请重试。",
+  "Nothing new for {n} minutes. The assistant may still be thinking.": {
+    "other": "{n} 分钟没有新内容。助手可能仍在思考。"
+  }
 }

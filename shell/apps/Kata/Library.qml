@@ -33,8 +33,10 @@ Item {
         function onCreated() { library.reset(); filter.clear(); }
         function onRefiningChanged() {
             library.reset();
+            if (library.store.refining) description.text = library.store.takeUnsent();
             if (library.store.refining) Qt.callLater(description.take);
         }
+        function onReturned(text) { description.text = text; }
     }
     function focusRequest() {
         if (visible && !busy) {
@@ -194,7 +196,7 @@ Item {
             Flow {
                 width: parent.width
                 spacing: Style.stepItem
-                visible: !library.manual && !library.store?.building
+                visible: !library.manual
                 Verb {
                     id: build
                     objectName: "build"
@@ -212,25 +214,6 @@ Item {
                     enabled: !library.busy
                     text: library.revising ? Words.tr("Cancel") : Words.tr("Start from a template")
                     onClicked: if (library.revising) library.store.open(library.store.refining); else library.switchMode()
-                }
-            }
-            Flow {
-                width: parent.width
-                spacing: Style.stepItem
-                visible: !!library.store?.building
-                Verb {
-                    objectName: "stop-build"
-                    most: body.width
-                    enabled: !library.store?.stopping
-                    text: Words.tr("Stop")
-                    onClicked: library.store.stopBuild()
-                }
-                Label {
-                    height: Sizes.verb
-                    text: Words.tr("Building…")
-                    dim: Style.textDim
-                    Accessible.role: Accessible.AlertMessage
-                    Accessible.name: text
                 }
             }
             Flow {

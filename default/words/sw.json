@@ -8769,5 +8769,16 @@
   "Build": "Unda",
   "What do you want to build?": "Unataka kuunda nini?",
   "Ctrl+Enter to build": "Bonyeza Ctrl+Enter ili kuunda",
-  "Send the description and any selected source file to the assistant?": "Utume maelezo na faili la msimbo ulilochagua, ikiwa lipo, kwa msaidizi?"
+  "Send the description and any selected source file to the assistant?": "Utume maelezo na faili la msimbo ulilochagua, ikiwa lipo, kwa msaidizi?",
+  "Writing {name}…": "Inaandika {name}…",
+  "Draft": "Rasimu",
+  "Make this change": "Fanya badiliko hili",
+  "Next change: {text}": "Badiliko linalofuata: {text}",
+  "Something to change? It is made as soon as this version is saved": "Kuna cha kubadilisha? Kitafanywa mara toleo hili likihifadhiwa",
+  "The files show here while they are written. Large projects can take ten minutes or more.": "Faili huonekana hapa zinapoandikwa. Miradi mikubwa inaweza kuchukua dakika kumi au zaidi.",
+  "{who} did not answer in time. Try again.": "{who} haikujibu kwa wakati. Jaribu tena.",
+  "Nothing new for {n} minutes. The assistant may still be thinking.": {
+    "one": "Hakuna jipya kwa dakika {n}. Huenda msaidizi bado anafikiria.",
+    "other": "Hakuna jipya kwa dakika {n}. Huenda msaidizi bado anafikiria."
+  }
 }

@@ -7,6 +7,19 @@ optional name to the assistant you configured in Takumi. A remote provider
 receives this text if you chose one. **Stop** cancels a request. A failed request
 leaves the description ready to edit.
 
+While it builds, Kata shows how long it has taken and what the assistant is
+doing. With Claude Code the files appear as they are written: choose one to
+read it, choose it again to follow the newest. They are text to look at, and
+nothing is saved until the whole answer is there and has passed its checks. The
+other assistants answer in one piece, so there Kata shows only the time. A large
+project can take ten minutes or more. Kata says when nothing new has come for a
+minute, and gives up on Claude Code after ten minutes of silence, never while it
+is still writing.
+
+Thought of something meanwhile? Type it under the files and press Enter. Kata
+makes that change as soon as this version is saved. If the build fails or you
+stop it, both texts come back to edit.
+
 Kata chooses between a plan, a simple app, and a custom project. Simple
 apps can arrange controls in rows, grids and named sections. Select
 **Multi-file project** for custom drawing, separate views or JavaScript.
@@ -14,7 +27,10 @@ apps can arrange controls in rows, grids and named sections. Select
 images. This also selects project mode. Building gives the assistant no tools
 and never launches the result.
 
-Use **Refine** to describe a change. A simple draft shares its `.kata` file.
+On a project's page, say what should be different and choose **Make this
+change**, as many times as you like. Each change is a new copy, so an earlier one
+is there to go back to. **Refine** does the same with room to add files, and works
+for simple drafts too. A simple draft shares its `.kata` file.
 A project shares **all its QML and JavaScript source** with your configured
 assistant, including comments. Keep secrets out of source. For local assets
 the assistant receives names, byte counts and sometimes a JSON structure
@@ -114,6 +130,8 @@ printf '%s' 'Add bookmarks and a collapsible index. Keep search.' |
 ```
 
 Each build prints the entry path. Open it with `takumi kata open`.
+With `--progress`, JSON lines come before it: `phase` (`thinking`, `writing`,
+`checking`), and `file` with `add`, the next piece of that file (Claude Code only).
 Repeat `--asset` for more files. Kata supports JSON, CSV, plain text, Markdown,
 PNG, JPEG and WebP. Attach new data explicitly. Older projects without an
 asset list can also carry existing files named literally in `Qt.resolvedUrl`.

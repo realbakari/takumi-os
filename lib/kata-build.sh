@@ -4,11 +4,14 @@
 kata_draft() {
   # A complete application can take longer than a chat reply. Keep these limits local
   # and never repeat a large, potentially billable generation after a dropped response.
-  local engine intent_max_time=600 intent_tries=1
+  # A long answer from Claude Code is never cut short while it is still being written, only after
+  # this long without a word.
+  local engine intent_max_time=600 intent_max_quiet=${TAKUMI_KATA_QUIET:-600} intent_tries=1
   engine=$(intent_engine)
   intent_ready "$engine" || return $?
   if [[ $engine == claude ]]; then
-    intent_claude "$intent_tmp/request" -p --output-format json --tools "" --system-prompt-file "$intent_tmp/system.txt" \
+    # Streamed, so that the files can be read as they are written (lib/kata/live.py).
+    intent_claude "$intent_tmp/request" -p --output-format stream-json --verbose --include-partial-messages --tools "" --system-prompt-file "$intent_tmp/system.txt" \
       --no-session-persistence --strict-mcp-config || return $?
     [[ $intent_subtype == success ]] || return 1
   else
