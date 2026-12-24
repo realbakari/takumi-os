@@ -142,7 +142,7 @@ esac
 FAKE
   printf '#!/bin/sh\necho "mesa 1:26.2.6-1"\n' > "$t/bin/pacman"
   chmod +x "$t/bin/niri-session" "$t/bin/niri" "$t/bin/pacman"
-  start() { XDG_CURRENT_DESKTOP= XDG_SESSION_TYPE=tty HOME=$t/home PATH="$t/bin:$PWD/bin:$PATH" TAKUMI_COMMANDS="$t/commands:$PWD/commands" commands/session/start >/dev/null 2>&1 || true; sleep 1.2; }
+  start() { XDG_CURRENT_DESKTOP='' XDG_SESSION_TYPE=tty HOME=$t/home PATH="$t/bin:$PWD/bin:$PATH" TAKUMI_COMMANDS="$t/commands:$PWD/commands" commands/session/start >/dev/null 2>&1 || true; sleep 1.2; }
   failed=$t/home/.local/state/takumi/drawing-failed
   : > "$FAKE/calls"; echo '{}' > "$FAKE/outputs"; start
   check "no screens: that start ends and niri starts again drawing on the CPU" 'grep -qx niri-session "$FAKE/calls" && grep -qx quit "$FAKE/calls" && grep -q "niri --config .*niri-software.kdl driver=kms_swrast" "$FAKE/calls"'
