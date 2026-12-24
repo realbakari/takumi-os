@@ -30,8 +30,10 @@ Screens, text size and the night light live in the Core. Type "display"
 - "Brightness 25%" to "100%", on a computer with a built-in screen or an
   external monitor that takes brightness over DDC/CI (most do), and "A
   little brighter" and "A little dimmer", one point at a time. The
-  brightness keys work on external monitors too; with Alt they step one
-  point instead of five.
+  brightness keys work on external monitors too. With Alt they request one
+  point instead of five. If a step is too small for the screen to show,
+  each press moves one available level. Dimming stops at the last lit
+  level. To turn the light off, set brightness to zero.
 
 With two screens each row says which screen it is about.
 
@@ -69,6 +71,11 @@ screen is on, and `builtin` 5 on a computer without a built-in screen;
 `builtin status` prints `on`, `off` or `none`. `fit` exits 0 when it wrote a
 wide screen's widths (with `--check`, when it would), 4 when there was nothing
 to do, and 1 when niri did not answer.
+
+Without a screen name, `takumi display scale bigger` and the other scale
+commands use the screen in focus when the command starts. Moving focus
+during confirmation leaves that choice alone. If the screen disappears or
+the new scale did not take effect, the saved layout stays untouched.
 
 ## How it works
 
@@ -119,7 +126,11 @@ module, loaded by `etc/modules-load.d/takumi-ddc.conf`). It takes a moment
 per monitor, so the monitors found are kept for ten minutes in
 `$XDG_RUNTIME_DIR/ddc`, the Palette never waits for them, and a held
 brightness key never piles changes up. With a built-in screen the monitors
-follow it; without one, the notice shows the monitor's own value.
+follow it. Otherwise the notice shows the first monitor that answered.
+Takumi reads the [current and maximum levels](https://www.ddcutil.com/command_getvcp/)
+of each monitor before writing its nearest available level. A 50-level
+monitor and a 255-level monitor set to 50% receive 25 and 128 respectively.
+An invalid range leaves that screen alone.
 
 Text size is the Core's `font_size` in `~/.config/takumi/shell.toml`, which
 the shell watches, and the apps' `text-scaling-factor` in GNOME's settings,

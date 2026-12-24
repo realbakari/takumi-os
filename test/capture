@@ -192,7 +192,7 @@ reset
 printf '7\tmodule-loopback\tsource=x sink=takumi-recording\n9\tmodule-null-sink\tsink_name=takumi-recording\n3\tmodule-other\tx\n' > "$FAKE/modules"
 run record --sound both >/dev/null
 check "both: what a recording left behind goes first" '[[ "$(grep "unload-module" "$FAKE/calls" | head -n 2 | tr "\n" "|")" == "pactl unload-module 9|pactl unload-module 7|" ]]'
-check "both: a private output, and the computer's sound and the microphone looped into it" 'grep -q "^pactl load-module module-null-sink sink_name=takumi-recording sink_properties=device.description=Recording rate=48000 channels=2$" "$FAKE/calls" && grep -q "^pactl load-module module-loopback source=alsa_output.pci.analog-stereo.monitor sink=takumi-recording latency_msec=30 source_dont_move=true sink_dont_move=true$" "$FAKE/calls" && grep -q "^pactl load-module module-loopback source=alsa_input.pci.analog-stereo sink=takumi-recording latency_msec=30" "$FAKE/calls"'
+check "both: two pinned sources, with buffering left to the audio server" 'grep -qx "pactl load-module module-null-sink sink_name=takumi-recording sink_properties=device.description=Recording rate=48000 channels=2" "$FAKE/calls" && grep -qx "pactl load-module module-loopback source=alsa_output.pci.analog-stereo.monitor sink=takumi-recording source_dont_move=true sink_dont_move=true" "$FAKE/calls" && grep -qx "pactl load-module module-loopback source=alsa_input.pci.analog-stereo sink=takumi-recording source_dont_move=true sink_dont_move=true" "$FAKE/calls"'
 check "both: the recorder takes the mix, one source in step with the picture" '[[ "$(recorder)" == *" --audio=takumi-recording.monitor" ]]'
 check "both: the modules kept, last loaded first" '[[ "$(grep "^module" "$XDG_RUNTIME_DIR/takumi-recording.parts" | tr "\n" "|")" == "module 103|module 102|module 101|" ]]'
 check "both: the Core says so" 'grep -q "^video|Recording|Computer sound and microphone · press the recording mark in the Core to stop|" "$FAKE/notices"'
@@ -245,6 +245,18 @@ check "already recording: another start is refused ($res)" '[[ "$res" == "1|Alre
 run record >/dev/null
 check "the same command again stops it" '! marked && grep -qx "wf-recorder stopped" "$FAKE/calls"'
 check "nothing to stop" '[[ "$(run record stop)" == "0|Nothing is recording" ]]'
+
+reset; camera
+echo '{"name":"DP-2","logical":{"x":-1440,"y":-40,"width":1440,"height":2160,"scale":1.333333,"transform":"Flipped270"}}' > "$FAKE/output"
+run record screen --camera >/dev/null
+check "a flipped fractional portrait screen uses logical bounds without a second transform" '[[ "$(recorder)" == *" -o DP-2" ]] && grep -qx "qs -c takumi ipc --any-display call camera place -1440 -40 1440 2160" "$FAKE/calls"'
+run record stop >/dev/null
+reset; camera; echo null > "$FAKE/output"
+res=$(run record screen --camera --sound both)
+check "lost focus never starts a recorder on a different screen or opens the microphone" '[[ "$res" == "1|"* ]] && ! marked && ! grep -Eq "wf-recorder|load-module|camera place" "$FAKE/calls"'
+echo "40,60 0x480" > "$FAKE/slurp"
+res=$(run record area --camera --sound both)
+check "a zero-width area never starts capture" '[[ "$res" == "1|"* ]] && ! marked && ! grep -Eq "wf-recorder|load-module|camera place" "$FAKE/calls"'
 
 reset; : > "$FAKE/slurp"
 res=$(run record --sound computer)

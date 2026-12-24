@@ -79,12 +79,38 @@ apps_table() {
     END { flush(); for (i = 1; i <= rows; i++) { n = nm[i]; if (seen[n] > 1 && id[i] ~ /^org\.gnome\./) n = "GNOME " n; print id[i] "\t" n "\t" rest[i] } }' "${files[@]}"
 }
 
+# apps_exec_words <exec line>: its arguments, one a line, as the desktop entry spec reads them: words split at spaces,
+# "double quotes" holding spaces and \-escapes, the field codes (%u, %F, …) and Flatpak's @@ markers left out, %%
+# a percent sign.
+apps_exec_words() {
+  local s=$1 n=${#1} i c word="" inq=0 have=0
+  for (( i = 0; i < n; i++ )); do
+    c=${s:i:1}
+    if (( inq )); then
+      if [[ "$c" == "\\" ]] && (( i + 1 < n )); then i=$((i + 1)); word+=${s:i:1}
+      elif [[ "$c" == '"' ]]; then inq=0
+      else word+=$c; fi
+    else
+      case "$c" in
+        '"') inq=1; have=1 ;;
+        ' ' | $'\t') if (( have )); then apps_exec_word "$word"; fi; word=""; have=0 ;;
+        *) word+=$c; have=1 ;;
+      esac
+    fi
+  done
+  if (( have )); then apps_exec_word "$word"; fi
+}
+apps_exec_word() {
+  case "$1" in %[fFuUdDnNickvm] | @@ | @@[a-z]) return 0 ;; esac
+  printf '%s\n' "${1//%%/%}"
+}
+
 # apps_exec_of <file>: the command an entry runs, one word per line, without its %u-style codes. A Flatpak
 # app is "flatpak run <id>".
 apps_exec_of() {
   local f=$1 id
   case "$f" in */flatpak/exports/share/applications/*) id=${f##*/}; printf '%s\n' flatpak run "${id%.desktop}"; return 0 ;; esac
-  apps_key "$f" Exec | tr ' ' '\n' | sed '/^%[a-zA-Z]$/d; /^$/d; s/^"\(.*\)"$/\1/'
+  apps_exec_words "$(apps_key "$f" Exec)"
 }
 
 # apps_exec_arg <word>: one argument written the way an entry's Exec line wants it: % doubled, quoted when it

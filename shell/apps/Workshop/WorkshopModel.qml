@@ -70,8 +70,15 @@ Scope {
         running: true
         stdout: SplitParser { onRead: line => store.hear(line) }
         stderr: SplitParser { onRead: line => { if (line.trim()) store.failedWhy = line.trim(); } }
-        onStarted: { store.records = ({}); store.beat++; store.failed = false; store.failedWhy = ""; }
-        onExited: store.failed = true
+        onStarted: { store.failed = false; store.failedWhy = ""; }
+        onExited: store.lostWatch()
+    }
+    function lostWatch() {
+        // Do not offer actions against stale processes or files while retrying.
+        failed = true; loaded = false;
+        agents = []; outside = []; gone = ({}); worlds = ({}); usage = ({});
+        records = ({}); beat++;
+        view = 0; askMoment("");
     }
     function again() { if (!watch.running) watch.running = true; }
 
@@ -137,7 +144,9 @@ Scope {
     Timer { id: quiet; interval: Sizes.hush; onTriggered: { store.said = ""; store.way = null; } }
 
     // What a command changed says how it goes back: the last word of its undo line (docs/undo.md), a name or a kept copy.
-    readonly property string withWay: 'f=$(mktemp); TAKUMI_UNDO_FILE="$f" takumi agent "$@"; rc=$?; sed -n "1s/^takumi agent .* /takumi-back /p" "$f"; rm -f "$f"; exit $rc'
+    // For back the snapshot id precedes the quoted project path. "1" changes
+    // meaning as soon as another agent writes a snapshot in that folder.
+    readonly property string withWay: 'f=$(mktemp) || exit 1; TAKUMI_UNDO_FILE="$f" takumi agent "$@"; rc=$?; if [ "$1" = back ]; then awk \'NR==1 && $3=="back" {print "takumi-back", $4}\' "$f"; else sed -n "1s/^takumi agent .* /takumi-back /p" "$f"; fi; rm -f "$f"; exit $rc'
     function clear(things) {
         const paths = things.filter(o => !o.used).map(o => o.path);
         if (paths.length) run("clear", ["sh", "-c", withWay, "_", "clear"].concat(paths), t => { const to = wayIn(t); return to ? ["takumi", "agent", "clear", "--back", to] : null; });
@@ -165,23 +174,37 @@ Scope {
         momentFor = key; moment = null;
         if (key !== "") momentSoon.restart();
     }
-    Timer { id: momentSoon; interval: 250; onTriggered: {
-        if (store.momentFor === "") return;
-        const at = store.momentFor.lastIndexOf(":");
-        momentRead.key = store.momentFor;
-        momentRead.running = false;
-        momentRead.command = ["takumi", "agent", "back", "--at", store.momentFor.slice(at + 1), "--look", store.momentFor.slice(0, at)];
+    Timer { id: momentSoon; interval: 250; onTriggered: store.readMoment() }
+    function readMoment() {
+        // Never relabel an in-flight result when the user scrubs into a different project.
+        if (momentFor === "" || momentRead.running || moment) return;
+        const at = momentFor.lastIndexOf(":");
+        momentRead.key = momentFor;
+        momentRead.command = ["takumi", "agent", "back", "--at", momentFor.slice(at + 1), "--look", momentFor.slice(0, at)];
         momentRead.running = true;
-    } }
+    }
+    function finishMoment(key, code, text) {
+        if (key !== momentFor) { if (!momentSoon.running) Qt.callLater(readMoment); return; }
+        if (code !== 0 || !past || !key) return;
+        const p = text.trim().split("\t");
+        if (p.length === 3 && /^[a-f0-9]{40}$/.test(p[0]) && /^\d+$/.test(p[1]) && /^[1-9]\d*$/.test(p[2]))
+            moment = { root: key.slice(0, key.lastIndexOf(":")), id: p[0], t: Number(p[1]), files: Number(p[2]) };
+    }
     Process {
         id: momentRead
         property string key: ""
-        stdout: StdioCollector { onStreamFinished: {
-            const p = this.text.trim().split("\t");
-            if (momentRead.key === store.momentFor && p.length === 3 && Number(p[2]) > 0) store.moment = { root: store.momentFor.slice(0, store.momentFor.lastIndexOf(":")), id: p[0], t: Number(p[1]), files: Number(p[2]) };
-        } }
+        stdout: StdioCollector { id: momentOut }
+        onExited: code => store.finishMoment(key, code, momentOut.text)
     }
-    function putBack() { if (moment) { const m = moment; view = 0; run("back", ["takumi", "agent", "back", m.id, m.root], () => ["takumi", "agent", "back", "1", m.root]); } }
+    function putBack() {
+        if (!past || !moment || busy !== "") return;
+        const m = moment;
+        view = 0;
+        run("back", ["sh", "-c", withWay, "_", "back", m.id, m.root], t => {
+            const id = wayIn(t);
+            return /^[a-f0-9]{40}$/.test(id) ? ["takumi", "agent", "back", id, m.root] : null;
+        });
+    }
 
     function size(b) { return Words.size(b); }
     function ago(s) {

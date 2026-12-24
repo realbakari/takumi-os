@@ -21,14 +21,20 @@ QtObject {
     // providers recheck. Never carry a window title into screen sharing.
     property var homeRows: []
     property double homeAt: 0
+    // A background recheck belongs to this privacy context, not the
+    // current page. Only its own query may update the visible results.
+    property int homeEpoch: 0
     property Timer homeRead: Timer {
         interval: 160
         property int ticket
-        onTriggered: if (ticket === providers.generation) providers.readHome(ticket, true)
+        onTriggered: if (ticket === providers.generation || Date.now() - providers.homeAt >= 7500)
+            providers.readHome(ticket, true)
     }
     property Connections privacy: Connections {
         target: providers.niri
         function onSharingChanged() {
+            providers.homeRead.stop();
+            providers.homeEpoch++;
             providers.homeRows = [];
             providers.homeAt = 0;
             if (!providers.gridOnly && !providers.emojiOnly) providers.refresh();
@@ -248,7 +254,16 @@ QtObject {
     property Timer idleWarm: Timer {
         running: true
         interval: 1500
-        onTriggered: if (!providers.lastWarm) providers.warmForOpening()
+        onTriggered: {
+            if (!providers.lastWarm) providers.warmForOpening();
+            if (providers.suspended && !providers.initialEmoji.length) {
+                const prov = providers.builtin.find(p => p.kind === "Emoji");
+                if (prov) providers.start(prov, prov.cmd(":"), -1, rows => {
+                    if (!providers.initialEmoji.length && rows.length)
+                        providers.initialEmoji = Rank.rank(rows, ":", providers.history);
+                });
+            }
+        }
     }
     // Once populated, recheck after the first frames. A passing visit
     // should not launch four processes while the next panel is opening.
@@ -315,22 +330,28 @@ QtObject {
     }
 
     function readHome(gen, showingCached) {
-        const result = [];
+        const epoch = ++homeEpoch;
+        const ticket = showingCached ? -1 : gen;
+        const batches = [];
         const shared = niri.sharing === true;
         let pending = shared ? 1 : 3;
-        const keep = r => {
-            if (generation !== gen || shared !== (niri.sharing === true)) return;
-            result.push(...r);
+        const keep = slot => r => {
+            if (epoch !== homeEpoch || (!showingCached && generation !== gen) || shared !== (niri.sharing === true)) return;
+            batches[slot] = r;
             if (--pending !== 0) return;
+            // Completion order must not move tied results or replace
+            // identical delegates when two processes trade places.
+            const result = [].concat(...batches);
             homeAt = Date.now();
             if (showingCached && JSON.stringify(homeRows) === JSON.stringify(result)) return;
             homeRows = result;
+            if (generation !== gen) return;
             acc = menuFor("").concat(result);
             rows = rank(acc);
         };
-        start({ kind: "Start", weight: 1.0, icon: "cmd" }, ["takumi", "palette", "index", "start", ""], gen, keep);
-        if (!shared) start({ kind: "Earlier", weight: 0.85, icon: "bell", appIcons: true }, ["takumi", "palette", "earlier", ""], gen, keep);
-        if (!shared) start({ kind: "Again", weight: 1.0, icon: "history", appIcons: true }, ["takumi", "palette", "again", ""], gen, keep);
+        start({ kind: "Start", weight: 1.0, icon: "cmd" }, ["takumi", "palette", "index", "start", ""], ticket, keep(0));
+        if (!shared) start({ kind: "Earlier", weight: 0.85, icon: "bell", appIcons: true }, ["takumi", "palette", "earlier", ""], ticket, keep(1));
+        if (!shared) start({ kind: "Again", weight: 1.0, icon: "history", appIcons: true }, ["takumi", "palette", "again", ""], ticket, keep(2));
     }
 
     function refresh() {
@@ -358,8 +379,8 @@ QtObject {
             const recent = age >= 0 && age < 15000;
             acc = menuFor("").concat(recent ? homeRows : []);
             rows = rank(acc);
-            if (recent) { homeRead.ticket = gen; homeRead.restart(); }
-            else readHome(gen);
+            if (recent) { homeRead.ticket = gen; if (!homeRead.running) homeRead.start(); }
+            else { homeRead.stop(); readHome(gen); }
             return;
         }
         // All spellings of the emoji grid have the same exclusive provider.

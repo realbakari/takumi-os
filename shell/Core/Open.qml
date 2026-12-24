@@ -128,6 +128,13 @@ Item {
     property bool visitedThemes: false
     property bool visitedApps: false
     onBrowsingChanged: if (browsing) visitedApps = true
+    // Build the first row of app tiles between interactions. Other
+    // panels can then switch to Apps without decoding icons mid-frame.
+    Timer {
+        running: pane.appsRead && !pane.visitedApps && !pane.core.openOn
+        interval: 900
+        onTriggered: pane.visitedApps = true
+    }
     // The same unfiltered array must stay bound across grid switches. A
     // new JS array, even with identical entries, drops every Qt delegate.
     readonly property bool filteringThemes: browsingThemes && (galleryMode !== "all" || galleryFilter !== "")
@@ -693,7 +700,7 @@ Item {
         anchors.rightMargin: Style.space(10)
         anchors.topMargin: Style.space(6)
         anchors.bottomMargin: Style.space(6)
-        height: visible ? Style.appCell : 0
+        height: Style.appCell   // keep the same delegates and icon textures while hidden
         interactive: false
         apps: pane.stripApps
         selecting: pane.stripIndex >= 0

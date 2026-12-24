@@ -38,6 +38,9 @@ itself, with no box round it. With no output there is nothing to hear: no scale,
 not read, and the well says "Nothing can be heard: this computer has no output" in amber, since it waits
 on you to plug one in.
 
+Changing the active output clears the trace and starts listening to the new output,
+including when a Bluetooth headset connects or disconnects.
+
 **Goes to.** Every output a person can pick, the one in use lit in the accent and tied to the trace. Pressing
 another moves what plays to it.
 

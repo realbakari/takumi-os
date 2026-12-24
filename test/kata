@@ -1150,6 +1150,9 @@ T restored true true 1 of 8 ticked" ]]'
         interval: 150
         onTriggered: {
             root.submit("1 John 1:2")
+            if (!finder.rows.length) throw new Error("Missing reference result")
+            root.editQuery("Beginning")
+            if (finder.rows.length) throw new Error("Stale reference while searching")
             root.toggleBookmark(saved.verse)
             root.step(-1)
             picker.show()

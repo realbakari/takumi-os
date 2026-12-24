@@ -38,7 +38,7 @@ function blank(text) { return !/\S/.test(text || ""); }
 // A note on the desk: the name its file has ("" until it is first kept), the mark of that file as it was read
 // or written, the text as last read or kept, and whether keeping it was refused because the file had changed.
 function sheet() { return { id: "", seen: "", kept: "", clash: false, title: "", words: 0, pinned: false }; }
-function make() { return { doc: sheet(), jobs: [], busy: null, lost: null }; }
+function make() { return { doc: sheet(), jobs: [], busy: null }; }
 
 function ours(job, doc) { return job !== null && job !== undefined && job.what === "save" && job.doc === doc; }
 // Another note, a new one or the window's end is on its way: until it comes, the text on show is not typed into.
@@ -104,10 +104,8 @@ function fresh(desk, text) {
     if (!moving(desk)) leave(desk, text);
     if (!desk.jobs.some(j => j.what === "fresh")) desk.jobs.push({ what: "fresh" });
 }
-// quit: the window closes once what is typed is kept. Text that could not be kept the last time is not tried
-// again: the person was told, and closing a second time leaves without it.
+// A close after a failed autosave is a retry. It never authorizes dropping the draft.
 function quit(desk, text) {
-    if (desk.lost !== null && desk.lost === text) { desk.jobs = [{ what: "quit" }]; return; }
     if (!moving(desk)) leave(desk, text);
     if (!desk.jobs.some(j => j.what === "quit")) desk.jobs.push({ what: "quit" });
 }
@@ -167,12 +165,12 @@ function done(desk, code, out, err) {
     const ev = { what: job.what, ok: code === 0, code: code, said: "", text: "", open: job.doc === desk.doc, beside: false, quiet: job.quiet === true };
     if (job.what === "save") {
         const doc = job.doc;
-        ev.ok = code === 0 && answered && typeof v.id === "string" && v.id !== "";
+        ev.ok = code === 0 && answered && typeof v.id === "string" && v.id !== ""
+            && typeof v.seen === "string" && v.seen !== "";
         if (ev.ok) {
             doc.id = v.id; doc.seen = v.seen || ""; doc.kept = job.text; doc.clash = false;
             doc.title = v.title || ""; doc.words = v.words || 0; doc.pinned = v.pinned === true;
             ev.beside = job.beside === true;
-            desk.lost = null;
         } else if (code === 7 && job.away) {
             // Left already: the window's text becomes a new note beside the file that changed, before anything else.
             desk.jobs.unshift({ what: "save", doc: sheet(), text: job.text, mine: false, away: true, beside: true });
@@ -180,7 +178,6 @@ function done(desk, code, out, err) {
             doc.clash = true;
         } else {
             desk.jobs = [];
-            desk.lost = job.text;
             ev.said = (answered && v.said) || last(err);
         }
     } else if (job.what === "show") {
@@ -188,7 +185,6 @@ function done(desk, code, out, err) {
         if (ev.ok) {
             desk.doc = Object.assign(sheet(), { id: v.id, seen: v.seen || "", kept: v.text, title: v.title || "", words: v.words || 0, pinned: v.pinned === true });
             ev.text = v.text; ev.open = true;
-            desk.lost = null;
         } else {
             ev.said = last(err);
         }

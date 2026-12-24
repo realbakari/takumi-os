@@ -111,6 +111,7 @@ else
   tail -n 40 "$term_build/build.log" 2>/dev/null | sudo tee /usr/share/takumi/terminal-build.log >/dev/null || true   # /usr/share/takumi/terminal-build.log
 fi
 rm -rf "${term_build:?}"
+sudo install -Dm644 "$TAKUMI_PATH/packaging/quickshell/PKGBUILD" /usr/share/takumi/packaging/quickshell/PKGBUILD
 sudo install -m644 "$TAKUMI_PATH/version" /usr/share/takumi/version
 # The commit this system was installed from, so an update knows when Takumi itself is newer (docs/updates.md):
 # given by takumi room takumi, else read from the checkout.

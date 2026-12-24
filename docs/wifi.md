@@ -173,23 +173,24 @@ is left alone.
 
 While the computer is plugged in, the Wi-Fi card's power saving is off, so a
 call or a game does not stutter when the card would doze between packets.
-On battery it is on again, where it saves power. Nothing to choose: a
-desktop, with no battery, keeps it off.
+On battery it is on again, except on Intel BE211 (8086:e440) and Qualcomm
+QCC2072 (17cb:1112) radios where power saving can freeze the computer or
+stall uploads. A desktop without a battery keeps it off.
 
-NetworkManager's own setting (`wifi.powersave`) is one choice per network,
-not per power source, so Takumi sets the card itself with
-[`iw dev <card> set power_save on|off`](https://wireless.docs.kernel.org/en/latest/en/users/documentation/iw.html),
-from one script, `default/networkmanager/dispatcher.d/80-takumi-wifi-power`
-(installed in `/usr/lib/NetworkManager/dispatcher.d/`), run two ways:
+NetworkManager stores `wifi.powersave` per network. To follow the power
+source, Takumi sets each card with
+[`iw dev <card> set power_save on|off`](https://wireless.docs.kernel.org/en/latest/en/users/documentation/iw.html).
+The script `default/networkmanager/dispatcher.d/80-takumi-wifi-power` is
+installed in `/usr/lib/NetworkManager/dispatcher.d/`.
 
-- by udev when a charger comes or goes
-  (`default/udev/80-takumi-wifi-power.rules`: a `power_supply` of type Mains
-  or USB, added or changed): every Wi-Fi card;
-- by NetworkManager's dispatcher when a Wi-Fi card comes up, since a driver
-  may turn its power saving back on as it connects: that card.
+- When a charger comes or goes, `default/udev/80-takumi-wifi-power.rules`
+  runs the script for every Wi-Fi card.
+- When a card connects, NetworkManager runs it for that card because the
+  driver may have reset the setting.
 
-Plugged in means a Mains or USB power supply is online, or there is no
-battery. `iw` is in the base packages.
+Mains, USB (including programmable USB Power Delivery) and wireless
+chargers count. A peripheral's battery or charger is ignored.
+`iw` is in the base packages.
 
 ## The country's rules
 

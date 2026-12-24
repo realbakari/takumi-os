@@ -145,7 +145,10 @@ the window. A Flatpak browser runs as `flatpak run <id>`.
 opens in the terminal you chose. The entry is
 `~/.local/share/applications/takumi-term-<name>.desktop`, running
 `takumi app open terminal <command>`, with the program's own icon when one is
-installed, else the terminal's. `takumi app terminal --remove <name>` takes it
+installed, else the terminal's. Arguments are plain words separated by spaces.
+Percent signs and wildcards are literal. The command is one line and does
+not run through a shell. For example, `takumi app terminal "watch -n1 date +%H:%M" Time`
+keeps the format on launch. `takumi app terminal --remove <name>` takes it
 away.
 
 ## Apps from a download

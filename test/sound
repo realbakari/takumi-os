@@ -76,6 +76,11 @@ printf 'wpctl %s\n' "$*" >> "$FAKE/calls"
 [ -e "$FAKE/down" ] && exit 1
 [ "$1" = set-default ] && [ -e "$FAKE/not-ready" ] && exit 1
 case "$1" in
+  set-mute)
+    if [ "$2" = @DEFAULT_AUDIO_SINK@ ] && [ -f "$FAKE/route" ]; then
+      cat "$FAKE/route" >> "$FAKE/muted-routes"
+      echo "Volume: 0.35 [MUTED]" > "$FAKE/sink"
+    fi ;;
   get-volume) case "$2" in *SINK*) cat "$FAKE/sink" ;; *) [ -s "$FAKE/source" ] || exit 1; cat "$FAKE/source" ;; esac ;;
 esac
 exit 0
@@ -327,6 +332,13 @@ reset; commands/audio/volume down --min >/dev/null
 check "Shift down: silent" 'called "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 0%"'
 reset; commands/audio/volume 40 >/dev/null
 check "a level, unmuted" 'called "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 40%" && called "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0"'
+reset; echo speakers > "$FAKE/route"; commands/audio/volume mute >/dev/null
+echo headphones > "$FAKE/route"; echo "Volume: 0.35" > "$FAKE/sink"; commands/audio/volume mute >/dev/null
+check "a mute press after switching outputs reaches the new device" '[[ "$(cat "$FAKE/muted-routes")" == "$(printf "speakers\nheadphones")" ]]'
+reset; echo "Volume: unknown" > "$FAKE/sink"; rc=0; out=$(commands/audio/volume mute) || rc=$?
+check "a partial readback during a device change never reports unmuted zero" '[[ $rc == 1 && "$out" == "Sound is not running" ]] && ! grep -q "^vol|" "$FAKE/notices"'
+echo "Volume: 0.35 [UNKNOWN]" > "$FAKE/sink"
+check "an unknown mute flag is not treated as unmuted" '! lib audio_level sink'
 reset; echo "Volume: 0.65 [MUTED]" > "$FAKE/sink"
 out=$(commands/audio/volume mute)
 check "mute while Zoom hears the microphone: muted, and Zoom named ($out)" '[[ "$out" == "Muted · Zoom still hears your microphone" ]] && called "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" && noticed "mute|Muted|Zoom still hears your microphone|0|"'

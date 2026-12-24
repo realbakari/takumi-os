@@ -95,16 +95,20 @@ Scope {
     function finish() {
         if (runCode < 0 || runHeard < 2 || busy === "") return;
         const last = t => String(t ?? "").trim().split("\n").filter(s => s.trim() !== "").pop() ?? "";
-        const what = busy, ok = runCode === 0, out = last(runOut.text), err = last(runErr.text);
+        const what = busy, out = last(runOut.text), err = last(runErr.text);
+        let ok = runCode === 0;
         let id = "";
         busy = "";
         if (ok && what === "save") {
             let v = null;
             try { v = JSON.parse(out); } catch (e) { v = null; }
-            id = v ? (v.id ?? "") : "";
-            said = v ? (v.said ?? "") : "";
-        } else if (ok) said = out;
-        else said = err || out || Words.tr("That did not work");
+            ok = typeof v?.id === "string" && v.id !== "";
+            id = ok ? v.id : "";
+            said = ok ? (v.said ?? "") : Words.tr("That did not work");
+        } else if (ok) {
+            if (what === "remove") id = runner.command[3];
+            said = out;
+        } else said = err || out || Words.tr("That did not work");
         failed = !ok;
         read();
         finished(what, ok, id);

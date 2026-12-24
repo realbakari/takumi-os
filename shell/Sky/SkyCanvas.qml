@@ -182,6 +182,14 @@ Item {
         }
     }
 
+    // The first photo decodes asynchronously. Supply the same ground
+    // on the lock screen as on the desktop until we have a real frame.
+    Rectangle {
+        anchors.fill: parent
+        visible: !sky.drawn
+        color: Theme.background
+    }
+
     Item {
         id: stage
         anchors.fill: parent

@@ -33,6 +33,8 @@ and scroll offset for up to 32 recently visited files. It keeps coordinates
 in memory and restores them only when the file’s version still matches.
 If a save or open fails during a switch, the list returns to the note that
 is still in the editor.
+Closing after a failed save retries the write. If it fails again, the window
+stays open with the draft intact.
 
 When the window gets shorter, the editor keeps a visible caret in view. If
 you scrolled away from it to read, resizing leaves that position alone.

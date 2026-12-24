@@ -8,7 +8,7 @@
 #     since a driver may turn its power saving back on when it connects;
 #   by udev when the charger comes or goes (/usr/lib/udev/rules.d/80-takumi-wifi-power.rules), with no
 #     arguments: every Wi-Fi card.
-# Plugged in means a mains or USB power supply is online, or there is no battery at all (a desktop).
+# Count the computer's supplies only. A mouse in a USB dock is neither a laptop battery nor a charger.
 # TAKUMI_POWER_SUPPLY and TAKUMI_NET point the tests at a fake /sys/class/power_supply and /sys/class/net.
 set -euo pipefail
 supply=${TAKUMI_POWER_SUPPLY:-/sys/class/power_supply}
@@ -23,12 +23,26 @@ command -v iw >/dev/null || exit 0
 plugged=no battery=no
 for s in "$supply"/*; do
   [[ -r "$s/type" ]] || continue
-  case "$(cat "$s/type")" in
-    Battery) battery=yes ;;
-    Mains|USB) [[ "$(cat "$s/online" 2>/dev/null || echo 0)" == 1 ]] && plugged=yes ;;
+  [[ "$(cat "$s/scope" 2>/dev/null || true)" != Device ]] || continue
+  case "$(cat "$s/type" 2>/dev/null || true)" in
+    Battery) [[ "$(cat "$s/present" 2>/dev/null || true)" == 0 ]] || battery=yes ;;
+    Mains|USB*|Wireless)
+      # online=2 is programmable voltage, common on USB Power Delivery.
+      case "$(cat "$s/online" 2>/dev/null || true)" in 1|2) plugged=yes; break ;; esac ;;
   esac
 done
 [[ $battery == no ]] && plugged=yes
-if [[ $plugged == yes ]]; then want=off; else want=on; fi
-for i in $ifaces; do iw dev "$i" set power_save "$want" >/dev/null 2>&1 || true; done
+for i in $ifaces; do
+  want=off
+  if [[ $plugged == no ]]; then
+    # Station power saving can freeze a BE211 host or stall sends on QCC2072.
+    # Match each PCI function separately, including when the machine has two radios.
+    card="$net/$i/device"
+    case "$(cat "$card/vendor" 2>/dev/null || true):$(cat "$card/device" 2>/dev/null || true)" in
+      0x8086:0xe440|0x17cb:0x1112) ;;
+      *) want=on ;;
+    esac
+  fi
+  iw dev "$i" set power_save "$want" >/dev/null 2>&1 || true
+done
 exit 0

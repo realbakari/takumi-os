@@ -156,9 +156,11 @@ Item {
     Timer { id: keeper; interval: Sizes.saveAfter; onTriggered: model.keep() }
     FileView {
         id: writer
+        property bool failed: false
         preload: false
         blockWrites: true
         printErrors: false
+        onSaveFailed: writer.failed = true
     }
     // Whether its .json is on disk: a sketch emptied before it was ever written is not written empty, but one written
     // before is, emptied (by undo too), so its strokes do not come back when it opens again.
@@ -167,8 +169,21 @@ Item {
         keeper.stop();
         if (!changed || path === "") return true;
         if (items.length === 0 && !written) return true;
+        // FileView compares against its last bytes, including a failed write.
+        // Reset the path so a retry or an identical second sheet writes again.
+        const payload = JSON.stringify({ takumi: "sketch", version: 2, paper: paper, items: items }) + "\n";
+        writer.path = "";
         writer.path = path;
-        writer.setText(JSON.stringify({ takumi: "sketch", version: 2, paper: paper, items: items }) + "\n");
+        writer.failed = false;
+        writer.setText(payload);
+        // Check the committed file independently. Some versions log an
+        // atomic rename failure without emitting saveFailed.
+        reader.path = "";
+        reader.path = path;
+        if (writer.failed || reader.text() !== payload) {
+            say(Words.tr("Could not save this sketch. Check the folder and available space."), true);
+            return false;
+        }
         written = true;
         changed = false;
         draw(path);
@@ -182,10 +197,11 @@ Item {
     }
     // Closing: kept, and the pictures still to draw drawn by processes of their own, which outlive the window.
     function finish() {
-        keep();
+        if (!keep()) return false;
         const todo = drawer.queue.slice();
         if (drawer.running && todo.indexOf(drawer.drawing) < 0) todo.unshift(drawer.drawing);
         for (const json of todo) Quickshell.execDetached(["takumi", "sketch", "render", json]);
+        return true;
     }
     Process {
         id: drawer
@@ -211,7 +227,7 @@ Item {
     function open(json) {
         if (json === "" || json === path) return;
         leaving();
-        keep();
+        if (!keep()) return;
         reader.path = json;
         reader.reload();
         let parsed = null;
@@ -223,12 +239,12 @@ Item {
     }
     function fresh() {
         leaving();
-        keep();
+        if (!keep()) return;
         items = []; chosen = []; undone = []; redone = []; path = ""; changed = false; written = false;
         opened();
     }
     signal opened()
-    onOpened: { pasted = 0; pastedLast = ""; paster.destination = ""; }
+    onOpened: { pasted = 0; pastedLast = ""; paster.destination = ""; asking = ""; }
 
     // --- Pictures, and parts copied and pasted ---
 
@@ -373,14 +389,17 @@ Item {
     }
     function run(doing, argv, then) {
         if (worker.running) { say(Words.tr("One thing at a time: {doing} first", { doing: busy.replace(/…$/, "").toLowerCase() })); return; }
-        keep();
+        if (!keep()) return;
         worker.lines = []; worker.then = then;
         busy = doing; say(doing);
         worker.command = argv;
         worker.running = true;
     }
     function last(lines, fallback) { return lines.length ? lines[lines.length - 1] : fallback; }
-    function plain(code, lines, fallback) { say(last(lines, fallback), code !== 0 && code !== 3); }
+    function plain(code, lines, fallback) {
+        if (code === 3 && !lines.length) { said = ""; return; }
+        say(last(lines, code === 0 ? fallback : Words.tr("That did not work")), code !== 0 && code !== 3);
+    }
 
     readonly property string why: empty ? Words.tr("Draw something first") : ""
     function act(verb) {
@@ -398,7 +417,9 @@ Item {
     }
     function signature(replace) {
         asking = "";
-        run(Words.tr("Making it your signature…"), ["takumi", "sketch", "signature", path].concat(replace ? ["--replace"] : []), (c, l) => {
+        const source = path;
+        run(Words.tr("Making it your signature…"), ["takumi", "sketch", "signature", source].concat(replace ? ["--replace"] : []), (c, l) => {
+            if (path !== source) { said = ""; return; }
             if (c === 4) { asking = "signature"; said = ""; return; }
             plain(c, l, Words.tr("This sketch is your signature now"));
         });

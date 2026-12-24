@@ -45,6 +45,10 @@ follows an update from start to end (`shell/apps/updates.qml`,
   again** after a failed check only checks for updates. A failed installation
   has a separate retry action.
 
+If the list changes while the window is reading it, the window discards
+that result and asks once for the latest list. An unreadable or incomplete
+list cannot confirm that the desktop is up to date.
+
 Waiting, the line under Prepare says what happens: built beside the system
 you use, where rooms are in use (`takumi room enabled`); in place and not to
 be undone, where they are not.

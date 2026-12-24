@@ -236,6 +236,14 @@ printf '#!/bin/sh\n' | fake lazygit
 res=$(last commands/app/terminal "lazygit --use-config-dir x" Git)
 e="$HOME/.local/share/applications/takumi-term-git.desktop"
 check "a terminal program becomes an app that opens in the chosen terminal ($res)" '[[ "${res%%|*}" == 0 ]] && grep -qx "Name=Git" "$e" && grep -qx "Exec=takumi app open terminal lazygit --use-config-dir x" "$e"'
+res=$(last commands/app/terminal "lazygit +%H:%M * %u" Timing)
+entry="$HOME/.local/share/applications/takumi-term-timing.desktop"
+check "a literal percent and wildcard survive creating and reading a launcher" '[[ "${res%%|*}" == 0 ]] && grep -Fxq "Exec=takumi app open terminal lazygit +%%H:%%M \"*\" %%u" "$entry" && [[ "$(. lib/apps.sh; apps_exec_of "$entry" | tail -3 | paste -sd " " -)" == "+%H:%M * %u" ]]'
+printf '%s\n' "[Desktop Entry]" 'Exec=browser "--profile=two words" https://example.org/a%%20b %U' > "$entry"
+check "reading a browser command keeps quoted words and decodes percent once" '[[ "$(. lib/apps.sh; apps_exec_of "$entry" | paste -sd "|" -)" == "browser|--profile=two words|https://example.org/a%20b" ]]'
+res=$(last commands/app/terminal 'lazygit $HOME' Timing)
+check "unsupported arguments cannot partially overwrite an app" '[[ "${res%%|*}" == 2 ]] && grep -Fq "Exec=browser" "$entry"'
+commands/app/terminal --remove Timing >/dev/null
 res=$(last commands/app/terminal nosuchprogram)
 check "a program not installed: 3" '[[ "${res%%|*}" == 3 ]]'
 res=$(last commands/app/terminal --remove git)

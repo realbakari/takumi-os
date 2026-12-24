@@ -14,6 +14,7 @@ Item {
     property string was: ""                  // the person's id; "" for someone new
     property string wasName: ""
     property string bornWords: ""            // their birthday as it was put in the field
+    property var shownFields: ({})
     // The person as the list has them now, for their photo: it changes while the form is open.
     readonly property var kept: store && was !== "" ? (store.people.find(p => p.id === was) ?? null) : null
     readonly property bool ready: nameField.text.trim() !== "" && store !== null && store.busy === ""
@@ -32,15 +33,25 @@ Item {
         // In words, in your language's order; what is kept but is not a date shows as it is. Left alone, it is not sent.
         bornWords = !p ? "" : p.born && store ? store.dateWords(p.born) : p.birthday ?? "";
         birthdayField.text = bornWords;
-        notesField.text = p ? (p.notes ?? "").split("\n").join(" ¶ ") : "";
+        notesField.text = (p?.notes ?? "").split("\n").join(" ¶ ");
+        // Compare with the displayed values, even for clipped imports. An
+        // untouched field must not overwrite an edit made elsewhere.
+        shownFields = fields();
         scroller.offset = 0;
         nameField.take();
     }
+    function fields() {
+        return { name: nameField.text, role: roleField.text, email: emailField.text, phone: phoneField.text,
+                 handle: handleField.text, city: cityField.text, group: groupField.text, notes: notesField.text };
+    }
     function save() {
         if (!ready) return;
-        const person = { name: nameField.text, role: roleField.text, email: emailField.text, phone: phoneField.text,
-                         handle: handleField.text, city: cityField.text, group: groupField.text, notes: notesField.text.split(/\s*¶\s*/).join("\n") };
-        if (was !== "") person.id = was;
+        const person = fields();
+        if (was !== "") {
+            for (const key of Object.keys(person)) if (person[key] === shownFields[key]) delete person[key];
+            person.id = was;
+        }
+        if (person.notes !== undefined) person.notes = person.notes.split(/\s*¶\s*/).join("\n");
         if (was === "" || birthdayField.text !== bornWords) person.birthday = Words.day(birthdayField.text);
         store.save(person);
     }

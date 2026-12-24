@@ -91,9 +91,11 @@ capture_mix() {
   local null a="" b=""
   null=$(LC_ALL=C pactl load-module module-null-sink "sink_name=$capture_mix_sink" sink_properties=device.description=Recording \
          rate=48000 channels=2 2>/dev/null) || return 1
-  if a=$(LC_ALL=C pactl load-module module-loopback "source=$1.monitor" "sink=$capture_mix_sink" latency_msec=30 \
+  # Let PipeWire negotiate a common buffer under load. A fixed loopback delay
+  # can shorten the mixed audio before it even reaches the recorder.
+  if a=$(LC_ALL=C pactl load-module module-loopback "source=$1.monitor" "sink=$capture_mix_sink" \
            source_dont_move=true sink_dont_move=true 2>/dev/null) &&
-     b=$(LC_ALL=C pactl load-module module-loopback "source=$2" "sink=$capture_mix_sink" latency_msec=30 \
+     b=$(LC_ALL=C pactl load-module module-loopback "source=$2" "sink=$capture_mix_sink" \
            source_dont_move=true sink_dont_move=true 2>/dev/null); then
     printf '%s\n%s\n%s\n' "$b" "$a" "$null"
     return 0
@@ -144,7 +146,7 @@ capture_camera_hide() { qs -c takumi ipc --any-display call camera hide >/dev/nu
 
 # capture_numbers <"x,y WxH">: the four numbers of slurp's geometry, "x y w h".
 capture_numbers() {
-  local re='^(-?[0-9]+),(-?[0-9]+) ([0-9]+)x([0-9]+)$'
+  local re='^(-?[0-9]+),(-?[0-9]+) ([1-9][0-9]*)x([1-9][0-9]*)$'
   [[ "$1" =~ $re ]] || return 1
   printf '%s %s %s %s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[4]}"
 }

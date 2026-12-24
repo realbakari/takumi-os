@@ -1,5 +1,18 @@
 // The live handlers from Ask, with a stand-in for Quickshell's process and Qt's card model.
 const assert = require("node:assert/strict");
+const history = require("node:fs").readFileSync("shell/apps/Ask/AskState.qml", "utf8");
+const entries = [], runModel = {
+    get count() { return entries.length; }, get: i => entries[i], remove: i => entries.splice(i, 1),
+    insert: (i, row) => entries.splice(i, 0, row), setProperty: (i, k, v) => entries[i][k] = v,
+    move: (from, to) => entries.splice(to, 0, entries.splice(from, 1)[0])
+};
+const sync = new Function("runModel", "runs", history.match(/    function sync\(\) \{([\s\S]+?)^    }/m)[1]);
+sync(runModel, [{id:"one"}, {id:"two"}]);
+const first = entries[0];
+sync(runModel, [{id:"two"}, {id:"one", said:"Done"}]);
+assert.deepEqual(entries.map(e => e.rid), ["two", "one"]);
+assert.equal(entries[1], first);
+assert.equal(JSON.parse(first.json).said, "Done");
 const src = require("node:fs").readFileSync("shell/apps/Ask/Talk.qml", "utf8");
 const cards = [], sent = [];
 const state = {

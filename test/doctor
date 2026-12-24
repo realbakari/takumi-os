@@ -248,5 +248,23 @@ rm -rf "$t/input/input9"; fix touchpad
 check "touchpad: none here: 3" '[[ $rc == 3 && "$out" == *"This computer has no touchpad to restart"* ]]'
 check "touchpad: its row in the Palette" '[[ "$(takumi palette doctor touchpad stuck | jq -c "select(.id == \"doctor:restart:touchpad\") | .run")" == "[\"takumi\",\"doctor\",\"restart\",\"touchpad\"]" ]]'
 
+# Rebuild only the reviewed version. Exercise the actual command, including
+# rejecting a mismatched artifact before asking to install it.
+reset
+echo "Qt: 6.12.1 (built against 6.12.1)" > "$FAKE/qt"
+check "no rebuild for matching Qt" 'takumi doctor rebuild >/dev/null && [[ ! -s "$FAKE/calls" ]]'
+echo "Qt: 6.12.1 (built against 6.12.0)" > "$FAKE/qt"
+check "never replace an unknown package" '! takumi doctor rebuild >/dev/null 2>&1 && ! grep -q sudo "$FAKE/calls"'
+if (( EUID != 0 )); then
+  fake pacman 'case "$1" in -Q) echo "quickshell 0.3.2-1" ;; -Qp) echo "quickshell 0.3.2-1.1" ;; -U) cp "$FAKE/built" "$FAKE/qt" ;; esac'
+  fake makepkg 'if [[ $1 == --packagelist ]]; then echo "$PWD/local.pkg"; else touch local.pkg; fi'
+  fake bsdtar 'mkdir -p usr/bin; cp "$FAKE/bin-engine" usr/bin/quickshell'
+  printf "#!/usr/bin/env bash\\ncat \"%s/built\"\\n" "$FAKE" > "$FAKE/bin-engine"; chmod +x "$FAKE/bin-engine"
+  cp "$FAKE/qt" "$FAKE/built"
+  check "wrong Qt in the new engine leaves the installed one alone" '! takumi doctor rebuild >/dev/null 2>&1 && ! grep -q "sudo pacman -U" "$FAKE/calls"'
+  echo "Qt: 6.12.1 (built against 6.12.1)" > "$FAKE/built"
+  check "a verified rebuild installs and cleans up" 'takumi doctor rebuild >/dev/null && grep -q "sudo pacman -U" "$FAKE/calls" && ! compgen -G "$HOME/.cache/takumi-quickshell.*" >/dev/null'
+fi
+
 echo "   $n doctor checks against a fake computer"
 exit $status

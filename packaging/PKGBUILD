@@ -40,6 +40,7 @@ package_takumi-base() {
   install -Dm755 "$_root/bin/takumi" "$pkgdir/usr/bin/takumi"
   ln -s takumi "$pkgdir/usr/bin/tk"
   install -Dm644 "$_root/version" "$pkgdir/usr/share/takumi/version"
+  install -Dm644 "$_root/packaging/quickshell/PKGBUILD" "$pkgdir/usr/share/takumi/packaging/quickshell/PKGBUILD"
 
   install -d "$pkgdir/usr/lib/takumi/commands" "$pkgdir/usr/share/takumi/lib" \
              "$pkgdir/usr/share/takumi/config" "$pkgdir/usr/share/takumi/migrations" \

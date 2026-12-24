@@ -89,10 +89,12 @@ once on opening, so switching panels never starts another sweep over the
 controls. Closing eases back to the capsule in 120 ms, or immediately with
 reduced motion.
 
-Quick settings, Today, Displays, Connections and Ask and agents use
+Quick settings, Today, Sound, Displays, Connections, Workspaces and Ask and agents use
 `PanelRefresh.qml` for passive reads. Reopening within 15 seconds shows the
 last reading and starts a refresh after 160 ms if the panel is still open.
-Explicit actions and device change signals keep their own timing.
+During continuous switching (visits less than three seconds apart), the
+same delay applies even as those readings expire. First visits, explicit
+actions and device change signals keep their own timing.
 
 | State | Shows | Size |
 |---|---|---|

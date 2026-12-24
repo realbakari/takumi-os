@@ -142,6 +142,14 @@ battery 60 Charging 1; second BAT0 60 Charging 30000000 50000000 20000000; secon
 check "one charging, one full: charging" '[[ "$(lib power_battery)" == "78 charging -1" ]]'
 rm -f "$TAKUMI_POWER_SUPPLY"/BAT*/energy_full
 check "without full figures, the percents averaged" '[[ "$(lib power_battery)" == "80 charging -1" ]]'
+echo 360 > "$TAKUMI_POWER_SUPPLY/BAT1/cycle_count"
+check "a missing cycle count is never taken from the second pack" '[[ $(lib power_cell_json | jq -r .cycles) == -1 ]]'
+mv "$TAKUMI_POWER_SUPPLY/BAT0" "$TAKUMI_POWER_SUPPLY/CMB0"
+echo Battery > "$TAKUMI_POWER_SUPPLY/CMB0/type"; echo 148 > "$TAKUMI_POWER_SUPPLY/CMB0/cycle_count"
+echo Device > "$TAKUMI_POWER_SUPPLY/BAT1/scope"; echo 7000000 > "$TAKUMI_POWER_SUPPLY/BAT1/power_now"
+check "CMB0 supplies the computer and a peripheral contributes neither charge nor draw" '[[ "$(lib power_battery)" == "60 charging -1" && "$(lib power_watts)" == 20.0 && $(lib power_cell_json | jq -r .cycles) == 148 ]]'
+echo unknown > "$TAKUMI_POWER_SUPPLY/CMB0/capacity"
+check "unreadable capacity does not produce a low battery warning" '[[ -z "$(lib power_battery)" ]]'
 reset
 rm -rf "${TAKUMI_POWER_SUPPLY:?}"; mkdir -p "$TAKUMI_POWER_SUPPLY"
 mkdir -p "$TAKUMI_POWER_SUPPLY/AC"; echo 0 > "$TAKUMI_POWER_SUPPLY/AC/online"
@@ -231,6 +239,19 @@ battery 61 Charging 1
 echo 80 > "$TAKUMI_POWER_SUPPLY/BAT0/charge_control_end_threshold"
 check "do not promise a charge beyond the limit" '! commands/power/remind 90 >/dev/null 2>&1'
 rm -f "$TAKUMI_POWER_SUPPLY/BAT0/charge_control_end_threshold"
+reset; battery 0 Discharging 0
+fake sleep 'echo 57 > "$TAKUMI_POWER_SUPPLY/BAT0/capacity"'
+commands/power/battery
+check "zero while waking recovers before it can put the computer back to sleep" '[[ ! -s "$FAKE/notices" ]] && ! grep -Eq "^systemctl (suspend|hibernate)" "$FAKE/calls"'
+reset; battery 0 Discharging 0
+fake sleep 'echo 1 > "$TAKUMI_POWER_SUPPLY/AC/online"; echo Charging > "$TAKUMI_POWER_SUPPLY/BAT0/status"'
+commands/power/battery
+check "power arriving during the check cancels sleep" '[[ ! -s "$FAKE/notices" ]] && ! grep -Eq "^systemctl (suspend|hibernate)" "$FAKE/calls"'
+reset; battery 0 Discharging 0
+fake sleep 'exit 0'
+commands/power/battery
+check "a confirmed empty battery still acts on this check" 'grep -Eq "^systemctl (suspend|hibernate)" "$FAKE/calls"'
+rm -f "$t/bin/sleep"
 reset; battery 25 Discharging 0
 commands/power/battery
 check "above 20%: nothing said" '[[ ! -s "$FAKE/notices" ]]'

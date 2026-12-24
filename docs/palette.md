@@ -422,17 +422,17 @@ the capsule rather than appearing as a window. `shell/Core/Providers.qml`
 caches static catalogues (`apps`, `commands`, `keys`, `themes`) in memory per
 session for synchronous filtering. Populated indexes recheck after 160 ms if the Palette stays open.
 During a burst of openings within five seconds, the other catalogues are
-reused if available. Apps and themes keep their unfiltered grids after the
-first visit so icons and sample pictures can stay loaded. One query parser
+reused if available. Apps prepare their tiles when idle. Apps and themes keep their unfiltered grids so icons and sample pictures can stay loaded. One query parser
 chooses the grid and its filter together, so entering Emoji cannot briefly
 apply its colon to the theme list. The empty Palette can reuse its last
 complete set of results for 15 seconds, checking again after 160 ms on a
-return visit. Starting or stopping screen sharing clears those results and
+return visit. After half that lifetime a short visit can refresh the cache
+in the background without changing the next page. Starting or stopping screen sharing clears those results and
 invalidates pending responses immediately. During a share, the Palette
 omits notice and clipboard history and uses app names for window results.
 Grids leave the focused app's menu unread until a list needs it. An emoji grid
-asks only the emoji provider and keeps its unfiltered page. Leaving the
-Palette cancels pending lookups and ignores late replies. Elsewhere
+uses its unfiltered page prepared during startup idle time. Leaving the
+Palette invalidates pending query results. Elsewhere
 the Palette gates dynamic topic providers by
 query relevance (debounced at 40 ms under a generation counter), and merges
 rows as they arrive. Sizes, colours and motion are in [shell.md](shell.md).

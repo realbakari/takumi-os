@@ -48,6 +48,7 @@ MODULES = {
         property bool blockLoading
         property bool blockWrites
         property bool preload
+        signal saveFailed()
         signal fileChanged()
         signal loaded()
         signal loadFailed()

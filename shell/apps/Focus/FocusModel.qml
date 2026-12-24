@@ -21,6 +21,7 @@ Scope {
     property bool failed: false              // and whether it failed: then it is red
     property string draft: ""                // the assistant's line, waiting in the field for the person to keep it
     property string draftWhy: ""             // why there is none
+    property real draftStarted: 0
     property real clock: Date.now() / 1000
     readonly property string mode: session.state ?? "none"
     readonly property real remaining: mode === "running" ? Math.max(0, (session.ends ?? 0) - clock)
@@ -132,6 +133,7 @@ Scope {
         const what = busy, ok = runCode === 0, out = last(runOut.text), err = last(runErr.text);
         busy = "";
         if (what === "draft") {
+            if (mode !== "ended" || draftStarted !== session.started) return;
             if (ok && out !== "") { draft = out; draftWhy = ""; }
             else draftWhy = err || out || Words.tr("The assistant could not write it");
         } else if (ok) {
@@ -163,7 +165,13 @@ Scope {
     }
     // What the last action said, forgotten when the page changes, so a failure stays where it happened.
     function forget() { if (busy === "") { said = ""; failed = false; } }
-    function summarise() { draftWhy = ""; return run("draft", ["takumi", "focus", "draft"]); }
+    function summarise() {
+        if (busy !== "" || mode !== "ended") return false;
+        draftStarted = session.started;
+        draftWhy = "";
+        draft = "";
+        return run("draft", ["takumi", "focus", "draft"]);
+    }
     // A kind: {name, minutes, apps: [{id, name}], theme, phase, dnd, allow: []}; was is its name before, to rename.
     function saveKind(k, was) {
         let argv = ["takumi", "focus", "kind", "save", "--name", k.name, "--minutes", String(k.minutes)];

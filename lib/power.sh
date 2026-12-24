@@ -13,6 +13,22 @@ power_config="$HOME/.config/takumi/power.toml"
 power_run="${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}"
 power_supply="${TAKUMI_POWER_SUPPLY:-/sys/class/power_supply}"
 
+# power_pack <supply>: read one present system battery. The name alone misses
+# CMB0 on some laptops and includes peripheral batteries on others.
+power_pack() {
+  local b=$1
+  [[ -r "$b/capacity" ]] || return 1
+  [[ ! -r "$b/scope" || "$(< "$b/scope")" != Device ]] || return 1
+  [[ ! -r "$b/present" || "$(< "$b/present")" != 0 ]] || return 1
+  if [[ -r "$b/type" ]]; then
+    [[ "$(< "$b/type")" == Battery ]] || return 1
+  else
+    case "${b##*/}" in BAT*|CMB*) ;; *) return 1 ;; esac
+  fi
+  power_capacity=$(< "$b/capacity") || return 1
+  [[ "$power_capacity" =~ ^[0-9]{1,3}$ ]] && (( 10#$power_capacity <= 100 ))
+}
+
 # power_battery: "<percent> <charging|discharging|full|unknown> <minutes left or -1>" for the computer's
 # batteries taken together, or nothing on a computer without one. Some laptops have two (an inside one and a
 # removable one, used one after the other): the percent is what is left of all of them, by energy when every
@@ -21,10 +37,9 @@ power_supply="${TAKUMI_POWER_SUPPLY:-/sys/class/power_supply}"
 # A removable battery taken out (present 0) does not count.
 power_battery() {
   local b n=0 capsum=0 now=0 full=0 drawn=0 every=1 st="" one e f p cap m=-1
-  for b in "$power_supply"/BAT*; do
-    [[ -r "$b/capacity" ]] || continue
-    [[ "$(cat "$b/present" 2>/dev/null || echo 1)" != 0 ]] || continue
-    n=$(( n + 1 )); capsum=$(( capsum + $(cat "$b/capacity") ))
+  for b in "$power_supply"/*; do
+    power_pack "$b" || continue
+    n=$(( n + 1 )); capsum=$(( capsum + 10#$power_capacity ))
     one=$(tr '[:upper:]' '[:lower:]' < "$b/status" 2>/dev/null || echo unknown)
     case "$one" in "not charging") one=full ;; esac
     case "$one:$st" in
@@ -324,9 +339,8 @@ power_history_gap=300
 # current_now (µA) times voltage_now (µV). Nothing when they do not say.
 power_watts() {
   local b uw=0 seen=0 p c v
-  for b in "$power_supply"/BAT*; do
-    [[ -r "$b/capacity" ]] || continue
-    [[ "$(cat "$b/present" 2>/dev/null || echo 1)" != 0 ]] || continue
+  for b in "$power_supply"/*; do
+    power_pack "$b" || continue
     p=$(cat "$b/power_now" 2>/dev/null || echo "")
     if [[ "$p" =~ ^[0-9]+$ ]]; then uw=$(( uw + p )); seen=1; continue; fi
     c=$(cat "$b/current_now" 2>/dev/null || echo ""); v=$(cat "$b/voltage_now" 2>/dev/null || echo "")
@@ -371,17 +385,18 @@ power_history_add() {
 #            full once (limit is then 100 until the charger is unplugged)
 power_cell_json() {
   local b n=0 full=0 design=0 kind="" f d v cycles=-1 c limit=-1 health=-1 wh=-1 new=-1 uv=0 once
-  for b in "$power_supply"/BAT*; do
-    [[ -r "$b/capacity" ]] || continue
-    [[ "$(cat "$b/present" 2>/dev/null || echo 1)" != 0 ]] || continue
+  for b in "$power_supply"/*; do
+    power_pack "$b" || continue
     n=$(( n + 1 ))
     if [[ -r "$b/energy_full" ]]; then kind=energy; f=$(cat "$b/energy_full"); d=$(cat "$b/energy_full_design" 2>/dev/null || echo "")
     else kind=charge; f=$(cat "$b/charge_full" 2>/dev/null || echo ""); d=$(cat "$b/charge_full_design" 2>/dev/null || echo "")
       v=$(cat "$b/voltage_min_design" 2>/dev/null || echo ""); [[ "$v" =~ ^[0-9]+$ ]] && uv=$v
     fi
     if [[ "$f" =~ ^[0-9]+$ && "$d" =~ ^[0-9]+$ ]] && (( d > 0 )); then full=$(( full + f )); design=$(( design + d )); fi
-    c=$(cat "$b/cycle_count" 2>/dev/null || echo "")
-    if (( cycles < 0 )) && [[ "$c" =~ ^[0-9]+$ ]] && (( c > 0 )); then cycles=$c; fi
+    if (( n == 1 )); then
+      c=$(cat "$b/cycle_count" 2>/dev/null || echo "")
+      if [[ "$c" =~ ^[0-9]{1,10}$ ]] && (( 10#$c > 0 )); then cycles=$(( 10#$c )); fi
+    fi
   done
   (( n > 0 )) || { echo null; return 0; }
   if (( design > 0 )); then

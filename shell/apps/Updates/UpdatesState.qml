@@ -50,9 +50,35 @@ Item {
         : current ? "current" : checked > 0 ? "stale" : "unknown"
     readonly property bool inPlace: watch.room === "in place"
 
+    property bool waitingAgain: false
+    property bool lastAgain: false
+    function readWaiting() {
+        if (waitingProc.running) waitingAgain = true;
+        else waitingProc.running = true;
+    }
+    function readChanges(previous, code, text) {
+        if (previous ? lastAgain : waitingAgain) {
+            if (previous) { lastAgain = false; lastProc.running = true; }
+            else { waitingAgain = false; waitingProc.running = true; }
+            return;
+        }
+        let changes = null;
+        if (code === 0) {
+            try { changes = JSON.parse(text); } catch (e) {}
+        }
+        const valid = !!changes && Number.isInteger(changes.count) && changes.count >= 0 && Array.isArray(changes.groups);
+        if (previous) {
+            if (valid) last = changes;
+        } else {
+            if (valid) waiting = changes;
+            readFailed = !valid;
+            loaded = true;
+        }
+    }
     function reload() {
-        waitingProc.running = false; waitingProc.running = true;
-        lastProc.running = false; lastProc.running = true;
+        readWaiting();
+        if (lastProc.running) lastAgain = true;
+        else lastProc.running = true;
         statusFile.reload();
         watchProc.running = true;
     }
@@ -60,7 +86,9 @@ Item {
         if (preparing || talk.live) return;
         updating = true; pressedAt = Date.now() / 1000;
         // Until takumi update writes its first step, the reading from the last one is not this one's.
-        watch = ({ live: true, step: "", end: "" });
+        // talk.live covers startup. Only a real watcher reading can keep
+        // the progress view open after a cancellation or failed start.
+        watch = ({ live: false, step: "", end: "" });
         talk.start(["takumi", "update"], Words.tr("Preparing the update"));
         poller.restart();
     }
@@ -98,18 +126,14 @@ Item {
     Process {
         id: waitingProc
         command: ["takumi", "update", "changes", "--json", "--fetch"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try { store.waiting = JSON.parse(text); store.readFailed = false; } catch (e) { store.readFailed = true; }
-                store.loaded = true;
-            }
-        }
-        onExited: code => { if (code !== 0) { store.readFailed = true; store.loaded = true; } }
+        stdout: StdioCollector { id: waitingOut }
+        onExited: code => store.readChanges(false, code, waitingOut.text)
     }
     Process {
         id: lastProc
         command: ["takumi", "update", "changes", "--json", "--last"]
-        stdout: StdioCollector { onStreamFinished: { try { store.last = JSON.parse(text); } catch (e) {} } }
+        stdout: StdioCollector { id: lastOut }
+        onExited: code => store.readChanges(true, code, lastOut.text)
     }
     FileView {
         id: statusFile
@@ -121,7 +145,7 @@ Item {
             // this window's previous error while the window stays open.
             store.checkFailed = false;
             reload();
-            if (!talk.live && !waitingProc.running) waitingProc.running = true;
+            if (!talk.live) store.readWaiting();
         }
         onLoaded: {
             store.now = Date.now() / 1000;
@@ -136,9 +160,10 @@ Item {
             onStreamFinished: {
                 let w = null;
                 try { w = JSON.parse(text); } catch (e) { return; }
+                if (!w || typeof w.live !== "boolean") return;
                 const was = store.watch.live === true;
                 // A step file older than the press is the last update's: keep waiting for this one's.
-                if (store.updating && (w.started || 0) < store.pressedAt - 5) return;
+                if (store.updating && (w.started || 0) < Math.floor(store.pressedAt)) return;
                 store.watch = w;
                 if (was && w.live !== true && !talk.live) store.reload();
             }

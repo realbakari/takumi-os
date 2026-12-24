@@ -67,7 +67,24 @@ check "on battery: on again" '[[ "$(sort "$FAKE/calls")" == "$(printf "%s\n" "iw
 plug 0; mkdir -p "$t/supply/ucsi-source-psy-USBC000:001"; echo USB > "$t/supply/ucsi-source-psy-USBC000:001/type"; echo 1 > "$t/supply/ucsi-source-psy-USBC000:001/online"
 bash "$wp"
 check "a USB-C charger counts as the charger" 'grep -qx "iw dev wlan0 set power_save off" "$FAKE/calls"'
+pd="$t/supply/ucsi-source-psy-USBC000:001"
+plug 0; echo 2 > "$pd/online"; bash "$wp"
+check "USB in programmable voltage mode alongside an offline adapter" 'grep -qx "iw dev wlan0 set power_save off" "$FAKE/calls"'
+plug 0; echo USB_PD_PPS > "$pd/type"; bash "$wp"
+check "the dedicated USB-PD supply type also counts" 'grep -qx "iw dev wlan0 set power_save off" "$FAKE/calls"'
+plug 0; echo Device > "$pd/scope"; bash "$wp"
+check "a peripheral charger is not supplying the computer" 'grep -qx "iw dev wlan0 set power_save on" "$FAKE/calls"'
+plug 0; echo Battery > "$pd/type"; echo 0 > "$t/supply/BAT0/present"; bash "$wp"
+check "a mouse and an empty battery bay do not make a desktop a laptop" 'grep -qx "iw dev wlan0 set power_save off" "$FAKE/calls"'
+echo 1 > "$t/supply/BAT0/present"
 rm -rf "$t/supply/ucsi-source-psy-USBC000:001"
+radio="$t/net/wlan0/device"; mkdir -p "$radio"
+plug 0; echo 0x8086 > "$radio/vendor"; echo 0xe440 > "$radio/device"; bash "$wp"
+check "battery mode keeps Intel BE211 awake without affecting the other radio" '[[ "$(sort "$FAKE/calls")" == "$(printf "%s\n" "iw dev wlan0 set power_save off" "iw dev wlp2s0 set power_save on")" ]]'
+plug 0; echo 0x17cb > "$radio/vendor"; echo 0x1112 > "$radio/device"; bash "$wp" wlan0 up
+check "battery reconnect keeps QCC2072 awake" '[[ "$(cat "$FAKE/calls")" == "iw dev wlan0 set power_save off" ]]'
+plug 0; echo 0x8086 > "$radio/vendor"; bash "$wp" wlan0 up
+check "a different vendor with the same device number can still save power" '[[ "$(cat "$FAKE/calls")" == "iw dev wlan0 set power_save on" ]]'
 plug 1; bash "$wp" wlan0 up
 check "NetworkManager: a card that just connected, alone" '[[ "$(cat "$FAKE/calls")" == "iw dev wlan0 set power_save off" ]]'
 plug 1; bash "$wp" enp3s0 up; bash "$wp" wlan0 down; bash "$wp" wlan0 dhcp4-change
@@ -77,7 +94,8 @@ check "no battery at all (a desktop): power saving off" 'grep -qx "iw dev wlan0 
 rm "$t/bin/iw"; plug 1
 check "without iw: nothing fails" 'bash "$wp" && bash "$wp" wlan0 up'
 fake iw "$rec"
-check "udev runs it when a charger comes or goes" 'grep -q "^SUBSYSTEM==\"power_supply\", ACTION==\"add|change\", ATTR{type}==\"Mains|USB\", RUN+=\"/usr/lib/NetworkManager/dispatcher.d/80-takumi-wifi-power\"$" default/udev/80-takumi-wifi-power.rules'
+wr=default/udev/80-takumi-wifi-power.rules
+check "udev runs it when a charger comes or goes" 'grep -Fxq "SUBSYSTEM==\"power_supply\", ACTION==\"add|change\", ATTR{type}==\"Mains|USB*|Wireless\", RUN+=\"/usr/lib/NetworkManager/dispatcher.d/80-takumi-wifi-power\"" "$wr" && grep -Fxq "SUBSYSTEM==\"power_supply\", ACTION==\"remove\", RUN+=\"/usr/lib/NetworkManager/dispatcher.d/80-takumi-wifi-power\"" "$wr"'
 check "20-system.sh installs it where NetworkManager runs it, and iw is in the base" 'grep -q "install -Dm755 \"\$TAKUMI_PATH/$wp\" /usr/lib/NetworkManager/dispatcher.d/80-takumi-wifi-power" install/steps/20-system.sh && grep -q "^iw " install/packages/base.txt && grep -q "trigger --subsystem-match=power_supply" install/steps/20-system.sh'
 unset TAKUMI_POWER_SUPPLY TAKUMI_NET
 

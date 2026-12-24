@@ -12,10 +12,15 @@ set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/display.sh" ]] && { . "$l/display.sh"; . "$l/core.sh"; break; }; done
 declare -F display_screens >/dev/null && declare -F core_ask >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
-want=${1:-}; [[ -n "$want" ]] || { echo "usage: takumi display scale <bigger|smaller|100|125|150|200> [screen]" >&2; exit 2; }
+want=${1:-}; [[ -n "$want" && $# -le 2 ]] || { echo "usage: takumi display scale <bigger|smaller|100|125|150|200> [screen]" >&2; exit 2; }
+# Resolve focus just once. If that connector vanishes, never fall back to the laptop.
+target=${2:-}
+if [[ -z "$target" ]]; then
+  target=$(niri msg --json focused-output | jq -er '.name // empty') || core_fail 1 "The screens could not be read"
+fi
 screens=$(display_screens) || core_fail 1 "The screens could not be read"
-line=$(if [[ -n "${2:-}" ]]; then display_pick "$2" <<< "$screens"; else head -n 1 <<< "$screens"; fi)
-[[ -n "$line" ]] || core_fail 1 "$(words "There is no screen called {name}" name="${2:-}")"
+line=$(display_pick "$target" <<< "$screens")
+[[ -n "$line" ]] || core_fail 1 "$(words "There is no screen called {name}" name="$target")"
 IFS=$'\t' read -r name label pct _ <<< "$line"
 case "$want" in
   bigger|smaller) to=$(display_next "$display_scales" "$pct" "$want") ;;
@@ -29,4 +34,4 @@ fi
 undo_note display scale "$pct" "$name"   # the way back (lib/undo.sh)
 apply() { niri msg output "$name" scale "$(display_factor "$to")"; }
 undo()  { niri msg output "$name" scale "$(display_factor "$pct")"; }
-display_change "$(words "Everything on {name} at {percent}%" name="$label" percent="$to")" apply undo
+display_change "$(words "Everything on {name} at {percent}%" name="$label" percent="$to")" apply undo "" "$name" "$to"

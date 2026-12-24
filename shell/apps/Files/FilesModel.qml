@@ -132,6 +132,7 @@ Item {
     // The words as they are looked for: any space between them (a Japanese input's ideographic space too) is one.
     readonly property string seekSaid: seekWords.replace(/\s+/g, " ").trim()
     property bool seekBusy: false
+    property bool seekPending: false
     property bool seekMore: false        // it stopped at Sizes.seekMost; there are more
     property int foundAt: -1             // the one found the keys are on
     ListModel { id: foundList }          // each { line: its JSON }, as takumi files find said it
@@ -533,16 +534,27 @@ Item {
     // folder found opens in the window; a file in its app. Shown in its folder, it is chosen there.
     function startSeek() { if (inTrash || folder === "") return; peeking = false; finding = ""; seeking = true; }
     function endSeek() {
-        seekTimer.stop(); seeker.running = false;
+        seekTimer.stop(); seekPending = false;
+        if (seeker.running) seeker.signal(15);
         foundList.clear(); foundAt = -1; seekWords = ""; seekBusy = false; seekMore = false; seeking = false;
     }
-    function seek(w) { seekWords = w; seekTimer.restart(); }
+    function seek(w) {
+        seekWords = w;
+        // Enter and Shift+Enter must never act on the previous query.
+        foundList.clear(); foundAt = -1; seekMore = false;
+        seekPending = false;
+        seekBusy = seekSaid !== "";
+        seekTimer.restart();
+        if (seeker.running) seeker.signal(15);
+    }
     Timer { id: seekTimer; interval: Sizes.seekWait; onTriggered: store.seekNow() }
     function seekNow() {
-        seeker.running = false;
+        seekTimer.stop();
         foundList.clear(); foundAt = -1; seekMore = false;
         const w = seekSaid;
-        seekBusy = w !== "";
+        seekBusy = seeking && w !== "";
+        seekPending = seekBusy && seeker.running;
+        if (seeker.running) { seeker.signal(15); return; }
         if (!seekBusy) return;
         // `--`: the words are words, even one that reads like an option.
         seeker.command = ["takumi", "files", "find", "--json", "--most", String(Sizes.seekMost)].concat(showHidden ? ["--hidden"] : []).concat(["--", folder, w]);
@@ -550,6 +562,7 @@ Item {
     }
     // A line from a search that is no longer the one asked (other words, another folder) is let go.
     function seekHeard(j) {
+        if (!seeking || !seekBusy || seekTimer.running || seekPending) return;
         const w = seekSaid.toLowerCase().split(" ");
         if (j.event === "found") {
             const n = j.name.toLowerCase();
@@ -577,7 +590,10 @@ Item {
     Process {
         id: seeker
         stdout: SplitParser { onRead: line => { let j = null; try { j = JSON.parse(line); } catch (e) { return; } store.seekHeard(j); } }
-        onExited: if (!seeker.running) store.seekBusy = false
+        onExited: {
+            if (store.seekPending) Qt.callLater(store.seekNow);
+            else if (!seekTimer.running) store.seekBusy = false;
+        }
     }
     function copyIn(paths, into) { transfer(["takumi", "files", "copy", "--json"].concat(paths).concat([into]), "copy"); }
     function moveIn(paths, into) { transfer(["takumi", "files", "move", "--json"].concat(paths).concat([into]), "move"); }

@@ -32,7 +32,7 @@ Scope {
     property bool switching: false
     signal opened(bool made)
     signal changed(var area)                 // undo, redo or a paste: the cells it touched
-    signal left()                            // everything is kept: the window may go
+    signal readyToQuit()                     // everything is kept: the window may go
 
     function at(r, c) { return cells[r + "," + c]; }
     function filled(r, c) { const v = cells[r + "," + c]; return v !== undefined && v.t !== ""; }
@@ -57,9 +57,10 @@ Scope {
         stdout: SplitParser { onRead: line => store.hear(line) }
         stderr: StdioCollector { id: engineErr }
         onExited: {
-            if (store.leaving) { store.left(); return; }
+            if (store.leaving) { store.readyToQuit(); return; }
             // It fell over: the file has all but the last moment's typing. The table is opened again, once in a while.
             store.asked = ({}); store.waiting = null; store.afterEdit = null; store.switching = false;
+            store.cancelCopy(); store.pasting = false; store.afterPaste = null;
             if (falls.running) { store.problem = (engineErr.text || "").trim().split("\n").pop() || Words.tr("Grid stopped working"); return; }
             falls.restart();
             const id = store.openId;
@@ -97,10 +98,10 @@ Scope {
     }
     function take(v) {
         if (v.binned) binned = v.binned; else if (v.whole) { if (binned !== "") hush(); binned = ""; }
-        if (v.shut) { stuck = false; writeError = ""; unkept = false; openId = ""; info = ({}); cells = ({}); came = null; copied = null; turn++; list(); return; }
+        if (v.shut) { stuck = false; writeError = ""; unkept = false; openId = ""; info = ({}); cells = ({}); came = null; cancelCopy(); turn++; list(); return; }
         if (v.binned) list();
         if (!v.info) return;
-        if (v.whole) { cells = v.cells; came = null; copied = null; stuck = false; writeError = ""; unkept = false; if (!v.say) { said = ""; failed = false; } }
+        if (v.whole) { cells = v.cells; came = null; cancelCopy(); stuck = false; writeError = ""; unkept = false; if (!v.say) { said = ""; failed = false; } }
         else {
             for (const k in v.cells) cells[k] = v.cells[k];
             for (const k of v.gone) delete cells[k];
@@ -133,6 +134,7 @@ Scope {
     function visit(request, then) {
         if (switching || leaving) return;
         if (waiting) { afterEdit = () => visit(request, then); return; }
+        if (afterCopy || pasting) { afterPaste = () => visit(request, then); return; }
         switching = true;
         ask(request, v => {
             switching = false;
@@ -171,33 +173,87 @@ Scope {
     function duplicate(id) { visit({ do: "duplicate", id: id }); }
     function send(file) { ask({ do: "export", file: file }); }
     property int copyTurn: 0
-    function cancelCopy() { copyTurn++; copied = null; }
+    property bool copying: false
+    property var afterCopy: null
+    property bool pasting: false
+    property var afterPaste: null
+    function cancelCopy() {
+        copyTurn++; copied = null; clip.pending = null; copying = false;
+        if (afterCopy) { afterCopy = null; afterPaste = null; }
+    }
     function copy(area, cut, then) {
         cancelCopy();
+        copying = true;
         const turn = copyTurn;
         ask({ do: "copy", area: area, cut: cut }, v => {
-            if (!v.ok || turn !== copyTurn) return;
-            copied = { area: area, cut: cut };
-            clip.value = v.copied; clip.running = true;
-            if (then) then();
+            if (turn !== copyTurn) return;
+            if (!v.ok) { cancelCopy(); return; }
+            clip.pending = { turn, area, cut, then, value: v.copied };
+            publishCopy();
         });
+    }
+    // Ctrl+V may arrive before either the engine or the clipboard answers
+    // Ctrl+X. Never paste whatever text happened to be there previously.
+    function paste(areas, then) {
+        if (switching || leaving || pasting) return;
+        const revision = info.revision;
+        const apply = text => {
+            const next = afterPaste;
+            afterPaste = null;
+            if (!text) { if (next) next(); return; }
+            pasting = true;
+            change({ do: "paste", areas, text, revision }, v => {
+                pasting = false;
+                const moveOn = afterPaste || next;
+                afterPaste = null;
+                if (then) then(v);
+                if (moveOn && v.ok && !v.missed) moveOn();
+            });
+        };
+        if (copying) afterCopy = apply;
+        else apply(Quickshell.clipboardText);
+    }
+    function publishCopy() {
+        if (clip.running || !clip.pending) return;
+        clip.job = clip.pending;
+        clip.pending = null;
+        clip.running = true;
+    }
+    function copyFinished(code) {
+        const job = clip.job;
+        clip.job = null;
+        if (job && job.turn === copyTurn) {
+            const pasteNext = afterCopy;
+            copying = false; afterCopy = null;
+            if (code !== 0) {
+                if (pasteNext) afterPaste = null;
+                say({say: "Could not copy"}, true);
+            }
+            else {
+                copied = { area: job.area, cut: job.cut };
+                if (job.then) job.then();
+                if (pasteNext) pasteNext(job.value);
+            }
+        }
+        publishCopy();
     }
     function quit(discard) {
         if (leaving) return;
-        if (!engine.running) { left(); return; }
+        if (!engine.running) { readyToQuit(); return; }
         visit({ do: "close", leave: discard === true }, () => { leaving = true; engine.stdinEnabled = false; giveUp.start(); });
     }
     // The engine ends when its input does; a window never waits long for it.
-    Timer { id: giveUp; interval: 1500; onTriggered: store.left() }
+    Timer { id: giveUp; interval: 1500; onTriggered: store.readyToQuit() }
 
     // What is copied outlives the window: wl-copy holds it.
     Process {
         id: clip
-        property string value: ""
+        property var job: null
+        property var pending: null
         command: ["env", "wl-copy"]
         stdinEnabled: true
-        onStarted: { write(value); stdinEnabled = false; }
-        onExited: stdinEnabled = true
+        onStarted: { write(job.value); stdinEnabled = false; }
+        onExited: code => { stdinEnabled = true; store.copyFinished(code); }
     }
 
     // --- What changes outside: the open file, the folder now and then, and the day ---

@@ -121,8 +121,15 @@ Item {
         for (let i = runModel.count - 1; i >= 0; i--) if (ids.indexOf(runModel.get(i).rid) < 0) runModel.remove(i);
         for (let i = 0; i < runs.length; i++) {
             const js = JSON.stringify(runs[i]);
-            if (i < runModel.count && runModel.get(i).rid === runs[i].id) { if (runModel.get(i).json !== js) runModel.setProperty(i, "json", js); }
-            else runModel.insert(i, { rid: runs[i].id, json: js });
+            // Interleaved runs can swap order as the transcript tail advances.
+            // Keep the existing delegate, including its expanded details.
+            let at = i;
+            while (at < runModel.count && runModel.get(at).rid !== ids[i]) at++;
+            if (at === runModel.count) runModel.insert(i, { rid: ids[i], json: js });
+            else {
+                if (at !== i) runModel.move(at, i, 1);
+                if (runModel.get(i).json !== js) runModel.setProperty(i, "json", js);
+            }
         }
     }
     // A transcript that did not exist when the window opened is watched from when it does.

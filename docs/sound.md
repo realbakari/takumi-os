@@ -75,7 +75,11 @@ None of these use Super, so they never meet Harmony's keys.
 | Shift+Previous | the media keys move to the previous app |
 | Alt+Play | pause every app that is playing |
 
-Muting the sound is not muting the microphone. When an app is hearing the
+Each press of Mute addresses the current output, even immediately after
+switching from speakers to headphones. If the output goes away during
+the change, an incomplete reading cannot produce a false zero level.
+
+Muting the sound leaves the microphone alone. When an app is hearing the
 microphone right now (a recording stream running, not muted, the microphone
 on; a recording of the desktop sound does not count), the Core says so under
 "Muted": "Zoom still hears your microphone", or "Zoom and 1 more", so a call

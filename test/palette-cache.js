@@ -121,7 +121,7 @@ assert.equal(ui.gridFor("wallpaper").page, "themes");
 assert.equal(ui.gridFor("theme check").page, undefined);
 assert.equal(ui.gridFor("my apps").page, "apps");
 
-const home = {generation: 1, niri: {sharing: false}, homeAt: 0, homeRows: [],
+const home = {generation: 1, niri: {sharing: false}, homeAt: 0, homeEpoch: 0, homeRows: [],
     menuFor: () => [], rank: xs => xs,
     start(prov, cmd, gen, done) { replies[prov.kind] = done; }};
 load("Providers", "readHome", home);
@@ -212,3 +212,35 @@ assert.equal(direct.seen, true);
 direct.browsingThemes = true;
 direct.resume();
 assert.equal(direct.seen, false);
+
+// A burst can move away before the recheck returns. Retain fresh rows
+// for the next visit without painting over the query that replaced it.
+home.readHome(home.generation, true);
+home.generation++;
+replies.Start([{title:"updated"}]);
+assert.equal(home.rows, sameRows);
+assert.equal(home.homeRows[0].title, "updated");
+home.readHome(home.generation, true);
+const stale = replies.Start;
+home.homeEpoch++; // sharing starts and stops before the callback
+stale([{title:"stale"}]);
+assert.equal(home.homeRows[0].title, "updated");
+home.readHome(home.generation, true);
+const early = replies.Start;
+home.readHome(home.generation, true);
+replies.Start([{title:"latest"}]);
+early([{title:"old"}]);
+assert.equal(home.rows[0].title, "latest");
+
+home.niri.sharing = false;
+home.readHome(home.generation);
+replies.Again([{title:"third"}]);
+replies.Start([{title:"first"}]);
+replies.Earlier([{title:"second"}]);
+const ordered = home.rows;
+assert.equal(ordered.map(x => x.title).join(), "first,second,third");
+home.readHome(home.generation, true);
+replies.Earlier([{title:"second"}]);
+replies.Again([{title:"third"}]);
+replies.Start([{title:"first"}]);
+assert.equal(home.rows, ordered);

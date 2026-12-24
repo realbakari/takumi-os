@@ -15,7 +15,11 @@ Item {
 
     Connections {
         target: page.store
-        function onFinished(what, ok, id) { if (what === "remind" && ok) line.text = ""; }
+        function onFinished(what, ok, id) {
+            if (what !== "remind" || !line.submitted) return;
+            line.submitted = false;
+            if (ok) line.text = "";
+        }
     }
 
     Scroller {
@@ -33,7 +37,9 @@ Item {
                 mark: "bell"
                 hint: Words.tr("Remind me: call Ana at 3")
                 most: 200
-                onAccepted: if (text.trim() !== "" && page.store) page.store.remind(text)
+                property bool submitted: false
+                onTextChanged: submitted = false
+                onAccepted: if (text.trim() && page.store && page.store.remind(text)) submitted = true
             }
             Label {
                 visible: page.waiting.length === 0

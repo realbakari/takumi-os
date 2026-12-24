@@ -39,7 +39,8 @@ left outside.
 **The time bar** runs along the foot, the last minutes wide and the hours before them closer together. Each
 change is a bar, each failure red, each wait an amber line. Press or drag to go back: both views show the work
 as it was then, and **Put n files back to here** makes the folder so again. What is there now is kept first, so
-this has its Undo.
+Undo names that exact snapshot even if an agent takes another one. While you move between projects
+and times, the button appears only after the selected project's file count comes back.
 
 | Key | What it does |
 |---|---|

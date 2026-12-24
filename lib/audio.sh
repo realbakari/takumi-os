@@ -245,9 +245,12 @@ audio_next() {
 audio_level() {
   local target=@DEFAULT_AUDIO_SINK@ v
   [[ $1 == source ]] && target=@DEFAULT_AUDIO_SOURCE@
-  v=$(wpctl get-volume "$target" 2>/dev/null) || return 1
-  [[ "$v" == Volume:* ]] || return 1
-  awk '{ printf "%d %s\n", $2 * 100 + 0.5, (index($0, "MUTED") ? "yes" : "no") }' <<< "$v"
+  v=$(LC_ALL=C wpctl get-volume "$target" 2>/dev/null) || return 1
+  # A device can vanish during a switch. An incomplete reply is not a
+  # successful read of zero volume or an indication that mute is off.
+  local volume='^Volume:[[:blank:]]+[0-9]+([.][0-9]+)?([[:blank:]]+\[MUTED\])?[[:blank:]]*$'
+  [[ "$v" =~ $volume ]] || return 1
+  LC_ALL=C awk '{ printf "%d %s\n", $2 * 100 + 0.5, ($3 == "[MUTED]" ? "yes" : "no") }' <<< "$v"
 }
 
 # audio_set_app <stream id> <0-100|mute|unmute> [serial]: one app's own volume. Setting a level also unmutes, so

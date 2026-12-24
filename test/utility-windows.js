@@ -75,3 +75,120 @@ const fits = new Function("chosenBytes", "free", "return " + move.match(/readonl
 assert.equal(fits(5, 0), false);
 assert.equal(fits(5, -1), true);
 assert.equal(fits(5, 5), true);
+
+// The note is still editable during a summary. Discard an answer if the field was
+// edited (even if it is empty again), the input method is busy or the session changed.
+const focus = {busy: "", mode: "ended", session: {started: 10}, draftStarted: 0,
+    draft: "Same", draftWhy: "", runCode: -1, runHeard: 0, runner: {}, runOut: {text: "Same"},
+    runErr: {text: ""}, readState() {}, readWeek() {}, finished() {}};
+const summary = methods("Focus/FocusModel", ["run", "summarise", "finish"], focus);
+assert.ok(summary.summarise());
+assert.equal(focus.draft, "");
+assert.equal(summary.summarise(), false);
+focus.runCode = 0;
+focus.runHeard = 2;
+summary.finish();
+assert.equal(focus.draft, "Same");
+const outcome = {enabled: true, awaitingDraft: true, store: focus, answer: {text: "Mine", input: {}}};
+const field = methods("Focus/EndPage", ["receiveDraft"], outcome);
+field.receiveDraft();
+assert.equal(outcome.answer.text, "Mine");
+outcome.answer.text = "";
+field.receiveDraft();
+assert.equal(outcome.answer.text, "");
+outcome.awaitingDraft = true;
+outcome.answer.input.inputMethodComposing = true;
+field.receiveDraft();
+assert.equal(outcome.answer.text, "");
+outcome.awaitingDraft = true;
+outcome.answer.input.inputMethodComposing = false;
+field.receiveDraft();
+assert.equal(outcome.answer.text, "Same");
+assert.ok(summary.summarise());
+focus.session.started++;
+focus.runCode = 0;
+focus.runHeard = 2;
+summary.finish();
+assert.equal(focus.draft, "");
+
+// Selecting a new place during a slow forecast must never leave the old
+// forecast under the new city's highlighted button, including after errors.
+const weather = {ask: {}, place: "", requestedPlace: "", got: {place: "Home"}, problem: "",
+    off: false, offset: 99, Words: {tr: t => t}};
+const forecast = methods("Clock/WeatherPage", ["look", "finishLook"], weather);
+forecast.look("Paris", true);
+forecast.look("Rome", true);
+forecast.look("Kyoto", true);
+assert.equal(weather.got, null);
+assert.equal(weather.ask.command.at(-1), "Paris");
+weather.ask.running = false;
+forecast.finishLook(1, "", "Paris offline");
+assert.equal(weather.problem, "");
+assert.equal(weather.ask.command.at(-1), "Kyoto");
+weather.ask.running = false;
+forecast.finishLook(1, "", "Kyoto offline");
+assert.equal(weather.problem, "Kyoto offline");
+assert.equal(weather.got, null);
+forecast.look("Kyoto", true);
+weather.ask.running = false;
+const data = {place: "Kyoto", now:{}, unit:{}, sun:{}, moon:{}, wind:{}, rain:{}, air:{}, far:{},
+    pressure:{}, uv:{}, days:[{}], hours:[{}], shown: false};
+forecast.finishLook(0, JSON.stringify(data), "");
+assert.deepEqual(weather.got, data);
+forecast.look("Kyoto", true);
+weather.ask.running = false;
+forecast.finishLook(0, '{"now":{}}', "");
+assert.ok(weather.problem);
+assert.deepEqual(weather.got, data);
+forecast.look("", false);
+assert.equal(weather.ask.command.at(-1), "--if-on");
+weather.ask.running = false;
+forecast.finishLook(0, '{"shown":false}', "");
+assert.deepEqual(weather.got, {shown: false});
+
+// A slow fetch can outlive several check completions. Reread once instead of
+// killing the old process, and never accept partial data from a failed command.
+Object.assign(updates, {waitingAgain: false, lastAgain: false, waitingProc: {}, lastProc: {},
+    loaded: false, waiting: {}, last: {}, readFailed: false, preparing: false, updating: false,
+    watch: {}, pressedAt: 0, poller: {restart() {}}, talk: {start() {this.live = true;}}});
+const changes = methods("Updates/UpdatesState", ["readWaiting", "readChanges", "prepare"], updates);
+changes.readWaiting();
+changes.readWaiting();
+changes.readWaiting();
+const empty = '{"count":0,"groups":[]}';
+updates.waitingProc.running = false;
+changes.readChanges(false, 0, empty);
+assert.equal(updates.loaded, false);
+assert.equal(updates.waitingProc.running, true);
+updates.waitingProc.running = false;
+changes.readChanges(false, 1, empty);
+assert.equal(updates.readFailed, true);
+changes.readChanges(false, 0, '{"count":0}');
+assert.equal(updates.readFailed, true);
+changes.readChanges(false, 0, empty);
+assert.equal(updates.readFailed, false);
+assert.equal(updates.waiting.count, 0);
+changes.prepare();
+assert.equal(updates.talk.live, true);
+assert.equal(updates.watch.live, false);
+
+// A direct speaker-to-headset change and a reconnect after a failed meter
+// both need a fresh trace and a single reader for the new output.
+const meter = {monitorRoute: "headset", peaks: [1], peak: 1, level: 1, heldPeak: 1,
+    heldAt: 100, quiet: false, beat: 10, metered: true,
+    meter: {stopping: false, running: true, signal(n) {assert.equal(n, 15); this.signalled = true;}}};
+const deck = methods("Deck/DeckModel", ["resetMonitor"], meter);
+deck.resetMonitor();
+assert.equal(meter.meter.signalled, true);
+assert.equal(meter.meter.stopping, true);
+assert.deepEqual(meter.peaks, []);
+assert.equal(meter.heldPeak, 0);
+assert.equal(meter.quiet, true);
+meter.meter.stopping = meter.meter.running = meter.metered = false;
+meter.monitorRoute = "";
+deck.resetMonitor();
+assert.equal(meter.meter.running, false);
+meter.monitorRoute = "speakers";
+deck.resetMonitor();
+assert.equal(meter.meter.running, true);
+assert.equal(meter.metered, true);

@@ -9,6 +9,28 @@ assert.deepEqual(paths(["file:///a%20b.png", "file://other.host/photo.png", "fil
     "file:///ambiguous?x", "file:///ambiguous#x", "https://localhost/example",
     "FILE://LOCALHOST/tmp/%23good%3F%25.jpg"]), ["/a b.png", "/tmp/#good?%.jpg"]);
 const src = fs.readFileSync("shell/apps/Files/FilesModel.qml", "utf8");
+const hits = [], searchState = {
+    seeking: true, folder: "/tmp", seekWords: "", get seekSaid() { return this.seekWords; },
+    foundAt: 0, seekBusy: false, seekMore: true, seekPending: false, showHidden: false, Sizes: {seekMost: 50},
+    foundList: { clear() { hits.length = 0; }, append(item) { hits.push(item); } },
+    seeker: { running: false, signal() {} },
+    seekTimer: { restart() { this.running = true; }, stop() { this.running = false; } }
+};
+const find = new Function("state", "with (state) {" + ["seek", "seekNow", "seekHeard", "endSeek"]
+    .map(name => src.match(new RegExp("^    function " + name + "\\([\\s\\S]*?^    }", "m"))[0]).join("\n") +
+    "; return {seek, seekNow, seekHeard, endSeek}; }")(searchState);
+const hit = { event: "found", path: "/tmp/abc", name: "abc" };
+find.seek("a"); find.seekNow(); find.seekHeard(hit);
+assert.equal(hits.length, 1);
+find.seek("ab"); find.seekHeard(hit);
+assert.equal(searchState.foundAt, -1, "Enter while typing cannot open the old result");
+find.seekNow(); find.seekHeard(hit);
+assert.equal(hits.length, 0, "late output while stopping the previous search is ignored");
+searchState.seeker.running = false;
+find.seekNow(); find.seekHeard(hit);
+assert.equal(hits.length, 1);
+find.endSeek(); find.seekHeard(hit);
+assert.equal(hits.length, 0, "Escape cancels pending results");
 const view = new Function("items", "store", "showHidden", "order",
     src.match(/readonly property var view: \{([\s\S]*?)\n    \}/)[1]);
 const folders = [["Desktop", 0], ["Documents", 1], ["Downloads", 2], ["Blocked", null], ["Work", 1]]

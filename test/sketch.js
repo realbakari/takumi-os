@@ -167,6 +167,43 @@ finish(model, "", {}, 0);
 check("paste after switching or closing sheets does not insert anything", placements === 0);
 finish(model, model.path, {}, 0);
 check("paste on the original sheet still works", placements === 1);
+let cached = "", disk = "previous", writeMode = "failed";
+const recover = { changed: true, written: false, path: firstSheet, paper: "dots", items: [{}],
+    keeper: {stop() {}}, writer: {
+        set path(path) { if (!path) cached = ""; },
+        setText(data) {
+            if (data === cached) return;
+            cached = data;
+            if (writeMode === "failed") this.failed = true;
+            if (writeMode === "ok") disk = data;
+        }
+    }, reader: {text: () => disk},
+    Words: {tr: text => text}, say() {}, leaving() {}, draw() { recover.drawn = true; } };
+const actions = ["keep", "finish", "fresh", "open"].map(name =>
+    source.match(new RegExp("^    function " + name + "\\([\\s\\S]*?^    }", "m"))[0]).join("\n");
+const sketch = new Function("state", "with (state) {" + actions + "; return {keep, finish, fresh, open}; }")(recover);
+sketch.fresh(); sketch.open("/other");
+check("a failed save blocks close and changing sheets", !sketch.finish() && recover.changed && !recover.written
+    && !recover.drawn && recover.path === firstSheet && recover.items.length === 1);
+writeMode = "uncommitted";
+check("an unreported failed commit cannot release the draft", !sketch.keep() && recover.changed && !recover.drawn);
+writeMode = "ok";
+check("retry writes and renders the retained sheet", sketch.keep() && !recover.changed && recover.written && recover.drawn);
+check("retry does not reuse the failed writer cache", JSON.parse(disk).items.length === 1);
+const act = { path: firstSheet, asking: "", said: "", Words: {tr: text => text},
+    say(words, bad) { act.said = words; act.bad = bad; }, run(doing, argv, done) { act.done = done; } };
+const verbs = new Function("act", "with (act) {" +
+    source.slice(source.indexOf("    function last("), source.indexOf("    readonly property string why:")) +
+    source.match(/^    function signature\(replace\) \{[\s\S]*?^    }/m)[0] +
+    "; return {signature, plain}; }")(act);
+verbs.plain(1, [], "Saved");
+check("an empty error is not a success", act.bad && act.said !== "Saved");
+verbs.plain(3, [], "Saved");
+check("a cancelled save is not a success", act.said === "");
+verbs.signature(false);
+act.path = "/other";
+act.done(4, []);
+check("a late confirm cannot replace a signature with the next sheet", act.asking === "");
 
 console.log("   " + n + " Sketch checks under node");
 process.exit(bad);

@@ -18,10 +18,12 @@ with the four pages named in its bar: **Logins**, **Codes**, **New
 password** and **Backup** (Ctrl+1 to 4). In a form each line keeps its name
 above it. Feedback has its own line beneath
 the bar, kept in place when there is nothing to say, so the page never moves as
-a notice comes and goes. The Backup page scrolls when the window is short. Sign-in keys are masked while editing. Leaving a form
+a notice comes and goes. The Backup page and both entry forms scroll when the window is short. Sign-in keys are masked while editing. Leaving a form
 clears its secret fields and associated site and account details, including when
 switching from manual code entry to scanning a QR code. Switching tabs or leaving the window hides revealed
 passwords and backup keys, including a reply that has not arrived yet.
+While Vault saves a login or code, its form waits for confirmation. A failed
+save leaves the fields intact and shows the reason below the bar.
 
 **Codes.** The six digits (or eight, if the site says so) an authenticator app
 would show: [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238), SHA-1, SHA-256

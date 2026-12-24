@@ -41,7 +41,13 @@ ShellRoot {
     }
 
     property bool leaving: false
-    function quit() { if (leaving) return; leaving = true; wordsField.keep(); store.finish(); Qt.quit(); }
+    function quit() {
+        if (leaving) return;
+        leaving = true;
+        wordsField.keep();
+        if (!store.finish()) { leaving = false; win.visible = true; return; }
+        Qt.quit();
+    }
     function closeAll() { useMenu.open = false; recent.open = false; paperMenu.open = false; store.asking = ""; }
     function choose(t) { wordsField.keep(); store.tool = t; }
     function paste() { wordsField.keep(); store.paste(board.viewBox(), null, []); }

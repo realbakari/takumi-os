@@ -35,6 +35,44 @@ def stage(folder):
     standins.write(folder)
 
 
+def check_scroller(folder):
+    # Verify the very first frame. A second grab or moving focus can
+    # accidentally repair an unpainted software layer.
+    copytree("shell/apps/Focus", folder / "Focus")
+    source = folder / "ScrollTest.qml"
+    source.write_text("""import QtQuick
+import "Look"
+import "Focus"
+Rectangle {
+    width: 490; height: 340
+    color: Theme.background
+    Component.onCompleted: {
+        Theme.background = "#f7f7f7"
+        Theme.foreground = "#131313"
+        Style.fontBase = 18
+    }
+    FocusModel {
+        id: sessionModel
+        session: ({state: "ended", started: 10, focused: 1200, assistant: "Agent"})
+    }
+    EndPage {
+        anchors.fill: parent
+        store: sessionModel
+        Component.onCompleted: take()
+    }
+}""")
+    view = QQuickView()
+    view.engine().addImportPath(str(folder))
+    view.setSource(QUrl.fromLocalFile(str(source)))
+    assert view.rootObject(), view.errors()
+    view.show()
+    view.requestActivate()
+    QTest.qWait(250)
+    first = view.grabWindow()
+    assert first.pixelColor(12, first.height() // 2).name() == "#f7f7f7"
+    view.close()
+
+
 def check(folder):
     view = QQuickView()
     view.engine().addImportPath(str(folder))
@@ -59,8 +97,8 @@ def check(folder):
         assert color != "#ff00ff", "Sky exposed the empty surface"
         return color
 
+    sample()  # no frame yet, even the first probe has not finished
     assert root.probeWallpaper(photo)
-    QTest.qWait(300)
     assert any(sample() == "#00ff00" for _ in range(120)), "Startup wallpaper did not arrive"
     assert root.probeWallpaper("")
     assert any(sample() != "#00ff00" for _ in range(120)), "Missing wallpaper did not fall back"
@@ -81,6 +119,7 @@ def check(folder):
     QTest.qWait(75)
     assert root.property("reads") == 1
     root.setProperty("panelOpen", False)
+    root.expireReading()  # an expiry during continuous navigation must not launch probes
     for _ in range(8):
         root.setProperty("panelOpen", True)
         QTest.qWait(10)
@@ -538,6 +577,7 @@ if __name__ == "__main__":
     with TemporaryDirectory() as temp:
         stage(Path(temp))
         if "--ask-only" not in sys.argv:
+            check_scroller(Path(temp))
             check(Path(temp))
             check_window(Path(temp))
             check_files(Path(temp))

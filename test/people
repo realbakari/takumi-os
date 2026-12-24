@@ -286,6 +286,7 @@ is("a photo's address, read again when the file changes", [F.fileUrl("/home/me/.
 if (bad.length) { console.log(bad.join("\n")); process.exit(1); }
 JS
   check "finding a person and telling the time there (shell/apps/People/Find.js)" 'node "$t/find.js" "$t/Find.cjs"'
+  check "editing one field, malformed save replies and delayed removal" 'node test/people-window.js'
 else echo "   (node not installed; the window's own logic not run)"; fi
 
 # --- Places a person can be: the zone table and Takumi's table of cities, nothing asked of anyone ---

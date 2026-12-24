@@ -14,6 +14,14 @@ state="$power_run/takumi-battery"
 last_src="" last_level=100 last_id=""
 [[ -r "$state" ]] && read -r last_src last_level last_id < "$state" || true
 [[ "$last_level" =~ ^[0-9]+$ ]] || last_level=100
+# Some controllers briefly report an empty pack while waking. Confirm
+# that exceptional sample before recording it or putting the computer
+# back to sleep. Re-read the source too if power arrived in the meantime.
+line=$(power_battery) || line=""
+if [[ "$line" == "0 discharging "* ]]; then
+  sleep 1
+  line=$(power_battery) || line=""
+fi
 src=$(power_source)
 if [[ "$src" != "$last_src" ]]; then
   want=$(power_profile_for "$src")
@@ -34,7 +42,7 @@ urgent() {  # <title> <detail>
 }
 level=$last_level id=$last_id
 cap="" status=unknown
-if line=$(power_battery) && [[ -n "$line" ]]; then
+if [[ -n "$line" ]]; then
   read -r cap status _ <<< "$line"
   reminder="$power_run/takumi-charge-reminder"
   if [[ "$src" == power && "$status" != discharging && -f "$reminder" ]] &&

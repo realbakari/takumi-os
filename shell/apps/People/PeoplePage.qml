@@ -85,7 +85,9 @@ Item {
         target: page.store
         function onPeopleChanged() { page.seek(); }
         function onFinished(what, ok, id) {
-            if (what === "remove" && ok) { page.chosen = ""; page.opened = false; page.later(); }
+            if (what === "remove" && ok && page.chosen === id && !page.editing) {
+                page.chosen = ""; page.opened = false; page.later();
+            }
         }
     }
     Keys.onPressed: event => {

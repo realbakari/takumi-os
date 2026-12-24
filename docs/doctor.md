@@ -130,3 +130,19 @@ did not help is not called one, what is remembered, linked and hidden, the
 restarts against a fake `/sys/class/net` (`TAKUMI_NET_SYS`), sudo, modprobe,
 NetworkManager, BlueZ and PipeWire, and the speed test against a fake curl
 (`TAKUMI_SPEED_URL`, `TAKUMI_SPEED_SECONDS`).
+
+## When the desktop and Qt disagree
+
+Check for a normal update first. If the diagnostic still reports a mismatch,
+run `takumi doctor rebuild` from a terminal in the room you want to repair.
+It leaves matching installations alone. It supports Quickshell 0.3.2-1
+and its local rebuild 0.3.2-1.1. A later official package release takes
+precedence over that rebuild. Other releases require a new review.
+
+The repair uses the [upstream build](https://quickshell.org/docs/guide/install-setup/)
+with a pinned source checksum. Allow time and disk space for compilation.
+The package manager asks before installing build tools and again before
+replacing the engine in the current room. Build tools stay as dependencies.
+The command tests the new binary against the installed Qt before replacement
+and verifies the installed binary afterward. Restart to load the new engine.
+Normal updates never wait on a local build.

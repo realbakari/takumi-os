@@ -115,7 +115,8 @@ The press runs `takumi focus draft`: the intention, the minutes, and the apps
 and window titles that were in front during the session (at most twenty,
 longest first, from Earlier's app history read through `takumi earlier day`,
 never the file itself) go to the engine with a short instruction to answer in
-one line. The line lands in the field; you change it, keep it or clear it.
+one line. Start with an empty field. Typing while you wait keeps your own
+words and discards the suggestion. You can edit, keep or clear the line.
 Nothing else from the day is sent: no copies, no messages, no windows from
 before or after the session. Claude Code runs with no tools and keeps no
 session; the APIs are asked once, with no tools. The transcript

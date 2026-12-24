@@ -6,12 +6,18 @@ import QtQuick
 Timer {
     required property bool active
     property double lastRead: 0
+    property double lastVisit: 0
     signal requested()
 
     onActiveChanged: {
         if (!active) { stop(); return; }
-        const age = Date.now() - lastRead;
-        interval = age >= 0 && age < 15000 ? 160 : 0;
+        // Keep a fast rotation from starting all its probes on the
+        // same lap when the original readings turn fifteen seconds old.
+        const now = Date.now();
+        const age = now - lastRead, gap = now - lastVisit;
+        const passing = gap >= 0 && gap < 3000;
+        interval = lastRead && age >= 0 && (age < 15000 || passing) ? 160 : 0;
+        lastVisit = now;
         restart();
     }
     onTriggered: {

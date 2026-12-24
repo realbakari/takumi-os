@@ -142,6 +142,24 @@ Item {
         readonly property var page: stage.item?.page ?? null
         function init() { root.show(calendar); tryVerify(() => page && page.ready); tryCompare(days, "chosen", root.today); }
         function press(keys) { for (const key of keys) keyClick(key); }
+        function test_delayed_add_does_not_erase_the_next_draft() {
+            const quick = root.find(page, i => i.mark === "calendar" && i.submitted !== undefined);
+            const reminder = root.find(page, i => i.mark === "bell" && i.submitted !== undefined);
+            verify(quick && reminder);
+            for (const [field, action] of [[quick, "add"], [reminder, "remind"]]) {
+                field.text = "First";
+                field.submitted = true;
+                field.text = "Second";
+                days.finished(action, true, "");
+                compare(field.text, "Second");
+                field.submitted = true;
+                days.finished(action, false, "");
+                compare(field.text, "Second");
+                field.submitted = true;
+                days.finished(action, true, "");
+                compare(field.text, "");
+            }
+        }
         function test_year_clamps_long_events_and_excludes_midnight() {
             root.yearItems = [{day: "2023-08-01", last_day: "2025-01-05"},
                               {day: "2024-02-29", last_day: "2024-02-29", end: "2024-03-01T00:00"}];

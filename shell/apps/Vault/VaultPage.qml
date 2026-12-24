@@ -56,6 +56,7 @@ FocusScope {
         return true;
     }
     function switchPage(target) {
+        if (store.saving) return;
         askId = "";
         store.hide();
         discardDraft();
@@ -88,6 +89,7 @@ FocusScope {
         store.addCode(codeText.text, codeSite.text, codeAccount.text);
     }
     function back() {
+        if (store.saving) return true;
         if (askId !== "") { askId = ""; return true; }
         if (form !== null || addingCode) { discardDraft(); return true; }
         if (query !== "") { search.text = ""; return true; }
@@ -111,7 +113,13 @@ FocusScope {
         else if (event.modifiers & Qt.ControlModifier) {
             const to = { [Qt.Key_1]: "logins", [Qt.Key_2]: "codes", [Qt.Key_3]: "make", [Qt.Key_4]: "copy" }[event.key];
             if (to) { page.switchPage(to); event.accepted = true; }
-            else if (event.key === Qt.Key_N) { if (page.mode === "codes") { page.addingCode = true; codeText.take(); } else page.writeLogin(null, ""); event.accepted = true; }
+            else if (event.key === Qt.Key_N) {
+                if (page.form === null && !page.addingCode) {
+                    if (page.mode === "codes") { page.addingCode = true; codeText.take(); }
+                    else page.writeLogin(null, "");
+                }
+                event.accepted = true;
+            }
             else if (event.key === Qt.Key_F && search.visible) { search.take(); event.accepted = true; }
         }
     }
@@ -135,6 +143,20 @@ FocusScope {
             font.family: Style.uiFamily
             font.pixelSize: Style.body
             font.weight: act.labelWeight
+        }
+    }
+
+    // Both forms can grow taller than the window when the fields stack.
+    component Editor: Scroller {
+        id: editor
+        default property alias fields: stack.data
+        anchors.fill: parent
+        enabled: !page.store.saving
+        onVisibleChanged: if (visible) toTop()
+        Column {
+            id: stack
+            width: Math.min(editor.width, Sizes.form)
+            spacing: Style.stepGroup
         }
     }
 
@@ -413,10 +435,8 @@ FocusScope {
             }
 
             // Writing a login, new or changed: each field keeps its name above it
-            Column {
+            Editor {
                 visible: page.mode === "logins" && page.form !== null
-                width: Math.min(parent.width, Sizes.form)
-                spacing: Style.stepGroup
                 TypeBox { id: nameField; width: parent.width; label: Words.tr("Name"); hint: Words.tr("GitHub, the bank"); onAccepted: userField.take() }
                 Grid {
                     id: pairs
@@ -456,7 +476,8 @@ FocusScope {
                     }
                 }
                 TypeBox { id: notesField; width: parent.width; label: Words.tr("Note"); onAccepted: page.keepLogin() }
-                Row {
+                Flow {
+                    width: parent.width
                     topPadding: Style.stepItem
                     spacing: Style.stepItem
                     Act { text: Words.tr("Keep"); strong: true; onClicked: page.keepLogin() }
@@ -470,11 +491,8 @@ FocusScope {
             }
 
             // ---- Codes
-            Column {
-                id: codeForm
+            Editor {
                 visible: page.mode === "codes" && page.addingCode
-                width: Math.min(parent.width, Sizes.form)
-                spacing: Style.stepGroup
                 TypeBox { id: codeText; secret: true; width: parent.width; mono: true; label: Words.tr("The key the site shows, or its otpauth:// address"); onAccepted: page.keepCode() }
                 Grid {
                     id: codePair
@@ -485,7 +503,8 @@ FocusScope {
                     TypeBox { id: codeSite; width: codePair.cell; label: Words.tr("Site"); hint: "GitHub"; onAccepted: page.keepCode() }   // words: a site's own name
                     TypeBox { id: codeAccount; width: codePair.cell; label: Words.tr("Your account there"); onAccepted: page.keepCode() }
                 }
-                Row {
+                Flow {
+                    width: parent.width
                     topPadding: Style.stepItem
                     spacing: Style.stepItem
                     Act { text: Words.tr("Keep"); strong: true; onClicked: page.keepCode() }

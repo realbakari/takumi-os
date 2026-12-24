@@ -65,3 +65,19 @@ for (const fields of [code, login]) {
         for (const field of fields) assert.equal(page[field].text, "");
     }
 }
+
+// A save only completes when both the command and its returned identifier
+// agree. Invalid keys and failures leave the editor intact for correction.
+const send = src.slice(src.indexOf("    function send("), src.indexOf("    // The clock the codes"));
+const results = [];
+Object.assign(state, {sendProc: {}, saving: false, refresh() {}, saved(id) { results.push(id); }});
+const save = new Function("state", "with(state){" + send + "return {send,sent};}")(state);
+for (const [status, out, err] of [[1,"12345678","invalid key"], [0,"bad response",""], [0,"12345678","duplicate"]]) {
+    save.send(["takumi", "vault", "add-code"], {});
+    assert.equal(state.saving, true);
+    state.sendProc.running = false;
+    save.sent(status, out, err);
+    assert.equal(state.saving, false);
+    assert.equal(state.notice, err || "That did not work");
+}
+assert.deepEqual(results, ["12345678"]);

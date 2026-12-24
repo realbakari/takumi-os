@@ -111,6 +111,11 @@ are no camera.
 
 ### Where the picture is encoded
 
+Whole-screen recordings use the focused screen's connector and its logical
+bounds. A rotated or scaled screen already reports the correct width and
+height for the camera bubble. If the screen or a selection has no usable
+bounds, recording stops before opening the microphone or camera.
+
 On the graphics chip when it can: the first render node in `/dev/dri` you may
 use gets the picture through VA-API ([wf-recorder's `-c h264_vaapi -d`](https://github.com/ammen99/wf-recorder)),
 so a recording leaves the processor to what you are recording. A chip without
@@ -129,8 +134,9 @@ in step with the picture.
   microphone.
 - Both together go through a private output, "Recording"
   (`module-null-sink`, `takumi-recording`), that the computer's sound and the
-  microphone are each looped into (`module-loopback`, 30 ms, both alike), and
-  the recorder records that output's monitor. The modules are kept in
+  microphone are each looped into (`module-loopback`). PipeWire negotiates
+  the buffer size for both streams. The recorder uses the private output's
+  monitor. The modules are kept in
   `$XDG_RUNTIME_DIR/takumi-recording.parts` and unloaded, last first, when the
   recording stops; any a recording left behind are unloaded before the next.
 

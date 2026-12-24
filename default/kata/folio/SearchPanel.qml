@@ -25,7 +25,7 @@ FocusScope {
         var shown = rows.length - lead;
         switch (kind) {
         case "empty":
-            return "Search the whole text, or type a reference.";
+            return query.trim() ? "" : "Search the whole text, or type a reference.";
         case "reference":
             if (rows.length === 0)
                 return "";
@@ -107,7 +107,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: input.text === "" && input.preeditText === ""
                     elide: Text.ElideRight
-                    text: "Phrase or reference, e.g. 1 John 4:8"
+                    text: "Phrase or reference"
                     font.pixelSize: input.font.pixelSize
                     color: Theme.tint(Style.textDim)
                     Accessible.ignored: true
@@ -162,7 +162,7 @@ FocusScope {
 
         Flow {
             width: parent.width
-            visible: finder.kind === "empty"
+            visible: finder.kind === "empty" && !finder.query.trim()
             spacing: Style.space(4)
 
             Repeater {

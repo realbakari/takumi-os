@@ -19,6 +19,7 @@ QtObject {
     property bool loaded: false
     property string problem: ""      // the list could not be read: nothing is shown, nothing is written
     property string notice: ""
+    property bool saving: false
     property string shownId: ""      // the login whose password is on screen
     property string shown: ""
     property string made: ""         // the password just made
@@ -43,7 +44,7 @@ QtObject {
     function refresh() { if (!listProc.running) listProc.running = true; }
     function refreshCodes() { if (!codesProc.running) codesProc.running = true; }
     function copy(id, what) { run(["takumi", "vault", "copy", id, what]); }
-    function remove(id) { if (shownId === id) hide(); run(["takumi", "vault", "remove", id]); }
+    function remove(id) { if (shownId === id || showProc.id === id) hide(); run(["takumi", "vault", "remove", id]); }
     function scan() { run(["takumi", "vault", "scan"]); }
     function reveal(id, command) {
         hide();
@@ -97,10 +98,25 @@ QtObject {
         actProc.running = true;
     }
     function send(command, what, plain) {
-        if (sendProc.running) return;
+        if (sendProc.running) { say(Words.tr("Wait for Vault to finish reading, then try again")); return; }
+        saving = command[2] === "save" || command[2] === "add-code";
         sendProc.text = plain !== undefined ? plain : JSON.stringify(what);
         sendProc.command = command;
         sendProc.running = true;
+    }
+    function sent(code, out, err) {
+        const writing = saving;
+        saving = false;
+        const result = out.trim().split("\n").pop();
+        const why = err.trim().split("\n").pop();
+        if (code !== 0 || (writing && !/^[0-9a-f]{8}$/.test(result))) {
+            say(why || Words.tr("That did not work"));
+            return;
+        }
+        if (writing) saved(result);
+        if (why) say(why);
+        else if (!writing && result) say(result);
+        refresh();
     }
 
     // The clock the codes run by. A code is asked for again when its stretch of time ends.
@@ -179,13 +195,13 @@ QtObject {
         property string text: ""
         stdinEnabled: true
         onStarted: { write(text); text = ""; stdinEnabled = false; }
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const t = text.trim().split("\n").pop();
-                if (/^[0-9a-f]{8}$/.test(t)) model.saved(t); else if (t) model.say(t);
-            }
+        stdout: StdioCollector { id: sentOut }
+        stderr: StdioCollector { id: sentErr }
+        onExited: code => {
+            text = "";
+            stdinEnabled = true;
+            model.sent(code, sentOut.text, sentErr.text);
         }
-        onExited: code => { stdinEnabled = true; model.refresh(); }
     }
 
     Component.onCompleted: { refresh(); make(); }

@@ -138,7 +138,10 @@ if [[ "${want:-area}" == area ]]; then
   geo=$(slurp -o -d </dev/null 2>/dev/null) || { capture_notice video "No recording" "nothing was chosen" -1; echo "Nothing was chosen"; exit 0; }
 else
   IFS=$'\t' read -r out geo <<< "$(capture_focused_output)" || true
+  [[ -n "$out" ]] || core_fail 1 "The screens could not be read"
 fi
+# Never let the recorder choose an unrelated output if a screen disappeared.
+nums=$(capture_numbers "$geo") || core_fail 1 "The screens could not be read"
 
 # What is taken in can be less than what was asked: a computer with no microphone records its own sound.
 said="" audio="" mods="" sink="" mic=""
@@ -165,7 +168,7 @@ esac
 if [[ $camera == yes ]]; then
   if ! capture_camera; then
     camera=no; said="${said:+$said · }$(words "No camera found")"
-  elif ! nums=$(capture_numbers "$geo") || ! read -r cx cy cw ch <<< "$nums" || ! capture_camera_show "$cx" "$cy" "$cw" "$ch"; then
+  elif ! read -r cx cy cw ch <<< "$nums" || ! capture_camera_show "$cx" "$cy" "$cw" "$ch"; then
     camera=no; said="${said:+$said · }$(words "The camera could not start")"
   else
     sleep 1   # its first pictures
@@ -180,7 +183,7 @@ if [[ "${TAKUMI_RECORD_GPU:-on}" != off ]]; then
 fi
 recorder() {
   args=(-f "$file")
-  if [[ "${want:-area}" == area ]]; then args+=(-g "$geo"); elif [[ -n "$out" ]]; then args+=(-o "$out"); fi
+  if [[ "${want:-area}" == area ]]; then args+=(-g "$geo"); else args+=(-o "$out"); fi
   [[ -z "$audio" ]] || args+=("--audio=$audio")
   [[ -z "$gpu" ]] || args+=(-c h264_vaapi -d "$gpu")
 }

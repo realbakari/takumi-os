@@ -18,7 +18,7 @@ ShellRoot {
     GridModel {
         id: gridModel
         // What was typed is kept before the window goes; if it cannot be, the window comes back and says so.
-        onLeft: Qt.quit()
+        onReadyToQuit: Qt.quit()
     }
 
     IpcHandler {

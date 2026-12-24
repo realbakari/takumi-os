@@ -192,9 +192,10 @@ ShellRoot {
 
     function editQuery(text) {
         query = text;
+        // A previous result must not accept Down or a click during the typing delay.
+        outcome = Bible.emptyOutcome(text);
         if (text.trim() === "") {
             searchDelay.stop();
-            outcome = Bible.emptyOutcome("");
         } else {
             searchDelay.restart();
         }

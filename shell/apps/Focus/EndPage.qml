@@ -5,23 +5,30 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Item {
+Scroller {
     id: page
     property var store: null                 // FocusModel
     readonly property var session: store ? store.session : ({})
     readonly property int mins: Math.round((session.focused ?? 0) / 60)
     readonly property bool asking: store !== null && store.busy === "draft"
     function keep() { if (store && store.busy === "") store.note(answer.text); }
-    function reset() { answer.clear(); answer.take(); }
+    property bool awaitingDraft: false
+    function reset() { awaitingDraft = false; toTop(); answer.clear(); answer.take(); }
     function take() { answer.take(); }
+    function receiveDraft() {
+        if (!awaitingDraft || !enabled || !store || store.draft === "") return;
+        awaitingDraft = false;
+        if (answer.text === "" && !answer.input.inputMethodComposing) answer.text = store.draft;
+    }
 
     Connections {
         target: page.store
-        function onDraftChanged() { if (page.store.draft !== "") { answer.text = page.store.draft; answer.take(); } }
+        function onDraftChanged() { page.receiveDraft(); }
     }
 
     Column {
-        anchors.centerIn: parent
+        x: Math.round((page.width - width) / 2)
+        y: Math.max(Sizes.pad, Math.round((page.height - implicitHeight) / 2))
         width: Math.min(page.width - Sizes.pad * 2, Sizes.column)
         spacing: Style.stepRegion
 
@@ -65,6 +72,7 @@ Item {
                 width: parent.width
                 hint: Words.tr("One line, if you like")
                 most: 200
+                onEdited: page.awaitingDraft = false
                 onAccepted: page.keep()
             }
             // Only with an engine set up; it says what leaves the computer before the press.
@@ -79,8 +87,11 @@ Item {
                     Verb {
                         small: true
                         text: page.asking ? Words.tr("Summarising…") : Words.tr("Summarise my session")
-                        enabled: page.store && page.store.busy === ""
-                        onClicked: page.store.summarise()
+                        enabled: page.store && page.store.busy === "" && answer.text === ""
+                        onClicked: {
+                            page.awaitingDraft = page.store.summarise();
+                            if (page.awaitingDraft) answer.take();
+                        }
                     }
                     Label {
                         width: parent.width

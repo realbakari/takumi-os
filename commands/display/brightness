@@ -26,54 +26,67 @@ note() {  # <what it is now> [--screen <name>]
   local was=$1; shift
   if [[ -n "${TAKUMI_UNDO_FILE:-}" && "$was" =~ ^[0-9]+$ && "$was" != "$want" ]]; then undo_note display brightness "$was" "$@"; fi
 }
+# change <ddc number or empty for the panel> <request> [--screen <name>]
+change() {
+  local monitor=$1 request=$2; shift 2
+  display_light_read "$monitor" || return 1
+  display_light_target "$request" "$step"
+  (( display_target != display_raw )) || return 0
+  if [[ -z "$pct" ]]; then note "$display_pct" "$@"; fi
+  if [[ -n "$monitor" ]]; then
+    ddcutil --display "$monitor" --noverify setvcp 10 "$display_target" >/dev/null 2>&1 || return 1
+  else
+    brightnessctl -q set "$display_target" || return 1
+  fi
+  display_raw=$display_target
+  display_light_percent
+}
 if [[ "$want" == get ]]; then
   [[ -n "$how" && -z "${3:-}" ]] || usage
   if display_is_builtin "$how"; then
-    if backlight; then echo $(( $(brightnessctl get) * 100 / $(brightnessctl max) )); fi
+    if backlight && display_light_read; then echo "$display_pct"; fi
   else
     d=$(display_ddc_for "$how"); [[ -z "$d" ]] || display_ddc_get "$d"; echo
   fi
   exit 0
 fi
+[[ "$want" =~ ^(up|down|[0-9]{1,3})$ ]] || usage
+if [[ "$want" =~ ^[0-9]+$ ]]; then
+  want=$((10#$want))
+  (( want <= 100 )) || want=100
+fi
+pct="" step=5
 if [[ "$how" == --screen ]]; then
   name=${3:-}
-  [[ "$want" =~ ^[0-9]{1,3}$ && -n "$name" && -z "${4:-}" ]] || usage
-  (( want <= 100 )) || want=100
+  [[ "$want" =~ ^[0-9]+$ && -n "$name" && -z "${4:-}" ]] || usage
   if display_is_builtin "$name"; then
+    d=""
     backlight || { echo "This screen's brightness cannot be changed here" >&2; exit 1; }
-    note "$(( $(brightnessctl get) * 100 / $(brightnessctl max) ))" --screen "$name"
-    brightnessctl -q set "$want%"
   else
     d=$(display_ddc_for "$name")
     [[ -n "$d" ]] || { echo "$name does not take brightness over DDC/CI" >&2; exit 1; }
-    [[ -z "${TAKUMI_UNDO_FILE:-}" ]] || note "$(display_ddc_get "$d")" --screen "$name"
-    ddcutil --display "$d" --noverify setvcp 10 "$want" >/dev/null 2>&1 || { echo "$name did not take the brightness" >&2; exit 1; }
   fi
+  change "$d" "$want" --screen "$name" || { echo "$name did not take the brightness" >&2; exit 1; }
   exit 0
 fi
-[[ "$want" =~ ^(up|down|[0-9]{1,3})$ ]] || usage
-case "$how" in '') step=5 ;; --fine) [[ "$want" == up || "$want" == down ]] || usage; step=1 ;; *) usage ;; esac
+case "$how" in '') ;; --fine) [[ "$want" == up || "$want" == down ]] || usage; step=1 ;; *) usage ;; esac
 [[ -z "${3:-}" ]] || usage
-[[ "$want" =~ ^[0-9]+$ ]] && (( want > 100 )) && want=100
-pct=""
-if backlight; then
-  note "$(( $(brightnessctl get) * 100 / $(brightnessctl max) ))"
-  case "$want" in up) brightnessctl -q set "$step%+" ;; down) brightnessctl -q set "$step%-" ;; *) brightnessctl -q set "$want%" ;; esac
-  pct=$(( $(brightnessctl get) * 100 / $(brightnessctl max) ))
-fi
-# External monitors (docs/display.md): with a built-in screen they follow it, in the background; without
-# one, the first monitor's own value is the one shown. One change at a time: a held key does not pile up.
-if [[ -n "$(display_ddc_displays)" ]]; then
-  [[ -n "$pct" || -z "${TAKUMI_UNDO_FILE:-}" ]] || note "$(display_ddc_get)"
+if backlight && change "" "$want"; then pct=$display_pct; fi
+# External monitors follow the panel in the background. Without a working panel,
+# step each in its own range and show the first one that answered.
+monitors=$(display_ddc_displays)
+if [[ -n "$monitors" ]]; then
   lock="$display_run/ddc.lock"
   if mkdir "$lock" 2>/dev/null; then
     if [[ -n "$pct" ]]; then
-      ( trap 'rmdir "$lock"' EXIT; display_ddc_set "$pct" ) >/dev/null 2>&1 &
+      ( trap 'rmdir "$lock"' EXIT; for d in $monitors; do change "$d" "$pct" || true; done ) >/dev/null 2>&1 &
     else
       trap 'rmdir "$lock" 2>/dev/null || true' EXIT
-      display_ddc_set "$want" "$step"; pct=$(display_ddc_get)
+      for d in $monitors; do
+        if change "$d" "$want" && [[ -z "$pct" ]]; then pct=$display_pct; fi
+      done
     fi
-  fi
+  elif [[ -z "$pct" ]]; then exit 0; fi
 fi
-[[ -n "$pct" ]] && takumi notice sun Brightness "" "$pct"
-exit 0
+[[ -n "$pct" ]] || { echo "No screen could adjust its brightness" >&2; exit 1; }
+takumi notice sun Brightness "" "$pct"

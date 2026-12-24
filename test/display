@@ -18,8 +18,11 @@ cat > "$t/bin/niri" <<'FAKE'
 # Answers `msg --json outputs` from $FAKE/outputs.json and applies `msg output ...` to it.
 printf 'niri %s\n' "$*" >> "$FAKE/calls"
 case "$*" in
+  "msg --json focused-output") cat "$FAKE/focus"; echo '{"name":"eDP-1"}' > "$FAKE/focus" ;;
   "msg --json outputs") cat "$FAKE/outputs.json" ;;
-  "msg output "*" scale "*) jq --arg n "$3" --argjson v "$5" 'map(if .name == $n then .logical.scale = $v else . end)' "$FAKE/outputs.json" > "$FAKE/o" && mv "$FAKE/o" "$FAKE/outputs.json" ;;
+  "msg output "*" scale "*)
+    jq --arg n "$3" --argjson v "$5" 'map(if .name == $n then .logical.scale = $v else . end)' "$FAKE/outputs.json" > "$FAKE/o" && mv "$FAKE/o" "$FAKE/outputs.json"
+    if [[ -f "$FAKE/unplug" ]]; then mv "$FAKE/unplug" "$FAKE/outputs.json"; fi ;;
   "msg output "*" transform "*) jq --arg n "$3" --arg v "$5" 'map(if .name == $n then .logical.transform = ({"normal":"Normal","90":"90","180":"180","270":"270"}[$v] // $v) else . end)' "$FAKE/outputs.json" > "$FAKE/o" && mv "$FAKE/o" "$FAKE/outputs.json" ;;
   "msg output "*" position set "*) jq --arg n "$3" --argjson x "$6" --argjson y "$7" 'map(if .name == $n then .logical.x = $x | .logical.y = $y else . end)' "$FAKE/outputs.json" > "$FAKE/o" && mv "$FAKE/o" "$FAKE/outputs.json" ;;
   "msg output "*" mode "*) jq --arg n "$3" --arg m "$5" '($m | split("@")) as $p | map(if .name == $n then .current_mode = ([.modes | to_entries[] | select("\(.value.width)x\(.value.height)" == $p[0] and (((.value.refresh_rate / 1000) - ($p[1] | tonumber)) | if . < 0 then -. else . end) < 0.01) | .key][0] // .current_mode) else . end)' "$FAKE/outputs.json" > "$FAKE/o" && mv "$FAKE/o" "$FAKE/outputs.json" ;;
@@ -30,6 +33,15 @@ case "$*" in
 esac
 FAKE
 printf '#!/bin/sh\nprintf "gsettings %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/gsettings"
+cat > "$t/bin/brightnessctl" <<'FAKE'
+#!/usr/bin/env bash
+case "$*" in
+  get) cat "$FAKE/panel" ;;
+  max) cat "$FAKE/panel-max" ;;
+  "-q set "*) [[ "$3" =~ ^[0-9]+$ ]] || exit 1; echo "$3" > "$FAKE/panel" ;;
+  *) exit 1 ;;
+esac
+FAKE
 cat > "$t/bin/ddcutil" <<'FAKE'
 #!/usr/bin/env bash
 # External monitors over DDC/CI: $FAKE/ddc-monitors lists them as ddcutil detect --brief would.
@@ -37,7 +49,7 @@ printf 'ddcutil %s\n' "$*" >> "$FAKE/calls"
 v=$(cat "$FAKE/ddc-value" 2>/dev/null || echo 50)
 case "$*" in
   "detect --brief") cat "$FAKE/ddc-monitors" 2>/dev/null || true ;;
-  *"getvcp 10 --brief") echo "VCP 10 C $v 100" ;;
+  *"getvcp 10 --brief") echo "VCP 10 C $v ${DDC_MAX:-100}" ;;
   *"setvcp 10 + "*) a="$*"; echo $(( v + ${a##* } )) > "$FAKE/ddc-value" ;;
   *"setvcp 10 - "*) a="$*"; echo $(( v - ${a##* } )) > "$FAKE/ddc-value" ;;
   *"setvcp 10 "*) a="$*"; echo "${a##* }" > "$FAKE/ddc-value" ;;
@@ -80,6 +92,18 @@ check "bigger: asks to keep, keeps on yes ($said)" '[[ "$said" == "$(printf "%s\
 check "bigger: niri was told 1.5, and nothing put it back" 'grep -qx "niri msg output eDP-1 scale 1.5" "$FAKE/calls" && ! grep -qx "niri msg output eDP-1 scale 1.25" "$FAKE/calls"'
 check "kept: every screen written for next time, and niri reloads" 'grep -q "scale 1.5" "$HOME/.config/niri/takumi/outputs.kdl" && grep -q "output \"Dell Inc. DELL U2720Q Unknown\"" "$HOME/.config/niri/takumi/outputs.kdl" && grep -qx "niri msg action load-config-file" "$FAKE/calls"'
 check "the built-in screen is kept under its port" 'grep -q "output \"eDP-1\"" "$HOME/.config/niri/takumi/outputs.kdl"'
+
+reset "$two"; echo '{"name":"DP-1"}' > "$FAKE/focus"
+said=$(talk 'yes\n' commands/display/scale bigger)
+check "a focus change keeps the step on the original screen ($said)" '[[ "$said" == *"rc=0" && $(grep -c focused-output "$FAKE/calls") == 1 ]] && grep -qx "niri msg output DP-1 scale 1.25" "$FAKE/calls" && ! grep -q "output eDP-1 scale" "$FAKE/calls"'
+reset "$two"; echo '{"name":"DP-9"}' > "$FAKE/focus"
+said=$(talk 'yes\n' commands/display/scale bigger)
+check "a vanished focused screen never scales the laptop ($said)" '[[ "$said" == *"rc=1" && ! -e "$HOME/.config/niri/takumi/outputs.kdl" ]] && ! grep -q " scale " "$FAKE/calls"'
+reset "$two"; echo '{"name":"DP-1"}' > "$FAKE/focus"
+jq 'map(select(.name != "DP-1"))' <<< "$two" > "$FAKE/unplug"
+mkdir -p "$HOME/.config/niri/takumi"; echo "// preserved" > "$HOME/.config/niri/takumi/outputs.kdl"
+said=$(talk 'yes\n' commands/display/scale bigger)
+check "disconnecting while confirming preserves the prior layout ($said)" '[[ "$said" == *"rc=1" && $(cat "$HOME/.config/niri/takumi/outputs.kdl") == "// preserved" ]] && ! grep -q load-config-file "$FAKE/calls"'
 
 # A monitor is kept under what it is; one that is not plugged in keeps what was kept for it.
 reset '[{"name":"eDP-1","make":"BOE","model":"0x0BCA","logical":{"x":0,"y":0,"width":1536,"height":960,"scale":1.25,"transform":"Normal"}},
@@ -247,6 +271,24 @@ check "a size it cannot show ($said)" '[[ "$said" == *"cannot show 1024x768"*"rc
 r=$(commands/palette/display resolution)
 check "asking for a resolution lists the sizes" '[[ "$(jq -r "select(.id | startswith(\"display:resolution:\")) | .title" <<< "$r")" == "Resolution 2560 × 1600" ]]'
 
+# Coarse backlights should move on every step and stay lit until explicitly switched off.
+reset "$two"; : > "$TAKUMI_BACKLIGHT/panel"
+echo 15 > "$FAKE/panel-max"; echo 1 > "$FAKE/panel"
+commands/display/brightness down
+check "dimming at the last lit level keeps the panel on" '[[ $(cat "$FAKE/panel") == 1 && $(commands/display/brightness get eDP-1) == 7 ]] && grep -q "|7|" "$FAKE/notices"'
+commands/display/brightness up --fine
+check "fine steps move by at least one hardware level" '[[ $(cat "$FAKE/panel") == 2 ]] && grep -q "|13|" "$FAKE/notices"'
+commands/display/brightness 0 --screen eDP-1; commands/display/brightness down
+check "explicit zero works and dimming leaves it off" '[[ $(cat "$FAKE/panel") == 0 ]]'
+commands/display/brightness 1 --screen eDP-1
+check "positive requests always light the panel" '[[ $(cat "$FAKE/panel") == 1 ]]'
+echo 7 > "$FAKE/panel-max"; echo 7 > "$FAKE/panel"; commands/display/brightness down
+check "a seven-step panel dims from full" '[[ $(cat "$FAKE/panel") == 6 ]] && grep -q "|86|" "$FAKE/notices"'
+echo 255 > "$FAKE/panel-max"; commands/display/brightness 08 --screen eDP-1
+check "a percentage with a leading zero is decimal" '[[ $(cat "$FAKE/panel") == 20 ]]'
+echo 0 > "$FAKE/panel-max"; rc=0; commands/display/brightness 30 --screen eDP-1 2>/dev/null || rc=$?
+check "a broken backlight range gives no measurement and no write" '[[ $rc == 1 && -z "$(commands/display/brightness get eDP-1)" && $(cat "$FAKE/panel") == 20 ]]'
+
 # External monitors' brightness over DDC/CI, without a built-in screen.
 reset "$two"; rm -f "$XDG_RUNTIME_DIR/ddc"
 printf 'Display 1\n   I2C bus:  /dev/i2c-5\n   Monitor: DEL:DELL U2720Q:7XK2P93\n' > "$FAKE/ddc-monitors"
@@ -259,7 +301,7 @@ commands/display/brightness up
 check "up is five more" '[[ "$(cat "$FAKE/ddc-value")" == 35 ]] && grep -q "|35|" "$FAKE/notices"'
 check "the next change is not held up by a lock left behind" '[[ ! -d "$XDG_RUNTIME_DIR/ddc.lock" ]]'
 commands/display/brightness up --fine
-check "up --fine is one more" '[[ "$(cat "$FAKE/ddc-value")" == 36 ]] && grep -qx "ddcutil --display 1 --noverify setvcp 10 + 1" "$FAKE/calls"'
+check "up --fine is one more" '[[ "$(cat "$FAKE/ddc-value")" == 36 ]] && grep -qx "ddcutil --display 1 --noverify setvcp 10 36" "$FAKE/calls"'
 rc=0; commands/display/brightness 40 --fine 2>/dev/null || rc=$?
 check "--fine only steps: a level with it is usage" '[[ $rc -eq 2 ]]'
 # One screen by itself, as the Display deck does: the monitor on DP-1 found by its connector.
@@ -271,6 +313,14 @@ check "--screen DP-1 sets only that monitor, and says nothing over the open Core
 rc=0; out=$(commands/display/brightness 70 --screen HDMI-A-1 2>&1) || rc=$?
 check "a screen that does not take DDC/CI says so ($out)" '[[ $rc -eq 1 && "$out" == "HDMI-A-1 does not take brightness over DDC/CI" ]]'
 check "get on a screen that cannot say: nothing" '[[ -z "$(commands/display/brightness get HDMI-A-1)" ]]'
+echo 20 > "$FAKE/ddc-value"; DDC_MAX=50 commands/display/brightness down --fine
+check "one fine step on 50 levels moves from 40 to 38 percent" '[[ $(cat "$FAKE/ddc-value") == 19 ]] && grep -q "|38|" "$FAKE/notices"'
+DDC_MAX=255 TAKUMI_UNDO_FILE="$FAKE/undo" commands/display/brightness 50 --screen DP-1
+check "per-monitor changes and undo use the monitor range" '[[ $(cat "$FAKE/ddc-value") == 128 && $(DDC_MAX=255 commands/display/brightness get DP-1) == 50 && $(cat "$FAKE/undo") == "takumi display brightness 7 --screen DP-1" ]]'
+DDC_MAX=255 commands/display/brightness up
+check "the regular step scales too" '[[ $(cat "$FAKE/ddc-value") == 141 ]] && grep -q "|55|" "$FAKE/notices"'
+rc=0; DDC_MAX=invalid commands/display/brightness 60 --screen DP-1 2>/dev/null || rc=$?
+check "an unreadable monitor range is never guessed" '[[ $rc == 1 && $(cat "$FAKE/ddc-value") == 141 ]]'
 
 # In a VM on a Mac: a screen denser than 192 dpi is drawn at half its size (commands/vm/display).
 screen() {  # <dir> <status> <mode> <width mm> <height mm>: a fake /sys/class/drm connector with an EDID

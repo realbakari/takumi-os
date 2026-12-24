@@ -15,7 +15,8 @@ Rectangle {
     property int mode: 0
     property bool panelOpen: false
     property int reads: 0
-    PanelRefresh { active: root.panelOpen; onRequested: root.reads++ }
+    function expireReading() { refresh.lastRead = Date.now() - 16000; }
+    PanelRefresh { id: refresh; active: root.panelOpen; onRequested: root.reads++ }
     property int appIndex: apps.currentIndex
     property int icons: Theme.iconRevision
     property bool rendering: Theme.peek.running

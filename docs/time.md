@@ -174,7 +174,8 @@ sentences included, is one answer from `takumi weather days [place] --json` (`we
 Opening the page asks nothing while the weather is off (`--if-on`): it says what asking would send, and offers
 **Ask once** and **Show it in Today too**. While the first answer is on its way it says "Asking Open-Meteo
 about …"; when Open-Meteo does not answer it says why beside **Ask again**, and a forecast already on the
-page stays, the line saying it is the one asked at that time.
+page stays if it belongs to the selected city. Switching cities clears the old forecast.
+If you pick several cities while waiting, only the last one is requested after the current lookup finishes.
 
 ### In Calendar
 

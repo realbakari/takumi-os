@@ -184,6 +184,8 @@ then. An emptied sketch, by the eraser or by undo, is written empty, keeps
 no picture and leaves the recent strip; one emptied before it was ever
 written leaves no file. Each picture is drawn for the sketch it was written
 for, one at a time, even when another sketch opens meanwhile.
+If writing fails, the current sheet stays open with its unsaved changes.
+Closing, switching sheets or exporting retries the write first.
 Sketch includes milliseconds in new filenames so drawing on two new sheets
 within one second keeps both. Switching sheets cancels a pending paste and
 resets the offset for repeated pastes. Closing the window keeps it first.

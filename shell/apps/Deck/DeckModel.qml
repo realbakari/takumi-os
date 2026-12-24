@@ -104,12 +104,15 @@ Item {
     // The level is read only while there is an output to hear: with none, or with the sound server not
     // answering, the reader stops and the trace is gone, rather than a scale and "Silent" for nothing.
     readonly property bool hearable: loaded && running && failed === "" && out !== null
-    onHearableChanged: {
-        if (hearable) { if (metered && !meter.running) meter.running = true; }
-        else {
-            if (meter.running) { meter.stopping = true; meter.running = false; }
-            peaks = []; peak = 0; level = 0; heldPeak = 0; quiet = true; beat++;
-        }
+    // A new default can appear without an intervening silent poll. Its
+    // monitor and trace belong to that device, including after reconnect.
+    readonly property string monitorRoute: hearable && out ? String(out.serial ?? out.id) : ""
+    onMonitorRouteChanged: resetMonitor()
+    function resetMonitor() {
+        peaks = []; peak = 0; level = 0; heldPeak = 0; heldAt = 0; quiet = true; beat++;
+        metered = true;
+        if (meter.running && !meter.stopping) { meter.stopping = true; meter.signal(15); }
+        else if (monitorRoute && !meter.stopping) meter.running = true;
     }
     Process {
         id: meter
@@ -117,6 +120,7 @@ Item {
         command: ["takumi", "audio", "level"]
         stdout: SplitParser {
             onRead: line => {
+                if (meter.stopping || !store.monitorRoute) return;
                 const at = line.indexOf(" ");
                 const p = parseFloat(line.slice(0, at)), l = parseFloat(line.slice(at + 1));
                 if (isNaN(p) || isNaN(l)) return;
@@ -134,7 +138,9 @@ Item {
         onExited: {
             if (!stopping && store.hearable) store.metered = false;
             stopping = false;
-            if (store.hearable && store.metered) Qt.callLater(() => { if (!meter.running) meter.running = true; });
+            if (store.monitorRoute && store.metered) Qt.callLater(() => {
+                if (store.monitorRoute && store.metered && !meter.running && !meter.stopping) meter.running = true;
+            });
         }
     }
 

@@ -18,14 +18,14 @@ Item {
     signal folded()
 
     function write(fields) {
-        if (!writable || !day) return;
+        if (!writable || !day || writing || store.busy === "save") return;
         askId = "";
         store.hush();
         writing = true;
         scroller.toTop();
         form.open(fields, day);
     }
-    function writeAt(hm) { write(null); if (writing) form.startAt(hm); }
+    function writeAt(hm) { if (!writing) { write(null); if (writing) form.startAt(hm); } }
     function stepBack() { writing = false; if (store) store.hush(); settled(); }
     function back() {      // Esc: out of the question, then out of the form
         if (askId !== "") { askId = ""; return true; }

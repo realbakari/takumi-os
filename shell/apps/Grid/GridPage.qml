@@ -144,7 +144,7 @@ FocusScope {
     function dress(look) { store.change({ do: "dress", areas: sheet.areas, look: look }); }
     function clear() { store.change({ do: "clear", areas: sheet.areas }); }
     function copy(cut) { store.copy(sheet.area, cut, () => { store.tell(cut ? Words.tr("Cut: paste moves it") : Words.tr("Copied")); }); }
-    function paste() { const words = Quickshell.clipboardText; if (words !== "") store.change({ do: "paste", areas: sheet.areas, text: words }, v => { if (v.area) sheet.choose(v.area, false); }); }
+    function paste() { store.paste(sheet.areas, v => { if (v.area) sheet.choose(v.area, false); }); }
     function sort(falling) { store.change({ do: "sort", column: sheet.col, falling: falling }); }
     function insert(down, after) {
         const a = sheet.area, n = Math.min(500, down ? a[2] - a[0] + 1 : a[3] - a[1] + 1);

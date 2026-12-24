@@ -151,7 +151,10 @@ full-screen window do not hold it, and it stays until you put it away or
 plug in. Below 5% it says "Plug in now · 4% left; the computer sleeps at
 3%", and at 3% it sleeps, so nothing is lost. With hibernation on it
 hibernates instead, which keeps your work even if the battery runs out
-completely. Each warning shows once per discharge: a battery that reads 19%,
+completely. If the controller reports 0% while discharging, Takumi reads
+it again one second later before recording the level or putting the
+computer to sleep. This catches a false zero when waking up.
+Each warning shows once per discharge: a battery that reads 19%,
 then 21%, then 19% again warns once, and only plugging in starts the
 warnings over. A battery that is already below 20% when it is unplugged
 warns at the level it is at, not at every level above it.
@@ -183,7 +186,10 @@ A laptop with two batteries (an inside one and a removable one, used one
 after the other) is read as one: the percent is the energy left in both, the
 time left is both together, and the warnings follow that, so a nearly empty
 first battery does not warn while the second is still full. A removable
-battery that is taken out does not count.
+battery that is taken out does not count. Takumi checks the supply type
+and scope so it can read packs called CMB0 and ignore a headset's battery.
+The cycle count belongs to the first present system pack. It stays blank
+when that pack has no reading, even if another has one.
 
 "Keep the battery at 80%" stops charging at 80% and, where the laptop can
 say so, starts again only below 75%. A battery that sits full on a charger

@@ -60,6 +60,8 @@ press on their edge.
 **Moving things.** The small square at the corner of a choice carries it on:
 1, 2 goes on as 3, 4; Monday as Tuesday; a formula with its references
 following. Cut and paste moves cells and every formula that read them follows.
+An immediate paste waits for the new clipboard contents. If copying fails,
+the source cells stay in place and Grid leaves the destination alone.
 Rows and columns can be added, taken out, sorted by.
 
 **Working with an agent.** When someone else changes the open table (an agent

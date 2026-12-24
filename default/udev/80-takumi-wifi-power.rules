@@ -1,3 +1,5 @@
 # Takumi: when the charger comes or goes, the Wi-Fi card's power saving follows: off while plugged in, on on
 # battery (default/networkmanager/dispatcher.d/80-takumi-wifi-power, docs/wifi.md).
-SUBSYSTEM=="power_supply", ACTION=="add|change", ATTR{type}=="Mains|USB", RUN+="/usr/lib/NetworkManager/dispatcher.d/80-takumi-wifi-power"
+SUBSYSTEM=="power_supply", ACTION=="add|change", ATTR{type}=="Mains|USB*|Wireless", RUN+="/usr/lib/NetworkManager/dispatcher.d/80-takumi-wifi-power"
+# A removed USB-C supply may disappear before its type can be read.
+SUBSYSTEM=="power_supply", ACTION=="remove", RUN+="/usr/lib/NetworkManager/dispatcher.d/80-takumi-wifi-power"

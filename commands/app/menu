@@ -80,32 +80,6 @@ actions_of() {
     }' "$1"
 }
 
-# exec_words <exec line>: its arguments, one a line, as the desktop entry spec reads them: words split at spaces,
-# "double quotes" holding spaces and \-escapes, the field codes (%u, %F, …) and Flatpak's @@ markers left out, %%
-# a percent sign.
-exec_words() {
-  local s=$1 n=${#1} i c word="" inq=0 have=0
-  for (( i = 0; i < n; i++ )); do
-    c=${s:i:1}
-    if (( inq )); then
-      if [[ "$c" == "\\" ]] && (( i + 1 < n )); then i=$((i + 1)); word+=${s:i:1}
-      elif [[ "$c" == '"' ]]; then inq=0
-      else word+=$c; fi
-    else
-      case "$c" in
-        '"') inq=1; have=1 ;;
-        ' ' | $'\t') if (( have )); then exec_word "$word"; fi; word=""; have=0 ;;
-        *) word+=$c; have=1 ;;
-      esac
-    fi
-  done
-  if (( have )); then exec_word "$word"; fi
-}
-exec_word() {
-  case "$1" in %[fFuUdDnNickvm] | @@ | @@[a-z]) return 0 ;; esac
-  printf '%s\n' "${1//%%/%}"
-}
-
 # --- do: one command, as its row runs it.
 if [[ "${1:-}" == "do" ]]; then
   shift
@@ -116,7 +90,7 @@ if [[ "${1:-}" == "do" ]]; then
       line=$(actions_of "$f" | awk -F'\t' -v a="$3" '$1 == a { print $3; exit }')
       [[ -n "$line" ]] || { echo "$2 has no action named $3" >&2; exit 4; }
       argv=()
-      while IFS= read -r w; do argv+=("$w"); done <<< "$(exec_words "$line")"
+      while IFS= read -r w; do argv+=("$w"); done <<< "$(apps_exec_words "$line")"
       [[ ${#argv[@]} -gt 0 && -n "${argv[0]}" ]] || { echo "$2's action $3 runs nothing" >&2; exit 1; }
       exec "${argv[@]}"
       ;;

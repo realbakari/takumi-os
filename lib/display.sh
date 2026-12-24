@@ -23,8 +23,9 @@ display_warm=3800                     # the night light's colour, in kelvin; 650
 #   name  label  percent  transform  x  y  width  height
 # The label is for sentences: "the built-in screen", or the monitor's model. The transform is niri's
 # word (Normal, 90, 180, 270, Flipped, Flipped90, …); x, y, width and height are logical, after scale.
-display_screens() {
-  niri msg --json outputs | jq -r '
+display_screens() { niri msg --json outputs | display_screen_rows; }
+display_screen_rows() {
+  jq -r '
     [ .[] | select(.logical != null) ] | sort_by([(.name | startswith("eDP") | not), .name]) | .[]
     | (.make // "" | split(" ") | .[0] // "" | ascii_downcase) as $mk
     | (if (.name | startswith("eDP")) then "the built-in screen"
@@ -226,7 +227,7 @@ display_transform_word() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed '
 # display_next_turn <niri's transform>: a quarter turn on; a flipped screen goes back to normal.
 display_next_turn() { case "$1" in Normal) echo 90 ;; 90) echo 180 ;; 180) echo 270 ;; *) echo normal ;; esac; }
 
-# display_change <kept> <apply> <undo> [after]: a change to a screen is a conversation (lib/core.sh).
+# display_change <kept> <apply> <undo> [after] [port scale]: a change to a screen is a conversation (lib/core.sh).
 # <apply>, <undo> and <after> are functions. The change shows at once; yes keeps it (outputs.kdl, then
 # <after>), no or ten seconds of silence undo it. Exits 0 kept, 3 went back, 1 when niri would not make
 # the change.
@@ -237,7 +238,7 @@ display_change() {
   local rc=0 secs=${TAKUMI_DISPLAY_KEEP:-10}
   core_confirm_within "$secs" "Keep this?" || rc=$?
   if (( rc == 0 )); then
-    display_persist; display_decided=yes
+    display_persist "${5:-}" "${6:-}"; display_decided=yes
     [[ -z "$display_after" ]] || "$display_after"
     core_done "$1"; exit 0
   fi
@@ -248,8 +249,9 @@ display_change() {
 # make, model and serial, which niri matches as well as a port, so its scale and place follow it to any
 # port and another monitor on that port does not inherit them. The built-in screen, a monitor that does
 # not say what it is, and two that say the same are kept under their port.
-display_keys() {
-  niri msg --json outputs | jq -r '
+display_keys() { niri msg --json outputs | display_key_rows; }
+display_key_rows() {
+  jq -r '
     def known: . != null and . != "" and . != "Unknown";
     [ .[] | select(.logical != null)
       | ((.modes // [])[.current_mode // -1] // null) as $m
@@ -287,8 +289,15 @@ display_layout() {
 # now, and what was kept for screens that are not plugged in. niri watches the file; the reload is asked
 # for all the same.
 display_persist() {
-  local screens keys name label pct transform x y w h key mode
-  screens=$(display_screens); keys=$(display_keys)
+  local snapshot screens keys name label pct transform x y w h key mode
+  # The connector, mode, scale and monitor identity must come from the same
+  # layout. A hot-unplug during confirmation must not save a different setup.
+  snapshot=$(niri msg --json outputs)
+  screens=$(display_screen_rows <<< "$snapshot")
+  if [[ -n "${1:-}" && "$(display_pick "$1" <<< "$screens" | cut -f3)" != "$2" ]]; then
+    core_fail 1 "The screen did not change"
+  fi
+  keys=$(display_key_rows <<< "$snapshot")
   mkdir -p "$(dirname "$display_outputs")"
   {
     printf '// Your screens, as you kept them in the Core. Written by takumi display; see docs/display.md.\n'
@@ -417,24 +426,47 @@ display_ddc_displays() {
   elif [[ -n "$(find "$display_run/ddc" -mmin +10 2>/dev/null)" ]]; then (display_ddc_detect >/dev/null 2>&1 &); fi
   cat "$display_run/ddc" 2>/dev/null || true
 }
-# display_ddc_set <percent|up|down> [step]: every external monitor, five points a step unless told.
-display_ddc_set() {
-  local d step=${2:-5}
-  for d in $(display_ddc_displays); do
-    case "$1" in
-      up)   ddcutil --display "$d" --noverify setvcp 10 + "$step" ;;
-      down) ddcutil --display "$d" --noverify setvcp 10 - "$step" ;;
-      *)    ddcutil --display "$d" --noverify setvcp 10 "$1" ;;
-    esac >/dev/null 2>&1 || true
-  done
+# display_light_read [ddc number]: read the hardware range once, including for a write.
+# A monitor can have 50 or 255 levels. A backlight can have as few as seven.
+display_light_read() {
+  local v
+  if [[ -n "${1:-}" ]]; then
+    v=$(ddcutil --display "$1" getvcp 10 --brief 2>/dev/null) || return 1
+    [[ "$v" =~ ^VCP[[:space:]]+10[[:space:]]+C[[:space:]]+([0-9]+)[[:space:]]+([0-9]+)[[:space:]]*$ ]] || return 1
+    display_raw=${BASH_REMATCH[1]} display_max=${BASH_REMATCH[2]}
+  else
+    display_raw=$(brightnessctl get 2>/dev/null) || return 1
+    display_max=$(brightnessctl max 2>/dev/null) || return 1
+  fi
+  [[ "$display_raw" =~ ^[0-9]{1,10}$ && "$display_max" =~ ^[0-9]{1,10}$ ]] || return 1
+  display_raw=$((10#$display_raw)) display_max=$((10#$display_max))
+  (( display_max > 0 && display_raw <= display_max )) || return 1
+  display_light_percent
 }
-# display_ddc_get [number]: an external monitor's brightness (the first one's unless told), in percent of its
-# own range.
+display_light_percent() {
+  display_pct=$(( (display_raw * 100 + display_max / 2) / display_max ))
+  (( display_raw == 0 || display_pct > 0 )) || display_pct=1
+}
+# Round once in hardware units. A key press moves at least one level unless already
+# at a limit, and dimming never turns a lit screen off. Explicit zero is still zero.
+display_light_target() {  # <up|down|percent> [step]
+  local delta=$(( (display_max * ${2:-5} + 50) / 100 ))
+  (( delta > 0 )) || delta=1
+  case "$1" in
+    up) display_target=$(( display_raw + delta )) ;;
+    down) display_target=$(( display_raw - delta ))
+          if (( display_raw == 0 )); then display_target=0; return; fi ;;
+    0) display_target=0; return ;;
+    *) display_target=$(( (display_max * $1 + 50) / 100 )) ;;
+  esac
+  (( display_target >= 1 )) || display_target=1
+  (( display_target <= display_max )) || display_target=$display_max
+}
+# The first external monitor's brightness, in percent of its own range.
 display_ddc_get() {
-  local d=${1:-} v
-  [[ -n "$d" ]] || d=$(display_ddc_displays | head -n 1); [[ -n "$d" ]] || return 0
-  v=$(ddcutil --display "$d" getvcp 10 --brief 2>/dev/null) || return 0
-  awk '$5 > 0 { printf "%d", $4 * 100 / $5 }' <<< "$v"
+  local d=${1:-}
+  [[ -n "$d" ]] || d=$(display_ddc_displays | head -n 1)
+  if [[ -n "$d" ]] && display_light_read "$d"; then printf '%s' "$display_pct"; fi
 }
 # display_ddc_for <connector>: the number ddcutil knows the monitor on that connector (DP-1) by, or nothing.
 display_ddc_for() {

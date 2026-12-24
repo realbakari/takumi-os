@@ -102,7 +102,13 @@ FocusScope {
     onReadyChanged: Qt.callLater(page.settle)
     Connections {
         target: page.store
-        function onFinished(what, ok, id) { if (what === "add" && ok) { quick.text = ""; page.rest(); } }
+        function onFinished(what, ok, id) {
+            if (what !== "add" || !quick.submitted) return;
+            quick.submitted = false;
+            if (!ok) return;
+            quick.text = "";
+            if (quick.active) page.rest();
+        }
     }
     Keys.onPressed: event => {
         if (event.isAutoRepeat && (event.key === Qt.Key_Escape || event.modifiers & Qt.ControlModifier)) {
@@ -244,12 +250,17 @@ FocusScope {
                                 Text {
                                     id: monthName
                                     visible: page.mode !== "year"
+                                    width: Math.max(0, Math.min(implicitWidth, heading.width - heading.spacing
+                                        - (heading.yearFirst ? yearBefore : yearName).implicitWidth))
+                                    fontSizeMode: Text.HorizontalFit
+                                    minimumPixelSize: Style.body
+                                    elide: Text.ElideRight
                                     text: page.ready && page.store.month ? page.store.month.name : ""
                                     color: Theme.foreground
                                     font.family: Style.uiFamily
                                     font.pixelSize: Style.display
                                     font.weight: Font.DemiBold
-                                    font.letterSpacing: Style.display * Style.displayTracking
+                                    font.letterSpacing: Style.display * Style.tracking(Style.display)
                                 }
                                 Text {
                                     id: yearName
@@ -260,7 +271,7 @@ FocusScope {
                                     font.weight: page.mode === "year" ? Font.DemiBold : Font.Normal
                                     font.family: Style.uiFamily
                                     font.pixelSize: Style.display
-                                    font.letterSpacing: Style.display * Style.displayTracking
+                                    font.letterSpacing: Style.display * Style.tracking(Style.display)
                                     font.features: { "tnum": 1 }
                                 }
                                 // The week in a sentence: how much is on it, and how many of its hours are taken
@@ -319,7 +330,10 @@ FocusScope {
                             width: parent.width
                             hint: Words.tr("Add an event: Lunch with Ana Friday 1pm")
                             most: 200
-                            onAccepted: if (text.trim() !== "") page.store.add(text)
+                            // A delayed save belongs to this draft, never the next one.
+                            property bool submitted: false
+                            onTextChanged: submitted = false
+                            onAccepted: if (text.trim() && page.store.add(text)) submitted = true
                         }
                         WeekGrid {
                             id: weekGrid

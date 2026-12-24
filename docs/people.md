@@ -57,6 +57,9 @@ without, or as `1990-03-14`; one that is not a date, or is still to come, is
 refused with a line saying how to write it. The notes field is one paragraph: line breaks in a note (from a vCard)
 show as ¶ and are line breaks again when saved. A photo is a file named for
 the person's id, so someone new is given one once they are saved.
+When editing a contact, the form sends only fields you changed. Updating
+a phone number preserves imported notes and edits to other fields made
+while the form was open.
 
 **Where everyone is** (in the window's bar, or `takumi people open --where`) takes the person's
 place: the people who have a city, on the world as it is lit now, each place tied to its name and the time

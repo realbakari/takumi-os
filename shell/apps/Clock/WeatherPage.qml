@@ -18,7 +18,8 @@ Item {
     property var got: null               // the answer on screen, or { shown: false, place } while the weather is off
     property string place: ""            // "" is Today's place; otherwise one of the clock's cities
     property string problem: ""
-    readonly property bool busy: ask.running
+    readonly property bool busy: ask.running || turnOn.running
+    property string requestedPlace: ""
     readonly property bool has: got !== null && got.now !== undefined
     readonly property bool off: got !== null && got.shown === false && !has
     readonly property bool twelve: got !== null && got.format === "12h"
@@ -34,11 +35,31 @@ Item {
     clip: true
 
     function look(where, pressed) {
-        if (ask.running) return;
+        if (place !== where || off) {
+            got = null;
+            offset = 0;
+        }
         place = where;
         problem = "";
+        if (ask.running) return; // finishLook will request the latest choice.
+        requestedPlace = where;
         ask.command = ["takumi", "weather", "days", "--json"].concat(pressed ? [] : ["--if-on"]).concat(where !== "" ? [where] : []);
         ask.running = true;
+    }
+    function finishLook(code, out, err) {
+        if (requestedPlace !== place) { look(place, true); return; }
+        if (code === 0) {
+            let j = null;
+            try { j = JSON.parse(out); } catch (e) {}
+            const forecast = j && j.now && j.unit && j.sun && j.moon && j.wind && j.rain && j.air && j.far && j.pressure
+                && j.uv && Array.isArray(j.days) && j.days.length > 0 && Array.isArray(j.hours) && j.hours.length > 0;
+            if (forecast || (j && j.now === undefined && j.shown === false)) {
+                got = j;
+                offset = 0;
+                return;
+            }
+        }
+        problem = err.trim().split("\n").pop() || Words.tr("Open-Meteo did not answer: no weather for now");
     }
     function hourWord(h) { return twelve ? ((h % 12) || 12) + (h < 12 ? "\u00a0AM" : "\u00a0PM") : (h < 10 ? "0" : "") + h; }
     function clockWord(hm) {   // "17:14" as the clock is set
@@ -61,13 +82,19 @@ Item {
 
     Process {
         id: ask
-        stdout: StdioCollector {
-            onStreamFinished: { try { const j = JSON.parse(text); if (j && (j.now || j.shown === false)) { weather.got = j; weather.offset = 0; } } catch (e) {} }
-        }
-        stderr: StdioCollector { onStreamFinished: { const t = text.trim(); if (t) weather.problem = t.split("\n").pop(); } }
-        onExited: code => { if (code !== 0 && weather.problem === "") weather.problem = Words.tr("Open-Meteo did not answer: no weather for now"); }
+        stdout: StdioCollector { id: forecastOut }
+        stderr: StdioCollector { id: forecastErr }
+        onExited: code => weather.finishLook(code, forecastOut.text, forecastErr.text)
     }
-    Process { id: turnOn; command: ["takumi", "weather", "on"]; onExited: weather.look("", true) }
+    Process {
+        id: turnOn
+        command: ["takumi", "weather", "on"]
+        stderr: StdioCollector { id: turnErr }
+        onExited: code => {
+            if (code === 0) weather.look("", true);
+            else weather.problem = turnErr.text.trim().split("\n").pop() || Words.tr("That did not work");
+        }
+    }
 
     Travel { at: weather.offset; room: weather.room; onMoved: to => weather.offset = to }
     Follow { inside: sheet; at: weather.offset; room: weather.room; onMoved: to => weather.offset = to }
@@ -186,7 +213,7 @@ Item {
 
         // Off: say what asking sends, and wait to be asked
         Column {
-            visible: weather.off && weather.problem === ""
+            visible: weather.off && !weather.busy
             width: Math.min(parent.width, Sizes.columnMax)
             spacing: Style.stepGroup
             Text { text: Words.tr("The weather is off"); color: Theme.foreground; font.family: Style.uiFamily; font.pixelSize: Style.heading }
@@ -202,7 +229,8 @@ Item {
                 font.family: Style.uiFamily
                 font.pixelSize: Style.body
             }
-            Row {
+            Flow {
+                width: parent.width
                 spacing: Style.stepTight
                 Word { text: Words.tr("Ask once"); chosen: true; onClicked: weather.look("", true) }
                 Word { text: Words.tr("Show it in Today too"); onClicked: turnOn.running = true }
@@ -211,7 +239,7 @@ Item {
 
         // Asking, with nothing on screen yet: say so, rather than a blank page.
         Label {
-            visible: weather.busy && !weather.has && !weather.off
+            visible: weather.busy && !weather.has
             width: parent.width
             text: Words.tr("Asking Open-Meteo about {place}…", { place: weather.place || Words.tr("your city") })
             dim: Style.textDim
@@ -233,6 +261,7 @@ Item {
             }
             AppAction {
                 id: again
+                visible: !weather.off
                 anchors.verticalCenter: parent.verticalCenter
                 height: Sizes.chipHeight
                 width: againWords.implicitWidth + Style.stepBlock * 2

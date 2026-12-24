@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Rebuild the desktop engine if its Qt version differs from this computer's
+example: takumi doctor rebuild
+risk: 2
+undo: hand · Reinstall the official quickshell package with pacman
+sudo: yes
+words: quickshell qt version mismatch desktop
+ABOUT
+set -euo pipefail
+# A local package repair, only by request. Run the build as the caller.
+(( $# == 0 )) || { echo "usage: takumi doctor rebuild" >&2; exit 2; }
+fail() { echo "takumi: $*" >&2; exit 1; }
+versions() {
+  local report
+  report=$(LC_ALL=C timeout 5 "$1" --version -v 2>/dev/null) || return 1
+  [[ "$report" =~ (^|$'\n')Qt:\ ([0-9.]+)\ \(built\ against\ ([0-9.]+)\) ]] || return 1
+  runtime=${BASH_REMATCH[2]}
+  built=${BASH_REMATCH[3]}
+}
+versions quickshell || fail "Could not read the desktop engine's Qt versions."
+if [[ "$runtime" == "$built" ]]; then echo "The desktop already matches Qt $runtime."; exit 0; fi
+target=$runtime
+package=$(pacman -Q quickshell) || fail "No installed Quickshell package."
+case "$package" in
+  "quickshell 0.3.2-1"|"quickshell 0.3.2-1.1") ;;
+  *) fail "No reviewed rebuild for $package. Check for a Takumi update." ;;
+esac
+recipe="$(dirname "$(readlink -f "$0")")/../../packaging/quickshell/PKGBUILD"
+[[ -f "$recipe" ]] || recipe=/usr/share/takumi/packaging/quickshell/PKGBUILD
+[[ -f "$recipe" ]] || fail "The desktop build recipe is missing."
+(( EUID != 0 )) || fail "Run this as the person who uses the desktop."
+echo "Rebuild Quickshell for Qt $target. This downloads build tools and can take several minutes."
+# Build dependencies in /usr and the installed package record in /var/lib/pacman.
+sudo pacman -S --asdeps --needed base-devel cli11 cmake ninja qt6-shadertools spirv-tools vulkan-headers wayland-protocols
+mkdir -p "$HOME/.cache"
+work=$(mktemp -d "$HOME/.cache/takumi-quickshell.XXXXXXXX")
+trap 'rm -rf -- "${work:?}"' EXIT
+cp "$recipe" "$work/PKGBUILD"
+cd -P "$work"
+work=$PWD
+# Pin all output directories so a configured shared PKGDEST cannot supply an old package.
+export PKGDEST=$work BUILDDIR=$work SRCDEST=$work
+makepkg --cleanbuild
+file=$(makepkg --packagelist)
+[[ "$file" == "$work/"* && "$file" != *$'\n'* && -f "$file" ]] ||
+  fail "No single local desktop package was built."
+[[ "$(pacman -Qp "$file")" == "quickshell 0.3.2-1.1" ]] || fail "Unexpected desktop package."
+bsdtar -xf "$file" usr/bin/quickshell
+versions "$work/usr/bin/quickshell" && [[ "$built" == "$target" && "$runtime" == "$target" ]] ||
+  fail "The new engine did not match Qt $target. Kept the installed package."
+[[ "$(pacman -Q quickshell)" == "$package" ]] || fail "Quickshell changed during the build. Check again."
+sudo pacman -U "$file"   # /usr/bin/quickshell, /usr/lib/qt6/qml/Quickshell and package records
+versions quickshell && [[ "$runtime" == "$built" ]] || fail "The installed desktop still needs repair."
+echo "The desktop matches Qt $runtime. Restart to load it."

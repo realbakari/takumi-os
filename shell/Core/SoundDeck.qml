@@ -31,7 +31,11 @@ FocusScope {
         }
         return false;
     }
-    onActiveChanged: { if (active) { read(); Qt.callLater(() => { if (deck.active) deck.forceActiveFocus(); }); } else micProc.running = false; }
+    PanelRefresh { active: deck.active; onRequested: deck.read() }
+    onActiveChanged: {
+        if (active) Qt.callLater(() => { if (deck.active) deck.forceActiveFocus(); });
+        else micProc.running = false;
+    }
     function read() { if (active && !reader.running && !busy()) reader.running = true; }
     function applyState(next) {
         if (!active || busy()) return;
