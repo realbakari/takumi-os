@@ -35,6 +35,8 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
+import re
 import struct
 import subprocess
 import sys
@@ -118,6 +120,23 @@ def layout_extent(outs: list) -> tuple:
     return (x0, y0, x1 - x0, y1 - y0)
 
 
+def single_tile_origin(output, layout):
+    """Takumi centers a lone column. The Core reserves space at just one edge."""
+    width, height = layout.get("tile_size") or (0, 0)
+    if not (0 < width <= output["width"] and 0 < height <= output["height"]):
+        return None
+    config = Path.home() / ".config"
+    gap = 0 if (config / "niri/takumi/gaps.kdl").is_file() else 10
+    try:
+        settings = Path(os.environ.get("TAKUMI_SHELL_FILE") or config / "takumi/shell.toml").read_text()
+    except (OSError, UnicodeError):
+        settings = ""
+    top = re.search(r'^core_place\s*=\s*"top"', settings, re.M)
+    spare = output["height"] - height
+    inset = min(gap, spare / 2)
+    return (output["width"] - width) / 2, spare - inset if top else inset
+
+
 def windows(outs: list, data=None) -> list:
     """`niri msg -j windows` (or its answer, given as data), with each window's output and, where niri says (a
     visible window on an active workspace), its place in logical pixels of the global layout; None where it does
@@ -125,11 +144,22 @@ def windows(outs: list, data=None) -> list:
     spaces = {w.get("id"): w for w in (_niri("workspaces") or [])}
     by_name = {o["name"]: o for o in outs}
     out = []
-    for w in (data if data is not None else _niri("windows")) or []:
+    rows = (data if data is not None else _niri("windows")) or []
+    tiled = {}
+    for w in rows:
+        if not w.get("is_floating"):
+            key = w.get("workspace_id")
+            tiled[key] = tiled.get(key, 0) + 1
+    for w in rows:
         space = spaces.get(w.get("workspace_id")) or {}
         o = by_name.get(space.get("output"))
         lay = w.get("layout") or {}
         pos = lay.get("tile_pos_in_workspace_view")
+        inferred = False
+        if (pos is None and o and space.get("is_active") and not w.get("is_floating")
+                and lay.get("pos_in_scrolling_layout") == [1, 1] and tiled.get(w.get("workspace_id")) == 1):
+            pos = single_tile_origin(o, lay)
+            inferred = pos is not None
         off = lay.get("window_offset_in_tile") or [0, 0]
         size = lay.get("window_size") or [None, None]
         x = y = None
@@ -137,7 +167,7 @@ def windows(outs: list, data=None) -> list:
             x, y = round(o["x"] + pos[0] + off[0]), round(o["y"] + pos[1] + off[1])
         out.append({"id": w.get("id"), "app_id": w.get("app_id") or "", "title": w.get("title") or "",
                     "pid": w.get("pid"), "focused": bool(w.get("is_focused")),
-                    "output": space.get("output"), "x": x, "y": y,
+                    "output": space.get("output"), "x": x, "y": y, "inferred": inferred,
                     "w": round(size[0]) if size[0] is not None else None,
                     "h": round(size[1]) if size[1] is not None else None})
     return out
@@ -507,6 +537,14 @@ def parts_of(win, outs):
     ox, oy, bw, bh = placing(win, root.extents())
     _last["origin"], _last["bounds"] = (ox, oy), (bw, bh)
     parts, live, cost = flatten(root, ox, oy, bw, bh)
+    # Keep window-relative boxes for rechecking the same accessible object.
+    # They are never desktop coordinates. Inferred positions can guide but
+    # must not turn a failed accessibility action into a guessed click.
+    for part in parts:
+        if win.get("x") is None or win.get("y") is None:
+            part["local_only"] = True
+        if win.get("inferred"):
+            part["inferred"] = True
     cost["fresh"] = fresh
     return parts, live, cost
 

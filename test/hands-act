@@ -297,6 +297,21 @@ wins = {w["id"]: w for w in see.windows(outs)}
 check("a visible window's place is its output's plus its tile's", (wins[11]["x"], wins[11]["y"], wins[11]["w"], wins[11]["h"], wins[11]["output"]) == (16, 40, 1200, 1100, "eDP-1"))
 check("on another output, with the window's offset in its tile", (wins[13]["x"], wins[13]["y"]) == (2022, -147))
 check("a window on a workspace out of view has no place", wins[12]["x"] is None and wins[12]["output"] == "eDP-1")
+tile = {"id": 25, "workspace_id": 1, "layout": {"tile_pos_in_workspace_view": None,
+        "pos_in_scrolling_layout": [1, 1], "window_offset_in_tile": [1, 1],
+        "tile_size": [1263, 1118], "window_size": [1261, 1116]}}
+single = see.windows(outs, [tile])[0]
+check("the lone column is centered even without a reported origin",
+      single["inferred"] and (single["x"], single["y"]) == (330, 11))
+check("a floating neighbor does not move a lone tile",
+      see.windows(outs, [tile, dict(tile, id=26, is_floating=True)])[0]["x"] == 330)
+check("two tiled windows have no guessed position",
+      all(w["x"] is None for w in see.windows(outs, [tile, dict(tile, id=26)])))
+os.environ["TAKUMI_SHELL_FILE"] = os.path.join(FAKE, "shell-top.toml")
+with open(os.environ["TAKUMI_SHELL_FILE"], "w") as f:
+    f.write('core_place = "top"\n')
+check("the Core at the top reserves its space above the tile", see.windows(outs, [tile])[0]["y"] == 73)
+del os.environ["TAKUMI_SHELL_FILE"]
 clear()
 def files():
     out = set()
@@ -383,6 +398,9 @@ see._atspi = saved_atspi
 saved_root = see.focused_root
 see.focused_root = lambda win: see.FixtureNode(tree)
 fresh_parts, _, cost = see.parts_of({"x": 16, "y": 40, "w": 1200, "h": 1100}, [])
+local, _, _ = see.parts_of({"x": None, "y": None, "w": 1200, "h": 1100}, [])
+check("unplaced parts keep their name but never claim screen coordinates",
+      local and all(p["local_only"] for p in local))
 see.focused_root = saved_root
 check("the walk is made fresh first, and says so", cost["fresh"] is True and tree.get("fresh") is True and len(fresh_parts) == len(walked))
 
@@ -546,6 +564,18 @@ clipped, done, p = press_row(Node("button", "Row 9", (10, 150, 100, 30), actions
 check("neither works: pressed as before, where it is", done and order == ["scroll_to anywhere", "click"] and p["y"] == 150 and p.get("clipped"))
 clipped, done, p = press_row(Node("button", "Row 1", (10, 50, 100, 30), actions=["click"]))
 check("a part in view is pressed with no scrolling", not clipped and done and order == ["click"])
+for flag in ("local_only", "inferred"):
+    probe = act.Hands()
+    probe.pointer_ok = lambda: (True, "")
+    events = []
+    probe.move = lambda x, y: events.append("move")
+    probe.press = lambda x, y: events.append("press")
+    see._last["nodes"].clear()  # toolkit could not carry out the action
+    see.last_part(p["id"])[flag] = True
+    check("no guessed fallback click for " + flag, not probe.part(p["id"]) and "press" not in events)
+    if flag == "local_only":
+        check("a local box never attracts pointer travel", not events)
+    del see.last_part(p["id"])[flag]
 
 # ---- the virtual pointer, against a fake pywayland ----
 clear()

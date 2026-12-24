@@ -146,6 +146,13 @@ def check_engine():
     root = engine.Engine(None, None, SimpleNamespace(Hands=lambda **kwargs: None), "claude", idle=5)
     root.locked = lambda: False
     folder = Path(root.dir)
+    bold = dict(id="p2", name="Bold", x=859, y=534, w=202, h=34, local_only=True)
+    root.look = {"parts": [bold]}
+    teach = plan('{"actions":[{"name":"teach","input":{"part":"p2","why":"Select Bold"}}]}', {}).acts[0]
+    assert root.part_at(960, 551) is None and root.do_teach(teach)["error"] and "t" not in root.items
+    del bold["local_only"]
+    assert root.do_teach(teach)["teach"]
+    assert [root.items["t"][key] for key in ("x", "y", "rx", "ry")] == [960, 551, 109, 25]
     state = lambda: json.loads((folder / "state.json").read_text())
     for words in ("go on", "explain that"):
         turn = plan('{"actions":[{"name":"teach","input":{"why":"Bold","x":12,"y":33}}]}', {})

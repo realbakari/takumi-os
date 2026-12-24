@@ -165,7 +165,7 @@ Item {
             id: w
             readonly property bool byCore: Number(d.x ?? 0) === 0 && Number(d.y ?? 0) === 0
             readonly property var target: byCore && d.id === "w" ? drawing.items.find(i => i.id === "t" && i.kind === "ring") : null
-            readonly property real reach: target ? Math.max(Style.space(10), Number(target.r) || 28) + Style.stepItem : 0
+            readonly property real reach: target ? Math.max(Style.space(10), Number(target.ry ?? target.r) || 28) + Style.stepItem : 0
             readonly property real above: target ? target.y - reach - drawing.topEdge : 0
             readonly property real below: target ? drawing.bottomEdge - target.y - reach : 0
             readonly property bool over: target ? above > below : byCore && !drawing.coreAtTop
@@ -254,9 +254,10 @@ Item {
         Arrives {
             id: r
             readonly property real radius: Math.max(Style.space(10), Number(d.r ?? 28) || 28)
-            width: radius * 2; height: width
-            x: Number(d.x ?? 0) - radius; y: Number(d.y ?? 0) - radius
-            originX: radius; originY: radius
+            width: (Number(d.rx) || radius) * 2
+            height: (Number(d.ry) || radius) * 2
+            x: Number(d.x ?? 0) - width / 2; y: Number(d.y ?? 0) - height / 2
+            originX: width / 2; originY: height / 2
             Rectangle {
                 anchors.fill: parent; anchors.margins: -2
                 radius: width / 2

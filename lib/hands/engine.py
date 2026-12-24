@@ -594,6 +594,8 @@ class Engine:
     def part_at(self, gx, gy):
         best = None
         for p in self.parts():
+            if p.get("local_only"):
+                continue
             x, y, w, h = (p.get(k, 0) or 0 for k in ("x", "y", "w", "h"))
             if x <= gx <= x + w and y <= gy <= y + h and (best is None or w * h < best["w"] * best["h"]):
                 best = p
@@ -636,7 +638,8 @@ class Engine:
             lines.append("Named parts of the window in front (press, fill or choose them by id):")
             for p in parts:
                 cx, cy = self.to_shot((p.get("x", 0) or 0) + (p.get("w", 0) or 0) / 2.0, (p.get("y", 0) or 0) + (p.get("h", 0) or 0) / 2.0)
-                bits = "%s %s “%s” at %d,%d" % (p.get("id"), p.get("role", ""), p.get("name", ""), cx, cy)
+                bits = "%s %s “%s”" % (p.get("id"), p.get("role", ""), p.get("name", ""))
+                bits += " (use id, screen position unknown)" if p.get("local_only") else " at %d,%d" % (cx, cy)
                 if p.get("states"):
                     bits += " [%s]" % ", ".join(p["states"])
                 if p.get("text") and not self.secret_part(p):
@@ -1078,7 +1081,8 @@ class Engine:
             fresh = r.get("part") or p
             now = str(fresh.get("name", "")) or pid
             centre = (int((fresh.get("x", 0) or 0) + (fresh.get("w", 0) or 0) / 2), int((fresh.get("y", 0) or 0) + (fresh.get("h", 0) or 0) / 2))
-            return {"why": r.get("why", ""), "text": self.part_why(r.get("why", ""), p, fresh), "where": centre,
+            return {"why": r.get("why", ""), "text": self.part_why(r.get("why", ""), p, fresh),
+                    "where": None if p.get("local_only") else centre,
                     "name": now if how == "press" else str(text or now),
                     "fp": fp("part", how, pid, fresh.get("role", ""), fresh.get("name", ""), digest(text))}
         stop = self.go_ahead(act, check, held)
@@ -1107,6 +1111,10 @@ class Engine:
         i = act.get("input") or {}
         why = str(i.get("why", "")).strip()
         p = self.part(str(i.get("part", ""))) if i.get("part") else None
+        if p and p.get("local_only"):
+            if i.get("x") is None or i.get("y") is None:
+                return self.result(act, "Screen position unknown. Teach using the screenshot's x and y.", error=True)
+            p = None
         if p:
             gx, gy = (p.get("x", 0) or 0) + (p.get("w", 0) or 0) / 2.0, (p.get("y", 0) or 0) + (p.get("h", 0) or 0) / 2.0
             x, y = int(round(gx - self.origin[0])), int(round(gy - self.origin[1]))
@@ -1117,6 +1125,9 @@ class Engine:
         else:
             return self.result(act, "Say where to press: a part's id, or x and y.", error=True)
         ring = {"id": "t", "kind": "ring", "x": x, "y": y, "r": max(16, r)}
+        if p:
+            ring["rx"] = max(16, round(p.get("w", 0) / 2) + 8)
+            ring["ry"] = max(16, round(p.get("h", 0) / 2) + 8)
         if why:
             self.show_words(why, ring=ring)
         else:

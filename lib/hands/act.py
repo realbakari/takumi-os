@@ -314,7 +314,7 @@ class Hands:
             return False
         p = see.bring_into_view(part_id) or p
         cx, cy = p["x"] + p["w"] / 2, p["y"] + p["h"] / 2
-        has_pointer = self.fake or self.pointer_ok()[0]
+        has_pointer = not p.get("local_only") and (self.fake or self.pointer_ok()[0])
         if travel and has_pointer:
             self.move(cx, cy)
         detail = {"id": part_id, "action": action, "role": p.get("role", ""), "name": p.get("name", ""),
@@ -333,7 +333,7 @@ class Hands:
                     return True
             except Exception:
                 pass
-        if not has_pointer:
+        if not has_pointer or p.get("inferred"):
             return False
         self.press(cx, cy)
         if action == "fill":

@@ -235,6 +235,15 @@ screenshot's; the engine turns one into the other):
 {"id": "p", "kind": "pointer","output": "eDP-1", "x": 640, "y": 360, "pressing": false}
 ```
 
+A named control gets an outline sized to its own bounds (`rx` and `ry`
+are the horizontal and vertical half sizes). When the compositor omits the
+position of a single tiled window, Hands uses Takumi's centered column,
+the gap setting and the edge reserved for the Core. This estimate is for
+guidance only. It cannot trigger a fallback click if accessibility fails.
+If several tiles have no position, Hands still addresses controls by name
+and uses screenshot coordinates for guidance instead of treating the
+window's corner as the screen's corner.
+
 A `words` item at the origin sits beside the Core. During teaching the
 explanation sits beside the target ring where there is room. The overlay
 steps aside for the Core's input and approval surfaces.
