@@ -14,4 +14,4 @@ set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; . "$l/undo.sh"; break; }; done
 declare -F audio_switch >/dev/null || { echo "takumi: the sound library is missing" >&2; exit 1; }
 [[ -n "${1:-}" ]] || { echo "usage: takumi audio output <name|id|next> [serial]" >&2; exit 2; }
-if [[ "$1" == next ]]; then audio_next out; else audio_switch out "$1" "${2:-}"; fi
+audio_output_route manual "$@"

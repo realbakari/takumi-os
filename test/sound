@@ -236,6 +236,7 @@ out=$(commands/audio/output hdmi || true)
 check "switching sets the default ($out)" 'called "wpctl set-default 61" && [[ "$out" == "Sound goes to HDMI 1" ]]'
 check "switching moves what plays, not what records" 'called "pw-metadata 70 target.object 161" && ! grep -q "pw-metadata 71" "$FAKE/calls"'
 check "switching says so in the Core" 'noticed "display|HDMI 1|Sound goes here|"'
+check "manual output changes alone create no connection record" '[[ ! -e "$XDG_RUNTIME_DIR/takumi-output/requests" ]]'
 
 # Reconnect during playback. The microphone and a second identically named headset
 # appear first. The delayed output only carries its address on its card.
@@ -245,6 +246,15 @@ cat > "$t/quick/sleep" <<'EOF'
 #!/bin/sh
 echo wait >> "$FAKE/calls"
 rm -f "$FAKE/not-ready"
+if [ -e "$FAKE/during" ]; then
+  action=$(cat "$FAKE/during")
+  rm "$FAKE/during"
+  case "$action" in
+    headset) takumi audio bluetooth AA:BB:CC:DD:EE:FF ;;
+    microphone) takumi audio input 64 >/dev/null ;;
+    *) takumi audio output "$action" >/dev/null ;;
+  esac
+fi
 if [ -e "$FAKE/later" ]; then mv "$FAKE/later" "$FAKE/dump.json"; fi
 EOF
 chmod +x "$t/quick/sleep"
@@ -253,7 +263,19 @@ jq '. + [{"id": 52, "type": "PipeWire:Interface:Device", "info": {"props": {"dev
           {"id": 65, "type": "PipeWire:Interface:Node", "info": {"props": {"device.id":52, "media.class":"Audio/Source", "node.name":"bluez_input.AA_BB_CC_DD_EE_01.0"}}}]' "$t/dump.orig" > "$FAKE/dump.json"
 jq '. + [{"id": 66, "type": "PipeWire:Interface:Node", "info": {"props": {"device.id":52, "media.class":"Audio/Sink", "node.name":"bluez_output.headset",
           "node.description":"WH-1000XM4", "object.serial":266}}}]' "$FAKE/dump.json" > "$FAKE/later"
+cp "$FAKE/later" "$t/both"
 check "wait for this headset, move current playback once, no recordings or duplicate notice" 'follow aa:bb:cc:dd:ee:01 && [[ "$(cat "$FAKE/calls")" == $'"'"'wait\nwpctl set-default 66\npw-metadata 70 target.object 266'"'"' && ! -s "$FAKE/notices" ]]'
+for action in hdmi next headset microphone nowhere; do
+  reset
+  cp "$t/both" "$FAKE/later"
+  echo "$action" > "$FAKE/during"
+  follow AA:BB:CC:DD:EE:01
+  case "$action" in
+    hdmi|next) check "a later $action choice wins while the profile negotiates" 'called "wpctl set-default 61" && ! called "wpctl set-default 66"' ;;
+    headset) check "the later headset wins even when the first output arrives last" 'called "wpctl set-default 62" && ! called "pw-metadata 70 target.object 266"' ;;
+    *) check "$action does not cancel a pending output" 'called "wpctl set-default 66" && called "pw-metadata 70 target.object 266"' ;;
+  esac
+done
 reset
 jq '(.[] | select(.id == 40) | .metadata[0].value.name) = "bluez_output.AA_BB.1"' "$t/dump.orig" > "$FAKE/dump.json"
 check "Pulse chose it already but the song was pinned to the speakers" 'follow AA:BB:CC:DD:EE:FF && called "pw-metadata 70 target.object 162"'

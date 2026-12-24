@@ -13,11 +13,12 @@ declare -F audio_move >/dev/null || { echo "takumi: the sound library is missing
 # BlueZ reports a connection before PipeWire has negotiated the profile. Retry briefly,
 # never by friendly name (two headsets can have the same name). Even when PipeWire
 # already picked it, streams pinned to the speakers still need moving.
+request=$(audio_output_route reserve)
 for delay in 0 0.2 0.4 0.8 1 1 1 2 2 2; do
   [[ $delay == 0 ]] || sleep "$delay"
   dump=$(audio_dump) || continue
   dev=$(audio_devices <<< "$dump" | jq -cs --arg mac "$1" '
     first(.[] | select(.dir == "out" and .bluetooth and (.address | ascii_downcase) == ($mac | ascii_downcase))) // empty') || continue
-  if [[ -n "$dev" ]] && audio_move out "$dev" "$dump" quiet; then exit 0; fi
+  if [[ -n "$dev" ]] && audio_output_route "$request" "$dev" "$dump"; then exit 0; fi
 done
 exit 3

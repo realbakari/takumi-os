@@ -83,8 +83,10 @@ browsers do. An app that opens the camera directly is not seen.
 
 Pair them once (see [Bluetooth and phones](bluetooth-and-phones.md)). After
 that, they connect by themselves at login when they are on and nearby, and
-when they connect, sound moves to them, as on a phone. When they go away,
-what was playing pauses instead of carrying on out of the speakers.
+when they connect, sound moves to them. If you choose another output while
+the headphones connect, your choice wins. When the headphones disconnect,
+Takumi asks compatible players to pause. Other apps may keep playing
+through the speakers.
 
 Headphones play music in high quality. While an app uses their microphone,
 for a call, the sound drops to call quality; when the call ends it goes back

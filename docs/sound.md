@@ -123,8 +123,15 @@ itself at login, and BlueZ takes a trusted one back whenever it comes into
 range, or after the link drops. When it connects it becomes the output, as
 on a phone; a USB headset's microphone becomes the input too. A screen's
 HDMI sound never takes over that way: plugging in a monitor leaves the
-sound where it was. When headphones go away, what was playing pauses instead of carrying on
-out of the speakers.
+sound where it was. WirePlumber asks compatible MPRIS players to pause when
+headphones disappear. Other streams can resume on the speakers.
+
+BlueZ can report a connection before its output appears. The shell starts
+`takumi audio bluetooth` for the paired device and waits for its address in
+PipeWire. Two counters in `$XDG_RUNTIME_DIR/takumi-output/requests` track the
+latest connection request and which requests have been handled. A delayed headset cannot override a
+later successful output choice or a newer connected headset. Changing the
+microphone or selecting a missing output leaves pending connections alone.
 
 A headset plays music in high quality (A2DP) and switches to headset mode,
 where its microphone works but the sound is call quality, only while an app

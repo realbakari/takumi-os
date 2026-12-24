@@ -171,6 +171,37 @@ audio_fail() {
   printf '%s\n' "$said"; exit "$1"
 }
 
+# A Bluetooth connection can wait several seconds for its output. Number it
+# before waiting, but supersede older requests only after a successful switch.
+# Hold the lock across the default change and stream moves, never during sleep.
+audio_output_route() {
+  local order="$audio_run/takumi-output" issued applied
+  mkdir -p "$order" || return 1
+  {
+    if command -v flock >/dev/null; then flock -w 3 8 || return 1; fi
+    if [[ ! -s "$order/requests" ]] || ! read -r issued applied < "$order/requests" ||
+       [[ ! $issued =~ ^[0-9]+$ || ! $applied =~ ^[0-9]+$ ]]; then
+      issued=0; applied=0
+    fi
+    case "$1" in
+      reserve)
+        issued=$((issued + 1))
+        printf '%s\n' "$issued" ;;
+      manual)
+        if [[ $2 == next ]]; then audio_next out; else audio_switch out "$2" "${3:-}"; fi
+        # A manual switch finishes every outstanding wait. With no waiters,
+        # switching and undoing it must leave the order file untouched.
+        (( applied < issued )) || return 0
+        applied=$issued ;;
+      *)
+        (( $1 > applied )) || return 0
+        audio_move out "$2" "$3" quiet || return 1
+        applied=$1 ;;
+    esac
+    printf '%s %s\n' "$issued" "$applied" > "$order/requests"
+  } 8< "$order"
+}
+
 # audio_move <out|in> <device line> <dump> [quiet]: make it the default and move every stream of that kind to it.
 # The streams are pinned with pw-metadata rather than left to follow the default, so a stream that an app
 # or another tool pointed elsewhere moves too. A recording of the desktop sound stays where it is.
