@@ -85,8 +85,14 @@ Choose the composition around the actual task. A reader might emphasize typograp
 index, a planner a time grid with direct manipulation, a game an interactive scene. Give each its own
 visual hierarchy, proportions and rhythm. Avoid a generic dashboard, stock card grids or redundant
 headings. Make the main task immediately usable. Handle empty states, invalid input and recovery.
-Use Style.space(px), Style.stepItem and Style.stepBlock for spacing, Style.quick for motion. Theme.foreground,
-Theme.surface, Theme.accentText and Theme.accentTint(alpha) adapt to light and dark. Keep controls
+Use Style.space(px), Style.stepItem and Style.stepBlock for spacing. Respect Style.reduceMotion.
+Assign each region one job. Theme.background is the reading plane, Theme.surface is for tools and
+navigation. Sheet and Popover supply their own edge and elevation. Pressable supplies pointer and
+keyboard feedback. Bind selected there rather than painting another rectangle over it. For a custom
+divider use Theme.tint(Style.lineHair). Use Theme.foreground for content, Theme.tint(Style.textDim)
+for secondary text and Theme.accentText for links. Use Theme.accentInk on a solid Theme.accent fill.
+Never guess text opacity. Check resting, hover, selected, pressed and focus contrast in light, dark
+and high contrast. Keep typography and geometry stable through theme changes. Keep controls
 reachable at narrow sizes and large type. Use ListView for long lists. Preserve pointer, Tab,
 Enter and Escape operation, visible focus and accessible names. Prefer Takumi controls:
 Label { text: ... }, Verb { text: ...; primary: true; onClicked: ... }, TypeBox { hint: ...; onAccepted: ... },

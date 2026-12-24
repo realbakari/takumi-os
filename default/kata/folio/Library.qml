@@ -19,10 +19,6 @@ FocusScope {
     readonly property real pad: Style.space(18)
     readonly property real cell: Math.round(bodySize * 2.3)
 
-    function fade(alpha) {
-        return Qt.rgba(Theme.foreground.r, Theme.foreground.g, Theme.foreground.b, alpha);
-    }
-
     function focusCurrent() {
         list.currentIndex = currentBook;
         list.forceActiveFocus();
@@ -95,7 +91,7 @@ FocusScope {
                 font.pixelSize: Math.round(lib.bodySize * 0.6)
                 font.letterSpacing: lib.bodySize * 0.16
                 font.weight: Font.DemiBold
-                color: lib.fade(0.65)
+                color: Theme.tint(Style.textDim)
             }
         }
 
@@ -154,7 +150,7 @@ FocusScope {
                         anchors.verticalCenter: parent.verticalCenter
                         text: entry.chapters
                         font.pixelSize: Math.round(lib.bodySize * 0.66)
-                        color: lib.fade(0.64)
+                        color: Theme.tint(Style.textDim)
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
@@ -162,7 +158,7 @@ FocusScope {
                         visible: entry.chapters > 1
                         rotation: entry.open ? 90 : 0
                         font.pixelSize: Math.round(lib.bodySize * 0.9)
-                        color: lib.fade(0.45)
+                        color: Theme.tint(Style.textDim)
                         Behavior on rotation {
                             NumberAnimation { duration: Style.quick }
                         }
@@ -196,20 +192,18 @@ FocusScope {
                         accessibleName: entry.name + " chapter " + (cellItem.index + 1) + (cellItem.selected ? ", current" : "")
                         onClicked: lib.chosen(entry.bookIndex, cellItem.index)
 
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: Style.space(5)
-                            color: cellItem.selected ? Theme.accentTint(0.22) : Qt.rgba(0, 0, 0, 0)
-                            border.width: cellItem.selected ? 0 : 1
-                            border.color: lib.fade(0.08)
-                        }
+                        radius: Style.space(5)
+                        border.width: Style.hairline
+                        border.color: selected ? Theme.accentText : Theme.tint(Style.lineHair)
+                        Accessible.selected: selected
 
                         Text {
                             anchors.centerIn: parent
                             text: cellItem.index + 1
                             font.family: "serif"
                             font.pixelSize: Math.round(lib.bodySize * 0.76)
-                            color: cellItem.selected ? Theme.accentText : Theme.foreground
+                            color: Theme.foreground
+                            font.weight: cellItem.selected ? Font.Bold : Font.Normal
                         }
                     }
                 }

@@ -37,10 +37,6 @@ FocusScope {
     property string pendingMode: "top"
     property int pendingPass: 0
 
-    function fade(alpha) {
-        return Qt.rgba(Theme.foreground.r, Theme.foreground.g, Theme.foreground.b, alpha);
-    }
-
     function focusReader() {
         page.forceActiveFocus();
     }
@@ -205,7 +201,7 @@ FocusScope {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     font.pixelSize: Math.round(reader.bodySize * 0.68)
-                    color: reader.fade(0.65)
+                    color: Theme.tint(Style.textDim)
                 }
 
                 Item {
@@ -262,13 +258,13 @@ FocusScope {
                     font.family: "serif"
                     font.italic: true
                     font.pixelSize: reader.bodySize
-                    color: reader.fade(0.6)
+                    color: Theme.tint(Style.textDim)
                 }
 
                 Rectangle {
                     width: parent.width
                     height: 1
-                    color: reader.fade(0.1)
+                    color: Theme.tint(Style.lineHair)
                 }
 
                 Flow {
@@ -311,7 +307,7 @@ FocusScope {
             anchors.bottom: parent.bottom
             width: parent.width
             height: 1
-            color: reader.fade(0.08)
+            color: Theme.tint(Style.lineHair)
         }
 
         Pressable {
@@ -332,7 +328,7 @@ FocusScope {
                 font.family: "serif"
                 font.pixelSize: Math.round(reader.bodySize * 0.68)
                 font.letterSpacing: reader.bodySize * 0.14
-                color: reader.fade(0.7)
+                color: Theme.tint(Style.textDim)
             }
         }
     }

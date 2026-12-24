@@ -39,10 +39,6 @@ FocusScope {
         }
     }
 
-    function fade(alpha) {
-        return Qt.rgba(Theme.foreground.r, Theme.foreground.g, Theme.foreground.b, alpha);
-    }
-
     function focusInput() {
         input.forceActiveFocus();
         input.selectAll();
@@ -81,7 +77,7 @@ FocusScope {
                 radius: Style.space(8)
                 color: Theme.background
                 border.width: input.activeFocus ? 2 : 1
-                border.color: input.activeFocus ? Theme.accentText : finder.fade(0.16)
+                border.color: input.activeFocus ? Theme.accentText : Theme.tint(Style.lineHair)
 
                 TextInput {
                     id: input
@@ -96,8 +92,8 @@ FocusScope {
                     selectByMouse: true
                     font.pixelSize: Math.round(finder.bodySize * 0.85)
                     color: Theme.foreground
-                    selectionColor: Theme.accentTint(0.35)
-                    selectedTextColor: Theme.foreground
+                    selectionColor: Theme.accent
+                    selectedTextColor: Theme.accentInk
                     Accessible.role: Accessible.EditableText
                     Accessible.name: "Search a phrase or a reference"
                     onTextEdited: finder.queryEdited(text)
@@ -113,7 +109,7 @@ FocusScope {
                     elide: Text.ElideRight
                     text: "Phrase or reference, e.g. 1 John 4:8"
                     font.pixelSize: input.font.pixelSize
-                    color: finder.fade(0.62)
+                    color: Theme.tint(Style.textDim)
                     Accessible.ignored: true
                 }
 
@@ -137,7 +133,7 @@ FocusScope {
                         anchors.centerIn: parent
                         text: "×"
                         font.pixelSize: Math.round(finder.bodySize * 1.05)
-                        color: finder.fade(0.55)
+                        color: Theme.tint(Style.textDim)
                     }
                 }
             }
@@ -161,7 +157,7 @@ FocusScope {
             maximumLineCount: 3
             elide: Text.ElideRight
             font.pixelSize: Math.round(finder.bodySize * 0.74)
-            color: finder.kind === "invalid" ? Theme.accentText : finder.fade(0.55)
+            color: finder.kind === "invalid" ? Theme.accentText : Theme.tint(Style.textDim)
         }
 
         Flow {
@@ -230,20 +226,16 @@ FocusScope {
                 finder.opened(hit.modelData.book, hit.modelData.chapter, hit.modelData.verse);
             }
 
-            Rectangle {
-                anchors.fill: parent
-                anchors.leftMargin: Math.round(finder.pad * 0.5)
-                anchors.rightMargin: Math.round(finder.pad * 0.5)
-                radius: Style.space(6)
-                color: hit.ListView.isCurrentItem && results.activeFocus ? Theme.accentTint(0.16) : Qt.rgba(0, 0, 0, 0)
-            }
+            selected: ListView.isCurrentItem && results.activeFocus
+            Accessible.selected: selected
 
             Rectangle {
                 x: finder.pad
+                visible: !hit.selected && !hit.hovered && !hit.pressed
                 anchors.bottom: parent.bottom
                 width: hit.width - finder.pad * 2
                 height: 1
-                color: finder.fade(0.06)
+                color: Theme.tint(Style.lineHair)
             }
 
             Column {
@@ -261,7 +253,7 @@ FocusScope {
                     font.pixelSize: Math.round(finder.bodySize * 0.62)
                     font.letterSpacing: finder.bodySize * 0.12
                     font.weight: Font.DemiBold
-                    color: Theme.accentText
+                    color: hit.selected ? Theme.foreground : Theme.accentText
                 }
 
                 Text {

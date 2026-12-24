@@ -22,17 +22,13 @@ Item {
     Accessible.role: Accessible.StaticText
     Accessible.name: "Verse " + number + ". " + content
 
-    function fade(alpha) {
-        return Qt.rgba(Theme.foreground.r, Theme.foreground.g, Theme.foreground.b, alpha);
-    }
-
     Rectangle {
         x: -verse.padX
         y: -verse.padY
         width: verse.width + verse.padX * 2
         height: verse.height + verse.padY * 2
         radius: Style.space(6)
-        color: verse.highlighted ? Theme.accentTint(0.16) : Qt.rgba(0, 0, 0, 0)
+        color: verse.highlighted ? Theme.accentTint(Style.fillSelected) : Qt.rgba(0, 0, 0, 0)
         Behavior on color {
             ColorAnimation { duration: Style.quick }
         }
@@ -57,7 +53,8 @@ Item {
         height: Math.max(Style.space(28), Math.round(verse.bodySize * 1.5))
         accessibleName: (verse.marked ? "Remove bookmark from verse " : "Bookmark verse ") + verse.number
         keyboard: true
-        selected: verse.marked
+        selected: verse.marked && !verse.highlighted
+        Accessible.checked: verse.marked
         onClicked: verse.bookmarkRequested()
         Rectangle {
             visible: verse.marked
@@ -79,7 +76,7 @@ Item {
         font.family: verse.family
         font.pixelSize: Math.max(Style.micro, Math.round(verse.bodySize * 0.64))
         font.weight: verse.marked ? Font.Bold : Font.Normal
-        color: verse.highlighted || verse.marked ? Theme.accentText : verse.fade(0.64)
+        color: verse.highlighted || verse.marked ? Theme.foreground : Theme.tint(Style.textDim)
         Accessible.ignored: true
     }
 

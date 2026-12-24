@@ -478,7 +478,7 @@ ShellRoot {
                     width: 1
                     height: parent.height
                     visible: stage.wide && side.visible
-                    color: Qt.rgba(Theme.foreground.r, Theme.foreground.g, Theme.foreground.b, 0.08)
+                    color: Theme.tint(Style.lineHair)
                 }
 
                 Reader {

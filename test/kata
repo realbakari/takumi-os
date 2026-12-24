@@ -8,6 +8,7 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; kata checks skipped)"; exit 0; }
 repo=$PWD; status=0; n=0
+if command -v node >/dev/null; then node docs/examples/folio/verify.cjs; fi
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-kata.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 t=$(cd "$t" && pwd -P)
 export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_BACKLIGHT=$t/backlight TAKUMI_POWER_SUPPLY=$t/supply TAKUMI_APPS_DIRS=$t/apps TAKUMI_LANGUAGE=en TAKUMI_CLOSE_WAIT=1

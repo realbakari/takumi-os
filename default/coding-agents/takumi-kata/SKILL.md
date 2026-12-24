@@ -162,6 +162,21 @@ in a separate INI file. Review every source file in the project and describe
 the layout and interactions that suit this task. Do not forward source to a
 provider on your own.
 
+### Designing a custom project
+
+Start with the activity and the place where the user needs to focus. Keep
+reading and editing on `Theme.background`. Use `Theme.surface` for navigation
+and tools. Put one `Sheet` over the content for a modal. It owns its shadow
+and edge. Set `selected` on a `Pressable` so it can handle hover, press and
+selection together. A second fill can obscure the focus ring.
+
+Use `Theme.foreground` for body copy, `Theme.tint(Style.textDim)` for supporting
+text, `Theme.tint(Style.lineHair)` for dividers and `Theme.accentInk` on solid
+`Theme.accent`. These roles account for the current palette. When reviewing a
+project, check the same control at rest, focused, hovered, pressed and selected
+in light, dark and high contrast. Changing material must preserve layout and
+keyboard focus. Check the narrowest window with larger text and reduced motion.
+
 ## Limits of a plain .kata file
 
 Say so instead of working round it: start by itself or on a schedule (offer `takumi routine`), use
