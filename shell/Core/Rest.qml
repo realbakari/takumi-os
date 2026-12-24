@@ -69,7 +69,7 @@ Item {
     readonly property string appName: nameFor(appOf(window?.app_id, window?.title), app)
     // Takumi's own windows are titled for the system to know them by ("Choose in Files"), so only the app is said.
     readonly property string title: {
-        if (window?.app_id === "org.quickshell") return "";
+        if (niri.sharing || window?.app_id === "org.quickshell") return "";
         let t = (window?.title ?? "").trim();
         const cut = Math.max(t.lastIndexOf(" — "), t.lastIndexOf(" - "));
         if (cut > 0 && appName && t.slice(cut + 3).toLowerCase().includes(appName.toLowerCase())) t = t.slice(0, cut);
@@ -516,7 +516,7 @@ Item {
                         readonly property string source: rest.iconFor(markCell.mk.appId, entry)
                         readonly property bool menuOn: rest.menuMark !== null && rest.menuMark.windowId === markCell.mk.windowId
                         readonly property string hint: {
-                            const m = markCell.mk, t = (m.title || "").trim();
+                            const m = markCell.mk, t = rest.niri.sharing ? "" : (m.title || "").trim();
                             return [name || Words.tr("A window"), t && t.toLowerCase() !== name.toLowerCase() ? t : "",
                                     m.floating ? Words.tr("floating") : m.count > 1 ? Words.tr("{n} in this column", { n: m.count }) : ""].filter(s => s).join(" · ");
                         }

@@ -22,8 +22,10 @@ Rectangle {
         const target = mark ?? held;
         return target ? Object.assign({}, target, { focused: owner.niri.focusedWindowId === target.windowId }) : null;
     }
-    readonly property string appName: m ? owner.nameFor(m.appId) : ""
+    readonly property string appName: !m ? "" : owner.niri.sharing && m.appId?.startsWith("takumi:")
+        ? "Takumi" : owner.nameFor(m.appId)
     readonly property string title: {
+        if (owner.niri.sharing) return "";
         const t = (m?.title ?? "").trim();
         return t.toLowerCase() === appName.toLowerCase() ? "" : t;
     }
@@ -160,7 +162,7 @@ Rectangle {
                             raised: true
                             border.width: selected ? Style.hairline : 0
                             border.color: Theme.accent
-                            accessibleName: (modelData.target ? menu.title : columnMark.title) || app
+                            accessibleName: menu.owner.niri.sharing ? app : (modelData.target ? menu.title : columnMark.title) || app
                             onClicked: menu.go(modelData.id)
                             AppIcon {
                                 anchors.centerIn: parent
@@ -218,7 +220,7 @@ Rectangle {
                     width: body.width; height: Style.menuRow
                     radius: Style.slotRadius
                     selected: hovered
-                    accessibleName: winInfo?.title || menu.owner.nameFor(appId) || Words.tr("A window")
+                    accessibleName: (!menu.owner.niri.sharing && winInfo?.title) || menu.owner.nameFor(appId) || Words.tr("A window")
                     onClicked: if (winInfo) menu.go(winInfo.id)
                     AppIcon {
                         id: icon

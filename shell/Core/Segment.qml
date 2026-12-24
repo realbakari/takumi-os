@@ -7,6 +7,8 @@ import "../Parts"
 Pressable {
     default property alias content: inner.data
     property string hint: ""           // the word above the Core while the pointer rests here
+    // A rapid sweep must leave just one highlighted target.
+    animateFill: false
     accessibleName: hint
     property int pad: Style.space(10)
     anchors.verticalCenter: parent ? parent.verticalCenter : undefined

@@ -243,7 +243,9 @@ qs -c takumi ipc --any-display call core search power
 **A word under the pointer.** Rest the pointer on a part of the Core for
 160 ms and a word appears above it: what it is and what it holds ("Wired ·
 Sound 40%", "Sunday 8 November 2026", a tray app's own title). Moving along
-the Core moves the label directly to the next target. The label keeps
+the Core moves the label and highlight directly to the next target.
+App icons lift in 67 ms when motion and graphics acceleration are available.
+During screen sharing, the Dock and its window menu omit document titles. The label keeps
 its last text and position while fading out. The word sits outside the
 Core's input mask, so it never takes a click. Screen readers get the same
 words: every part, switch, level and row has an accessible name and role.

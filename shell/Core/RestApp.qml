@@ -22,16 +22,19 @@ Rectangle {
     color: faceArea.pressed ? Theme.tint(Style.fillPressed) : faceArea.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
     scale: faceArea.pressed ? Style.press : 1
     Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+    // Keep the hit area stationary. Software rendering can show the
+    // hover fill directly without redrawing two icons between targets.
+    readonly property bool lift: faceArea.containsMouse && Style.continuousMotion
     // Its icon on its plate (Parts/AppIcon.qml), the same as the marks of windows beside it.
     AppIcon {
         anchors.centerIn: parent
-        anchors.verticalCenterOffset: faceArea.containsMouse && !Style.reduceMotion ? -Style.stepHair : 0
-        Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
+        anchors.verticalCenterOffset: face.lift ? -Style.stepHair : 0
+        Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: Style.duration(67); easing.type: Easing.OutCubic } }
         size: Style.restMarkFace
         source: face.source
         name: face.name
-        scale: faceArea.containsMouse && !Style.reduceMotion ? 1.10 : 1
-        Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
+        scale: face.lift ? 1.10 : 1
+        Behavior on scale { NumberAnimation { duration: Style.duration(67); easing.type: Easing.OutCubic } }
     }
     MouseArea {
         id: faceArea
