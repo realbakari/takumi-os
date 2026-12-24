@@ -654,7 +654,7 @@ intent_stopped() {  # [what it said]: intent_why for a Claude Code that stopped
   if [[ -n "$1" ]]; then words -v intent_why "Claude Code stopped: {why}" why="$1"; else words -v intent_why "Claude Code stopped"; fi
 }
 intent_claude() {
-  local in=$1 bin model rc=0 res err size last=0 heard=$SECONDS quiet=no
+  local in=$1 bin model rc=0 res err size last=0 heard=$SECONDS pass=$SECONDS quiet=no
   shift
   bin=$(intent_claude_bin) || { intent_ready claude; return $?; }
   model=$(intent_get model)
@@ -666,8 +666,10 @@ intent_claude() {
     intent_follow
     if (( intent_max_quiet )); then
       size=$(wc -c < "$intent_tmp/answer" 2>/dev/null || echo 0)
-      if (( size != last )); then last=$size heard=$SECONDS
+      # A pass takes a moment. When the clock jumped between two, the computer slept: that is not silence.
+      if (( size != last || SECONDS < pass || SECONDS - pass > 10 )); then last=$size heard=$SECONDS
       elif (( SECONDS - heard >= intent_max_quiet )); then quiet=yes; kill "$intent_child" 2>/dev/null || true; break; fi
+      pass=$SECONDS
     fi
     sleep 0.3
   done

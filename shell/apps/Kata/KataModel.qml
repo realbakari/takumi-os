@@ -48,6 +48,7 @@ Scope {
     property int elapsed: 0                  // seconds since it began, and since the last word of it
     property int silent: 0
     property string wish: ""                 // a change asked for meanwhile: made when this one is saved
+    property string wishFor: ""              // the kata it was asked of, once that is saved: never made to another
     property string unsent: ""               // one still being typed when it was
     property var texts: ({})
     signal grew(string path, string piece)
@@ -56,10 +57,13 @@ Scope {
 
     function open(to) {
         if (busy >= 0 || waiting.length || making || choosing) return;
+        const left = to !== wishFor ? wish : "";
+        if (left) wish = "";
         refining = "";
         original = null;
         file = to; shown = null; now = {}; readFailed = false; hush();
         if (to === "") lister.running = true; else read();
+        if (left) returned(left);            // left before it was made: to send again, or not
     }
     function hush() { said = ""; remains = []; failed = false; sureOf = -1; confirmingRun = false; }
 
@@ -285,9 +289,12 @@ Scope {
     // --- Making and changing ---
     function create(name, app) { make(["takumi", "kata", "new", name].concat(app ? ["--app"] : [])); }
     function copy() { if (shown) make(["takumi", "kata", "new", shown.name, "--from", file]); }
-    function refine() {
+    // typed: a change written on its page, taken along to where files can be added to it.
+    function refine(typed) {
         if (!shown || readFailed || busy >= 0 || making || choosing || waiting.length) return;
         const from = file, draft = shown;
+        const along = [wish, (typed ?? "").trim()].filter(t => t).join("\n\n");
+        if (along) { wish = ""; unsent = along; }
         open("");
         original = draft;
         refining = from;
@@ -336,7 +343,7 @@ Scope {
         return text;
     }
     function granted() {
-        if (!wish || making || file === "" || !shown || readFailed) return;
+        if (!wish || making || file === "" || file !== wishFor || !shown || readFailed) return;
         const text = wish;
         wish = "";
         if (!change(text)) { failed = true; saidBy = 0; said = Words.tr("That did not work"); }
@@ -411,6 +418,7 @@ Scope {
         }
         if (code === 0 && to !== "") {
             created();
+            wishFor = to;
             open(to);
             if (!generated) edit();
             return;

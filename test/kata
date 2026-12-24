@@ -934,6 +934,7 @@ import sys
 s = open(sys.argv[1]).read(); i = s.rstrip().rfind("}")
 open(sys.argv[1], "w").write(s[:i] + """
     Timer {
+        id: driver
         property int step: 0
         property string original: ""
         function find(at, name) { if (at.objectName === name) return at; for (const c of at.children) { const f = find(c, name); if (f) return f; } return null; }
@@ -1004,14 +1005,43 @@ open(sys.argv[1], "w").write(s[:i] + """
             }],
             [() => kataModel.file !== original && kataModel.shown?.files?.some(f => (f.text ?? "").includes("red")), () => {
                 console.log("T made here", kataModel.name, button("change").text === "", kataModel.confirmingRun);
+                original = kataModel.file;
+                button("change").text = "Make it green"; button("refine").clicked();
+            }],
+            // What was typed on the project's page goes along to where files can be added.
+            [() => !!kataModel.refining && button("description").visible, () => {
+                console.log("T taken along", button("description").text, kataModel.unsent === "");
+                kataModel.open(original);
+            }],
+            [() => kataModel.shown?.kind === "project" && button("change")?.visible, () => {
+                console.log("T back", button("change").text === "");
                 button("change").text = "Broken"; button("make-change").clicked();
             }],
             [() => !kataModel.making && kataModel.failed, () => {
                 console.log("T kept words", button("description").text, !!kataModel.refining);
+                kataModel.open("");
+            }],
+            // A change asked for during a build belongs to what that build saves. Left before it could be made, it comes
+            // back to edit and is never made to the kata opened next.
+            [() => !kataModel.refining && button("description").visible, () => {
+                button("project-mode").toggled(); ask("Custom"); kataModel.wish = "Make it blue"; leaving = true;
+            }],
+            [() => !leaving && button("description").visible, () => {
+                console.log("T left", button("description").text, kataModel.wish === "");
+                kataModel.open(original);
+            }],
+            [() => kataModel.shown?.kind === "project" && ++waited > 10, () => {
+                console.log("T untouched", kataModel.file === original, kataModel.making);
                 Qt.quit();
             }]
         ]
         interval: 100; repeat: true; running: true
+        property bool leaving: false
+        property int waited: 0
+        readonly property Connections leaver: Connections {
+            target: kataModel
+            function onFileChanged() { if (driver.leaving && kataModel.file !== "") { driver.leaving = false; Qt.callLater(kataModel.open, ""); } }
+        }
         readonly property Process release: Process { command: ["touch", Quickshell.env("FAKE") + "/go"] }
         onTriggered: if (step < steps.length && steps[step][0]()) steps[step++][1]();
     }
@@ -1035,7 +1065,11 @@ T reading 4 true
 T wished Next change: Make it blue
 T made next Slow 2 true
 T made here Slow 3 true false
-T kept words Broken true" ]] && [[ $(wc -l < "$FAKE/project-runs") == 2 ]] && grep -q "show time" "$FAKE/refined" && grep -q "Today" "$FAKE/planner"'
+T taken along Make it green true
+T back true
+T kept words Broken true
+T left Make it blue true
+T untouched true false" ]] && [[ $(wc -l < "$FAKE/project-runs") == 2 ]] && grep -q "show time" "$FAKE/refined" && grep -q "Today" "$FAKE/planner"'
   check "no build UI errors" '! grep -E "ERROR|TypeError|ReferenceError|is not a type|Unable to assign" "$t/window"'
   # Only the checked-in test driver is loaded as QML. Open this declarative
   # app through the normal model, resize, then save an edit while typing.
@@ -1283,6 +1317,16 @@ rc=0; TAKUMI_KATA_QUIET=1 takumi kata build Silent --progress <<< "Say nothing" 
 check "an assistant that says nothing at all is stopped, and said: $(cat "$t/silent")" '[[ $rc == 5 && ! -e "$HOME/.config/takumi/kata/silent.kata" ]] && grep -q "did not answer in time" "$t/silent"'
 fake claude 'cat > /dev/null; for i in 1 2 3 4 5 6; do echo "{}"; sleep 0.5; done; jq -ncr '"'"'{type:"result",subtype:"success",result:"app \"Long\"\n  show time"}'"'"''
 check "one that takes long but keeps on is not" '[[ "$(TAKUMI_KATA_QUIET=2 takumi kata build Long <<< "Take your time")" == */long.kata ]]'
+# A laptop asleep for a quarter of an hour: the clock is far ahead at the next look, and nobody was silent.
+fake claude 'cat > /dev/null; sleep 1; echo "{\"type\":\"result\",\"subtype\":\"success\",\"result\":\"Awake\"}"'
+slept() (
+  . lib/core.sh; . lib/intent.sh
+  trap intent_end EXIT
+  intent_begin; echo Hello > "$intent_tmp/in"; intent_max_quiet=600
+  intent_follow() { [[ -n "${woke:-}" ]] || { woke=yes; SECONDS=$((SECONDS + 900)); }; }
+  intent_claude "$intent_tmp/in" -p && printf '%s' "$intent_text"
+)
+check "time the computer slept is not silence" '[[ "$(slept)" == Awake ]]'
 fake claude 'cat > /dev/null; touch "$FAKE/started"; exec sleep 20'
 touch "$FAKE/wait"
 cancel_build() {

@@ -14,11 +14,12 @@ nothing is saved until the whole answer is there and has passed its checks. The
 other assistants answer in one piece, so there Kata shows only the time. A large
 project can take ten minutes or more. Kata says when nothing new has come for a
 minute, and gives up on Claude Code after ten minutes of silence, never while it
-is still writing.
+is still writing. Time the computer slept does not count.
 
 Thought of something meanwhile? Type it under the files and press Enter. Kata
-makes that change as soon as this version is saved. If the build fails or you
-stop it, both texts come back to edit.
+makes that change as soon as this version is saved, and only to this one: leave
+it before then and the text comes back to edit. So do both texts if the build
+fails or you stop it.
 
 Kata chooses between a plan, a simple app, and a custom project. Simple
 apps can arrange controls in rows, grids and named sections. Select
@@ -29,8 +30,8 @@ and never launches the result.
 
 On a project's page, say what should be different and choose **Make this
 change**, as many times as you like. Each change is a new copy, so an earlier one
-is there to go back to. **Refine** does the same with room to add files, and works
-for simple drafts too. A simple draft shares its `.kata` file.
+is there to go back to. **Refine** does the same with room to add files, takes along
+what you typed, and works for simple drafts too. A simple draft shares its `.kata` file.
 A project shares **all its QML and JavaScript source** with your configured
 assistant, including comments. Keep secrets out of source. For local assets
 the assistant receives names, byte counts and sometimes a JSON structure

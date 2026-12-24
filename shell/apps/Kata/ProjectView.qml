@@ -58,7 +58,7 @@ Item {
                 spacing: Style.stepItem
                 visible: !project.confirming
                 enabled: project.ready
-                Verb { objectName: project.store ? "refine" : ""; most: parent.width; text: Words.tr("Refine"); onClicked: project.store.refine() }
+                Verb { objectName: project.store ? "refine" : ""; most: parent.width; text: Words.tr("Refine"); onClicked: project.store.refine(change.text) }
                 Verb { objectName: "project-run"; most: parent.width; text: Words.tr("Run"); onClicked: project.store.projectAction("run") }
                 Verb {
                     objectName: "project-pin"
