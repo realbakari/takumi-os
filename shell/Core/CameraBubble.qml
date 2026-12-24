@@ -300,10 +300,10 @@ PanelWindow {
                 delegate: Item {
                     id: lookRow
                     required property var modelData
-                    readonly property var value: bubble.look[modelData.key]
-                    readonly property bool offered: value !== null && value !== undefined
+                    readonly property var value: bubble.look?.[modelData.key]
+                    readonly property bool offered: isAuto || Number.isFinite(value)
                     readonly property bool isAuto: value === "auto"
-                    readonly property real level: offered && !isAuto ? Number(value) / 100 : 0.5
+                    readonly property real level: offered && !isAuto ? Math.max(0, Math.min(1, value / 100)) : 0.5
                     width: parent.width; height: Style.space(28)
                     Label { id: rowTitle; anchors.verticalCenter: parent.verticalCenter; width: Style.space(86); text: lookRow.modelData.title; font.pixelSize: Style.caption }
                     Item {
@@ -318,7 +318,8 @@ PanelWindow {
                         }
                         Rectangle {
                             visible: lookRow.offered
-                            x: (lookRow.level ?? 0) * (track.width - width); anchors.verticalCenter: parent.verticalCenter
+                            x: visible ? lookRow.level * Math.max(0, parent.width - width) : 0
+                            anchors.verticalCenter: parent.verticalCenter
                             width: Style.space(16); height: width; radius: width / 2
                             color: lookRow.isAuto ? Theme.surface : Theme.accent
                             border.width: Style.space(2); border.color: lookRow.isAuto ? Theme.tint(0.4) : Theme.codePaper
@@ -327,7 +328,11 @@ PanelWindow {
                             anchors.fill: parent
                             enabled: lookRow.offered
                             cursorShape: Qt.PointingHandCursor
-                            function at(x) { return Math.round(Math.max(0, Math.min(1, x / width)) * 100); }
+                            function at(x) {
+                                const diameter = Style.space(16);
+                                const fraction = (x - diameter / 2) / Math.max(1, width - diameter);
+                                return Math.round(Math.max(0, Math.min(1, fraction)) * 100);
+                            }
                             onPressed: mouse => bubble.setLook(lookRow.modelData.key, at(mouse.x))
                             onPositionChanged: mouse => { if (pressed) bubble.setLook(lookRow.modelData.key, at(mouse.x)); }
                         }

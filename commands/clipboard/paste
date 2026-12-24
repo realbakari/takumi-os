@@ -8,7 +8,13 @@ ABOUT
 set -euo pipefail
 id=${1:?usage: takumi clipboard paste <id>}
 [[ "$id" =~ ^[0-9]+$ ]] || { echo "usage: takumi clipboard paste <id>" >&2; exit 2; }
-printf '%s\t\n' "$id" | cliphist decode | wl-copy
+# Earlier checks the whole decode before touching the live clipboard. A
+# history row can expire between opening the Palette and pressing Enter.
+takumi earlier copy "$id" >/dev/null
 # The Core closes first and hands the keyboard back; then the paste key (Super+V's own key, so it works in
 # the terminal too: docs/harmony-keys.md).
-if command -v wtype >/dev/null; then sleep 0.3; wtype -k XF86Paste; else takumi notice edit "Copied" "paste it with Super+V" -1; fi
+if command -v wtype >/dev/null; then
+  sleep 0.3
+  wtype -k XF86Paste && exit 0
+fi
+takumi notice edit "Copied" "paste it with Super+V" -1

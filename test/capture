@@ -110,6 +110,8 @@ printf 'niri %s\n' "$*" >> "$FAKE/calls"
 case "$*" in
   "msg -j focused-output") cat "$FAKE/output" ;;
   *" --path "*) [ -e "$FAKE/old-niri" ] && { echo "error: unexpected argument '--path' found" >&2; exit 2; }
+                [ -e "$FAKE/failed-shot" ] && exit 1
+                [ -e "$FAKE/cancel-shot" ] && exit 0
                 for last; do :; done; printf 'png' > "$last" ;;
   "msg action screenshot"*) [ -e "$FAKE/old-niri" ] && printf 'png' > "$HOME/Pictures/Screenshots/2031-01-01 00-00-00.png" ;;
 esac
@@ -123,6 +125,7 @@ for a; do [ "$prev" = --output-filename ] && out=$a; prev=$a; done
 if [ -e "$FAKE/satty-keeps" ]; then
   n=$(cat "$FAKE/kept" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$FAKE/kept"
   printf 'marked %s' "$n" > "$(printf '%s' "$out" | sed 's/%%/%/g')"
+  [ -e "$FAKE/failed-markup" ] && exit 1
 fi
 exit 0
 FAKE
@@ -303,17 +306,32 @@ printf 'b' > "$shots/2026-11-09 10-00-00.png"; sleep 1
 printf 'c' > "$shots/2026-11-08 09-00-00 marked.png"
 : > "$FAKE/notices"
 res=$(run markup)
-check "the newest screenshot, never a marked-up copy ($res)" 'grep -q "^satty \[--filename\] \[$shots/2026-11-09 10-00-00.png\] \[--output-filename\] \[$shots/2026-11-09 10-00-00 marked.png\]" "$FAKE/calls"'
+check "the newest screenshot, never a marked-up copy ($res)" 'grep -q "^satty \[--filename\] \[$shots/2026-11-09 10-00-00.png\] \[--output-filename\] \[$shots/.takumi-markup.*/marked.png\]" "$FAKE/calls"'
 check "satty: copied with wl-copy, saved too, Enter and Esc keep the work" 'grep -q "\[--copy-command\] \[wl-copy\] \[--save-after-copy\] \[--early-exit\] \[all\] \[--actions-on-enter\] \[save-to-clipboard,save-to-file,exit\] \[--actions-on-escape\] \[save-to-clipboard,save-to-file,exit\] \[--initial-tool\] \[arrow\] \[--disable-notifications\]" "$FAKE/calls"'
 check "closed without keeping: nothing said ($res)" '[[ "$res" == "0|Nothing was kept" && ! -s "$FAKE/notices" ]]'
 : > "$FAKE/satty-keeps"
 res=$(run markup "$shots/2026-11-08 09-00-00.png")
 check "kept: the copy beside it, offered by the Core ($res)" '[[ "$res" == "0|$shots/2026-11-08 09-00-00 marked.png" && "$(cat "$shots/2026-11-08 09-00-00 marked.png")" == "marked 1" ]] && grep -q "^--open|$shots/2026-11-08 09-00-00 marked.png|edit|Marked up and copied|saved beside the screenshot · press to open|-1|5|" "$FAKE/notices"'
-printf 'd' > "$shots/50% off.png"
-run markup "$shots/50% off.png" >/dev/null
-check "a % in the name reaches satty as %%, and the copy lands right" 'grep -q "\[--output-filename\] \[$shots/50%% off marked.png\]" "$FAKE/calls" && [[ -s "$shots/50% off marked.png" ]]'
+: > "$FAKE/failed-markup"
+res=$(run markup "$shots/2026-11-08 09-00-00.png")
+check "when satty fails after writing, the previous copy survives" '[[ "$res" == "0|Nothing was kept" && "$(cat "$shots/2026-11-08 09-00-00 marked.png")" == "marked 1" && -z "$(find "$shots" -name ".takumi-markup.*")" ]]'
+rm -f "$FAKE/failed-markup"
+mkdir "$shots/50% off.folder"; printf 'd' > "$shots/50% off.folder/50% off"
+run markup "$shots/50% off.folder/50% off" >/dev/null
+check "a % in a folder reaches satty as %%, and the extensionless copy lands beside the original" 'grep -q "\[--output-filename\] \[$shots/50%% off.folder/.takumi-markup.*/marked.png\]" "$FAKE/calls" && [[ -s "$shots/50% off.folder/50% off marked.png" ]]'
 check "markup: no such picture 3, usage 2" '[[ "$(run markup "$shots/none.png")" == "3|No picture at $shots/none.png" && "$(run markup a b)" == 2\|usage:* ]]'
 
+reset; mkdir -p "$shots"
+printf '#!/bin/sh\necho "2030-01-01 03-04-05"\n' > "$t/bin/date"
+printf '#!/bin/sh\nexit 0\n' > "$t/bin/sleep"; chmod +x "$t/bin/date" "$t/bin/sleep"
+first="$shots/2030-01-01 03-04-05"; printf old > "$first.png"; mkdir "$shots/.2030-01-01 03-04-05 2.taking"
+res=$(run shot screen --wait)
+check "same second, an earlier shot and another selection in progress" '[[ "$res" == "0|$first 3.png" && "$(cat "$first.png")" == old && "$(cat "$first 3.png")" == png ]]'
+: > "$FAKE/cancel-shot"; res=$(run shot window --wait)
+check "cancellation cannot select an old capture or leave a reservation" '[[ "$res" == "3|Nothing was taken" && ! -e "$shots/.2030-01-01 03-04-05 4.taking" ]]'
+: > "$FAKE/failed-shot"; : > "$FAKE/calls"; res=$(run shot window --wait)
+check "a failed capture never retries without a path" '[[ "$res" == "1|Takumi could not take the screenshot" && "$(grep -c "^niri msg action screenshot-window" "$FAKE/calls")" == 1 ]]'
+rm -f "$t/bin/date" "$t/bin/sleep"
 reset; : > "$FAKE/satty-keeps"
 res=$(run shot area --markup)
 pic=$(sed -n 's/^niri msg action screenshot --path //p' "$FAKE/calls")

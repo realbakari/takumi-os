@@ -62,11 +62,11 @@ finish() {
   [[ -n "$text" ]] || nothing_heard
   voice_focus "$win"
   sleep 0.2   # the key that stopped it is let go before the first letter
-  voice_type "$text" || rc=$?
+  voice_type "$text" "$win" || rc=$?
   case $rc in
-    0) takumi notice mic "Typed what you said" "$(voice_short "$text")" -1 >/dev/null 2>&1 || true ;;
+    0) takumi notice mic "Typed what you said" "" -1 >/dev/null 2>&1 || true ;;
     2) takumi notice mic "Copied what you said" "paste it with Super+V" -1 4 >/dev/null 2>&1 || true ;;
-    *) takumi notice warn "What you said could not be typed" "$(voice_short "$text")" -1 6 >/dev/null 2>&1 || true
+    *) takumi notice warn "What you said could not be typed" "" -1 6 >/dev/null 2>&1 || true
        printf '%s\n' "$text"; exit 1 ;;
   esac
   printf '%s\n' "$text"

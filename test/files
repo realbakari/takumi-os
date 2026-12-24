@@ -301,6 +301,33 @@ printf '[Desktop Entry]\nType=Application\nName=Files\nExec=takumi files %%U\nMi
 printf '#!/bin/sh\ncase "$1 $2" in "query filetype") echo text/markdown ;; "query default") echo plain.desktop ;; esac\n' > "$W2/bin/xdg-mime"; chmod +x "$W2/bin/xdg-mime"
 check "open with: the apps for its type, and for plain text, the one in use first, never Files" '[[ "$(PATH="$W2/bin:$PATH" TAKUMI_APPS_DIRS="$W2/apps" takumi files with "$W2/n.md" | jq -sc "map([.name, .default])")" == "[[\"Anything Text\",true],[\"Writer\",false]]" ]]'
 
+# Both ways a new, empty document can be identified. A dedicated handler
+# takes precedence over the editor. A stale handler does not.
+: > "$W2/Blank file"
+printf '[Desktop Entry]\nType=Application\nName=Blank\nExec=b %%F\nMimeType=inode/x-empty;application/x-empty;\n' > "$W2/apps/blank.desktop"
+cat > "$W2/bin/xdg-mime" <<'EOF'
+#!/bin/sh
+case "$1 $2 $3" in
+  "query filetype "*) echo "$BLANK_MIME" ;;
+  "query default text/plain") echo plain.desktop ;;
+  "query default "*) echo "$BLANK_APP" ;;
+esac
+EOF
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$OUT.tmp"; mv "$OUT.tmp" "$OUT"\n' > "$W2/bin/gio"
+chmod +x "$W2/bin/gio"
+blank() (
+  export PATH="$W2/bin:$PATH" TAKUMI_APPS_DIRS="$W2/apps" OUT="$W2/launched" BLANK_MIME="$1" BLANK_APP="$2"
+  local f="$W2/Blank file" expected="$3"
+  [[ "$(takumi files with "$f" | jq -rs '.[] | select(.default) | .id')" == "$expected" ]] || return 1
+  rm -f "$OUT"
+  takumi files open "$f" || return 1
+  for _ in {1..50}; do [[ -e "$OUT" ]] && break; sleep 0.02; done
+  [[ "$(cat "$OUT")" == "$(printf 'launch\n%s\n%s' "$W2/apps/$expected" "$f")" ]]
+)
+check "empty file opens in the chosen editor" 'blank inode/x-empty "" plain.desktop'
+check "an unavailable empty file handler falls back to the editor" 'blank application/x-empty missing.desktop plain.desktop'
+check "an installed empty file handler wins" 'blank application/x-empty blank.desktop blank.desktop'
+
 # Exercise the running window path with an encoded URL and a literal sibling.
 mkdir -p "$t/bridge/.config/niri/takumi"
 printf '#!/bin/sh\nexit 0\n' > "$t/bin/pgrep"

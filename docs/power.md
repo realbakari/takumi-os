@@ -332,7 +332,8 @@ in `shell/Sources/Poll.qml`). Your choices live in
 current power source (the screensaver is `qs -c takumi ipc call screensaver
 begin`, and `end` when you come back: qs keeps `show` and `listen` for itself; `shell/Sky/Screensaver.qml`, one
 overlay a screen, which the Lock coming takes away); it is restarted whenever the source or the minutes change. It also
-puts the keyboard light back after waking ([laptop-keys.md](laptop-keys.md))
+asks for the screens to light on resume, even without a lid event, and
+restores the keyboard light independently ([laptop-keys.md](laptop-keys.md))
 and locks the screen when logind asks. `takumi-battery.timer` runs
 `takumi power battery` every two minutes for the warnings and the switch
 between sets. It keeps the lowest level it has warned about in
@@ -351,6 +352,13 @@ and leaves it running, as `swaylock -f` does; a Lock that never returned would
 stop the screens-off and sleep steps behind it. The Lock darkens the screens
 itself (`IdleMonitor` in `shell/Lock/Lock.qml`, apps holding the screen awake
 not counted), so a lock by hand goes dark too.
+
+Sleep, idle sleep and Hibernate now stop if the lock cannot be confirmed.
+A second request during startup waits for the same acknowledgement. The
+shell fallback also checks the compositor's secure state. Neither path waits
+for a monitor to be plugged in. An external sleep request, such as closing
+the lid, is subject to logind's [delay limit](https://man.archlinux.org/man/swayidle.1.en)
+for the before-sleep hook.
 
 Apps keep the screen awake in two ways. Those that speak Wayland's idle-inhibit
 protocol (Firefox, mpv) are honoured by niri, and `swayidle` never sees the

@@ -86,7 +86,18 @@ ShellRoot {
         command: ["sh", "-c", 'f="$HOME/.local/state/takumi/firstlight"; [ -e "$f" ] && exit 1; mkdir -p "${f%/*}"; : > "$f"']
         onExited: code => { if (code === 0) firstLight.start(); }
     }
-    Timer { id: firstLight; interval: 2500; onTriggered: coreState.show() }
+    // A shortcut during startup already brought the person to the Core.
+    // Leave their panel, draft or deliberate dismissal alone.
+    Connections {
+        target: coreState
+        function onOpenOnChanged() { if (coreState.openOn) firstLight.visited = true; }
+    }
+    Timer {
+        id: firstLight
+        property bool visited: false
+        interval: 2500
+        onTriggered: if (!visited && !coreState.openOn && !lockScreen.shown) coreState.show()
+    }
 
     // qs -c takumi ipc call core toggle | open | close | quick | today | search <text> | notice <icon> <title> <detail> <value>
     // | farewell | stay <words> <detail>
@@ -121,7 +132,11 @@ ShellRoot {
             if (words !== "") coreState.announce("warn", words, detail, 8);
         }
     }
-    IpcHandler { target: "lock";  function lock(): void { lockScreen.lock(); } }
+    IpcHandler {
+        target: "lock"
+        function lock(): void { lockScreen.lock(); }
+        function secure(): bool { return lockScreen.shown; }
+    }
     // The screensaver (Sky/Screensaver.qml): takumi power idle shows it a minute before the Lock and hides it when
     // you are back; any input takes it away, and the Lock coming takes it away too.
     property bool resting: false

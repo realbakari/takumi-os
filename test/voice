@@ -72,7 +72,12 @@ FAKE
 printf '#!/bin/sh\nprintf "pacman %%s\\n" "$*" >> "$FAKE/calls"; [ -e "$FAKE/repo-has-whisper" ]\n' > "$t/bin/pacman"
 printf '#!/bin/sh\nprintf "qs %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/qs"
 printf '#!/bin/sh\ncase "$1" in get-default-source) cat "$FAKE/source" ;; esac\n' > "$t/bin/pactl"
-printf '#!/bin/sh\ncat > "$FAKE/copied"\n' > "$t/bin/wl-copy"
+cat > "$t/bin/wl-copy" <<'FAKE'
+#!/bin/sh
+printf 'wl-copy %s\n' "$*" >> "$FAKE/calls"
+[ ! -e "$FAKE/copy-fail" ] || exit 1
+cat > "$FAKE/copied"
+FAKE
 printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices"\n' > "$t/commands/notice/main"
 printf '#!/bin/sh\necho "voice stop" >> "$FAKE/calls"\n' > "$t/fake-stop"
 chmod +x "$t/bin/"* "$t/whisper-cli" "$t/fake-stop" "$t/commands/notice/main"
@@ -174,12 +179,14 @@ waitfor 'grep -q "^pw-record " "$FAKE/calls"' || true
 check "the recorder: 16 kHz, one channel, named Dictation for the sound rows" 'grep -qx "pw-record --rate 16000 --channels 1 --format s16 -P {\"application.name\":\"Dictation\",\"media.name\":\"Dictation\"} $XDG_RUNTIME_DIR/takumi-voice.wav" "$FAKE/calls"'
 check "the level shows while it listens" 'waitfor "grep -q \"^mic|Listening…|Super+H again to stop|[1-9][0-9]*|\" \"\$FAKE/notices\""'
 check "started again: still the one" '[[ "$(run main start)" == "0|Already listening" && "$(grep -c "^pw-record --rate" "$FAKE/calls")" -eq 1 ]]'
-printf '8\n7\n' > "$FAKE/windows"; : > "$FAKE/notices"
+printf '8\n7\n8\n' > "$FAKE/windows"; : > "$FAKE/notices"
+printf 'old copy' > "$FAKE/copied"
 res=$(run main)
 check "stopped: written down by the model here, in the language spoken ($res)" '[[ "$res" == "0|Hello there. How are you?" ]] && grep -q "^whisper-cli -m $models/ggml-small.bin -f $XDG_RUNTIME_DIR/takumi-voice.wav -l auto -t [1-8] -nt -np -sns$" "$FAKE/calls"'
 check "typed through stdin, in a UTF-8 locale, never on a command line" '[[ "$(cat "$FAKE/typed")" == "Hello there. How are you?" ]] && grep -qx "wtype - LC_ALL=C.UTF-8" "$FAKE/calls" && ! grep -q "Hello" "$FAKE/calls"'
 check "typed where you were when you stopped" 'grep -qx "niri msg action focus-window --id 8" "$FAKE/calls"'
-check "the recording deleted, the recorder and the meter stopped" '[[ ! -e "$XDG_RUNTIME_DIR/takumi-voice.wav" && ! -e "$XDG_RUNTIME_DIR/takumi-voice" ]] && grep -qx "pw-record stopped" "$FAKE/calls" && grep -q "^mic|Typed what you said|Hello there. How are you?|" "$FAKE/notices"'
+check "the recording deleted, the recorder and the meter stopped" '[[ ! -e "$XDG_RUNTIME_DIR/takumi-voice.wav" && ! -e "$XDG_RUNTIME_DIR/takumi-voice" ]] && grep -qx "pw-record stopped" "$FAKE/calls" && grep -q "^mic|Typed what you said||" "$FAKE/notices"'
+check "direct typing leaves the clipboard alone and keeps speech out of notices" '[[ "$(cat "$FAKE/copied")" == "old copy" ]] && ! grep -q Hello "$FAKE/notices"'
 check "said while it works" 'grep -q "^mic|Writing it down…||-1|60|" "$FAKE/notices"'
 check "nothing to stop" '[[ "$(run main stop)" == "0|Not listening" ]]'
 
@@ -199,6 +206,13 @@ check "the model did not run: 1, said ($res)" '[[ "$res" == "1|That could not be
 reset; ready; : > "$FAKE/wtype-fail"
 run main >/dev/null; res=$(run main)
 check "no typing: copied instead, and said ($res)" '[[ "$res" == "0|Hello there. How are you?" && "$(cat "$FAKE/copied")" == "Hello there. How are you?" ]] && grep -q "^mic|Copied what you said|paste it with Super+V|" "$FAKE/notices"'
+check "dictation never asks the clipboard keeper to record speech" 'grep -qx "wl-copy --sensitive" "$FAKE/calls"'
+reset; ready; printf '8\n7\n7\n' > "$FAKE/windows"
+run main >/dev/null; res=$(run main)
+check "the original window closed while transcribing" '[[ "$res" == "0|Hello there. How are you?" && ! -e "$FAKE/typed" && "$(cat "$FAKE/copied")" == "Hello there. How are you?" ]] && grep -qx "wl-copy --sensitive" "$FAKE/calls"'
+reset; ready; printf 'null\n7\n' > "$FAKE/windows"; : > "$FAKE/copy-fail"
+run main >/dev/null; res=$(run main)
+check "no window and private copy failed: no arbitrary typing or public copy" '[[ "$res" == "1|Hello there. How are you?" && ! -e "$FAKE/typed" && ! -e "$FAKE/copied" ]] && ! grep -q Hello "$FAKE/notices" && [[ "$(grep -c "^wl-copy " "$FAKE/calls")" == 1 ]]'
 reset; ready
 run main >/dev/null; res=$(run main cancel)
 check "cancel: stopped, nothing written down or typed ($res)" '[[ "$res" == "0|Stopped; nothing was typed" ]] && ! grep -q whisper-cli "$FAKE/calls" && [[ ! -e "$FAKE/typed" && ! -e "$XDG_RUNTIME_DIR/takumi-voice.wav" ]] && ! listening'

@@ -3,7 +3,7 @@
 Claude Code hands its figures to takumi agent statusline, which keeps the last ones, and Codex writes them in the record
 of each session. Only those figures are read there. A line of JSON an agent:
   {"agent", "at": when it said so, "windows": [{"minutes", "used": 0-100, "resets": epoch seconds or 0}]}"""
-import json, os, sys, time
+import heapq, json, math, os, stat, sys
 from datetime import datetime
 from pathlib import Path
 
@@ -12,19 +12,26 @@ KEPT = Path(os.environ.get("TAKUMI_AGENT_STATE") or HOME / ".local/state/takumi/
 CODEX = Path(os.environ.get("CODEX_HOME") or HOME / ".codex") / "sessions"
 TAIL = 262_144            # bytes of a record's end that are read: the figures come with every answer
 
-def number(v): return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+def number(v):
+    if not isinstance(v, (int, float)) or isinstance(v, bool): return None
+    try: return float(v) if math.isfinite(v) else None
+    except OverflowError: return None
 def window(minutes, used, resets):
     used, resets, minutes = number(used), number(resets), number(minutes)
-    if used is None or not minutes or minutes <= 0: return None
+    if used is None or not minutes or minutes < 1: return None
     return {"minutes": int(minutes), "used": max(0, min(100, round(used, 1))), "resets": int(resets or 0)}
 def said(text):
     try: return datetime.fromisoformat(str(text).replace("Z", "+00:00")).timestamp()
-    except ValueError: return None
+    except (ValueError, OverflowError, OSError): return None
 
 def claude():
     """As takumi agent statusline kept them (https://code.claude.com/docs/en/statusline)."""
-    try: kept = json.loads((KEPT / "claude.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError): return None
+    try:
+        with (KEPT / "claude.json").open("rb") as f:
+            raw = f.read(TAIL + 1)
+        if len(raw) > TAIL: return None
+        kept = json.loads(raw)
+    except (OSError, ValueError, RecursionError): return None
     if not isinstance(kept, dict) or not isinstance(kept.get("windows"), list): return None
     got = [window(w.get("minutes"), w.get("used"), w.get("resets")) for w in kept["windows"] if isinstance(w, dict)]
     return kept.get("at"), [w for w in got if w]
@@ -37,21 +44,32 @@ def held(v):
         v = v.values()
     elif not isinstance(v, list): return None
     return next((r for r in map(held, v) if r), None)
+
+def records():
+    # A session can disappear while another is being written. Skip just
+    # that entry and never block the Workshop on a pipe.
+    for directory, _, names in os.walk(CODEX):
+        for name in names:
+            if not name.startswith("rollout-") or not name.endswith(".jsonl"): continue
+            path = Path(directory) / name
+            try: info = path.lstat()
+            except OSError: continue
+            if stat.S_ISREG(info.st_mode): yield info.st_mtime, path
+
 def codex():
     """From its newest records (https://github.com/openai/codex, codex-rs/protocol: RateLimitSnapshot)."""
-    try: files = sorted(CODEX.rglob("rollout-*.jsonl"), key=lambda f: -f.stat().st_mtime)[:5]
-    except OSError: return None
-    for f in files:
+    for wrote, f in heapq.nlargest(5, records()):
         try:
             with open(f, "rb") as g:
-                size = g.seek(0, 2); g.seek(max(0, size - TAIL)); lines = g.read().splitlines()
-            wrote = f.stat().st_mtime
+                size = g.seek(0, 2); g.seek(max(0, size - TAIL)); lines = g.read(TAIL).splitlines()
         except OSError: continue
         for raw in reversed(lines):
             if b'"rate_limits"' not in raw: continue
-            try: line = json.loads(raw)
-            except ValueError: continue
-            r = held(line)
+            try:
+                line = json.loads(raw)
+                if not isinstance(line, dict): continue
+                r = held(line)
+            except (ValueError, RecursionError): continue
             if not r: continue
             at = said(line.get("timestamp")) or wrote
             got = []

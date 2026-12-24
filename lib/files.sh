@@ -723,9 +723,20 @@ files_places() {
 # files_open_app <path…>: each opens in the app chosen for its kind (gio, else xdg-open). A folder opens in
 # Files itself, whichever app is the file manager, so it never sends you round in a circle.
 files_open_app() {
-  local p
+  local p mime app
   for p in "$@"; do
     if [[ -d "$p" ]]; then takumi files "$p" >/dev/null; continue; fi
+    # A blank document may have no association at all. Only inspect
+    # zero-byte regular files so opening a batch stays cheap.
+    if [[ -f "$p" && ! -s "$p" ]] && command -v gio >/dev/null; then
+      p=$(files_abs "$p") || return 4
+      mime=$(files_mime "$p")
+      case "$mime" in
+        inode/x-empty|application/x-empty)
+          app=$(files_default "$mime")
+          if [[ -n "$app" ]]; then files_open_with "$app" "$p"; continue; fi ;;
+      esac
+    fi
     if command -v gio >/dev/null; then files_detach gio open "$p"
     elif command -v xdg-open >/dev/null; then files_detach xdg-open "$p"
     else echo "Nothing can open files here (xdg-open is missing)" >&2; return 1; fi
@@ -806,6 +817,20 @@ files_mime() {
   printf '%s\n' "${m:-application/octet-stream}"
 }
 
+# files_default <mime>: respect an installed handler for either way of
+# reporting a blank file, then fall back to the person's chosen editor.
+files_default() {
+  local id
+  id=$(xdg-mime query default "$1" 2>/dev/null || true)
+  case "$1" in
+    inode/x-empty|application/x-empty)
+      if [[ -z "$id" || "$id" == takumi-files.desktop ]] || ! apps_path "$id" >/dev/null; then
+        id=$(apps_default editor || true)
+      fi ;;
+  esac
+  printf '%s\n' "$id"
+}
+
 # files_with <file>: the apps that say they open it, as JSON lines {id, name, default}: the one it opens in now
 # first, then by name. Text of any kind is offered the apps for plain text too. Files itself is never offered.
 files_with() {
@@ -813,9 +838,9 @@ files_with() {
   p=$(files_abs "$1") || return 4
   [[ -f "$p" ]] || { echo "There is no file $1" >&2; return 4; }
   mime=$(files_mime "$p")
-  def=$(xdg-mime query default "$mime" 2>/dev/null || true)
+  def=$(files_default "$mime")
   apps_table | MIME="$mime" DEF="$def" awk -F '\t' '
-    BEGIN { m = ENVIRON["MIME"]; t = (m ~ /^text\//) }
+    BEGIN { m = ENVIRON["MIME"]; t = (m ~ /^text\// || m == "inode/x-empty" || m == "application/x-empty") }
     $1 == "takumi-files.desktop" { next }
     index($4, ";" m ";") || (t && index($4, ";text/plain;")) { print ($1 == ENVIRON["DEF"] ? 0 : 1) "\t" $2 "\t" $1 }' |
     sort -t "$(printf '\t')" -k1,1n -k2,2f |

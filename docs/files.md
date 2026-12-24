@@ -335,7 +335,11 @@ to [fd](https://github.com/sharkdp/fd) (installed with Takumi, `install/packages
 missing, to `find -H` (so a folder reached through a link is looked in); either stays on the folder's disk and ignores `.gitignore`, and python3 checks every word
 and the hidden ones, and says each name as a line of JSON (`found`, then `done` with `count` and `more`).
 Open With reads the file's type with `xdg-mime` and the apps that
-declare it from their entries (lib/apps.sh), and opens with `gio launch`. Kept folders are GTK's bookmarks,
+declare it from their entries (lib/apps.sh), and opens with `gio launch`.
+For a blank file reported as `inode/x-empty` or `application/x-empty`,
+Files offers text editors too. It opens the file in its associated app
+when installed, otherwise in the chosen text editor.
+Kept folders are GTK's bookmarks,
 so other apps' file choosers see them too.
 
 ## Where it lives

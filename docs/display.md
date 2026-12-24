@@ -213,7 +213,9 @@ dark is given the first size that works, with a notice: "DELL U2720Q shows
 once. A monitor that says no size at all, as some do while they are switched
 off, is asked again after 3 seconds and then less and less often, up to once a
 minute. One that was on and that you turned off, or that your own config keeps
-off, is left alone. It cannot see a monitor the kernel does not, nor that a
+off, is left alone. The watcher compares the port and the monitor's make,
+model and serial in memory so a quick swap on the same port can still wake a
+different monitor. It cannot see a monitor the kernel does not, nor that a
 picture sent is not shown: those are for the command.
 
 The debug report's "screens" part says which of the three it is: every port,

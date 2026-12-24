@@ -14,6 +14,5 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do 
 # The same sleep as the lid's and the one after no use: it may hibernate after some hours (docs/power.md).
 verb=suspend
 if declare -F power_sleep_verb >/dev/null; then verb=$(power_sleep_verb); fi
-takumi lock || true
-sleep 1
+takumi lock
 systemctl "$verb"

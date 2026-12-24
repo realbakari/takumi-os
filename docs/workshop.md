@@ -67,7 +67,9 @@ the same, and one of them can stand in the Core ([shell.md](shell.md#readings-yo
   by `takumi agent connect`, and by `takumi agent run`, only where you have no
   status line of your own. If you have one, pass its input on:
   `takumi agent statusline < saved-input >/dev/null`. Codex writes its figures in
-  its session records, and only those are read (`lib/workshop/limits.py`).
+  its session records. Workshop reads up to 256 KiB from the end of each of
+  the five most recently modified regular records and skips unreadable files
+  and malformed lines (`lib/workshop/limits.py`).
 - So a figure is as old as the agent's last answer here, and work done on another
   computer shows after the next one. It always says its age. After a reset
   it shows a dash until the agent answers.

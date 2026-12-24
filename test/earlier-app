@@ -44,6 +44,7 @@ fake secret-tool '[[ "$1" == lookup ]] && { echo 0123456789abcdef0123456789abcde
 fake cliphist '
 case "${*: -1}" in
   list) cat "$FAKE/cliphist" 2>/dev/null ;;
+  wipe) [[ ! -e "$FAKE/wipe-fail" ]] || exit 1; : > "$FAKE/cliphist" ;;
   decode) IFS=$'"'"'\t'"'"' read -r id _; cat "$FAKE/clip-$id" 2>/dev/null ;;
   store) cat > "$FAKE/stored"; n=$(( $(head -n 1 "$FAKE/cliphist" 2>/dev/null | cut -f1) + 1 )); { printf "%s\t%s\n" "$n" "$(cat "$FAKE/stored")"; cat "$FAKE/cliphist" 2>/dev/null; } > "$FAKE/cliphist.new"; mv "$FAKE/cliphist.new" "$FAKE/cliphist" ;;
 esac'
@@ -55,6 +56,7 @@ case "$*" in
 esac'
 fake pgrep '[[ -e "$FAKE/locked" ]]'
 fake wl-copy 'cat > "$FAKE/clipboard"'
+fake wtype 'printf "%s\n" "$*" > "$FAKE/keys"; [[ ! -e "$FAKE/type-fail" ]]'
 for f in gio gtk-launch xdg-open; do fake "$f" "printf '$f %s\n' \"\$*\" >> \"\$FAKE/calls\""; done
 fake systemctl '
 printf "systemctl %s\n" "$*" >> "$FAKE/calls"
@@ -312,6 +314,21 @@ printf 'copied text' | CLIPBOARD_STATE=data takumi clipboard keep
 check "a copy kept is timed for Earlier" '[[ "$(cat "$HOME/.local/state/takumi/clipboard-times.tsv")" =~ ^[0-9]+$'"'"'\t'"'"'13$ ]]'
 printf 'secret' | CLIPBOARD_STATE=sensitive takumi clipboard keep
 check "a password manager's copy is neither kept nor timed" '[[ $(wc -l < "$HOME/.local/state/takumi/clipboard-times.tsv") -eq 1 ]]'
+
+# A stale Palette row must not replace the live clipboard with an empty copy.
+printf 'keep this' > "$FAKE/clipboard"
+: > "$FAKE/clip-8"
+check "expired and empty copies leave the live selection alone" '! takumi clipboard paste 9 2>/dev/null && ! takumi clipboard paste 8 2>/dev/null && [[ "$(cat "$FAKE/clipboard")" == "keep this" && ! -e "$FAKE/keys" ]]'
+printf 'binary\000copy\n' > "$FAKE/clip-11"
+check "paste a picture byte for byte" 'takumi clipboard paste 11 && cmp "$FAKE/clip-11" "$FAKE/clipboard" && [[ "$(cat "$FAKE/keys")" == "-k XF86Paste" ]]'
+touch "$FAKE/type-fail" "$FAKE/qs-open"; : > "$FAKE/calls"
+check "paste key failed: manual paste still works" 'takumi clipboard paste 12 && [[ "$(cat "$FAKE/clipboard")" == "hello   world" ]] && grep -q "paste it with Super+V" "$FAKE/calls"'
+: > "$FAKE/calls"
+check "emoji typing failed: manual paste still works" 'takumi clipboard type "🌒" && [[ "$(cat "$FAKE/clipboard")" == "🌒" ]] && grep -q "paste it with Super+V" "$FAKE/calls"'
+touch "$FAKE/wipe-fail"
+check "a failed wipe leaves timestamps in place" '! takumi clipboard clear >/dev/null && [[ -s "$HOME/.local/state/takumi/clipboard-times.tsv" ]]'
+rm -f "$FAKE/wipe-fail"
+check "a successful wipe removes the clipboard timeline too" 'takumi clipboard clear >/dev/null && [[ ! -e "$HOME/.local/state/takumi/clipboard-times.tsv" && ! -s "$FAKE/cliphist" ]]'
 
 # What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
 . test/goes-back.sh

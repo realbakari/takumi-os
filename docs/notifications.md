@@ -12,6 +12,9 @@ seconds, or eight when it carries buttons. The app's own
 buttons sit at the right end, up to three. A one-time code such as
 “Your verification code is 482913” gets its digits large, in groups, with
 **Copy** beside them ([One-time codes](#one-time-codes)).
+If only the sender's name is available, a unique case-insensitive match
+among installed apps supplies the icon. Ambiguous names keep the bell.
+This lookup only chooses artwork. It never changes which app a press opens.
 More words than one line holds (about half a small laptop's screen) are not
 cut: the title stands over the rest, and the Core grows to hold both. An app's
 message shows two lines of each; what Takumi says itself is always said whole.

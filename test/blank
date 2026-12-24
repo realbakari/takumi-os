@@ -105,6 +105,11 @@ check "nothing works: said once, not at every event ($(cat "$FAKE/notices"))" '[
 reset "[$panel,$(dell HDMI-A-1 "$sizes" 0 "$lit")]"; printf '%s\n' "[$panel,$(dell HDMI-A-1)]" > "$FAKE/plug.json"; echo "2 plug.json" > "$FAKE/plugs"
 watch
 check "one that was on and is turned off is left off" '[[ "$(jq -r ".[1].logical" "$FAKE/outputs.json")" == null && ! -s "$FAKE/notices" ]] && ! grep -q " mode " "$FAKE/calls"'
+reset "[$panel,$(dell HDMI-A-1 "$sizes" 0 "$lit")]"
+dell HDMI-A-1 | jq -c --argjson panel "$panel" '[$panel, (.serial = "SER2")]' > "$FAKE/plug.json"
+echo "2 plug.json" > "$FAKE/plugs"
+watch
+check "same connector and model, different monitor between reads: try the new screen" 'jq -e ".[1].serial == \"SER2\" and .[1].logical.width == 3840" "$FAKE/outputs.json" >/dev/null && ! grep -q SER2 "$FAKE/notices"'
 reset "[$panel,$(dell HDMI-A-1 "[]")]"; printf '%s\n' "[$panel,$(dell HDMI-A-1 "$sizes" 0 "$lit")]" > "$FAKE/found.json"; echo "5 -" > "$FAKE/plugs"
 watch
 check "says no size yet: asked again until it does, and then no more" '[[ "$(grep -c "takumi-monitors.service" "$FAKE/calls")" == 1 && ! -s "$FAKE/notices" ]]'

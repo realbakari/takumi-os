@@ -35,6 +35,9 @@ image viewer, and Mark up beside it opens it to draw on. `takumi screen shot
 brought up before it is taken. An app asking through the
 desktop portal for a screenshot or a colour from the screen gets the same
 tools ([approvals.md](approvals.md#screenshots-a-colour-a-picture-for-the-sky)).
+When Takumi chooses a path for `--wait` or `--markup`, it reserves the
+timestamp while selection is in progress and numbers collisions from 2.
+Cancelling a second selection leaves the first picture alone.
 
 ## Marking up
 
@@ -44,7 +47,9 @@ or Esc once no tool is in the middle of something, keeps the work: the
 marked-up copy is saved beside the picture as "2026-11-09 10-00-00
 marked.png" and copied, ready to paste into a message. satty's copy button
 does the same, and its save button saves without copying. Closing the window
-keeps nothing, and the screenshot itself is never changed. The Core then says "Marked up and
+keeps nothing, and the screenshot itself is never changed. A new edit only
+replaces an earlier marked copy after satty finishes successfully and writes
+a nonempty picture. The Core then says "Marked up and
 copied", and a press opens the copy.
 
 "Mark up the last screenshot" in the Palette, or `takumi screen markup`,

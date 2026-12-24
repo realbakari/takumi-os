@@ -32,34 +32,34 @@ keep() { [[ "$2" == "$(own_size "$1")" ]] || display_persist; }
 if [[ "${1:-}" == --watch ]]; then
   command -v udevadm >/dev/null && command -v jq >/dev/null || exit 0
   trap 'exit 0' TERM
-  lit=" " said=" " asking=no wait=${TAKUMI_WAKE_AGAIN:-3}
+  lit="" said="" asking=no wait=${TAKUMI_WAKE_AGAIN:-3}
   look() {
-    local list name label state count size hz got here=" "
+    local list name label state count size hz got key monitor next_lit="" next_said=""
     asking=no
     list=$(display_externals 2>/dev/null) || return 0
-    while IFS=$'\t' read -r name label state count size hz _ <&3; do
+    while IFS=$'\t' read -r name label state count size hz key <&3; do
       [[ -n "$name" ]] || continue
-      here+="$name "
-      case "$state" in
-        on) [[ "$lit" == *" $name "* ]] || lit+="$name "; continue ;;
-        off) continue ;;
-      esac
-      [[ "$lit" == *" $name "* ]] && continue   # it was on and still is plugged in: somebody turned it off
+      # A quick swap can land between two reads without the port ever
+      # looking empty. Remember the monitor on it, not just the port.
+      monitor=$'\n'"$name"$'\t'"$key"$'\n'
+      if [[ $state == on || "$lit" == *"$monitor"* ]]; then
+        next_lit+="$monitor"; continue   # already lit, or turned off by hand
+      fi
+      [[ $state != off ]] || continue
       if (( count == 0 )); then asking=yes; continue; fi
-      [[ "$said" == *" $name "* ]] && continue
+      if [[ "$said" == *"$monitor"* ]]; then next_said+="$monitor"; continue; fi
       if got=$(display_light_any "$name"); then
-        IFS=$'\t' read -r size hz <<< "$got"; lit+="$name "
+        IFS=$'\t' read -r size hz <<< "$got"; next_lit+="$monitor"
         keep "$name" "$size" || true
         [[ "$size" == "$(own_size "$name")" ]] ||
           takumi notice display "$(words "{name} shows {size}" name="$label" size="$(size_said "$size" "$hz")")" "Its own size did not work" -1 >/dev/null 2>&1 || true
       else
-        said+="$name "
+        next_said+="$monitor"
         takumi notice display "$(words "{name} stays blank" name="$label")" "Type “blank” in Search for what to try" -1 >/dev/null 2>&1 || true
       fi
     done 3<<< "$list"
     # Unplugged: the next time it is a new monitor.
-    local w; local kept=" "; for w in $lit; do [[ "$here" == *" $w "* ]] && kept+="$w "; done; lit=$kept
-    kept=" "; for w in $said; do [[ "$here" == *" $w "* ]] && kept+="$w "; done; said=$kept
+    lit=$next_lit; said=$next_said
   }
   while :; do
     look

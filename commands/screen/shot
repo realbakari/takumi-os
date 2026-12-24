@@ -43,10 +43,27 @@ if (( count > 0 )); then
   [[ $after != no ]] || exec niri msg action "$action"
 fi
 dir=$(capture_shots); mkdir -p "$dir"
-before=$(capture_newest_shot)
 # Saved where niri saves every screenshot, named the same way; a niri too old for --path names it itself.
-want="$dir/$(date '+%Y-%m-%d %H-%M-%S').png"
-if ! niri msg action "$action" --path "$want" >/dev/null 2>&1; then
+# Two selections can begin in one second. Reserve a name before asking,
+# without creating an empty picture that Studio could mistake for a capture.
+stamp=$(date '+%Y-%m-%d %H-%M-%S'); name=$stamp; n=2
+while :; do
+  want="$dir/$name.png"; claim="$dir/.$name.taking"
+  if [[ ! -e "$want" && ! -L "$want" ]]; then
+    if mkdir "$claim" 2>/dev/null; then
+      if [[ ! -e "$want" && ! -L "$want" ]]; then break; fi
+      rmdir "$claim"
+    elif [[ ! -e "$claim" && ! -L "$claim" ]]; then
+      echo "Takumi could not save a screenshot in $dir" >&2; exit 1
+    fi
+  fi
+  name="$stamp $n"; n=$((n + 1))
+done
+trap 'rmdir "$claim" 2>/dev/null || true' EXIT
+before=""
+if ! error=$(niri msg action "$action" --path "$want" 2>&1); then
+  [[ "$error" == *--path* ]] || { echo "Takumi could not take the screenshot" >&2; exit 1; }
+  before=$(capture_newest_shot)
   want=""
   niri msg action "$action" >/dev/null 2>&1 || { echo "Takumi could not take the screenshot" >&2; exit 1; }
 fi
@@ -57,4 +74,5 @@ if ! shot=$(capture_wait_shot "$want" "$before" "$limit"); then
   exit 0
 fi
 if [[ $after == wait ]]; then printf '%s\n' "$shot"; exit 0; fi
+rmdir "$claim"; trap - EXIT
 exec takumi screen markup "$shot"

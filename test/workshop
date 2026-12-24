@@ -179,6 +179,9 @@ check "disconnect: byte for byte again" 'cmp -s "$HOME/.claude/settings.json" "$
   d=$HOME/.codex/sessions/2026/12/24; mkdir -p "$d"
   printf '%s\n' "{\"timestamp\":\"2026-12-24T10:00:00Z\",\"payload\":{\"rate_limits\":{\"primary\":{\"used_percent\":100,\"window_minutes\":300,\"resets_at\":$((now + 600))},\"secondary\":null}}}" '{"rate_limits": broken' '{"payload":{"rate_limits":null}}' > "$d/rollout-a.jsonl"
   [[ "$(takumi agent limits codex --json | jq -c '[.agent, .state, .left, (.windows | length)]')" == '["codex","out",0,1]' ]] || echo "limits: Codex's last figure past a broken line"
+  ln -s "$d/gone" "$d/rollout-gone.jsonl"
+  printf '%s\n' '[{"rate_limits":{"primary":{}}}]' '{"rate_limits":{"primary":{"used_percent":10,"window_minutes":1e400}}}' >> "$d/rollout-a.jsonl"
+  [[ "$(takumi agent limits codex --json | jq -r .state)" == out ]] || echo "limits: a missing record or malformed snapshot hid a valid figure"
 ) > "$t/limits.bad" 2>&1 || echo "it stopped" >> "$t/limits.bad"
 sed 's/^/   FAIL: /' "$t/limits.bad"
 check "the limits, their forecast and the one warning (12 more)" '[[ ! -s "$t/limits.bad" ]]'

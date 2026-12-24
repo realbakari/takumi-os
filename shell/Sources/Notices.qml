@@ -54,18 +54,13 @@ QtObject {
         const safeSummary = notices.scrubCode(n.summary ?? "", code);
         const safeBody = notices.scrubCode(String(n.body ?? "").replace(/<[^>]*>/g, ""), code);
         const urgent = n.urgency === NotificationUrgency.Critical;
+        const icon = notices.core.iconOf(n, true);
         notices.serial += 1;
-        notices.recent = [{ key: "n" + notices.serial, app: n.appName, entry: String(n.desktopEntry ?? ""), icon: notices.iconName(n), summary: safeSummary, body: safeBody,
+        notices.recent = [{ key: "n" + notices.serial, app: n.appName, entry: String(n.desktopEntry ?? ""), icon: icon, summary: safeSummary, body: safeBody,
                             at: Date.now(), n: n, code: code, urgent: urgent, did: "" }]
             .concat(notices.recent.map(e => e.n === n ? Object.assign({}, e, { n: null }) : e)).slice(0, notices.recentCap);
-        if (!n.transient) notices.keep({ ts: Math.floor(Date.now() / 1000), app: n.appName ?? "", icon: notices.iconName(n), summary: safeSummary,
+        if (!n.transient) notices.keep({ ts: Math.floor(Date.now() / 1000), app: n.appName ?? "", icon: icon, summary: safeSummary,
                                          body: safeBody, urgency: urgent ? "critical" : n.urgency === NotificationUrgency.Low ? "low" : "normal" });
-    }
-
-    // notify-send -i gives its icon as a picture ("image://icon/<name>"), not as the app's icon: keep the name.
-    function iconName(n) {
-        const img = String(n.image ?? "");
-        return String(n.appIcon || (img.startsWith("image://icon/") ? decodeURIComponent(img.slice(13)) : ""));
     }
 
     // A message whose notice ran out (or was counted while do not disturb was on) stays open for Everything

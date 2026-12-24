@@ -209,19 +209,23 @@ capture_newest_shot() {
 }
 
 # capture_marked_name <picture>: where its marked-up copy goes: beside it, "<name> marked.png".
-capture_marked_name() { printf '%s marked.png\n' "${1%.*}"; }
+capture_marked_name() {
+  local name=${1##*/}
+  printf '%s marked.png\n' "${1%"$name"}${name%.*}"
+}
 
 # capture_wait_shot <path or ""> <newest before> <seconds>: the screenshot niri is saving, once it is whole (the
 # same size twice in a row). With a path, that file; without (a niri that takes no --path), any newer one.
 capture_wait_shot() {
-  local want=$1 before=$2 n=$(( $3 * 5 )) f size last=""
+  local want=$1 before=$2 n=$(( $3 * 5 )) f size last="" previous=""
   while (( n > 0 )); do
     n=$((n - 1))
     if [[ -n "$want" ]]; then f=$want; else f=$(capture_newest_shot); [[ "$f" != "$before" ]] || f=""; fi
-    if [[ -n "$f" && -s "$f" ]]; then
-      size=$(wc -c < "$f" | tr -d ' ')
-      [[ "$size" == "$last" ]] && { printf '%s\n' "$f"; return 0; }
-      last=$size
+    if [[ -n "$f" && -f "$f" && -s "$f" ]] && size=$(wc -c < "$f" | tr -d ' '); then
+      [[ "$f" == "$previous" && "$size" == "$last" ]] && { printf '%s\n' "$f"; return 0; }
+      previous=$f; last=$size
+    else
+      previous=""
     fi
     sleep 0.2
   done
@@ -231,21 +235,22 @@ capture_wait_shot() {
 # capture_markup <picture>: opens it in satty to mark up. Enter or Esc keeps the work: the marked-up copy is
 # saved beside the picture and copied, as are the toolbar's copy and save; closing the window leaves nothing.
 # Prints the copy's path when one was saved; returns 1 when nothing was.
-capture_markup() {
-  local in=$1 out before after
+capture_markup() (
+  local in=$1 out tmp
   out=$(capture_marked_name "$in")
-  before=none; [[ -f "$out" ]] && before=$(cksum < "$out")
+  # Keep the last good copy until the editor finishes a new one.
+  tmp=$(mktemp -d "$(dirname "$out")/.takumi-markup.XXXXXXXX") || return 1
+  trap 'rm -f "$tmp/marked.png"; rmdir "$tmp"' EXIT
   # satty reads its output name as a date pattern: a % in a file name is written %%.
-  satty --filename "$in" --output-filename "$(printf '%s' "$out" | sed 's/%/%%/g')" \
+  satty --filename "$in" --output-filename "$(printf '%s' "$tmp/marked.png" | sed 's/%/%%/g')" \
     --copy-command wl-copy --save-after-copy --early-exit all \
     --actions-on-enter save-to-clipboard,save-to-file,exit \
     --actions-on-escape save-to-clipboard,save-to-file,exit \
-    --initial-tool arrow --disable-notifications </dev/null >/dev/null 2>&1 || true
-  [[ -s "$out" ]] || return 1
-  after=$(cksum < "$out")
-  [[ "$after" != "$before" ]] || return 1
+    --initial-tool arrow --disable-notifications </dev/null >/dev/null 2>&1 || return 1
+  [[ -s "$tmp/marked.png" && ! -d "$out" ]] || return 1
+  mv -f "$tmp/marked.png" "$out" || return 1
   printf '%s\n' "$out"
-}
+)
 
 # ---- The camera's look: brightness and warmth, set on the camera itself (V4L2 controls through v4l2-ctl,
 # https://www.linuxtv.org/downloads/v4l-dvb-apis/userspace-api/v4l/control.html), so every app that opens it

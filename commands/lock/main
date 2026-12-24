@@ -29,7 +29,21 @@ alive() {
   [[ "$pid" =~ ^[0-9]+$ ]] && [[ "$(ps -p "$pid" -o args= 2>/dev/null || true)" == *takumi-lock* ]]
 }
 
-if alive; then exit 0; fi
+# A second request (for example before sleep) can arrive while the first
+# Lock is starting. A keeper PID alone says nothing about session security.
+wait_for_lock() {
+  for _ in $(seq 50); do
+    if [[ -e "$ready" ]] && alive; then return 0; fi
+    if [[ -s "$pidfile" ]] && ! alive; then break; fi
+    sleep 0.1
+  done
+  [[ -e "$ready" ]] && alive
+}
+unconfirmed() {
+  echo "takumi: the screen could not be locked" >&2
+  exit 1
+}
+if alive; then wait_for_lock || unconfirmed; exit 0; fi
 if command -v qs >/dev/null; then
   lock_qml=""
   for cand in /usr/share/takumi/shell/lock.qml "$here/../../shell/lock.qml"; do
@@ -47,16 +61,18 @@ if command -v qs >/dev/null; then
     else
       TAKUMI_LOCK_READY="$ready" "${keeper[@]}" </dev/null >/dev/null 2>&1 & disown
     fi
-    for _ in $(seq 50); do
-      [[ -e "$ready" ]] && exit 0
-      sleep 0.1
-      [[ -s "$pidfile" ]] && ! alive && break    # the Lock ended before it locked: try the others
-    done
-    alive && [[ -e "$ready" ]] && exit 0
-    # Five seconds and no word: if it is still starting, it will lock; the others would only fight it.
-    alive && exit 0
+    wait_for_lock && exit 0
+    # Leave a slow Lock running, without giving sleep permission to proceed.
+    alive && unconfirmed
   fi
-  if qs -c takumi ipc --any-display call lock lock >/dev/null 2>&1; then exit 0; fi
+  if qs -c takumi ipc --any-display call lock lock >/dev/null 2>&1; then
+    for _ in $(seq 50); do
+      secure=$(qs -c takumi ipc --any-display call lock secure 2>/dev/null) || break
+      [[ "$secure" == true ]] && exit 0
+      sleep 0.1
+    done
+    unconfirmed
+  fi
 fi
-command -v swaylock >/dev/null || { echo "takumi: the screen could not be locked" >&2; exit 1; }
+command -v swaylock >/dev/null || unconfirmed
 exec swaylock -f

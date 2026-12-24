@@ -8,7 +8,7 @@ Speak instead of typing, in any app, with nothing leaving the computer. Press
 While it listens, the Core says "Listening…" with a level that moves as you
 speak, and the microphone's mark shows in the Core. The second press turns it
 into "Writing it down…", then the words appear in the window you were in and
-the Core says "Typed what you said" with their first words.
+the Core says "Typed what you said". The notice contains none of your words.
 
 "Dictate" in the Palette starts and stops it too. `Super+H` is the key Windows
 uses for typing by voice.
@@ -57,8 +57,9 @@ one.
 
 The microphone is recorded into memory (`$XDG_RUNTIME_DIR`), written down by
 the model on this computer, and deleted as soon as it has been written down.
-No text is kept. The words reach the app through `wtype`'s standard input,
-never on a command line where other users could read them. The one thing
+Dictation keeps no transcript file. The words reach the app through
+`wtype`'s standard input, never on a command line where other users could
+read them. A successful direct delivery leaves your clipboard alone. The one thing
 downloaded is the model, once, from whisper.cpp's own models
 (`huggingface.co/ggerganov/whisper.cpp`), and it is checked against the SHA-1
 whisper.cpp publishes for it before it is used.
@@ -88,10 +89,13 @@ takumi voice setup [model]          whisper-cpp and the speech model, asked for 
 3. `whisper-cli -m <model> -f <recording> -l auto -t <threads> -nt -np -sns`
    writes it down, on up to eight of the processor's threads, with its marks
    for silence and noise ("[BLANK_AUDIO]") left out.
-4. The window you were in comes back to the front if another took its place,
-   and `wtype` types the words in a UTF-8 locale, so accents and other
-   scripts come out whole. Without `wtype`, they are copied instead ("Copied
-   what you said · paste it with Super+V").
+4. Takumi asks for the original window back and checks its identity again
+   just before typing. `wtype` uses a UTF-8 locale for accents and other
+   scripts. If the window is gone, focus cannot be verified or typing
+   fails, Takumi puts the transcript on the clipboard for manual paste
+   ("Copied what you said · paste it with Super+V"). This replaces the live
+   copy. It is marked sensitive so Takumi skips it in clipboard history.
+   If the sensitive copy fails, the command reports failure.
 
 While it listens, `$XDG_RUNTIME_DIR/takumi-voice` holds the recorder, the
 meter, the start and the recording. The models live in

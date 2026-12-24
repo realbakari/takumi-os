@@ -212,8 +212,10 @@ history shows only when
 you ask for it, `Super+P` or typing "clipboard", "paste", "copied" or
 "history" (more words narrow it), so a copy never turns up under another
 search. Enter puts the copy back and pastes it into the app you were in, with
-the paste key `Super+V` sends, which works in the terminal too. "Clear the
-clipboard history" asks first.
+the paste key `Super+V` sends, which works in the terminal too. An expired
+entry leaves the current copy untouched. If automatic paste or emoji
+typing fails, the Core offers manual paste. "Clear the clipboard history"
+asks first and removes the copy times from Earlier after the history clears.
 
 On Wayland a copy lives in the app it came from: close the app and there is
 nothing to paste. When its executable is installed, `takumi-clipboard-hold.service` runs

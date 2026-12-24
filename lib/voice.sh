@@ -151,13 +151,14 @@ voice_transcribe() {
   printf '%s\n' "$out" | voice_clean
 }
 
-# voice_type <text>: typed into the window in front, through stdin (never on a command line). Returns 2 when it
-# was copied instead, for want of wtype, and 1 when neither worked.
+# voice_type <text> <window>: check the destination again after the key
+# release delay. A focus request may succeed even if the window has gone.
+# Returns 2 for a private copy instead and 1 when neither worked.
 voice_type() {
-  if command -v wtype >/dev/null; then
+  if [[ -n "$2" && "$(voice_window)" == "$2" ]] && command -v wtype >/dev/null; then
     printf '%s' "$1" | LC_ALL=C.UTF-8 wtype - && return 0
   fi
-  printf '%s' "$1" | wl-copy >/dev/null 2>&1 && return 2
+  printf '%s' "$1" | wl-copy --sensitive >/dev/null 2>&1 && return 2
   return 1
 }
 
@@ -167,9 +168,6 @@ voice_focus() {
   [[ -n "$1" && "$(voice_window)" != "$1" ]] || return 0
   niri msg action focus-window --id "$1" >/dev/null 2>&1 || true
 }
-
-# voice_short <text>: its first words, for a notice.
-voice_short() { if (( ${#1} > 60 )); then printf '%s…\n' "${1:0:60}"; else printf '%s\n' "$1"; fi; }
 
 # --- Talking to Takumi (docs/voice.md): the Core listens, Intent acts, and the answer can be spoken ---
 

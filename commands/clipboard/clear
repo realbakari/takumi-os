@@ -8,6 +8,8 @@ words: clipboard history clear forget wipe paste copied
 glyph: cross
 ABOUT
 set -euo pipefail
-command -v cliphist >/dev/null && cliphist wipe
+command -v cliphist >/dev/null || { echo "The clipboard history is not here" >&2; exit 1; }
+cliphist wipe
+rm -f "$HOME/.local/state/takumi/clipboard-times.tsv"
 takumi notice check "Clipboard history cleared" "" -1
 echo "Clipboard history cleared"

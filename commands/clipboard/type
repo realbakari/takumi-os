@@ -9,6 +9,9 @@ set -euo pipefail
 text=${1:?usage: takumi clipboard type <text>}
 printf '%s' "$text" | wl-copy
 # wtype reads its argument as text only under a UTF-8 locale, which a bare session may not have.
-if command -v wtype >/dev/null; then sleep 0.3; LC_ALL=C.UTF-8 wtype -- "$text"; exit 0; fi
+if command -v wtype >/dev/null; then
+  sleep 0.3
+  LC_ALL=C.UTF-8 wtype -- "$text" && exit 0
+fi
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/words.sh" ]] && { . "$l/words.sh"; break; }; done
 takumi notice edit "$(words "Copied {value}" value="$text")" "paste it with Super+V" -1

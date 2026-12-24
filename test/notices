@@ -375,7 +375,7 @@ const log = [];
 const Quickshell = { execDetached: a => log.push("run " + a.join(" ")), screens: [] };
 // Look/Faces.qml: Takumi's own drawing of an icon first, then the icon theme, "" for a name neither has.
 const Faces = { find: n => !n ? "" : n.startsWith("takumi-") ? "file:///drawn/" + n + ".svg" : n === "appointment-soon" ? "" : n.includes("://") ? n : n.startsWith("/") ? "file://" + n : "icon:" + n, iconOf: (id, e) => Faces.find(e.icon), sender: a => a };
-const DesktopEntries = { byId: () => null };
+const DesktopEntries = { applications: { values: [] }, byId(id) { return this.applications.values.find(e => e.id === id); } };
 const NotificationUrgency = { Low: 0, Normal: 1, Critical: 2 };
 // Style.holdFor as Look/Style.qml says it: how long a notice stays for its words.
 const Style = (() => {
@@ -432,6 +432,20 @@ unknown.image = "image://icon/appointment-soon";
 ok("an icon the theme does not have is not drawn", state.iconOf(unknown) === "");
 unknown.image = "/tmp/shot.png";
 ok("then the message's own picture", state.iconOf(unknown) === "/tmp/shot.png");
+ok("a live picture stays out of the history file", state.iconOf(unknown, true) === "");
+const bare = note("  Written Words ", "Saved", "", { icon: "" });
+bare.image = "image://icon/%e0%a4";
+ok("malformed escapes never drop a notification", state.iconOf(bare) === "" && state.iconOf(bare, true) === "");
+DesktopEntries.applications.values.push({ id: "com.example.Writer", name: "Written words", icon: "ink" });
+ok("a unique sender name resolves the live icon and history name", state.iconOf(bare) === "icon:ink" && state.iconOf(bare, true) === "ink");
+bare.image = "image://icon/ink%2Dblue";
+ok("an explicit image icon wins", state.iconOf(bare) === "icon:ink-blue" && state.iconOf(bare, true) === "ink-blue");
+bare.image = "";
+DesktopEntries.applications.values.push({ id: "another.Writer", name: "Written Words", icon: "pen" });
+ok("ambiguity falls back to a bell", state.iconOf(bare) === "" && state.iconOf(bare, true) === "");
+bare.desktopEntry = "another.Writer";
+ok("the app id wins even with duplicate names", state.iconOf(bare) === "icon:pen" && state.iconOf(bare, true) === "pen");
+DesktopEntries.applications.values.length = 0;
 ok("one of Takumi's own apps wears the icon Takumi drew for it", state.iconOf(note("Takumi", "Updates are ready: 3", "", { icon: "takumi-updates" })) === "file:///drawn/takumi-updates.svg");
 const b = note("Mail", "Invoice", "<b>Your invoice</b> is ready &amp; waiting");
 state.message(b);

@@ -379,14 +379,37 @@ QtObject {
             return new RegExp("(^|[^a-z0-9\\u00c0-\\uffff])" + esc + "($|[^a-z0-9\\u00c0-\\uffff])").test(title);
         });
     }
-    function iconOf(n) {
-        // Takumi's own drawing of it first (Look/Faces.qml). A name nothing has draws a checkerboard, so it is
-        // skipped: then the app's own icon, a picture, or Takumi's bell.
-        const d = n.desktopEntry ? DesktopEntries.byId(n.desktopEntry) : null;
-        // notify-send -i also sends the name as a picture, which reads "image://icon/<name>".
+    function iconName(value) {
+        const text = String(value ?? "");
+        if (!text.startsWith("image://icon/")) return text;
+        try { return decodeURIComponent(text.slice(13)); } catch (e) { return ""; }
+    }
+    // History keeps a name that can follow the theme, never a live image handle.
+    function iconOf(n, keepName) {
+        const app = iconName(n.appIcon), drawn = Faces.find(app);
+        if (drawn) return keepName ? app : drawn;
+        const entry = n.desktopEntry ? DesktopEntries.byId(n.desktopEntry) : null;
+        if (entry) {
+            const icon = Faces.iconOf(entry.id, entry);
+            if (icon) return keepName ? (entry.icon || entry.id) : icon;
+        }
         const img = String(n.image ?? "");
-        const pic = img.startsWith("image://icon/") ? Faces.find(decodeURIComponent(img.slice(13))) : img;
-        return Faces.find(n.appIcon) || (d ? Faces.iconOf(d.id, d) : "") || pic;
+        if (img.startsWith("image://icon/")) {
+            const name = iconName(img), picture = Faces.find(name);
+            if (picture) return keepName ? name : picture;
+        } else if (img && !keepName) return img;
+        // Only an unambiguous display name can fill in a missing desktop ID.
+        // This match is for artwork alone. It never decides where a click goes.
+        const sender = String(n.appName ?? "").trim().toLowerCase();
+        if (!sender || n.desktopEntry) return "";
+        let match = null;
+        for (const e of DesktopEntries.applications.values) {
+            if (String(e.name ?? "").trim().toLowerCase() !== sender) continue;
+            if (match) return "";
+            match = e;
+        }
+        if (!match) return "";
+        return keepName ? (match.icon || match.id) : Faces.iconOf(match.id, match);
     }
     // What a message says now: an app may rewrite a message it already sent (a download's progress).
     function live(item, field) {

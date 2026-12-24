@@ -136,8 +136,7 @@ case "$what" in on | off | now) ;; *) echo "usage: takumi power hibernate <on|of
 
 if [[ $what == now ]]; then
   power_hibernate_ready || core_fail 5 "Hibernation is off. Turn it on first: takumi power hibernate on"
-  takumi lock >/dev/null 2>&1 || true
-  sleep 1
+  takumi lock >/dev/null 2>&1 || core_fail 1 "The computer could not hibernate"
   systemctl hibernate || core_fail 1 "The computer could not hibernate"
   exit 0
 fi
