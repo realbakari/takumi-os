@@ -8748,6 +8748,17 @@
   "What do you want to build?": "Was möchtest du erstellen?",
   "Ctrl+Enter to build": "Mit Strg+Enter erstellen",
   "Send the description and any selected source file to the assistant?": "Die Beschreibung und gegebenenfalls die ausgewählte Quelldatei an den Assistenten senden?",
+  "Writing {name}…": "{name} wird geschrieben…",
+  "Draft": "Entwurf",
+  "Make this change": "Diese Änderung machen",
+  "Next change: {text}": "Nächste Änderung: {text}",
+  "Something to change? It is made as soon as this version is saved": "Etwas ändern? Es geschieht, sobald diese Version gespeichert ist",
+  "The files show here while they are written. Large projects can take ten minutes or more.": "Die Dateien erscheinen hier, während sie geschrieben werden. Große Projekte können zehn Minuten oder länger dauern.",
+  "{who} did not answer in time. Try again.": "{who} hat nicht rechtzeitig geantwortet. Versuch es noch einmal.",
+  "Nothing new for {n} minutes. The assistant may still be thinking.": {
+    "one": "Seit {n} Minute nichts Neues. Der Assistent denkt vielleicht noch nach.",
+    "other": "Seit {n} Minuten nichts Neues. Der Assistent denkt vielleicht noch nach."
+  },
   "Code from {app} · press to copy": "Code von {app} · drücken zum Kopieren",
   "Bluetooth device": "Bluetooth-Gerät",
   "Files you carry": "Dateien, die du mitträgst",

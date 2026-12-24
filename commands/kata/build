@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Describe an app or plan for the assistant to write for review
-usage: [name] [--auto|--project] [--from <file>] [--asset <file>]… [--request | --reply <file> --seen <token>] < description
+usage: [name] [--auto|--project] [--from <file>] [--asset <file>]… [--progress] [--request | --reply <file> --seen <token>] < description
 risk: 1
 undo: hand · Delete the new draft to discard it
 hidden: yes
@@ -12,13 +12,13 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do
 done
 declare -F kata_draft >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # See docs/kata.md. The assistant receives source and attachment metadata, never asset bodies.
-# Success prints the path to review. Never load a project, install a launcher or run a generated command.
-usage() { echo "usage: takumi kata build [name] [--auto|--project] [--from <file>] [--asset <file>]… [--request | --reply <file> --seen <token>] < description" >&2; exit 2; }
+# Success prints the path to review. With --progress, JSON lines before it say what is being written (lib/kata/live.py). Never load a project, install a launcher or run a generated command.
+usage() { echo "usage: takumi kata build [name] [--auto|--project] [--from <file>] [--asset <file>]… [--progress] [--request | --reply <file> --seen <token>] < description" >&2; exit 2; }
 bad() { words "The assistant could not write a valid draft. Try a simpler description." >&2; exit 5; }
 project_files() { python3 -I "$l/kata/project.py" "$@"; }
 name="" project=no from="" given=no stage="" parent=""
 assets=()
-mode=provider reply="" seen=""
+mode=provider reply="" seen="" progress=no live=""
 while (( $# )); do
   case "$1" in
     --request) [[ $mode == provider ]] || usage; mode=request ;;
@@ -26,6 +26,7 @@ while (( $# )); do
     --seen) [[ -z "$seen" && -n "${2:-}" ]] || usage; seen=$2; shift ;;
     --project) [[ $project == no ]] || usage; project=yes ;;
     --auto) [[ $project == no ]] || usage; project=auto ;;
+    --progress) progress=yes ;;
     --asset) [[ -n "${2:-}" ]] || usage; assets+=("$2"); shift ;;
     --from) [[ -z "$from" && -n "${2:-}" ]] || usage; from=$2; shift ;;
     -*) usage ;;
@@ -42,7 +43,7 @@ if [[ $mode != provider ]]; then
 fi
 if (( ${#assets[@]} )); then project=yes; fi
 umask 077
-trap '[[ -z "$stage" ]] || rm -f "$stage"; intent_end' EXIT
+trap '[[ -z "$stage" ]] || rm -f "$stage"; [[ -z "$live" ]] || kill "$live" 2>/dev/null || true; intent_end' EXIT
 trap 'exit 143' TERM INT
 intent_begin
 : > "$intent_tmp/source"
@@ -101,7 +102,18 @@ case "$mode" in
     (( rc == 0 )) || bad ;;
   provider)
     rc=0
+    if [[ $progress == yes && "$(intent_engine)" == claude ]]; then
+      : > "$intent_tmp/answer"
+      python3 -I "$l/kata/live.py" "$intent_tmp/answer" & live=$!
+    fi
     kata_draft || rc=$?
+    if [[ -n "$live" ]]; then
+      # It ends by itself at the end of an answer; one that never came leaves it waiting.
+      (( rc == 0 )) || kill "$live" 2>/dev/null || true
+      wait "$live" 2>/dev/null || true
+      live=""
+      (( rc )) || printf '{"phase":"checking"}\n'
+    fi
     if (( rc )); then [[ -n "$intent_why" ]] || bad; printf '%s\n' "$intent_why" >&2; exit "$rc"; fi ;;
 esac
 

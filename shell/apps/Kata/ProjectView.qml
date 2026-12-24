@@ -16,6 +16,7 @@ Item {
     readonly property bool ready: !!store && store.busy < 0 && !store.readFailed
     onEntryChanged: {
         selection = "";
+        change.text = store?.takeUnsent() ?? "";
         review.toTop();
         tree.toTop();
     }
@@ -57,7 +58,7 @@ Item {
                 spacing: Style.stepItem
                 visible: !project.confirming
                 enabled: project.ready
-                Verb { objectName: project.store ? "refine" : ""; most: parent.width; primary: true; text: Words.tr("Refine"); onClicked: project.store.refine() }
+                Verb { objectName: project.store ? "refine" : ""; most: parent.width; text: Words.tr("Refine"); onClicked: project.store.refine(change.text) }
                 Verb { objectName: "project-run"; most: parent.width; text: Words.tr("Run"); onClicked: project.store.projectAction("run") }
                 Verb {
                     objectName: "project-pin"
@@ -84,6 +85,41 @@ Item {
                 onVisibleChanged: if (visible) cancel.forceActiveFocus()
                 Verb { id: cancel; objectName: "project-cancel"; most: parent.width; text: Words.tr("Cancel"); onClicked: project.store.hush() }
                 Verb { objectName: "project-confirm"; most: parent.width; text: Words.tr("Trust and run"); onClicked: project.store.projectAction("confirm") }
+            }
+            Column {
+                width: parent.width
+                spacing: Style.stepItem
+                visible: !project.confirming
+                enabled: project.ready
+                Description {
+                    id: change
+                    objectName: "change"
+                    width: parent.width
+                    implicitHeight: Math.max(Style.space(96), Math.min(Style.space(200), input.contentHeight + Style.space(64)))
+                    hint: Words.tr("Describe the changes you want")
+                    invalid: Array.from(text).length > 4000
+                    onAccepted: ask.clicked()
+                }
+                Verb {
+                    id: ask
+                    objectName: "make-change"
+                    most: parent.width
+                    primary: change.text.trim() !== ""
+                    enabled: change.text.trim() !== "" && !change.invalid
+                    text: Words.tr("Make this change")
+                    onClicked: if (enabled && project.store.change(change.text)) change.text = ""
+                    Accessible.description: Words.tr("Your assistant receives the description and project source. Data files stay on this device. You get a new copy.")
+                }
+                Label {
+                    width: parent.width
+                    text: change.invalid ? Words.tr("Use a description of 1 to 4000 characters")
+                        : Words.tr("Your assistant receives the description and project source. Data files stay on this device. You get a new copy.")
+                    color: change.invalid ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
+                    font.pixelSize: Style.caption
+                    font.weight: Font.Normal
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideNone
+                }
             }
             Shortcut { sequence: "Escape"; enabled: project.confirming; onActivated: project.store.hush() }
             Said { width: parent.width; store: project.store; item: 0 }
@@ -120,75 +156,14 @@ Item {
                 text: Words.tr("Local file") + " · " + Words.size(project.current?.bytes ?? 0)
                 dim: Style.textDim
             }
-            Rectangle {
+            Code {
+                id: code
+                objectName: "project-source"
                 visible: project.current?.kind === "source"
                 width: parent.width
                 height: Math.max(Style.space(300), review.height - y - body.y - review.foot)
-                color: Theme.surface
-                radius: Style.rowRadius
-                border.width: Style.hairline
-                border.color: Theme.tint(Style.lineHair)
-                FocusRing { shown: code.activeFocus }
-                ListView {
-                    id: code
-                    objectName: "project-source"
-                    readonly property string source: project.current?.text ?? ""
-                    readonly property string path: project.current?.path ?? ""
-                    anchors.fill: parent
-                    anchors.margins: Style.stepGroup
-                    model: visible ? source.split("\n") : []
-                    clip: true
-                    activeFocusOnTab: true
-                    keyNavigationEnabled: false
-                    boundsBehavior: Flickable.StopAtBounds
-                    onModelChanged: positionViewAtBeginning()
-                    // Scroll from the reader's current position, even after using the wheel.
-                    function scrollBy(amount) {
-                        cancelFlick();
-                        contentY = Math.max(originY, Math.min(originY + contentHeight - height, contentY + amount));
-                    }
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Up) scrollBy(-Style.stepRegion);
-                        else if (event.key === Qt.Key_Down) scrollBy(Style.stepRegion);
-                        else if (event.key === Qt.Key_PageUp) scrollBy(-height + Style.stepRegion);
-                        else if (event.key === Qt.Key_PageDown) scrollBy(height - Style.stepRegion);
-                        else if (event.key === Qt.Key_Home) positionViewAtBeginning();
-                        else if (event.key === Qt.Key_End) positionViewAtEnd();
-                        else return;
-                        event.accepted = true;
-                    }
-                    Accessible.role: Accessible.StaticText
-                    Accessible.name: path
-                    Follow { view: code }
-                    Fades { view: code; ground: Theme.surface }
-                    delegate: Row {
-                        id: line
-                        required property int index
-                        required property string modelData
-                        width: code.width
-                        spacing: Style.stepGroup
-                        Label {
-                            id: number
-                            width: Style.space(48)
-                            text: String(line.index + 1)
-                            horizontalAlignment: Text.AlignRight
-                            tracked: false
-                            dim: Style.textDim
-                            font.family: Style.monoFamily
-                            font.pixelSize: Style.caption
-                        }
-                        Label {
-                            width: Math.max(0, line.width - number.width - line.spacing)
-                            text: line.modelData || " "
-                            tracked: false
-                            font.family: Style.monoFamily
-                            font.pixelSize: Style.caption
-                            font.weight: Font.Normal
-                            wrapMode: Text.Wrap
-                            elide: Text.ElideNone
-                        }
-                    }
-                }
+                path: project.current?.path ?? ""
+                source: project.current?.text ?? ""
             }
         }
     }

@@ -13,3 +13,5 @@ Kept 1.0 Kept.qml
 Description 1.0 Description.qml
 ProjectView 1.0 ProjectView.qml
 ActionSearch 1.0 ActionSearch.qml
+BuildView 1.0 BuildView.qml
+Code 1.0 Code.qml

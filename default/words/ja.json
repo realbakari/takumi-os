@@ -8536,6 +8536,16 @@
   "What do you want to build?": "何を作りますか？",
   "Ctrl+Enter to build": "Ctrl+Enter で作成",
   "Send the description and any selected source file to the assistant?": "説明と、選択したソースファイルがあればそのファイルをアシスタントに送信しますか？",
+  "Writing {name}…": "{name} を書いています…",
+  "Draft": "下書き",
+  "Make this change": "この変更をする",
+  "Next change: {text}": "次の変更: {text}",
+  "Something to change? It is made as soon as this version is saved": "変更したいことは？この版が保存されるとすぐに行います",
+  "The files show here while they are written. Large projects can take ten minutes or more.": "ファイルは書かれている間ここに表示されます。大きなプロジェクトは10分以上かかることがあります。",
+  "{who} did not answer in time. Try again.": "{who} が時間内に応答しませんでした。もう一度お試しください。",
+  "Nothing new for {n} minutes. The assistant may still be thinking.": {
+    "other": "{n}分間、新しい内容はありません。アシスタントはまだ考えているかもしれません。"
+  },
   "Code from {app} · press to copy": "{app} のコード · 押すとコピー",
   "Bluetooth device": "Bluetooth デバイス",
   "Files you carry": "持ち運び中のファイル",
