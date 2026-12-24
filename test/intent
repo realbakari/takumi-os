@@ -514,9 +514,9 @@ for entry in default/applications/takumi-*.desktop; do
   mkdir -p "$t/launch/$group"
   stub=$t/launch/$group/$action
   printf '%s\n' '#!/usr/bin/env bash' ": <<'ABOUT'" 'summary: fake' 'risk: 0' 'hidden: yes' 'ABOUT' \
-    '[[ $# == 0 && -z ${TAKUMI_READER:-} ]] || exit 9' 'echo "$0" >> "$FAKE/launched"' > "$stub"
+    '[[ $# == 0 && -z ${TAKUMI_READER:-}${TAKUMI_ASK_REQUEST:-}${TAKUMI_MCP_ALLOW_RISK:-}${TAKUMI_CORE:-} ]] || exit 9' 'echo "$0" >> "$FAKE/launched"' > "$stub"
   chmod +x "$stub"
-  check "launch routes $title to $group $action" 'takumi app launch "$title" && [[ "$(tail -n 1 "$FAKE/launched")" == "$stub" ]]'
+  check "launch routes $title to $group $action" 'TAKUMI_CORE=1 TAKUMI_MCP_ALLOW_RISK=1 TAKUMI_ASK_REQUEST=old takumi app launch "$title" && [[ "$(tail -n 1 "$FAKE/launched")" == "$stub" ]]'
 done
 check "settings uses the non-toggling Core door" 'takumi app launch "Quick settings" && grep -qx -- "-c takumi ipc --any-display call core settings" "$FAKE/shell"'
 check "the launcher lists one name per app plus Quick settings" '[[ $(takumi app launch --list | sort -u | wc -l) -eq $(( $(printf "%s\n" default/applications/takumi-*.desktop | wc -l) + 1 )) ]]'

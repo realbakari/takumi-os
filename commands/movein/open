@@ -13,11 +13,14 @@ here=$(dirname "$(readlink -f "$0")")
 # by "move in", "old computer", "copy from windows" or "mac"), so this stays out of the command rows and the
 # Palette shows one row, not two. A Move in already open comes forward instead of a second one.
 if command -v niri >/dev/null && command -v jq >/dev/null; then
-  id=$(niri msg --json windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Move in") | .id) // empty' 2>/dev/null || true)
+  id=$(niri msg --json windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Move in" and ((.app_id // "") | test("quickshell"; "i"))) | .id) // empty' 2>/dev/null || true)
   [[ -z "$id" ]] || exec niri msg action focus-window --id "$id"
 fi
 qml=""
 for c in "$here/../../shell/apps/movein.qml" /usr/share/takumi/shell/apps/movein.qml; do [[ -f "$c" ]] && { qml=$c; break; }; done
 [[ -n "$qml" ]] || { echo "Move in is not installed: shell/apps/movein.qml is missing" >&2; exit 1; }
 command -v qs >/dev/null || { echo "Move in needs Quickshell (qs)" >&2; exit 1; }
-exec qs -p "$qml"
+# Agents wait for the command. Return after the window loads, even when
+# the person leaves Move in open for the whole transfer.
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/call.sh"; break; }; done
+app_start "$qml" "Move in"

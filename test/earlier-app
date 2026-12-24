@@ -283,7 +283,9 @@ check "and backups leave it out" '( . lib/backup.sh; backup_excludes "$t/exclude
 takumi earlier open "yesterday 3pm"
 check "open starts the window in its own unit, at the moment asked for" 'grep -q "^systemd-run --user --quiet --collect --unit=takumi-earlier --setenv=TAKUMI_EARLIER_AT=$(at "$yesterday" 15:00) --setenv=TAKUMI_EARLIER_FILTER=all qs -p $repo/shell/apps/earlier.qml$" "$FAKE/calls"'
 touch "$FAKE/qs-open"; : > "$FAKE/calls"
+echo '[{"id":4,"title":"Earlier","app_id":"firefox"},{"id":5,"title":"Earlier","app_id":"org.quickshell"}]' > "$FAKE/windows"
 takumi earlier open --files
+check "an existing Earlier comes forward without focusing a similarly titled browser" 'grep -qx "niri msg action focus-window --id 5" "$FAKE/calls"'
 check "an open window goes there instead" 'grep -q "^qs -p $repo/shell/apps/earlier.qml ipc --any-display call earlier go 0 files$" "$FAKE/calls" && ! grep -q systemd-run "$FAKE/calls"'
 check "words that are not a time are refused" '! takumi earlier open "the party" >/dev/null 2>&1'
 check "the window answers go, not show or listen, and is not part of the shell" 'grep -q "function go(at: string, filter: string): void" shell/apps/earlier.qml && ! grep -qE "import \"\.\./(Core|Sky)\"" shell/apps/earlier.qml && ! grep -q "apps/" shell/shell.qml'

@@ -427,5 +427,22 @@ check "only the visible password field rejects and refocuses" 'grep -q "page.cur
 check "held Enter and Escape cannot run through several steps" 'grep -q "event.isAutoRepeat.*Qt.Key_Enter.*Qt.Key_Escape" shell/apps/MoveIn/Page.qml'
 check "Back from Apps, a page under What, drops only the waiting apps: What's folders go on being measured" 'grep -q "onGoBack: { move.dropWaiting(); move.page = \"what\"; }" shell/apps/MoveIn/AppsPage.qml'
 check "Back cancels what the page started: a late answer is dropped, waiting apps are not got" 'for f in Cloud Drive Network Whose What; do grep -q "onGoBack: { move.cancel();" shell/apps/MoveIn/${f}Page.qml || exit 1; done; grep -q "if (reachProc.ticket !== move.ticket)" shell/apps/MoveIn/MoveInState.qml && grep -q "if (lookProc.ticket !== move.ticket) return;" shell/apps/MoveIn/MoveInState.qml && grep -q "getQueue = \[\]; getting = g;" shell/apps/MoveIn/MoveInState.qml'
+# An open app cannot hold the calling assistant until the person closes it.
+fake niri <<'FAKE'
+#!/usr/bin/env bash
+echo '[{"title":"Move in","app_id":"firefox","id":7}]'
+FAKE
+fake qs <<'FAKE'
+#!/usr/bin/env bash
+[[ $1 == -p && $2 == */movein.qml ]] || exit 1
+echo "$$" > "$FAKE/window"
+for ((i=0; i<40; i++)); do
+  [[ ! -e "$FAKE/window" ]] && exit 0
+  sleep 0.1
+done
+exit 1
+FAKE
+check "a launch returns while its window is still open" 'takumi app launch movein && [[ -s "$FAKE/window" ]] && kill -0 "$(cat "$FAKE/window")"'
+rm -f "$FAKE/window"
 echo "   $n Move in checks against fake rsync, gio, udisks, nmcli, flatpak and avahi"
 exit $status

@@ -33,7 +33,11 @@ fi
 qml=$(earlier_window "$here") || { echo "takumi: Earlier's window is missing (shell/apps/earlier.qml)" >&2; exit 1; }
 command -v qs >/dev/null || { echo "takumi: Earlier needs Quickshell (qs)" >&2; exit 1; }
 # Open already: it goes there and comes to the front.
-if qs -p "$qml" ipc --any-display call earlier go "${at:-0}" "$filter" >/dev/null 2>&1; then exit 0; fi
+if qs -p "$qml" ipc --any-display call earlier go "${at:-0}" "$filter" >/dev/null 2>&1; then
+  id=$(niri msg --json windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Earlier" and ((.app_id // "") | test("quickshell"; "i"))) | .id) // empty' 2>/dev/null || true)
+  if [[ -n "$id" ]]; then niri msg action focus-window --id "$id" >/dev/null 2>&1 || true; fi
+  exit 0
+fi
 if command -v systemd-run >/dev/null && systemctl --user show-environment >/dev/null 2>&1; then
   systemctl --user is-active --quiet takumi-earlier.service 2>/dev/null && exit 0   # starting a moment ago
   systemd-run --user --quiet --collect --unit=takumi-earlier --setenv=TAKUMI_EARLIER_AT="$at" --setenv=TAKUMI_EARLIER_FILTER="$filter" \
