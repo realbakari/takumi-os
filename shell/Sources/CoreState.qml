@@ -312,6 +312,12 @@ QtObject {
     function dismissNotice() { if (flash) endFlash(); else if (head) drop(head, null); }
     // The key that puts every notice away (Super+Escape), the ones do not disturb is counting included.
     function clearNotices() {
+        // While the talk key is down, Esc arrives through the desktop's
+        // Mod+Escape binding, before the listener can handle a key event.
+        if (companion?.byKey && (companion.hearing || companion.mode === "writing")) {
+            companion.cancel();
+            return;
+        }
         const all = queue, held = waiting;
         endFlash();
         dropCode();

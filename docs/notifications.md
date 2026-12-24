@@ -87,7 +87,7 @@ leaves the Core the moment sharing starts.
 | Keys | Does |
 |---|---|
 | `Super+Shift+Space` | Acts on the notice on show: copies its code if it has one, else does what a press does; with no notice, copies the code waiting at rest |
-| `Super+Escape` | Puts every notice away, a code waiting at rest and the ones do not disturb is counting included |
+| `Super+Escape` | Cancels a held voice request during recording or transcription. Otherwise it clears notices, including waiting codes and held messages. |
 | `Super+Alt+Page Down` | The next waiting notice comes forward, as a press on "3 more" does; this one waits at the back |
 | `Super+Alt+Page Up` | The one before comes back |
 

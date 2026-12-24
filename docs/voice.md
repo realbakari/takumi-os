@@ -34,8 +34,8 @@ light; the bars still follow a voice.
 When Intent needs an answer ("Keep this?", a password, "Run takumi install
 docker?"), the Core opens into the Palette and asks there, as it does for a
 typed request. Esc while it listens or writes down puts it away and nothing
-is sent (with `Super` still held, `Super+Esc` is niri's key for putting
-messages away, so let go first); a new press of `Super+Space` while it speaks
+is sent. You can press Esc before releasing the talk shortcut. Your
+notifications stay in place. A new press of `Super+Space` while it speaks
 stops the voice.
 
 "Talk to Takumi" in the Palette, or `takumi voice talk`, listens the same

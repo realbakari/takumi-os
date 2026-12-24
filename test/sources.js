@@ -111,8 +111,15 @@ ok("another window closing leaves focus where it is", niri.focusedWindowId === 8
   const binding = name => block(lines, after(lines, 0, new RegExp(" " + name + ": "))).split(/: (.*)/s)[1];
   const hidden = binding("hidden"), filled = binding("filled"), resting = binding("resting"), withdrawn = binding("withdrawn"), overWork = binding("overWork");
   const blur = binding("BackgroundEffect.blurRegion"), margin = binding("edgeMargin");
+  const inset = new Function("outputWidth", "rest", "Style", binding("sideInset"));
+  const marginFor = (w, row, scale = 1, softwareDrawing = true) =>
+    inset(w, {implicitWidth: row}, {softwareDrawing, space: n => n * scale});
+  ok("software drawing skips empty sides but leaves a wide status row intact",
+     marginFor(1920, 760) === 440 && marginFor(1920, 1500) === 146);
+  ok("narrow screens, large controls and accelerated output retain the entire surface",
+     !marginFor(960, 780) && !marginFor(1920, 760, 2) && !marginFor(1920, 760, 1, false));
   const check = new Function("niri", "output", "Style", "Theme", "noticing", "open", `
-    const approving = false, voicing = false, width = 1366, height = 52, glass = {};
+    const approving = false, voicing = false, width = 1040, outputWidth = 1366, height = 52, glass = {};
     const filled = (() => ${filled})();
     const hidden = (() => ${hidden})();
     const overWork = ${overWork};
@@ -132,6 +139,8 @@ ok("another window closing leaves focus where it is", niri.focusedWindowId === 8
   ok("a notice or opened Palette can return over fullscreen", state("eDP-1", true).effect && state("eDP-1", false, true).effect);
   feed({ WindowOpenedOrChanged: { window: {id: 8, workspace_id: 1, is_focused: true, layout: {tile_size: [1346, 720]}} } });
   ok("maximising with a layout gap leaves no Core blur", absent());
+  feed({ WindowLayoutsChanged: {changes: [[8, {tile_size: [1100, 720]}]]} });
+  ok("a window wider than the panel buffer still leaves the Core visible", !state().offscreen);
   feed({ WindowLayoutsChanged: {changes: [[8, {tile_size: [700, 720]}]]} });
   ok("restoring the browser brings back the capsule and blur", !state().offscreen && state().effect);
   feed({OverviewOpenedOrClosed: {is_open: true}});

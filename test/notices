@@ -498,6 +498,14 @@ tick(1500);
 ok("then the code waits at rest, and the line counts from when it came", !state.noticeActive && state.keptCode.code === "114477" && state.keptCode.app === "Mail" && state.codeTimer.running && state.codeTimer.interval === 51500);
 state.message(note("Mail", "Lunch?", "At one"));
 ok("another message does not take it", state.noticeTitle === "Lunch?" && state.keptCode !== null);
+for (const mode of ["listening", "writing"]) {
+  let cancels = 0;
+  state.companion = { byKey: true, hearing: mode === "listening", mode, cancel() { cancels++; } };
+  state.clearNotices();
+  ok("Escape with the talk key down cancels " + mode + " and leaves notices alone",
+     cancels === 1 && state.noticeTitle === "Lunch?" && state.keptCode.code === "114477");
+}
+state.companion = null;
 state.clearNotices();
 ok("the clear key puts it away too", state.keptCode === null && !state.codeTimer.running);
 code("Mail", "114477"); tick(8500);

@@ -27,6 +27,9 @@ On a VM marked for software drawing the shell starts with Qt's basic
 render loop, keeping scene updates and drawing on one thread. An explicit
 `QSG_RENDER_LOOP` takes precedence. The renderer itself is unchanged.
 A physical computer using software fallback keeps its normal Qt loop.
+On software displays the Dock trims unused transparent margins on both
+sides. Its status row and full-screen detection still use the full output
+width. Switching panels keeps the same drawing area.
 
 ## First run
 

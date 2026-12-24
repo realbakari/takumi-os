@@ -34,7 +34,7 @@ PanelWindow {
     onApprovingChanged: if (approving) { Qt.callLater(() => approval.focusField()); trace.play(); }
     onOpenChanged: if (open) trace.play()
     // Listening, and writing down what it heard: the keyboard is the Core's, so Esc reaches it (and a key let go,
-    // when niri hands that over). Super+Esc stays niri's, so Esc puts it away once the key is let go.
+    // when delivered). CoreState also handles Escape with the desktop modifier still held.
     readonly property bool hearingKey: voicing && (companion.hearing || companion.mode === "writing")
     onHearingKeyChanged: if (hearingKey) Qt.callLater(() => voiceView.focusKeys())
     // A theme chosen: the Core's light runs in the new accent as the Sky opens (Sky/SkyCanvas.qml).
@@ -70,7 +70,7 @@ PanelWindow {
         if (!ws || ws.output !== output) return false;
         if (w.is_fullscreen === true) return true;
         const size = w.layout?.tile_size;
-        return !!size && size[0] >= width - Style.niriGap * 2 - 1;
+        return !!size && size[0] >= outputWidth - Style.niriGap * 2 - 1;
     }
     // Overview also takes the capsule offscreen, but must leave the strip layout intact.
     // Over your work (Core/Work.qml) it stays, whatever window is in front: it says where you are and what the time is.
@@ -95,6 +95,17 @@ PanelWindow {
     // lays the windows out on the other side.
     readonly property bool atTop: Style.coreTop
     anchors { left: true; right: true; top: win.atTop; bottom: !win.atTop }
+    // Avoid redrawing a screen-wide transparent buffer on software displays.
+    // Keep one size across panels and leave room for a wider status row and
+    // its shadow. Measure the row against the output, never its own margins.
+    readonly property int outputWidth: win.screen?.width ?? 0
+    readonly property int sideInset: {
+        if (!Style.softwareDrawing) return 0;
+        const span = Math.max(Style.space(1040), rest.implicitWidth + Style.space(128));
+        return Math.max(0, Math.floor((outputWidth - span) / 2));
+    }
+    margins.left: sideInset
+    margins.right: sideInset
     // The room an open panel has on this screen: Style.coreSurface, and never past the gap at the screen's other edge (a
     // small or closely scaled screen, larger text).
     readonly property int surface: Math.min(Style.coreSurface, (win.screen?.height ?? Style.coreSurface + Style.gap * 2) - Style.gap * 2)
@@ -290,7 +301,7 @@ PanelWindow {
 
             Rest {
                 id: rest
-                niri: win.niri; poll: win.poll; output: win.output; screenWidth: win.width; core: win.core
+                niri: win.niri; poll: win.poll; output: win.output; screenWidth: win.outputWidth; core: win.core
                 working: pane.workingLine; workingTitle: pane.workingTitle; workingIcon: pane.workingIcon
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
