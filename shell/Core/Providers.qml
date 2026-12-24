@@ -151,7 +151,7 @@ QtObject {
           accept: (q, l) => /^(sign|trim|cut|shorten) \S/.test(l) },
         // Hands (docs/hands.md): "Lend a hand" starts it; while it is on, Stop Hands and, when paused, Go on.
         { kind: "Hands",     weight: 1.0,  icon: "pointer", cmd: q => ["takumi", "palette", "hands", q],
-          accept: (q, l) => q.length >= 3 && hasAny(l, ["hand", "hands", "lend", "take over", "do it for me", "show me how", "stop"]) },
+          accept: (q, l) => q.length >= 3 && hasAny(l, ["hand", "hands", "lend", "take over", "do it for me", "show me how", "stop", "claude", "codex"]) },
         // What was changed today and can go back, whoever changed it (docs/undo.md).
         { kind: "Undo",      weight: 1.0,  icon: "history", cmd: q => ["takumi", "palette", "undo", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["undo", "put back", "take back", "revert", "mistake"]) || l.startsWith(undoWord) },
@@ -429,9 +429,14 @@ QtObject {
             }
         }
         // While Hands is on, what you type is first of all for it: "Tell Hands: …" runs takumi hands tell.
-        if (HandsState.shown)
-            first.push({ id: "hands:tell", title: Words.tr("Tell Hands: {words}", { words: q }), subtitle: Words.tr("Hands reads it before its next act"),
-                         icon: "pointer", kind: "Hands", score: 100, steady: true, keywords: q, run: ["takumi", "hands", "tell", q] });
+        if (HandsState.shown && l === "hands")
+            first.push({ id: "hands:session", title: Words.tr("Hands"), subtitle: HandsState.provider,
+                         icon: "pointer", kind: "Hands", score: 100, steady: true, keywords: q, view: "hands" });
+        else if (HandsState.shown && !["hands setup", "set up hands", "setup hands"].includes(l)) {
+            const action = HandsState.action(q, "typed");
+            first.push({ id: "hands:tell", title: action.title || Words.tr("Tell Hands: {words}", { words: q }),
+                         subtitle: HandsState.provider, icon: action.icon, kind: "Hands", score: 100, steady: true, keywords: q, run: action.run });
+        }
         // A sentence: Intent's row, asked as a conversation in the Core (takumi intent ask, docs/intent.md).
         if (q.includes(" ")) first.push({ id: "intent:" + q, title: q, subtitle: "Ask Intent", icon: "quote", kind: "Intent", score: 0.3, converse: true, run: ["takumi", "intent", "ask", q] });
         acc = first; rows = rank(acc);

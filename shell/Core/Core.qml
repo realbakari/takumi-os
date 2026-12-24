@@ -151,13 +151,20 @@ PanelWindow {
             anchors.centerIn: parent
             spacing: Style.space(6)
             // Hands first, then the privacy mark, last, as at rest.
-            Icon { visible: HandsState.shown; anchors.verticalCenter: parent.verticalCenter; name: "pointer"; size: Style.iconSmall; color: Theme.foreground }
-            Label {
+            Pressable {
                 visible: HandsState.shown
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, Style.space(280))
-                text: HandsState.handsWords
-                font.pixelSize: Style.restSmall; font.weight: Font.Medium
+                width: Style.iconSmall + Style.space(6) + keptHands.width; height: Style.space(24)
+                accessibleName: HandsState.handsWords
+                onClicked: win.core.open_("hands")
+                Icon { anchors.verticalCenter: parent.verticalCenter; name: "pointer"; size: Style.iconSmall; color: Theme.foreground }
+                Label {
+                    id: keptHands
+                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, Style.space(280), win.width * 0.35)
+                    text: HandsState.handsWords
+                    font.pixelSize: Style.restSmall; font.weight: Font.Medium
+                }
             }
             Pressable {
                 visible: HandsState.shown
@@ -218,6 +225,7 @@ PanelWindow {
             AnchorChanges { target: displayDeck; anchors.bottom: undefined; anchors.top: displayDeck.parent.top }
             AnchorChanges { target: netDeck; anchors.bottom: undefined; anchors.top: netDeck.parent.top }
             AnchorChanges { target: cockpitView; anchors.bottom: undefined; anchors.top: cockpitView.parent.top }
+            AnchorChanges { target: handsView; anchors.bottom: undefined; anchors.top: handsView.parent.top }
             AnchorChanges { target: messagesView; anchors.bottom: undefined; anchors.top: messagesView.parent.top }
             AnchorChanges { target: trace; anchors.top: undefined; anchors.bottom: body.bottom }
         }
@@ -235,14 +243,14 @@ PanelWindow {
                         : win.view === "spaces" ? mapView.implicitWidth : win.view === "today" ? today.implicitWidth : win.view === "keys" ? keysSheet.implicitWidth
                         : win.view === "sound" ? soundDeck.implicitWidth : win.view === "display" ? displayDeck.implicitWidth
                         : win.view === "network" ? netDeck.implicitWidth : win.view === "cockpit" ? cockpitView.implicitWidth
-                        : win.view === "messages" ? messagesView.implicitWidth
+                        : win.view === "hands" ? handsView.implicitWidth : win.view === "messages" ? messagesView.implicitWidth
                         : win.open ? Style.coreOpenWidth : win.voicing ? voiceView.implicitWidth
                         : win.noticing ? notice.implicitWidth : rest.implicitWidth)
         height: win.catching ? Style.coreHeight : win.approving ? approval.implicitHeight : win.view === "quick" ? quick.implicitHeight
               : win.view === "spaces" ? mapView.implicitHeight : win.view === "today" ? today.implicitHeight : win.view === "keys" ? keysSheet.implicitHeight
               : win.view === "sound" ? soundDeck.implicitHeight : win.view === "display" ? displayDeck.implicitHeight
               : win.view === "network" ? netDeck.implicitHeight : win.view === "cockpit" ? cockpitView.implicitHeight
-              : win.view === "messages" ? messagesView.implicitHeight
+              : win.view === "hands" ? handsView.implicitHeight : win.view === "messages" ? messagesView.implicitHeight
               : win.open ? pane.wantedHeight : win.noticing ? notice.implicitHeight : Style.coreHeight
         // Lay out an open panel at its final size on the first frame. Retargeting
         // a spring on every switch clips buttons and makes a stationary pointer
@@ -452,6 +460,16 @@ PanelWindow {
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
+                visible: active
+                enabled: active
+            }
+            HandsPanel {
+                id: handsView
+                core: win.core
+                active: win.view === "hands"
+                anchors.bottom: parent.bottom
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.min(implicitWidth, win.width - 2 * Style.gap); height: implicitHeight
                 visible: active
                 enabled: active
             }

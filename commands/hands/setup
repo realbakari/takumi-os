@@ -1,27 +1,44 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Choose the engine and key for Hands alone: Anthropic or OpenAI
-usage: <anthropic|openai>
+summary: Use a signed-in Claude Code or Codex account for Hands, or choose an Anthropic or OpenAI key
+usage: [claude|codex|anthropic|openai]
+example: takumi hands setup claude
+example: takumi hands setup codex
 example: takumi hands setup anthropic
 example: takumi hands setup openai
 risk: 1
 undo: hand · Choose the engine you had before: type hands in the Palette
 converse: yes
 title: Set up Hands
-words: hands key anthropic openai claude gpt computer use engine setup
-glyph: key
+words: hands account sign in codex claude code key anthropic openai gpt computer use engine setup
+glyph: pointer
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
 declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
-# A conversation (lib/core.sh). The key is the assistant's own, kept as takumi intent setup keeps it (lib/intent.sh:
+# A conversation (lib/core.sh). Claude Code and Codex keep their own login. For a direct API, the key is
+# the assistant's own, kept as takumi intent setup keeps it (lib/intent.sh:
 # the keyring through secret-tool, else a file only you can read): one the assistant already has is used as it is;
 # otherwise it is asked for as a secret, checked with one free request (the list of models) and kept. Only
 # hands.toml's engine changes; the assistant stays as it was. Exit status: 0 set up · 2 not an engine · 3 no answer
 # came · 4 the key did not work · 5 the service could not be reached · 1 anything else.
+usage() { core_fail 2 "usage: takumi hands setup claude|codex|anthropic|openai"; }
+(( $# <= 1 )) || usage
+hands_on && core_fail 3 "Stop Hands before switching accounts."
 engine=${1:-}
-case "$engine" in anthropic|openai) ;; *) core_fail 2 "usage: takumi hands setup anthropic|openai" ;; esac
+if (( ! $# )); then
+  core_ask engine "Choose an account (claude or codex) or an API key (anthropic or openai)" || core_fail 3 "Nothing changed"
+  engine=$(printf '%s' "$engine" | tr '[:upper:]' '[:lower:]')
+  case "$engine" in "") core_fail 3 "Nothing changed" ;; "claude code") engine=claude ;; esac
+fi
+case "$engine" in claude|codex|anthropic|openai) ;; *) usage ;; esac
 who=$(hands_provider "$engine")
+if [[ "$engine" == claude || "$engine" == codex ]]; then
+  hands_agent_ready "$engine" || core_fail 3 "$hands_why"
+  hands_set engine "$engine"
+  core_done "$(words "Hands will use {provider}. While it works, screen images go to that account." provider="$who")"
+  exit 0
+fi
 if intent_key "$engine" >/dev/null 2>&1; then
   hands_set engine "$engine"
   core_done "$(words "Hands now uses {provider}, with the key the assistant already keeps." provider="$who")"

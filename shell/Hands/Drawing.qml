@@ -12,6 +12,7 @@
 import QtQuick
 import QtQuick.Shapes
 import "../Look"
+import "../Look/Horizon.js" as Horizon
 import "../Parts"
 
 Item {
@@ -44,7 +45,10 @@ Item {
             if (!found) shown.append({ iid: k, gone: false, goneAt: 0 });
         }
         byId = Object.assign(kept, next);
-        if (shown.count > 0) sweep.restart();
+        // Pointer positions arrive faster than a fade. Never postpone an old item's
+        // removal for another frame, nor start a timer for pointer-only updates.
+        if (!sweep.running)
+            for (let i = 0; i < shown.count; i++) if (shown.get(i).gone) { sweep.start(); break; }
     }
     Timer {
         id: sweep
@@ -67,7 +71,17 @@ Item {
         case "accent": return Theme.accentText;
         case "red": return Theme.dangerText;
         case "yellow": return Theme.waitingText;
-        case "green": case "cyan": case "blue": case "magenta": case "muted": return Theme[String(name)];
+        case "green": case "cyan": case "blue": case "magenta": case "muted": {
+            // Raw palette swatches are not text roles. Fit them to the card as
+            // the theme renderer does for the accent and warning colours.
+            const bg = Horizon.light(ground.r, ground.g, ground.b);
+            const c = Theme[String(name)];
+            for (let i = 0; i < 10; i++) {
+                const ink = Qt.tint(c, Theme.tint(i / 10));
+                if (Horizon.contrast(bg, Horizon.light(ink.r, ink.g, ink.b)) >= (Theme.highContrast ? 7 : 4.5)) return ink;
+            }
+            return Theme.foreground;
+        }
         default: return Theme.foreground;
         }
     }
@@ -76,13 +90,20 @@ Item {
     readonly property int enterFade: Style.gentle(167)
     readonly property int exitFade: Style.gentle(133)
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+    function lineWidth(metrics, value) {
+        return Math.ceil(value.split("\n").reduce((w, line) => Math.max(w, metrics.advanceWidth(line)), 0));
+    }
     readonly property int margin: Style.gap
+    readonly property real usableWidth: Math.max(1, width - 2 * margin)
+    readonly property real topEdge: margin + (coreAtTop ? Style.coreHeight + Style.stepGroup : 0)
+    readonly property real bottomEdge: height - margin - (coreAtTop ? 0 : Style.coreHeight + Style.stepGroup)
+    readonly property real usableHeight: Math.max(1, bottomEdge - topEdge)
     // The quiet ground under words, a label and a list: the surface, nearly opaque, its hairline and the dark
     // contour just outside it.
-    readonly property color ground: Theme.withAlpha(Theme.surface, Theme.glassAllowed ? 0.96 : 1)
+    readonly property color ground: Theme.withAlpha(Theme.surface, Theme.glassAllowed && !Theme.highContrast ? 0.97 : 1)
     readonly property color contour: Qt.rgba(0, 0, 0, Theme.mode === "light" ? 0.11 : 0.42)
     // What keeps a line in the accent visible over a window of the same colour: a thin edge of the background.
-    readonly property color halo: Theme.withAlpha(Theme.background, 0.7)
+    readonly property color halo: Theme.withAlpha(Theme.background, Theme.highContrast ? 1 : 0.88)
 
     Repeater {
         model: shown
@@ -126,7 +147,7 @@ Item {
     component Ground: Rectangle {
         color: drawing.ground
         border.width: Style.hairline
-        border.color: Theme.tint(Style.rimMid)
+        border.color: Theme.tint(Theme.highContrast ? Theme.keyEdge : Style.rimMid)
         Rectangle {
             anchors.fill: parent; anchors.margins: -Style.hairline
             radius: parent.radius + Style.hairline
@@ -136,32 +157,42 @@ Item {
     }
 
     // words: a short reply. At x = y = 0 it sits by the Core (above it at the bottom, below it at the top);
-    // elsewhere x, y is its top left, kept on the screen.
+    // elsewhere x, y is its top left. A teaching step pairs the explanation
+    // with its target. Keep both visible without covering the next click.
     Component {
         id: wordsKind
         Arrives {
             id: w
             readonly property bool byCore: Number(d.x ?? 0) === 0 && Number(d.y ?? 0) === 0
+            readonly property var target: byCore && d.id === "w" ? drawing.items.find(i => i.id === "t" && i.kind === "ring") : null
+            readonly property real reach: target ? Math.max(Style.space(10), Number(target.r) || 28) + Style.stepItem : 0
+            readonly property real above: target ? target.y - reach - drawing.topEdge : 0
+            readonly property real below: target ? drawing.bottomEdge - target.y - reach : 0
+            readonly property bool over: target ? above > below : byCore && !drawing.coreAtTop
+            readonly property real room: target ? Math.max(above, below) : drawing.usableHeight
             readonly property int size: Style.space(drawing.clamp(Number(d.size ?? 18) || 18, 12, 48))
-            width: Math.min(text.implicitWidth, Math.min(Style.space(560), drawing.width - drawing.margin * 2 - Style.space(32))) + Style.space(32)
-            height: text.height + Style.space(16)
-            x: byCore ? Math.round((drawing.width - width) / 2) : drawing.clamp(Number(d.x), drawing.margin, drawing.width - width - drawing.margin)
-            y: byCore ? (drawing.coreAtTop ? Style.gap + Style.coreHeight + Style.space(12) : drawing.height - Style.gap - Style.coreHeight - Style.space(12) - height)
-                      : drawing.clamp(Number(d.y), drawing.margin, drawing.height - height - drawing.margin)
-            originX: byCore ? width / 2 : 0
-            originY: byCore && !drawing.coreAtTop ? height : 0
+            readonly property real anchorX: target ? target.x : byCore ? drawing.width / 2 : Number(d.x ?? 0)
+            readonly property real anchorY: target ? target.y + (over ? -reach : reach)
+                : byCore ? (over ? drawing.bottomEdge : drawing.topEdge) : Number(d.y ?? 0)
+            width: words.width + Style.space(28)
+            height: Math.ceil(words.implicitHeight) + Style.space(16)
+            x: Math.round(drawing.clamp(anchorX - (byCore ? width / 2 : 0), drawing.margin, drawing.width - width - drawing.margin))
+            y: Math.round(drawing.clamp(anchorY - (over ? height : 0), drawing.topEdge, drawing.bottomEdge - height))
+            originX: drawing.clamp(anchorX - x, 0, width)
+            originY: over ? height : 0
             Ground { anchors.fill: parent; radius: Math.min(Style.fieldRadius, height / 2) }
+            FontMetrics { id: wordMetrics; font: words.font }
             Label {
-                id: text
-                x: Style.space(16)
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, Math.min(Style.space(560), drawing.width - drawing.margin * 2 - Style.space(32)))
+                id: words
+                anchors.centerIn: parent
+                width: Math.min(drawing.lineWidth(wordMetrics, text), Style.space(w.target ? 350 : 560), Math.max(1, drawing.usableWidth - Style.space(28)))
                 text: String(w.d.text ?? "")
                 color: drawing.colorFor(w.d.color)
                 font.pixelSize: w.size
                 font.weight: Font.Medium
-                wrapMode: Text.WordWrap
-                maximumLineCount: 6
+                wrapMode: Text.Wrap
+                lineHeight: 1.12
+                maximumLineCount: drawing.clamp(Math.floor((w.room - Style.space(16)) / (wordMetrics.height * lineHeight)), 1, 8)
                 horizontalAlignment: w.byCore && lineCount === 1 ? Text.AlignHCenter : Text.AlignLeft
             }
         }
@@ -176,10 +207,14 @@ Item {
             readonly property real px: drawing.clamp(Number(d.x ?? 0), drawing.margin, drawing.width - drawing.margin)
             readonly property real py: drawing.clamp(Number(d.y ?? 0), drawing.margin, drawing.height - drawing.margin)
             readonly property int stem: Style.space(10)
-            readonly property bool below: py - stem - pill.height < drawing.margin
+            readonly property bool below: py - stem - pill.height < drawing.topEdge && drawing.bottomEdge - py > py - drawing.topEdge
             Rectangle {   // the stem
-                x: l.px - width / 2; width: 2; height: l.stem
-                y: l.below ? l.py : l.py - l.stem
+                readonly property real dx: drawing.clamp(l.px, pill.x + pill.radius, pill.x + pill.width - pill.radius) - l.px
+                readonly property real dy: (l.below ? pill.y : pill.y + pill.height) - l.py
+                x: l.px - width / 2; y: l.py
+                width: 2; height: Math.hypot(dx, dy)
+                transformOrigin: Item.Top
+                rotation: -Math.atan2(dx, dy) * 180 / Math.PI
                 color: Theme.accent
             }
             Rectangle {   // the place
@@ -192,15 +227,18 @@ Item {
                 id: pill
                 width: labelText.width + Style.space(24)
                 height: labelText.implicitHeight + Style.space(10)
-                radius: height / 2
+                radius: Math.min(Style.fieldRadius, height / 2)
                 x: drawing.clamp(l.px - width / 2, drawing.margin, drawing.width - width - drawing.margin)
-                y: l.below ? l.py + l.stem : l.py - l.stem - height
+                y: drawing.clamp(l.below ? l.py + l.stem : l.py - l.stem - height, drawing.topEdge, drawing.bottomEdge - height)
+                FontMetrics { id: labelMetrics; font: labelText.font }
                 Label {
                     id: labelText
                     anchors.centerIn: parent
-                    width: Math.min(implicitWidth, Style.space(360))
+                    width: Math.min(drawing.lineWidth(labelMetrics, text), Style.space(360), Math.max(1, drawing.usableWidth - Style.space(24)))
                     text: String(l.d.text ?? "")
                     font.pixelSize: Style.body
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 3
                 }
             }
             // Grows from the place it names.
@@ -283,28 +321,53 @@ Item {
         Arrives {
             id: li
             readonly property var rows: Array.isArray(d.rows) ? d.rows : []
-            width: Math.min(Style.space(340), drawing.width - drawing.margin * 2)
+            // This layer cannot scroll. On a short display fit fewer lines per
+            // step, then follow the first unfinished step through a long list.
+            readonly property int pending: rows.findIndex(row => row?.done !== true)
+            readonly property int completed: rows.filter(row => row?.done === true).length
+            readonly property int line: Math.max(Style.space(20), Math.ceil(rowMetrics.height))
+            readonly property int budget: Math.floor(drawing.usableHeight - Style.space(28) - heading.height - col.spacing)
+            readonly property int capacity: Math.max(1, Math.floor((budget + col.spacing) / (line + col.spacing)))
+            readonly property int count: rows.length > capacity && pending >= 0 ? Math.max(1, capacity - 1) : capacity
+            readonly property int first: drawing.clamp((pending < 0 ? rows.length : pending) - (count > 1 ? 1 : 0), 0, rows.length - count)
+            readonly property int lines: drawing.clamp(Math.floor(((budget + col.spacing) / Math.max(1, rows.length) - col.spacing) / line), 1, 3)
+            width: Math.min(Style.space(340), drawing.usableWidth)
             height: col.implicitHeight + Style.space(28)
             x: drawing.clamp(Number(d.x ?? 0), drawing.margin, drawing.width - width - drawing.margin)
-            y: drawing.clamp(Number(d.y ?? 0), drawing.margin, drawing.height - height - drawing.margin)
+            y: drawing.clamp(Number(d.y ?? 0), drawing.topEdge, drawing.bottomEdge - height)
             Ground { anchors.fill: parent; radius: Style.fieldRadius }
+            FontMetrics { id: rowMetrics; font.family: Style.uiFamily; font.pixelSize: Style.body }
             Column {
                 id: col
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: Style.space(14) }
                 spacing: Style.space(8)
-                Label {
+                Item {
+                    id: heading
                     width: parent.width
-                    visible: text !== ""
-                    text: String(li.d.title ?? "")
-                    font.pixelSize: Style.subtitle; font.weight: Font.DemiBold
-                    wrapMode: Text.WordWrap; maximumLineCount: 2
+                    height: Math.max(titleText.implicitHeight, progress.implicitHeight)
+                    Label {
+                        id: titleText
+                        anchors { left: parent.left; right: progress.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                        text: String(li.d.title ?? "")
+                        font.pixelSize: Style.subtitle; font.weight: Font.DemiBold
+                        wrapMode: Text.Wrap; maximumLineCount: 2
+                    }
+                    Label {
+                        id: progress
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        text: li.rows.length ? li.completed + " / " + li.rows.length : ""
+                        font.pixelSize: Style.caption
+                        dim: Style.textDim
+                    }
                 }
                 Repeater {
-                    model: li.rows
+                    model: li.rows.slice(li.first, li.first + li.count)
                     delegate: Row {
                         id: listRow
                         required property var modelData
+                        required property int index
                         readonly property bool done: modelData?.done === true
+                        readonly property bool current: index + li.first === li.pending
                         width: col.width
                         spacing: Style.space(10)
                         Item {
@@ -312,13 +375,16 @@ Item {
                             Rectangle {
                                 anchors.centerIn: parent
                                 width: Style.space(16); height: width; radius: width / 2
-                                color: listRow.done ? Theme.accent : "transparent"
+                                color: listRow.done ? Theme.accent : listRow.current ? Theme.accentTint(0.14) : "transparent"
                                 border.width: listRow.done ? 0 : 1.5
-                                border.color: Theme.tint(0.4)
+                                border.color: listRow.current ? Theme.accentText : Theme.tint(Theme.keyEdge)
                                 Behavior on color { ColorAnimation { duration: Style.recolor } }
                                 Icon {
                                     anchors.centerIn: parent
                                     name: "check"; size: Style.space(12)
+                                    // No scroll clip here. A software layer can
+                                    // lose this stroke on high-density outputs.
+                                    layer.enabled: false
                                     color: Theme.accentInk
                                     opacity: listRow.done ? 1 : 0
                                     Behavior on opacity { NumberAnimation { duration: Style.recolor } }
@@ -329,9 +395,10 @@ Item {
                             id: rowText
                             width: parent.width - Style.space(28)
                             text: String(listRow.modelData?.text ?? "")
-                            font.pixelSize: Style.body; font.weight: Font.Normal
+                            font.pixelSize: Style.body; font.weight: listRow.current ? Font.DemiBold : Font.Normal
                             dim: listRow.done ? Style.textDim : 1
-                            wrapMode: Text.WordWrap; maximumLineCount: 3
+                            wrapMode: Text.Wrap
+                            maximumLineCount: listRow.current && li.count < li.capacity ? 2 : li.lines
                         }
                     }
                 }
@@ -359,11 +426,14 @@ Item {
     function sketchCentre(d) {
         const xs = [], ys = [];
         for (const line of (Array.isArray(d.strokes) ? d.strokes : [])) for (const p of (Array.isArray(line) ? line : [])) {
-            xs.push(Number(Array.isArray(p) ? p[0] : p?.x)); ys.push(Number(Array.isArray(p) ? p[1] : p?.y));
+            const x = Number(Array.isArray(p) ? p[0] : p?.x), y = Number(Array.isArray(p) ? p[1] : p?.y);
+            if (isFinite(x) && isFinite(y)) { xs.push(x); ys.push(y); }
         }
-        for (const b of (Array.isArray(d.boxes) ? d.boxes : [])) { xs.push(Number(b?.x), Number(b?.x) + Number(b?.w)); ys.push(Number(b?.y), Number(b?.y) + Number(b?.h)); }
-        const fx = xs.filter(isFinite), fy = ys.filter(isFinite);
-        return fx.length ? [(Math.min(...fx) + Math.max(...fx)) / 2, (Math.min(...fy) + Math.max(...fy)) / 2] : [0, 0];
+        for (const b of (Array.isArray(d.boxes) ? d.boxes : [])) {
+            const x = Number(b?.x), y = Number(b?.y), w = Number(b?.w), h = Number(b?.h);
+            if ([x, y, w, h].every(isFinite) && w > 0 && h > 0) { xs.push(x, x + w); ys.push(y, y + h); }
+        }
+        return xs.length ? [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2] : [0, 0];
     }
     Component {
         id: sketchKind
@@ -401,8 +471,11 @@ Item {
             id: p
             readonly property real tx: Number(d.x ?? 0)
             readonly property real ty: Number(d.y ?? 0)
-            property real atX: tx
-            property real atY: ty
+            // Initial bindings to tx and ty would follow the very first move
+            // even with Reduce Motion on, before the timer has ever settled.
+            property real atX: 0
+            property real atY: 0
+            visible: !Style.reduceMotion || !settle.running
             onTxChanged: follow()
             onTyChanged: follow()
             function follow() { if (Style.reduceMotion) settle.restart(); else { atX = tx; atY = ty; } }

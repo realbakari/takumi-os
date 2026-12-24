@@ -1240,10 +1240,9 @@ Item {
             readonly property real firm: pad * 2 + Style.restIcon + (HandsState.fastest ? Style.restSmall + Style.space(8) : 0)
             visible: HandsState.shown
             pad: Style.space(8)
-            hint: HandsState.fastest ? Words.tr("Hands is working the computer with you, at its fastest pace · press for its rows")
-                                     : Words.tr("Hands is working the computer with you · press for its rows")
+            hint: Words.tr("Talk or type to Hands")
             onHoveredChanged: rest.hover(handsSeg, hovered)
-            onClicked: rest.searchRequested("hands")
+            onClicked: rest.core.open_("hands")
             Icon { anchors.verticalCenter: parent.verticalCenter; name: "pointer"; size: Style.restIcon; color: Theme.foreground }
             // At its fastest pace (takumi hands pace fastest): a small bolt, dim, beside the words.
             Icon { visible: HandsState.fastest; anchors.verticalCenter: parent.verticalCenter; name: "bolt"; size: Style.restSmall

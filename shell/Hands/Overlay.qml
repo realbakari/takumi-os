@@ -20,7 +20,8 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     // No input at all: an empty region.
     mask: Region {}
-    visible: mine.length > 0 || drawing.busy
+    // Never draw over a correction, a voice interaction or a decision.
+    visible: !HandsState.coreBusy && (mine.length > 0 || drawing.busy)
 
     // This screen's items; one with no output named goes to the first screen.
     readonly property var mine: {

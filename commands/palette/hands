@@ -32,9 +32,33 @@ fi
 
 if [[ $on == no ]]; then
   [[ $asked == yes ]] || exit 0     # "talk" alone, with Hands off, is the assistant's (takumi voice talk)
-  jq -cn '{id: "hands:start", title: "Lend a hand", subtitle: "Hands works the computer with you while you watch · Super+Alt+Space",
-    glyph: "pointer", kind: "Hands", keywords: "hands lend a hand help do it for me take over show me how assistant",
-    run: ["takumi", "hands", "start"], steady: true, score: 1}'
+  setup=no choice=""
+  case "$q" in
+    *claude*) setup=yes; choice=claude ;;
+    *codex*) setup=yes; choice=codex ;;
+    *anthropic*) setup=yes; choice=anthropic ;;
+    *openai*) setup=yes; choice=openai ;;
+    *setup*|*"set up"*|*account*|*provider*|*engine*|*key*|*"sign in"*) setup=yes ;;
+  esac
+  if [[ $setup == no ]]; then
+    jq -cn '{id: "hands:start", title: "Lend a hand", subtitle: "Hands works the computer with you while you watch · Super+Alt+Space",
+      glyph: "pointer", kind: "Hands", keywords: "hands lend a hand help do it for me take over show me how assistant",
+      run: ["takumi", "hands", "start", "--panel"], steady: true, score: 1}'
+    [[ "$q" == hands ]] || exit 0
+  fi
+  # Never start the client to probe sign-in on every keystroke. Setup checks the chosen one.
+  jq -cn --arg choice "$choice" '
+    [{e:"claude",title:"Use Claude Code for Hands",name:"Claude Code"},
+     {e:"codex",title:"Use Codex for Hands",name:"Codex"},
+     {e:"anthropic",title:"Use an Anthropic API key for Hands"},
+     {e:"openai",title:"Use an OpenAI API key for Hands"}][]
+    | select($choice == "" or $choice == .e)
+    | {id: ("hands:setup:" + .e), title, subtitle: (if .name then "Use your signed-in account · No API key needed" else "Connect with a key" end),
+       glyph: (if .name then "pointer" else "key" end), kind:"Hands", keywords: "hands setup set up provider account engine sign in key",
+       converse:true, risk:1, run:["takumi","hands","setup",.e], steady:true, score: (if .name then 0.93 else 0.85 end)},
+      (select(.name and $choice != "") | {id: ("hands:login:" + .e), title: .name, subtitle:"Open to install or sign in",
+       glyph:"person", kind:"Hands", keywords:"hands sign in login install", converse:true, risk:1,
+       run:["takumi","agent","open",.e], steady:true, score:0.8})'
   exit 0
 fi
 if [[ "$mode" == paused ]]; then

@@ -7,7 +7,7 @@ assistant's own checks and risk), a named part, the pointer and keys (lib/hands/
 a step taught (a ring and why, then it waits for the person's own press).
 It talks to the shell through $XDG_RUNTIME_DIR/takumi/hands/:
 
-  pid          this process                state.json   {rev, on, mode, step, engine, since}
+  pid          this process                state.json   {rev, on, mode, step, engine, since, session, teaching}
   draw.json    {rev, items}: what the overlay draws, in logical pixels of the output named
   inbox        instructions, one a line, "<typed|voice-held|voice-free>\t<words>" (takumi hands tell, the Core);
                "go on" ends a pause
@@ -306,6 +306,7 @@ class Engine:
         self.items: "collections.OrderedDict[str, dict]" = collections.OrderedDict()
         self.n_drawn = 0
         self.pos = {"inbox": 0, "touched": 0, "own": 0}
+        self.queued = []
         self.own_times: collections.deque = collections.deque(maxlen=400)
         self.pending_touch: list = []
         self.since_ms = now_ms()
@@ -318,6 +319,7 @@ class Engine:
         self.mode = "listening"
         self.step = ""
         self.started = int(time.time())
+        self.question_prefix = "q%d-" % time.time_ns()
         self.qn = 0
         self.blind = False   # True while a secret question is open: no screenshot, no parts read
         self.last_round = None
@@ -341,7 +343,7 @@ class Engine:
     def path(self, name: str) -> str:
         return os.path.join(self.dir, name)
 
-    def set_state(self, mode: str | None = None, step: str | None = None, on: bool = True) -> None:
+    def set_state(self, mode: str | None = None, step: str | None = None, on: bool = True, *, teaching=False) -> None:
         with self.lock:
             if mode is not None:
                 self.mode = mode
@@ -350,7 +352,7 @@ class Engine:
             self.rev_state += 1
             write_atomic(self.path("state.json"), json.dumps(
                 {"rev": self.rev_state, "on": on, "mode": self.mode, "step": self.step, "engine": self.engine_name,
-                 "since": self.started}, ensure_ascii=False))
+                 "since": self.started, "session": str(os.getpid()), "teaching": teaching}, ensure_ascii=False))
 
     def write_draw(self) -> None:
         with self.lock:
@@ -451,7 +453,7 @@ class Engine:
 
     def read_inbox(self) -> list:
         """New inbox lines as (how it came, words): "<typed|voice-held|voice-free>\t<words>", or words alone (typed)."""
-        out = []
+        out, self.queued = self.queued, []
         for line in self.read_lines("inbox"):
             how, sep, words = line.partition("\t")
             if not sep or how not in HOW:
@@ -651,7 +653,7 @@ class Engine:
     def ask(self, kind: str, question: str, detail: str = "", yes: str = "", no: str = "", countdown: int = 0, **more) -> str:
         """ask.json, then the answer: yes, no, timeout (the countdown ran out) or stopped."""
         self.qn += 1
-        qid = "q%d" % self.qn
+        qid = self.question_prefix + str(self.qn)
         # The Core shows these as written, so each is in the person's language here: a sentence of Takumi's own
         # through Words (already filled ones come back as they are), the model's own question as it asked it.
         q = {"id": qid, "kind": kind, "question": self.say(question), "detail": self.say(detail) if detail else "",
@@ -706,7 +708,7 @@ class Engine:
         answer = self.ask("irreversible", question or self.say("Press {name} in {app}?", name=name, app=self.app()), detail,
                           yes=self.say("{name} now", name=name), no=self.say("Stop"), countdown=countdown, undo="never")
         if answer in ("yes", "timeout"):
-            self.approval = {"q": "q%d" % self.qn, "what": what}
+            self.approval = {"q": self.question_prefix + str(self.qn), "what": what}
             return None
         if answer == "no":
             return self.result(act, "The person said no: it was not done. Do not try it again unless they ask.", no=True)
@@ -1121,10 +1123,10 @@ class Engine:
             self.draw(ring)
         return self.result(act, "Shown; the person has not pressed it yet.", teach=True)
 
-    def wait_for_press(self) -> list:
-        """After a step shown: until the person presses something (a touched line not Hands' own, once the touches
-        have been quiet for a moment) or says something. What they said, if anything."""
-        self.set_state("waiting", self.step)
+    def wait_for_press(self) -> tuple[list, bool]:
+        """Wait for a press, new instructions or Next. Only a real press reports a click."""
+        self.set_state("waiting", self.step, teaching=True)
+        said, advance = [], False
         self.since_ms = now_ms()
         self.pending_touch = []
         pressed = 0.0
@@ -1135,8 +1137,8 @@ class Engine:
             got = self.read_inbox()
             if got:
                 said = self.heard(got)
-                if said:
-                    return said
+                advance = not said   # heard() filters out "go on"
+                break
             for l in self.read_lines("touched"):
                 t, kind = self._ms(l), (l.split() + ["", ""])[1]
                 if t is not None and t > self.since_ms and kind not in ("move", "motion"):
@@ -1151,8 +1153,9 @@ class Engine:
             self.items.pop("t", None)
             self.write_draw()
         self.since_ms = now_ms()
-        self.set_state("working", self.say("Looking…"))
-        return []
+        if not self.stopping:
+            self.set_state("working", self.say("Looking…"))
+        return said, advance
 
     def do_draw(self, act: dict) -> dict:
         n, i = act["name"], act.get("input") or {}
@@ -1221,6 +1224,8 @@ class Engine:
             entries = []
         write_atomic(self.manifest_path, json.dumps(entries))
         self.manifest = {"%s_%s" % (e.get("group"), e.get("name")): e for e in entries if isinstance(e, dict)}
+        if hasattr(self.adapter, "set_commands"):
+            self.adapter.set_commands(self.manifest)
 
     def do_takumi(self, act: dict) -> dict:
         args = (act.get("input") or {}).get("args") if isinstance(act.get("input"), dict) else []
@@ -1278,10 +1283,20 @@ class Engine:
         t.start()
         while t.is_alive():
             t.join(0.1)
-            if self.stopping:
-                return None
-            if self.locked():
+            if not self.stopping and self.locked():
                 self.stop("locked")
+            if hasattr(self.adapter, "cancel"):
+                # End a pending CLI turn as soon as the person redirects it. Leave their
+                # words for the next work() call, which starts with a fresh screen.
+                pending = self.read_inbox()
+                if self.stopping or any(not is_go(words) for _, words in pending):
+                    self.queued = pending
+                    self.adapter.cancel()
+                    t.join(1)
+                    if t.is_alive():
+                        self.stop("engine")
+                    return None
+            if self.stopping:
                 return None
         turn = box.get("turn")
         if turn is None:
@@ -1299,9 +1314,12 @@ class Engine:
         return turn
 
     def who(self) -> str:
-        return "Claude" if self.engine_name == "anthropic" else "OpenAI"
+        return {"anthropic": "Claude", "claude": "Claude Code", "codex": "Codex"}.get(self.engine_name, "OpenAI")
 
     def trouble(self, turn) -> None:
+        if self.engine_name in ("claude", "codex"):
+            self.show_words(self.say(turn.message, who=self.who()))
+            return
         who = "Anthropic" if self.engine_name == "anthropic" else "OpenAI"
         s = turn.status
         if s == 0:
@@ -1385,9 +1403,10 @@ class Engine:
             elif r.get("error") and act.get("kind") == "computer":
                 abort = "Not executed: an earlier computer action in this turn failed."
         if taught and not said and not self.stopping:
-            said = self.wait_for_press()
+            said, advance = self.wait_for_press()
             for r in taught:
                 r["text"] = ("The person said something instead of pressing; read it." if said else
+                             "The person asked for the next step. Check the new screen before continuing." if advance else
                              "The person pressed something; the new screenshot shows what it did. Show the next step, or say it is done.")
         return results, said, asked
 
@@ -1496,11 +1515,14 @@ class Engine:
 
 
 def adapter_for(info: dict, run: str):
-    """The engine to talk to: the scripted one under test, else Anthropic's or OpenAI's with the assistant's key."""
+    """Only API engines read an API key. Signed-in harnesses return plans for the same checked loop."""
     fake = os.environ.get("TAKUMI_HANDS_FAKE_MODEL")
     if fake:
         return models.Scripted(fake, run)
     engine = info.get("engine", "")
+    if engine in ("claude", "codex"):
+        from harness import Harness
+        return Harness(engine, info.get("binary") or engine, info.get("model") or "", info.get("effort") or "medium", run)
     rc, key = bridge("key", engine, timeout=20)
     key = key.strip()
     if rc != 0 or not key:

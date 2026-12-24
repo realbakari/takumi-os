@@ -13,4 +13,4 @@ here=$(dirname "$(readlink -f "$0")")
 # What Super+Alt+Space runs (docs/hands.md). Words after it are an instruction, as takumi hands tell gives one.
 if (( $# )); then exec "$here/tell" "$@"; fi
 if hands_on; then exec "$here/stop"; fi
-exec "$here/start"
+exec "$here/start" --panel

@@ -23,6 +23,34 @@ usage() { echo "usage: takumi voice [start|stop|cancel]" >&2; exit 2; }
 what=${1:-toggle}
 case "$what" in toggle | start | stop | cancel) ;; *) usage ;; esac
 
+# Serialize changes to the recorder, including the wait for its first samples.
+# During recognition release this lock but keep the WAV reserved on fd 8.
+# The recorder, meter and clipboard owner must never inherit either lock.
+mkdir -p "$voice_run"
+lock_state() {
+  exec 9>> "$voice_marker.lock"
+  if command -v flock >/dev/null; then flock 9
+  else python3 -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX)'; fi
+}
+reserve_recording() {
+  exec 8>> "$voice_marker.writing"
+  if command -v flock >/dev/null; then flock -n 8
+  else python3 -c 'import fcntl
+try: fcntl.flock(8, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError: exit(1)'; fi
+}
+lock_state
+if ! reserve_recording; then
+  if [[ "$what" == cancel ]]; then
+    : > "$voice_marker.cancel"
+    echo "Stopped; nothing was typed"
+  else
+    echo "Writing it down…"
+  fi
+  exit 0
+fi
+rm -f "$voice_marker.cancel"
+
 # The recorder finishes its file and the meter stops. Sets rec, since and wav from the marker.
 end_recording() {
   local meter
@@ -52,16 +80,24 @@ finish() {
   # makes some up).
   voice_heard "$wav" "$loudest" || nothing_heard
   takumi notice mic "Writing it down…" "" -1 60 >/dev/null 2>&1 || true
-  if ! text=$(voice_transcribe "$wav"); then
-    rm -f "$wav"
+  exec 9>&-
+  text=$(voice_transcribe "$wav") || rc=$?
+  lock_state
+  rm -f "$wav"
+  if [[ -e "$voice_marker.cancel" ]]; then
+    rm -f "$voice_marker.cancel"
+    takumi notice micOff "Dictation stopped" "nothing was typed" -1 >/dev/null 2>&1 || true
+    echo "Stopped; nothing was typed"
+    return 0
+  fi
+  if (( rc )); then
     takumi notice warn "That could not be written down" "the speech model did not run" -1 >/dev/null 2>&1 || true
     echo "That could not be written down" >&2; exit 1
   fi
-  rm -f "$wav"
   [[ -n "$text" ]] || nothing_heard
   voice_focus "$win"
   sleep 0.2   # the key that stopped it is let go before the first letter
-  voice_type "$text" "$win" || rc=$?
+  ( exec 8>&- 9>&-; voice_type "$text" "$win" ) || rc=$?
   case $rc in
     0) takumi notice mic "Typed what you said" "" -1 >/dev/null 2>&1 || true ;;
     2) takumi notice mic "Copied what you said" "paste it with Super+V" -1 4 >/dev/null 2>&1 || true ;;
@@ -109,7 +145,6 @@ if voice_muted "$mic"; then
   takumi notice micOff "The microphone is muted" "Unmute it in Sound and try again." -1 4 >/dev/null 2>&1 || true
   echo "The microphone is muted. Unmute it in Sound and try again." >&2; exit 1
 fi
-mkdir -p "$voice_run"
 wav="$voice_run/takumi-voice.wav"
 rm -f "$wav" "$voice_marker.loudest"
 # 16 kHz, one channel: what the speech model listens to. The name is what the Core's sound rows show while it
@@ -123,7 +158,7 @@ if ! voice_started "$rec" "$wav"; then
   echo "The microphone did not start" >&2; exit 1
 fi
 started=$(date +%s)
-( set +e; exec </dev/null >/dev/null 2>&1; voice_meter "$rec" "$wav" "$started" ) &
+( set +e; exec </dev/null >/dev/null 2>&1 8>&- 9>&-; voice_meter "$rec" "$wav" "$started" ) &
 printf '%s %s %s %s\n' "$rec" "$!" "$started" "$wav" > "$voice_marker"
 takumi notice mic "Listening…" "$voice_hint" 0 >/dev/null 2>&1 || true
 echo "Listening"

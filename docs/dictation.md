@@ -13,6 +13,10 @@ the Core says "Typed what you said". The notice contains none of your words.
 "Dictate" in the Palette starts and stops it too. `Super+H` is the key Windows
 uses for typing by voice.
 
+Two overlapping starts share one recording. While the model is writing it
+down, another press leaves that recording alone. `takumi voice cancel`
+during recognition discards the result before any typing or clipboard copy.
+
 When nothing was said, or only a quiet room was heard, nothing is typed and
 the Core says "Nothing heard". A dictation left running stops by itself after
 five minutes and is typed.

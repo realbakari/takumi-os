@@ -127,6 +127,8 @@ QtObject {
     function listen(held) {
         if (ear.starting || ear.running || mode === "asking") return;
         ear.starting = true; ear.cancelled = false; ear.heard = ""; ear.last = "";
+        ear.forHands = HandsState.shown;
+        ear.session = HandsState.session;
         if (held) letGo.restart();
         quiet();
         byKey = !!held;
@@ -151,6 +153,8 @@ QtObject {
         clear();
     }
     property Process ear: Process {
+        property bool forHands: false
+        property string session: ""
         property bool cancelled: false
         property bool starting: false
         property string heard: ""
@@ -191,10 +195,25 @@ QtObject {
 
     // --- Asking: the words go to Intent as a conversation in the Core, as typed words would; to Hands while it is on,
     // which answers on the screen (its words by the Core, Hands/Overlay.qml), so the Core only says they reached it.
+    property Process delivery: Process {
+        property string result: ""
+        onExited: code => {
+            if (companion.mode !== "asking") return;
+            if (code === 0) companion.answer(result, "", "", false);
+            else companion.answer(Words.tr("Hands could not take that request"), "", "sad", false);
+        }
+    }
     function ask(text) {
-        if (HandsState.shown) {
-            HandsState.tell(text);
-            answer("“" + text + "”", Words.tr("Told Hands"), "", false);
+        if (ear.forHands !== HandsState.shown || (ear.forHands && (!ear.session || ear.session !== HandsState.session))) {
+            answer(Words.tr("Session changed. Nothing sent."), "", "", false);
+            return;
+        }
+        if (ear.forHands) {
+            const action = HandsState.action(text, "voice-held");
+            mode = "asking"; words = Words.tr("Hands"); detail = ""; level = 0;
+            delivery.result = action.title || Words.tr("Told Hands");
+            delivery.command = action.run;
+            delivery.running = true;
             return;
         }
         mode = "asking"; words = text; detail = Words.tr("Thinking…"); level = 0;

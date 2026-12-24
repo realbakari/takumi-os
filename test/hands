@@ -133,7 +133,9 @@ begin '{"notes": ["Making it bold"], "acts": [
   {"kind": "computer", "name": "keys", "input": {"combo": "ctrl+s", "repeat": 1}},
   {"kind": "draw", "name": "ring", "input": {"x": 50, "y": 50, "r": 20}}]}
 {"text": "Done."}'
-takumi hands tell "make the subject Lunch and bold" >/dev/null
+live=$(jq -r .session "$run/state.json")
+check "stale instructions do not enter this session" '! takumi hands tell --session 999999999 -- old >/dev/null && ! [[ -s "$run/inbox" ]]'
+takumi hands tell --session "$live" -- "make the subject Lunch and bold" >/dev/null
 check "the session ends with the model's words" 'said_done'
 s=$(session)
 check "acts recorded in order" '[[ "$(jq -r "select(.act) | .act" "$s" | tr "\n" "|")" == "Hands ran takumi theme set ember|Hands pressed Bold in Geary|Hands typed “Lunch” into Subject in Geary|Hands pressed ctrl+s in Geary|" ]]'
@@ -152,6 +154,7 @@ check "status --json for the Core" '[[ "$(takumi hands status --json | jq -c "[.
 end
 check "stopped: off, nothing drawn, no pid" '[[ "$(jq -r .on "$run/state.json")" == false && "$(jq ".items | length" "$run/draw.json")" == 0 && ! -f "$run/pid" ]]'
 check "the record ends" 'jq -e "select(.end) | .end == \"asked\"" "$s" >/dev/null'
+check "a late voice result or Palette request cannot restart Hands" '! takumi hands tell --session "$live" -- old >/dev/null && ! takumi hands tell --from voice-held old >/dev/null && ! [[ -e "$run/pid" ]]'
 
 # --- 2. A send waits on the person: the question, nothing pressed until yes.
 check "nothing chosen: it waits for the yes" '[[ "$(takumi hands confirm)" == always ]] && ! grep -qs "^confirm" "$HOME/.config/takumi/hands.toml"'
@@ -302,7 +305,7 @@ begin '{"acts": [{"kind": "part", "name": "fill", "input": {"part": "p4", "text"
 takumi hands tell "sign in" >/dev/null
 check "a password field: the person is asked" 'wait_for 5 "[[ -f \"$run/ask.json\" ]]" && [[ "$(jq -c "[.kind, .question, .countdown]" "$run/ask.json")" == "[\"secret\",\"Type your Password yourself\",0]" ]]'
 answer yes
-check "typing into the focused password field: asked again" 'wait_for 5 "[[ -f \"$run/ask.json\" ]] && [[ \"\$(jq -r .id \"$run/ask.json\")\" == q2 ]]"'
+check "typing into the focused password field: asked again" 'wait_for 5 "[[ -f \"$run/ask.json\" ]] && [[ \"\$(jq -r .id \"$run/ask.json\")\" =~ ^q[0-9]+-2$ ]]"'
 answer no
 check "nothing was typed" 'said_done && ! grep -q hunter2 "$t/acts.jsonl" 2>/dev/null'
 check "the model is told who typed it" 'sent "select(.results) | .results[0].text" | grep -q "typed it themselves" && sent "select(.results) | .results[0].text" | tail -n 1 | grep -q "did not type it"'
@@ -478,10 +481,11 @@ begin '{"acts": [{"kind": "part", "name": "press", "input": {"part": "p1"}}]}
 {"text": "Done."}'
 takumi hands tell "send it" >/dev/null
 wait_for 5 '[[ -f "$run/ask.json" ]]' || true
-check "a held press asks first" '[[ "$(jq -c "[.id, .question]" "$run/ask.json")" == "[\"q1\",\"Press Send in Geary?\"]" ]]'
+old_question=$(jq -r .id "$run/ask.json")
+check "a held press asks first" '[[ "$old_question" =~ ^q[0-9]+-1$ && "$(jq -r .question "$run/ask.json")" == "Press Send in Geary?" ]]'
 now '{parts: (.parts | map(if .id == "p1" then .name = "Delete" else . end))}'
 answer yes
-check "the button changed after the yes: asked again, about what is there now" 'wait_for 5 "[[ \"\$(jq -r .id \"$run/ask.json\" 2>/dev/null)\" == q2 ]]" && [[ "$(jq -r .question "$run/ask.json")" == "Press Delete in Geary?" ]]'
+check "the button changed after the yes: asked again, about what is there now" 'wait_for 5 "[[ \"\$(jq -r .id \"$run/ask.json\" 2>/dev/null)\" =~ ^q[0-9]+-2$ ]]" && [[ "$(jq -r .question "$run/ask.json")" == "Press Delete in Geary?" ]]'
 check "nothing pressed on the first yes" '! acts | grep -q "\"part\""'
 answer no
 check "no: nothing pressed at all" 'said_done && ! acts | grep -q "\"part\"" && [[ "$(jq -r "select(.asked) | .answer" "$(session)" | tr "\n" " ")" == "yes no " ]]'
@@ -493,7 +497,7 @@ takumi hands tell "send it" >/dev/null
 wait_for 5 '[[ -f "$run/ask.json" ]]' || true
 now '{parts: (.parts | map(if .id == "p1" then .name = "Delete" else . end))}'
 answer yes
-wait_for 5 '[[ "$(jq -r .id "$run/ask.json" 2>/dev/null)" == q2 ]]' || true
+wait_for 5 '[[ "$(jq -r .id "$run/ask.json" 2>/dev/null)" =~ ^q[0-9]+-2$ ]]' || true
 answer yes
 check "yes to what is there now: pressed once, and Earlier says what was pressed" 'said_done && [[ "$(acts | grep -c "\"part\"")" == 1 ]] && jq -e "select(.act) | .act == \"Hands pressed Delete in Geary\"" "$(session)" >/dev/null'
 end
@@ -503,7 +507,7 @@ begin '{"acts": [{"kind": "part", "name": "press", "input": {"part": "p1"}}, {"k
 takumi hands tell "send it twice" >/dev/null
 wait_for 5 '[[ -f "$run/ask.json" ]]' || true
 answer yes
-check "a yes is not used again for a second act: it asks again" 'wait_for 5 "[[ \"\$(jq -r .id \"$run/ask.json\" 2>/dev/null)\" == q2 ]]"'
+check "a yes is not used again for a second act: it asks again" 'wait_for 5 "[[ \"\$(jq -r .id \"$run/ask.json\" 2>/dev/null)\" =~ ^q[0-9]+-2$ ]]"'
 answer no
 check "one press, for the one yes" 'said_done && [[ "$(acts | grep -c "\"part\"")" == 1 ]]'
 end
@@ -519,6 +523,9 @@ check "however it ends, niri's Esc bind is emptied" 'wait_for 3 "[[ \"\$(cat \"$
 
 # --- 10b. Talking freely: what it hears goes in as voice-free; nothing heard listens again; no dictation ends it.
 check "listen: held at first" '[[ "$(takumi hands listen)" == held ]] && [[ "$(takumi hands status --json | jq -r .listen)" == held ]]'
+touch "$XDG_RUNTIME_DIR/takumi-talk-$$.wav" "$XDG_RUNTIME_DIR/takumi-talk-999999999.wav"
+check "a held recording takes priority, its own voice worker and stale files do not" 'bash -c ". lib/hands.sh; hands_held_talk && ! hands_held_talk $$"'
+rm "$XDG_RUNTIME_DIR/takumi-talk-$$.wav" "$XDG_RUNTIME_DIR/takumi-talk-999999999.wav"
 takumi hands listen free >/dev/null
 check "listen free is kept" '[[ "$(takumi hands listen)" == free ]]'
 rm -f "$FAKE/listen.n" "$FAKE/notices"
@@ -747,12 +754,53 @@ check "the key reached curl on stdin, never its arguments" '! grep -q sk-openai-
 rm -f "$HOME/.local/state/takumi/intent/keys/openai"
 echo 401 > "$FAKE/curl.status"
 check "a key that does not work" '! printf "sk-openai-bad-0123456789\n" | takumi hands setup openai >/dev/null 2>&1'
-check "setup: only anthropic or openai" '! takumi hands setup claude >/dev/null 2>&1'
+check "setup rejects unknown providers and extra arguments" '! takumi hands setup other >/dev/null 2>&1 && ! takumi hands setup openai other >/dev/null 2>&1'
 rm -f "$HOME/.local/state/takumi/intent/keys/openai"
 check "no key: status says which to set up" '[[ "$(takumi hands status)" == "Hands has no OpenAI key yet. Run takumi hands setup openai." ]] && [[ "$(takumi hands status --json | jq -c "[.on, .ready]")" == "[false,false]" ]]'
 check "no key: start says so and starts nothing" '! takumi hands start >/dev/null 2>&1 && ! [[ -f "$run/pid" ]]'
+cat > "$t/bin/qs" <<'QS'
+#!/bin/sh
+printf '%s\n' "$*" >> "$FAKE/panels"
+QS
+chmod +x "$t/bin/qs"
+check "shortcut without a provider shows account choices" '! takumi hands >/dev/null 2>&1 && grep -qx -- "-c takumi ipc --any-display call core search hands setup" "$FAKE/panels" && ! [[ -f "$run/pid" ]]'
 printf 'engine = "claude"\n' > "$HOME/.config/takumi/intent.toml"; rm -f "$HOME/.config/takumi/hands.toml"
-check "Claude Code cannot work the screen: it says which key it needs" 'takumi hands status | grep -q "Hands needs an Anthropic or OpenAI key"'
+# Model and screen stay simulated. Only the sign-in subcommands may run, with no API key or terminal input.
+for client in claude codex; do
+  cat > "$t/bin/$client" <<'FAKE'
+#!/usr/bin/env bash
+set -euo pipefail
+case "${0##*/} $*" in "codex login status"|"claude auth status") ;; *) exit 2 ;; esac
+[[ -z "${OPENAI_API_KEY:-}${ANTHROPIC_API_KEY:-}${CODEX_API_KEY:-}" ]] || exit 2
+echo "private-account-info"
+echo "private-account-info" >&2
+[[ -f "$FAKE/${0##*/}.login" ]]
+FAKE
+  chmod +x "$t/bin/$client"
+done
+check "Ask's signed-out Claude account gives sign-in advice" 'takumi hands status --json | jq -e ".engine == \"claude\" and (.ready | not) and (.why | contains(\"claude auth login\"))" >/dev/null'
+check "no choice on cancel" '! TAKUMI_CORE=1 takumi hands setup </dev/null >/dev/null && ! [[ -e "$HOME/.config/takumi/hands.toml" ]]'
+touch "$FAKE/claude.login"
+check "Ask's signed-in Claude account needs no key" 'takumi hands status --json | jq -e ".ready and .provider == \"Claude Code\"" >/dev/null'
+check "failed Codex setup leaves the selected account alone" '! takumi hands setup codex >/dev/null && ! [[ -e "$HOME/.config/takumi/hands.toml" ]]'
+touch "$FAKE/codex.login"
+for client in codex claude; do
+  response=$(TAKUMI_CORE=1 OPENAI_API_KEY=unused ANTHROPIC_API_KEY=unused CODEX_API_KEY=unused takumi hands setup "$client" </dev/null 2>&1)
+  check "$client setup keeps account details private and never prompts for a key" '[[ "$response" == "done Hands will use "* && "$response" != *private-account-info* ]]'
+  check "$client setup changes only Hands" 'grep -qx "engine = \"$client\"" "$HOME/.config/takumi/hands.toml" && grep -qx "engine = \"claude\"" "$HOME/.config/takumi/intent.toml" && ! [[ -e "$HOME/.local/state/takumi/intent/keys/$client" ]]'
+  check "$client reaches the engine with the CLI model and no endpoint" 'bash -c ". lib/hands.sh; hands_bridge engine" | jq -e --arg c "$client" --arg b "$t/bin/$client" ".engine == \$c and .binary == \$b and .model == \"\" and .endpoint == \"\" and .why == \"\"" >/dev/null'
+  begin '{"text":"Done."}'
+  live=$(takumi hands status --json | jq -r .session)
+  check "$client starts with a live session" '[[ "$live" == "$(cat "$run/pid")" && "$(cat "$kept/told")" == "$client" ]]'
+  check "$client cannot be switched mid-session" '! takumi hands setup anthropic >/dev/null'
+  takumi hands tell --session "$live" --from voice-held -- "--from hello" >/dev/null
+  check "$client receives only this session’s speech" 'said_done && jq -e "select(.said) | .came == \"voice-held\" and .said == \"--from hello\"" "$(session)" >/dev/null'
+  end
+  rm "$FAKE/$client.login"
+  check "$client signs out, start refuses to open the screen" '! takumi hands start >/dev/null && ! [[ -e "$run/pid" ]]'
+done
+printf 'engine = "local"\n' > "$HOME/.config/takumi/intent.toml"; rm -f "$HOME/.config/takumi/hands.toml"
+check "a local Ask model never silently uses a remote account" 'takumi hands status --json | jq -e "(.ready | not) and .engine == \"\" and (.why | contains(\"takumi hands setup\"))" >/dev/null'
 check "go with Hands off" '! takumi hands go >/dev/null 2>&1'
 # ---- A press Hands made never ends the session: the commands themselves refuse (lib/hands-own.sh).
 gd=$XDG_RUNTIME_DIR/takumi/hands; mkdir -p "$gd" "$t/guardbin"
@@ -780,5 +828,7 @@ goes_back --settle hands confirm countdown
 goes_back --settle hands listen free
 goes_back --settle hands pace fastest
 goes_back --settle hands speed slow
+
+python3 test/hands-harness.py || status=1
 
 exit $status

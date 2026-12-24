@@ -88,14 +88,32 @@ check "the stop mark runs takumi hands stop and is a Tab stop" 'awk "/id: handsS
 check "its words: listening, the step, paused" 'has $s "Words.tr(\"Hands · listening\")" && has $s "Words.tr(\"Hands · {step}\", { step: step })" && has $s "Words.tr(\"Hands · paused, you have it\")"'
 check "kept with the privacy mark while the Core is away" 'has shell/Core/Core.qml "(win.capturing || HandsState.shown)"'
 check "the fastest pace is a small mark" 'has $s "pace\\s*=\\s*\"fastest\"" && has shell/Core/Rest.qml "visible: HandsState.fastest"'
-check "a held Super+Space goes to takumi hands tell while Hands is on" 'grep -A3 "if (HandsState.shown) {" shell/Sources/Companion.qml | grep -q "HandsState.tell(text)" && has $s "[\"takumi\", \"hands\", \"tell\", String(text)]"'
-check "typing: the first row is Tell Hands" 'has shell/Core/Providers.qml "title: Words.tr(\"Tell Hands: {words}\", { words: q })" && has shell/Core/Providers.qml "score: 100, steady: true" && has shell/Core/Providers.qml "run: [\"takumi\", \"hands\", \"tell\", q]"'
+check "held speech stays in the original session" 'has shell/Sources/Companion.qml "ear.session !== HandsState.session" && has shell/Sources/Companion.qml "HandsState.action(text, \"voice-held\")"'
+check "typing uses a session-specific action" 'has shell/Core/Providers.qml "HandsState.action(q, \"typed\")" && has shell/Core/Providers.qml "score: 100, steady: true"'
+check "Hands opens above apps and returns focus to its field" 'has shell/Core/Core.qml "HandsPanel {" && has shell/Core/HandsPanel.qml "prompt.take()" && has $o "!HandsState.coreBusy"'
+if command -v node >/dev/null; then
+  fn=$(awk '/function action\(text, source\)/,/^    }$/' $s)
+  node -e "$fn
+const assert = require('node:assert/strict'), session = '9321', paused = false, teaching = true;
+const Words = {tr: x => x};
+const send = (text, how = 'typed') => action(text, how).run;
+assert.deepEqual(send('Stop Hands!'), ['takumi','hands','stop']);
+assert.deepEqual(send('stop the music','voice-held'), ['takumi','hands','tell','--session',session,'--from','voice-held','--','stop the music']);
+assert.deepEqual(send('Next step').slice(-2), ['--','go on']);
+assert.deepEqual(send('--from voice-free').slice(-2), ['--','--from voice-free']);
+assert.deepEqual(send('stop listening').slice(-2), ['listen','held']);
+assert.deepEqual(send('talk freely').slice(-2), ['listen','free']);
+" || status=1
+fi
 
 export XDG_RUNTIME_DIR=$t/run; mkdir -p "$XDG_RUNTIME_DIR/takumi/hands"
 rows() { commands/palette/hands "$1" | jq -r '.title' | tr '\n' '|'; }
 if command -v jq >/dev/null; then
-  check "off: Lend a hand ($(rows "lend a hand"))" '[[ "$(rows "lend a hand")" == "Lend a hand|" && "$(commands/palette/hands "lend a hand" | jq -c .run)" == "[\"takumi\",\"hands\",\"start\"]" ]]'
+  check "off: Lend a hand ($(rows "lend a hand"))" '[[ "$(rows "lend a hand")" == "Lend a hand|" && "$(commands/palette/hands "lend a hand" | jq -c .run)" == "[\"takumi\",\"hands\",\"start\",\"--panel\"]" ]]'
   check "off: stop finds nothing, other words nothing, talk stays the assistant's" '[[ -z "$(rows stop)" && -z "$(rows weather)" && -z "$(rows "talk to takumi")" ]]'
+  check "hands: start, signed-in clients and keys" 'commands/palette/hands hands | jq -es "map(.run[-1]) == [\"--panel\",\"claude\",\"codex\",\"anthropic\",\"openai\"]" >/dev/null'
+  check "setup choices open Core conversations" 'commands/palette/hands "hands setup" | jq -es "length == 4 and all(.[]; .converse and .risk == 1 and .run[:3] == [\"takumi\",\"hands\",\"setup\"])" >/dev/null'
+  check "a named client also offers sign-in" 'commands/palette/hands "hands codex" | jq -es "map(.run) == [[\"takumi\",\"hands\",\"setup\",\"codex\"],[\"takumi\",\"agent\",\"open\",\"codex\"]]" >/dev/null'
   printf '{"on": true, "mode": "working"}' > "$XDG_RUNTIME_DIR/takumi/hands/state.json"; echo $$ > "$XDG_RUNTIME_DIR/takumi/hands/pid"
   export XDG_CONFIG_HOME=$t/config; mkdir -p "$XDG_CONFIG_HOME/takumi"
   check "on: Talk freely, Stop Hands ($(rows hands))" '[[ "$(rows hands)" == "Talk freely|Stop Hands|" && "$(rows stop)" == "Stop Hands|" && "$(rows talk)" == "Talk freely|" ]]'
@@ -106,7 +124,7 @@ if command -v jq >/dev/null; then
   printf '{"on": true, "mode": "paused"}' > "$XDG_RUNTIME_DIR/takumi/hands/state.json"
   check "paused: go on, then stop ($(rows hands))" '[[ "$(rows hands)" == "Hands, go on|Talk freely|Stop Hands|" ]]'
   echo 999999 > "$XDG_RUNTIME_DIR/takumi/hands/pid"
-  check "a dead engine's state is off" '[[ "$(rows hands)" == "Lend a hand|" ]]'
+  check "a dead engine's state is off" '[[ "$(rows hands)" == "Lend a hand|"* && "$(rows hands)" != *"Stop Hands"* ]]'
 fi
 check "the provider is gated in the shell" 'has shell/Core/Providers.qml "cmd: q => [\"takumi\", \"palette\", \"hands\", q]"'
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Start Hands: the assistant works the computer with you, live, while you talk or type
+usage: [--panel]
 risk: 0
 title: Lend a hand
 words: hands lend a hand help me do it for me computer use work the screen show me where
@@ -9,22 +10,31 @@ ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
 declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
-# Starts the engine (lib/hands/engine.py) in the background, with the engine and key Hands uses (lib/hands.sh).
+# Starts the engine (lib/hands/engine.py) in the background, with the account or key Hands uses (lib/hands.sh).
 # The first time, it says once that pictures of the screen go to that service while Hands works. It turns on the
 # accessibility bus when it is off, so that apps started from now on name their parts. Exit status: 0
 # on (or already on) · 1 it did not start (why is in ~/.local/state/takumi/hands/engine.log) · 3 no engine or key
 # (the words say which takumi hands setup to run).
+(( $# == 0 )) || { [[ $# == 1 && $1 == --panel ]] || core_fail 2 "usage: takumi hands start [--panel]"; }
+# Only an interactive launch takes focus. A command carrying an instruction
+# must not put the editor over the thing it was asked to inspect.
+panel() {
+  [[ ${1:-} == --panel ]] || return 0
+  shift
+  qs -c takumi ipc --any-display call core "$@" >/dev/null 2>&1 || true
+}
 command -v python3 >/dev/null || core_fail 1 "Hands needs python3."
 command -v jq >/dev/null || core_fail 1 "Hands needs jq."
-if hands_on; then core_done "Hands is already on."; exit 0; fi
-hands_ready || core_fail 3 "$hands_why"
+if hands_on; then panel "${1:-}" hands; core_done "Hands is already on."; exit 0; fi
+hands_ready || { panel "${1:-}" search "hands setup"; core_fail 3 "$hands_why"; }
 engine=$(hands_engine)
 a11y=$(hands_a11y_on)
 hands_start || core_fail 1 "$(words "Hands did not start. What happened is in {log}" log="$hands_state/engine.log")"
+panel "${1:-}" hands
 # Said once each, the first time: where the pictures of the screen go, and that apps open before need reopening.
 said=""
-if [[ ! -e "$hands_state/told" ]]; then
-  : > "$hands_state/told"
+if [[ "$(cat "$hands_state/told" 2>/dev/null || true)" != "$engine" ]]; then
+  hands_write "$hands_state/told" "$engine"
   said=$(words "Hands is on. While it works, pictures of the screen go to {provider}." provider="$(hands_provider "$engine")")
 else
   said=$(words "Hands is on. Say or type what you want.")

@@ -31,8 +31,16 @@ talks to Hands instead of the assistant; letting go sends what you said.
 without a key while Hands is on, the microphone's privacy mark showing all
 the while, and Hands ignores what is clearly said to someone else in the room.
 
-Typing goes to Hands from the Palette: while Hands is on, the Palette's first
-row is "Tell Hands: <what you typed>".
+The shortcut opens the session panel, or the account choices on first use.
+Click the Hands indicator to reopen the panel, even over a full-screen
+app. The panel shows the provider and current activity. Type a correction
+and press Enter, tap the microphone to speak, or use Stop to end the session.
+Escape closes the field. A draft is discarded when the session ends.
+
+Typing in the Palette also works. While Hands is on, type “hands” to open
+the panel or “stop” to end the session. Other requests appear as “Tell Hands”.
+Voice and text are addressed to the session you started them in. If the
+session changes while speech is being transcribed, the result is discarded.
 
 ## What it shows you
 
@@ -51,8 +59,8 @@ Hands draws on a layer above every window that never takes a press or a key
   will press at the speed you chose, so you can follow it.
 
 **Show me, or do it.** Ask Hands to teach you ("show me how to add a layer
-mask") and it rings where to press and says why, then waits for you to press
-it yourself before showing the next step; ask it to do it and it does.
+mask") and it rings where to press and says why. After trying it, choose
+Next step in the panel or say “go on”. A question or correction also works.
 
 Drawings stay until Hands moves on, is asked to clear them, or stops. With
 Reduce Motion its pointer jumps instead of travelling.
@@ -130,24 +138,40 @@ the focus (GTK 3), and pressed where it then is.
 
 ## The engine
 
-Hands uses the assistant's engine and key when that is Anthropic or OpenAI
-(`takumi hands setup anthropic|openai` sets one for Hands alone):
+Type **Hands** in the Palette to pick a provider. If you already use Claude
+Code or Codex, choose that account. You can also type `hands claude` or
+`hands codex` to open the client for installation or sign-in. Choose it
+again after signing in. From a terminal, use `takumi hands setup claude` or
+`takumi hands setup codex`. No separate API key is needed for these accounts.
+
+Setup and start check [Claude Code sign-in](https://code.claude.com/docs/en/cli-reference)
+with `claude auth status` or [Codex sign-in](https://developers.openai.com/codex/cli/reference/)
+with `codex login status`. Hands discards the account details. A failed or
+cancelled setup leaves the previous choice in place. Stop Hands to change
+providers. Choosing one here leaves Ask unchanged.
 
 | Engine | Uses |
 |---|---|
+| `claude` | Claude Code's signed-in client and its default model |
+| `codex` | Codex's signed-in client and its default model |
 | `anthropic` | Claude's computer-use tool on the Messages API, with Takumi's tools beside it, found by [tool search](intent.md) |
 | `openai` | OpenAI's computer-use tool on the Responses API, with Takumi's tools beside it |
 
-A model on this computer cannot see and press fast enough yet, and Claude
-Code signed in with a Claude account has no computer-use tool, so with those
-engines the Hands row says which key it needs. Screenshots of the screen go
-to the engine's service while Hands works; that is said once, the first time.
+With no separate choice, Hands follows Ask for Claude Code, Anthropic or
+OpenAI. A local Ask model does not select a remote account. While Hands
+works, screen images, window information, instructions and action results
+go to the chosen provider. The first start with a different provider says
+where the images go. The client proposes actions and Takumi checks and
+carries them out under the same confirmation rules as the API engines.
+If you redirect Hands while a client is planning, Hands ends that client
+process group and takes a fresh look before planning the next step. Stopping
+Hands or locking the desktop also ends the pending client request.
 
 `~/.config/takumi/hands.toml`:
 
 ```toml
-engine = ""          # empty: the assistant's, when it can; or anthropic, openai
-model = ""           # at pace default: empty for claude-opus-5-5 or gpt-6.2-sol
+engine = ""          # empty follows Ask when supported, or claude, codex, anthropic, openai
+model = ""           # direct APIs only, empty for claude-opus-5-5 or gpt-6.2-sol
 speed = "normal"     # its pointer: slow, normal or fast
 pace = "default"     # default: the model above, medium effort; fastest: claude-haiku-5-5 or gpt-6.1-terra, low effort
 confirm = "always"   # always: waits for your yes; countdown: three seconds, then goes on
@@ -162,15 +186,15 @@ A running Hands keeps its model and pace until it starts again.
 | Command | Does |
 |---|---|
 | `takumi hands` | starts Hands, or stops it when it is on |
-| `takumi hands start` / `stop` | starts or stops it |
-| `takumi hands tell <words>` | gives Hands an instruction, as typing in the Palette does, starting it when it is off (`--from typed\|voice-held\|voice-free`); `takumi hands <words>` does the same |
+| `takumi hands start [--panel]` / `stop` | starts or stops it. The shortcut and Palette pass `--panel` to open the input field. |
+| `takumi hands tell <words>` | starts Hands if needed for typed instructions. Use `--session <id>` to require a specific live session, `--from typed\|voice-held\|voice-free` to name the source and `--` before literal instructions. A late speech result cannot restart Hands. |
 | `takumi hands go` | goes on after a pause (any instruction also ends a pause) |
-| `takumi hands status` | what it is doing, as one line; `--json` gives `on, mode, step, engine, since, ready, why, speed, confirm, pace, listen, listening` |
+| `takumi hands status` | what it is doing, as one line. `--json` gives `on, mode, step, engine, provider, session, teaching, since, ready, why, speed, confirm, pace, listen, listening` |
 | `takumi hands speed slow\|normal\|fast` | how fast its pointer travels |
 | `takumi hands pace default\|fastest` | the model's pace: the engine's best model, or its quickest |
 | `takumi hands confirm always\|countdown` | before what cannot be taken back: wait for your yes (as it starts out), or three seconds and go on |
 | `takumi hands listen free\|held` | listen all the while Hands is on, or only while `Super+Space` is held |
-| `takumi hands setup anthropic\|openai` | the engine and key for Hands alone |
+| `takumi hands setup [claude\|codex\|anthropic\|openai]` | select a client or key for Hands alone. With no argument it asks. |
 | `takumi hands escape` | (hidden) what `Esc` runs while Hands is on: one press is given back to the app (`wtype -k Escape`), a second within 600 ms stops Hands, counted from when the keys were pressed, however busy the computer is; a call within 150 ms of its own give-back is an echo, neither given back nor counted |
 
 ## How it works
@@ -181,7 +205,7 @@ background. It and the shell talk through `$XDG_RUNTIME_DIR/takumi/hands/`:
 | File | Written by | Holds |
 |---|---|---|
 | `pid` | engine | the engine's process |
-| `state.json` | engine | `{"on", "mode": "listening\|working\|paused\|waiting\|stopping", "step": "<words>", "engine", "since"}` |
+| `state.json` | engine | `{"on", "mode": "listening\|working\|paused\|waiting\|stopping", "step": "<words>", "engine", "session", "teaching", "since"}` |
 | `draw.json` | engine | what the overlay shows: `{"rev", "items": [...]}` (below) |
 | `inbox` | `takumi hands tell`, the Core | one instruction a line, appended: `<typed\|voice-held\|voice-free><tab><words>`; a bare line is typed |
 | `ask.json` / `answer` | engine / the Core | a question waiting on you (`{"id", "kind": "irreversible\|risk\|secret\|engine", "question", "detail", "countdown", "yes", "no"}`, with `undo`, how it goes back (`back`, `part`, `hand`, `never`, `nothing`), and `stays`, what does not ([undo.md](undo.md)), and `risk`, `sudo` on Takumi commands) and your answer, `<id> yes` or `<id> no` |
@@ -211,13 +235,15 @@ screenshot's; the engine turns one into the other):
 {"id": "p", "kind": "pointer","output": "eDP-1", "x": 640, "y": 360, "pressing": false}
 ```
 
-A `words` item with `x` and `y` both 0 sits under the Core.
+A `words` item at the origin sits beside the Core. During teaching the
+explanation sits beside the target ring where there is room. The overlay
+steps aside for the Core's input and approval surfaces.
 
 **Teaching.** Asked to show rather than do, the model calls `teach`: the
 engine publishes the ring (id `t`) and its explanation together, presses nothing, and
-waits in mode `waiting` for your own press (a `touched` line that is not a
-move, then 0.8 s of quiet) or new words; then it clears the ring and looks
-again for the next step.
+waits in mode `waiting` with `teaching` set for Next step, a new instruction
+or a reported press (a `touched` line other than motion, then 0.8 s of quiet).
+Pointer movement alone does not confirm a step.
 
 **The loop.** Instructions arrive from the inbox while the engine works; each
 round it sends the engine the conversation so far, any new instruction, and

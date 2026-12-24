@@ -80,6 +80,7 @@ jobs:
       - run: python -m pip install PySide6-Essentials==6.9.3 Pillow
       - run: ./test/run avatar
       - run: python test/selection.py
+      - run: python test/hands-drawing.py
       - run: python test/notice.py
       - run: python test/clock-window.py
       - run: QT_SCALE_FACTOR=2 python test/selection.py --ask-only

@@ -27,6 +27,9 @@ Singleton {
     property string mode: ""               // listening, working, paused, waiting, stopping
     property string step: ""               // the step in progress, in the engine's words ("Drafting the email")
     property string engine: ""
+    property string session: ""
+    property bool teaching: false
+    readonly property string provider: ({claude: "Claude Code", codex: "Codex", anthropic: "Anthropic", openai: "OpenAI"})[engine] ?? engine
     readonly property bool paused: on && mode === "paused"
     readonly property bool working: on && mode === "working"
     // A state.json left by an engine that is gone (it was killed outright, so it could not say "off") does not
@@ -36,13 +39,20 @@ Singleton {
     function readState(text) {
         let s = {};
         try { s = JSON.parse(text); } catch (e) { s = {}; }
-        const now = s.on === true;
+        const now = s?.on === true;
+        const next = now ? String(s.session ?? "") : "";
+        if (!now || next !== session) {
+            answeredId = ""; answeredAt = 0;
+            if (session) { items = []; rev = -1; ask = null; }
+        }
+        session = next;
+        teaching = now && s.teaching === true;
         mode = now ? String(s.mode ?? "listening") : "";
         step = now ? String(s.step ?? "") : "";
-        engine = String(s.engine ?? "");
+        engine = String(s?.engine ?? "");
         const was = on;
         on = now;
-        if (now && !was) { alive = true; pidCheck.running = true; }
+        if (now && (!was || !alive)) { alive = true; pidCheck.running = true; }
         if (!now) { items = []; rev = -1; ask = null; }
     }
     property Process pidCheck: Process {
@@ -92,7 +102,22 @@ Singleton {
 
     function start() { Quickshell.execDetached(["takumi", "hands", "start"]); }
     function stop() { Quickshell.execDetached(["takumi", "hands", "stop"]); }
-    function tell(text) { if (String(text ?? "").trim() !== "") Quickshell.execDetached(["takumi", "hands", "tell", String(text)]); }
+    // The same controls work from the Palette, the session field and held speech.
+    // A longer instruction such as "stop the music" stays an instruction.
+    function action(text, source) {
+        const request = String(text).trim();
+        const key = request.toLowerCase().replace(/[.!?]+$/, "").trim();
+        if (["stop", "stop hands", "hands stop"].includes(key))
+            return { title: Words.tr("Stop Hands"), icon: "stop", run: ["takumi", "hands", "stop"] };
+        if (["hold to talk", "stop listening"].includes(key))
+            return { title: Words.tr("Hold to talk"), icon: "mic", run: ["takumi", "hands", "listen", "held"] };
+        if (source === "typed" && key === "talk freely")
+            return { title: Words.tr("Talk freely"), icon: "mic", run: ["takumi", "hands", "listen", "free"] };
+        const resume = (paused || teaching) && ["go on", "resume", "continue", "next step"].includes(key);
+        return { title: resume ? (teaching ? Words.tr("Next step") : Words.tr("Resume")) : "",
+                 icon: resume ? "play" : "pointer",
+                 run: ["takumi", "hands", "tell", "--session", session, "--from", source, "--", resume ? "go on" : request] };
+    }
 
     // --- You first. While Hands works, any input that is not its own pauses it: niri says the seat stopped being
     // idle (an idle monitor with a timeout of one second, apps' inhibitors ignored), and unless Hands wrote an act

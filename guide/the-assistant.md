@@ -106,6 +106,27 @@ There is no "Hey Takumi" yet: no free wake-word listener that works only on
 your computer is available for Takumi's software sources, so you hold the
 key instead.
 
+## Work on screen with Hands
+
+To get help inside an app, type `hands` in the Palette. Choose **Use Claude
+Code for Hands** or **Use Codex for Hands** to use an existing sign-in. You
+can also use an Anthropic or OpenAI API key. To install a client or sign in,
+type `hands claude` or `hands codex` and open the client first. Choosing an
+account for Hands leaves your Ask settings alone.
+
+While Hands works, it sends screen images, window details, your instructions
+and the results of actions to that provider. Close private windows before
+you start. If Ask uses a model on this computer, Hands still needs a
+separate account or API key.
+
+1. Select **Lend a hand** or press `Super+Alt+Space`.
+2. Click the Hands indicator in the Core. Type “Show me how to change the
+   text size” or use the microphone. Hands can point to a control and wait
+   while you try it. Choose **Next step** when you're ready.
+3. To change direction, type a correction or hold `Super+Space` and speak.
+   Check any request for approval before you accept it.
+4. Choose **Stop** or press `Super+Alt+Space` again to end the session.
+
 ## Ask: the assistant in a window
 
 Open **Ask** from the Palette (type `ask`) to talk to Intent in a window of

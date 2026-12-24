@@ -15,7 +15,8 @@ export TAKUMI_MEMINFO=$t/meminfo TAKUMI_VOICE_MODELS=$t/models.tsv TAKUMI_VOICE_
 mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR"
 export PATH="$t/bin:$repo/bin:$PATH"
 export TAKUMI_COMMANDS="$t/commands:$repo/commands"; mkdir -p "$t/commands/notice" "$t/commands/voice"   # fake takumi commands go in front of the real ones
-unset TAKUMI_CORE
+unset TAKUMI_CORE TAKUMI_SESSION_MOD
+export TAKUMI_VM_MARK="$t/no-vm"
 
 # The recorder: a WAV of one second (or a quarter) at 16 kHz, loud or quiet, then on until SIGINT. Perl, because a
 # background shell script cannot catch the SIGINT its shell ignored for it.
@@ -25,6 +26,7 @@ use strict; use warnings;
 my $fake = $ENV{FAKE};
 sub say_ { open(my $c, '>>', "$fake/calls") or die; print $c "@_\n"; close $c; }
 say_("pw-record @ARGV");
+select undef, undef, undef, 0.4 if -e "$fake/slow-start";
 exit 1 if -e "$fake/pw-fail";
 my $n = -e "$fake/short" ? 4000 : 16000;
 my $v = -e "$fake/quiet" ? 20 : 8000;
@@ -38,6 +40,9 @@ FAKE
 cat > "$t/whisper-cli" <<'FAKE'
 #!/bin/sh
 printf 'whisper-cli %s\n' "$*" >> "$FAKE/calls"
+if [ -e "$FAKE/pause" ]; then
+  for i in $(seq 1 100); do [ -e "$FAKE/pause" ] || break; sleep 0.05; done
+fi
 [ -e "$FAKE/whisper-fail" ] && exit 1
 cat "$FAKE/said"
 FAKE
@@ -236,6 +241,23 @@ check "no window and private copy failed: no arbitrary typing or public copy" '[
 reset; ready
 run main >/dev/null; res=$(run main cancel)
 check "cancel: stopped, nothing written down or typed ($res)" '[[ "$res" == "0|Stopped; nothing was typed" ]] && ! grep -q whisper-cli "$FAKE/calls" && [[ ! -e "$FAKE/typed" && ! -e "$XDG_RUNTIME_DIR/takumi-voice.wav" ]] && ! listening'
+reset; ready; : > "$FAKE/slow-start"
+run main start > "$t/first" & first=$!
+waitfor 'grep -q "^pw-record " "$FAKE/calls"' || status=1
+second=$(run main start)
+wait "$first"
+check "overlapping starts share one recorder ($second)" '[[ "$(cat "$t/first")" == "0|Listening" && "$second" == "0|Already listening" && "$(grep -c "^pw-record " "$FAKE/calls")" == 1 ]]'
+run main cancel >/dev/null
+reset; ready; : > "$FAKE/pause"
+run main start >/dev/null
+run main stop > "$t/finish" & writer=$!
+waitfor 'grep -q "^whisper-cli " "$FAKE/calls"' || status=1
+res=$(run main cancel)
+rm -f "$FAKE/pause"
+wait "$writer"
+check "cancel during recognition blocks typing and copying ($res)" '[[ "$res" == "0|Stopped; nothing was typed" && "$(cat "$t/finish")" == "0|Stopped; nothing was typed" && ! -e "$FAKE/typed" && ! -e "$FAKE/copied" && ! -e "$XDG_RUNTIME_DIR/takumi-voice.wav" ]]'
+check "a fresh start after cancellation" '[[ "$(run main start)" == "0|Listening" ]]'
+run main cancel >/dev/null
 reset; ready; : > "$FAKE/pw-fail"
 res=$(run main)
 check "a microphone that will not start: 1 ($res)" '[[ "$res" == "1|The microphone did not start" ]] && ! listening'

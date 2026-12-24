@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Give Hands an instruction, as typing in the Palette does; starts Hands when it is off
-usage: [--from typed|voice-held|voice-free] <words…>
+usage: [--session id] [--from typed|voice-held|voice-free] [--] <words…>
 example: takumi hands tell "make the title bold"
 example: takumi hands tell --from voice-free "draw the winning move"
 risk: 0
@@ -13,14 +13,22 @@ here=$(dirname "$(readlink -f "$0")")
 # One line in the inbox; the engine reads it before its next act. --from says how it came: typed (the default: the
 # Palette, a command), said while holding the talk key, or heard while Hands listens freely, which may be said to
 # someone else in the room. Exit status: 0 · 2 usage · start's own when Hands was off and could not start.
-usage() { echo "usage: takumi hands tell [--from typed|voice-held|voice-free] <words…>" >&2; exit 2; }
-from=typed
-if [[ "${1:-}" == --from ]]; then
-  case "${2:-}" in typed|voice-held|voice-free) from=$2; shift 2 ;; *) usage ;; esac
-fi
+usage() { echo "usage: takumi hands tell [--session id] [--from typed|voice-held|voice-free] [--] <words…>" >&2; exit 2; }
+from=typed session=""
+while (( $# )); do
+  case "$1" in
+    --session) [[ "${2:-}" =~ ^[1-9][0-9]*$ && -z "$session" ]] || usage; session=$2; shift 2 ;;
+    --from) case "${2:-}" in typed|voice-held|voice-free) from=$2; shift 2 ;; *) usage ;; esac ;;
+    --) shift; break ;;
+    *) break ;;
+  esac
+done
 (( $# )) || usage
+# A late speech result or a Palette action from the previous session must not revive it.
 if ! hands_on; then
+  [[ -z "$session" && $from == typed ]] || core_fail 3 "Hands is not on."
   out=$(TAKUMI_CORE=0 "$here/start" 2>&1) || { rc=$?; printf '%s\n' "$out" | tail -n 1; exit "$rc"; }
+  core_note "$out"
 fi
-hands_tell "$*" "$from"
+hands_tell "$*" "$from" "$session" || core_fail 3 "This Hands session has ended."
 core_done "Told Hands."

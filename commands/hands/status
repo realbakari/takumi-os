@@ -8,20 +8,23 @@ ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
 declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
-# --json: {on, mode, step, engine, since, ready, why, speed, confirm, pace, listen, listening}; ready and why say whether it can start and,
-# when not, which key it needs (the Hands row in the Core). Exit status: 0 · 2 usage.
+# --json includes the live session, provider, and sign-in or setup advice when not ready.
 json=no
-case "${1:-}" in "") ;; --json) json=yes ;; *) echo "usage: takumi hands status [--json]" >&2; exit 2 ;; esac
+case "$*" in "") ;; --json) json=yes ;; *) echo "usage: takumi hands status [--json]" >&2; exit 2 ;; esac
 command -v jq >/dev/null || { echo "takumi: this needs jq" >&2; exit 1; }
 state='{}'; on=false
 if hands_on && [[ -f "$hands_run/state.json" ]]; then state=$(jq -c 'if type == "object" then . else {} end' "$hands_run/state.json" 2>/dev/null || echo '{}'); on=true; fi
-why=""; ready=true; hands_ready || { ready=false; why=$hands_why; }
+engine=$(hands_engine)
+if [[ $on == true ]]; then engine=$(jq -r --arg e "$engine" '.engine // $e' <<< "$state"); fi
+why=""; ready=true
+if [[ $on == false ]]; then hands_ready "$engine" || { ready=false; why=$hands_why; }; fi
 if [[ $json == yes ]]; then
-  jq -cn --argjson s "$state" --argjson on "$on" --argjson ready "$ready" --arg why "$why" --arg engine "$(hands_engine)" \
+  jq -cn --argjson s "$state" --argjson on "$on" --argjson ready "$ready" --arg why "$why" --arg engine "$engine" --arg provider "$(hands_provider "$engine")" \
     --arg speed "$(hands_get speed)" --arg confirm "$(hands_get confirm)" --arg pace "$(hands_get pace)" --arg listen "$(hands_get listen)" \
     --argjson listening "$(hands_listen_pid >/dev/null && echo true || echo false)" \
     '{on: $on, mode: (if $on then ($s.mode // "listening") else "off" end), step: (if $on then ($s.step // "") else "" end),
-      engine: ($s.engine // $engine), since: ($s.since // 0), ready: $ready, why: $why, speed: $speed, confirm: $confirm, pace: $pace, listen: $listen, listening: $listening}'
+      engine: $engine, provider: $provider, session: ($s.session // ""), teaching: ($s.teaching // false), since: ($s.since // 0),
+      ready: $ready, why: $why, speed: $speed, confirm: $confirm, pace: $pace, listen: $listen, listening: $listening}'
   exit 0
 fi
 if [[ $on == true ]]; then

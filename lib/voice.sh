@@ -127,8 +127,10 @@ voice_started() {
 
 # voice_spawn <command...>: started on its own; its pid in voice_pid.
 voice_spawn() {
-  if command -v setsid >/dev/null; then setsid "$@" </dev/null >/dev/null 2>&1 &
-  else "$@" </dev/null >/dev/null 2>&1 & fi
+  # Close the dictation locks on the child itself. Redirecting a shell
+  # function can leave backup descriptors open in its background jobs.
+  if command -v setsid >/dev/null; then setsid "$@" </dev/null >/dev/null 2>&1 8>&- 9>&- &
+  else "$@" </dev/null >/dev/null 2>&1 8>&- 9>&- & fi
   voice_pid=$!
 }
 

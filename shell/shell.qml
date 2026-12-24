@@ -120,6 +120,14 @@ ShellRoot {
         function display(): void { coreState.display(); }
         function network(): void { coreState.network(); }
         function cockpit(): void { coreState.cockpit(); }
+        function hands(): void {
+            // The launch can beat the file watcher. Finish this tiny read
+            // before the panel decides whether its session still exists.
+            HandsState.stateFile.reload();
+            HandsState.readState(HandsState.stateFile.text());
+            if (!HandsState.shown) return;
+            coreState.view = "hands"; coreState.openOn = coreState.target();
+        }
         function messages(): void { coreState.messages(); }
         function notice(icon: string, title: string, detail: string, value: int): void { coreState.notice(icon, title, detail, value); pollService.refresh(); }
         function announce(icon: string, title: string, detail: string, seconds: int): void { coreState.announce(icon, title, detail, seconds); }
