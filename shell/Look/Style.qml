@@ -317,8 +317,7 @@ Singleton {
     readonly property real popFrom:   0.96         // a menu grows from its trigger from this scale (never from 0)
     readonly property int previewDwell: 350        // a theme on the Palette's list or gallery shows on the screen once it has been selected this long
     readonly property int pointerYield: 500        // after an arrow key, a card the grid scrolls under the pointer does not take the selection for this long
-    readonly property int handlePace: 33           // a floating window being dragged by its handle is moved this often
-    readonly property int handleSettle: 400        // after a drag the handle stays where you let go until niri says where the window is
+    readonly property int handleSettle: 120        // fallback when the screen edge clamps the requested position
     readonly property int menuLinger: 700          // a window's menu stays this long after the pointer leaves it
     readonly property int codeStay:   60000        // a one-time code stays in sight this long: on its message, then in the Core at rest
     readonly property int codeCopied: 1200         // "Copied" stands where the code was pressed this long

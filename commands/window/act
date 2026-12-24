@@ -16,7 +16,7 @@ set -euo pipefail
 # so the window is brought forward first and the number is read on its own screen.
 # Fill and shift are a floating window's handle (shell/Core/Handle.qml): fill is niri's maximize-window-to-edges, the
 # window as large as the screen, and asked again it goes back to its size; shift moves a floating window by dx and
-# dy logical pixels (move-floating-window), which is how a drag of the handle reaches niri.
+# dy logical pixels (move-floating-window). The handle also uses this as a release fallback if its motion socket is down.
 # Minimise: niri has none, so the window goes to the empty workspace niri keeps at the end of its screen, without
 # taking you there, and $XDG_RUNTIME_DIR/takumi/minimised notes where it came from ("<id> <workspace-id>", one a
 # line, the newest last). The capsule (shell/Core/Rest.qml) reads that file: it leaves the workspace holding only

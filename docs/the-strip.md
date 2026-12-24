@@ -44,7 +44,10 @@ wide screen has steps of its own, and a small one opens windows at two thirds
 maximizes it to the full strip width. `Super+Shift+M` goes truly fullscreen.
 `Super+Ctrl+C` centres the column and shows its neighbours as peeks.
 `Super+Shift+P` (`takumi window pop`) pops the focused window out to float at
-a comfortable size and puts it back on the strip on a second press.
+a comfortable size and puts it back on the strip on a second press. On
+subsequent pops, niri restores the window's last floating geometry. Only
+window IDs are recorded, in `$XDG_RUNTIME_DIR/takumi/popped-<socket name>`.
+Passing explicit dimensions always resizes the window on the way out.
 `Super+Shift+Ctrl+W` (`takumi window close-all`) asks every open window to
 close gently and returns to workspace 1. Compact utilities (Calculator, Drop,
 LocalSend, Satty, Steam, Open/Save dialogs) open floating at their natural
@@ -225,18 +228,22 @@ wider side gap if it fits, then falls back to the inside top edge. The Core's ba
   the window fills the screen, fill becomes **Back to its size**.
   Double-click the reading to switch between the two sizes. The capsule
   is the surface's colour alone, with no gradient.
-- **Drag the handle** to move the window. The handle follows the pointer and
-  niri is told where the window goes every 33 ms; after you let go, the
-  handle stays put for 0.4 s until niri says where the window is.
+- **Drag the handle** to move the window. A dedicated [IPC connection](https://niri-wm.github.io/niri/IPC.html)
+  sends relative movement at most once per frame. While a reply is pending,
+  the handle accumulates movement. Release flushes any remaining distance.
+  The handle follows the pointer until the reported position catches up,
+  with a 120 ms limit if an edge clamps the move. Losing focus cancels the drag.
+  Takumi apps use the window system's native title bar drag instead. Hold
+  Super and drag anywhere in a window for the [compositor gesture](https://niri-wm.github.io/niri/Gestures.html).
 
 Only the window you are in has one: a click on another floating window
 brings its handle. It fades in (140 ms) and out quicker (83 ms), and keeps
 the fade with reduced motion; it does not glide to its place, because the
 window does not wait for it. It hides while the overview or the Core is
-open, or a window is full screen. It takes clicks only on itself. Every
-action runs `takumi window act` (hidden): `tile`, `fill` (niri's
-`maximize-window-to-edges --id`), `close`, `minimise`, and `shift <id> <dx>
-<dy>` (`move-floating-window --id … --x=+dx --y=+dy`).
+open, or a window is full screen. It takes clicks only on itself. The
+buttons run `takumi window act` (hidden): `tile`, `fill` (niri's
+`maximize-window-to-edges --id`), `close` and `minimise`. If the motion
+socket is down at release, `shift <id> <dx> <dy>` sends the remaining distance.
 
 niri has no minimise of its own. `takumi window act minimise <id>` parks the
 window on the empty workspace niri keeps at the end of its screen, without
@@ -294,6 +301,11 @@ and turning them off.
 
 ## Motion
 
+Window moves and resizes ease out over 140 and 160 ms before the global
+motion scale. Horizontal scrolling uses a critically damped spring. During a
+drag, the pointer must dwell within 20 px of a side for 180 ms to scroll,
+or within 32 px of the top or bottom in Overview for 220 ms to change workspace.
+
 Windows open and close with Takumi's own motion: a window rises a few points
 into place as it comes up from clear (220 ms, ease-out), and sinks a little as
 it fades (160 ms). niri draws both with the custom shaders in `defaults.kdl`,
@@ -326,6 +338,16 @@ rules land where the include line is.
 `takumi settings reset` replaces `config.kdl` and `takumi/defaults.kdl` and
 leaves `overrides.kdl` alone. A later block in KDL wins, and `overrides.kdl`
 is included last, so any bind or rule you repeat there is yours.
+
+Clicking focuses a window. Keyboard focus changes leave the pointer alone.
+To restore hover focus and pointer warping, add this to `takumi/overrides.kdl`:
+
+```kdl
+input {
+    focus-follows-mouse max-scroll-amount="0%"
+    warp-mouse-to-focus
+}
+```
 
 Input in `defaults.kdl`: keys repeat after 280 ms, 40 a second, with Num Lock
 on; a touchpad taps to click, scrolls the way the content moves (as on a Mac

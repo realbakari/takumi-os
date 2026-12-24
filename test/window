@@ -221,7 +221,10 @@ sent=$(grep -ohE '"(focus-column-left|focus-column-right|focus-window|close-wind
 check "the marks scroll the strip and focus a window by niri's own actions ($sent)" '[[ "$sent" == "focus-column-left focus-column-right focus-window " ]]'
 check "a mark: a press focuses, the middle button closes, the right button or a held finger opens the menu" 'grep -q "acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton" shell/Core/Rest.qml && grep -q "rest.act(\"close\", m, null)" shell/Core/Rest.qml && grep -q "onAsked: rest.openMenu(markCell.mk, mark)" shell/Core/Rest.qml'
 check "the menu teaches the keys only for the window you are in" 'grep -q "aside: menu.m?.focused ? \"Super+Q\" : \"Middle click\"" shell/Core/WindowMenu.qml && grep -q "Mod+Q { close-window; }" config/niri/takumi/defaults.kdl && grep -q "Mod+Ctrl+Up .*toggle-window-floating" config/niri/takumi/defaults.kdl'
-check "the handle shows only over the focused floating window, and acts only through takumi window act" 'grep -q "w.is_floating" shell/Core/Handle.qml && grep -q "niri.focusedWindowId" shell/Core/Handle.qml && grep -q "\"takumi\", \"window\", \"act\", verb" shell/Core/Handle.qml && grep -q "\"window\", \"act\", \"shift\"" shell/Core/Handle.qml && ! grep -q "\"niri\"" shell/Core/Handle.qml'
+check "the handle shows only over the focused floating window and uses window act for buttons and fallback" 'grep -q "w.is_floating" shell/Core/Handle.qml && grep -q "niri.focusedWindowId" shell/Core/Handle.qml && grep -q "\"takumi\", \"window\", \"act\", verb" shell/Core/Handle.qml && grep -q "\"window\", \"act\", \"shift\"" shell/Core/Handle.qml && ! grep -q "\"niri\"" shell/Core/Handle.qml'
+if command -v node >/dev/null; then
+  check "frame-paced motion, reversal, release, lost focus and disconnected socket" 'node test/handle-motion.js'
+fi
 check "the handle takes clicks only on itself, and is on every screen" 'grep -q "mask: Region { item: bar }" shell/Core/Handle.qml && grep -q "Handle { screen: perScreen.modelData" shell/shell.qml'
 check "the handle keeps its width while a hover changes its words, and nothing on it says failed" 'grep -q "longest.advanceWidth" shell/Core/Handle.qml && ! grep -q "Theme.danger" shell/Core/Handle.qml'
 check "the handle and Takumi's windows share one set of window controls in ink, close last, and no coloured lights" 'grep -q "WindowControls {" shell/Core/Handle.qml && grep -q "WindowControls {" shell/apps/Shared/AppWindow.qml && grep -q "onClose: win.act(\"close\")" shell/Core/Handle.qml && ! grep -Eq "Theme.(red|yellow|green)|gradient:" shell/Core/Handle.qml shell/Parts/WindowControls.qml && grep -q "glyph: \"cross\", word: Words.tr(\"Close window\")" shell/Parts/WindowControls.qml && ! grep -Eq "#[0-9a-fA-F]{6}" shell/Core/Handle.qml'
@@ -321,6 +324,7 @@ check "dialogs and screen-share strips float, and Qt falls back to XWayland" 'gr
 check "compact utilities float and Telegram does not steal focus" 'grep -q "Calculator|Drop" config/niri/takumi/defaults.kdl && grep -q "org\\\\.localsend\\\\.localsend_app" config/niri/takumi/defaults.kdl && grep -q "org\\\\.telegram\\\\.desktop" config/niri/takumi/defaults.kdl'
 
 # Pop out and close-all (takumi window pop, takumi window close-all).
+export NIRI_SOCKET="$t/desktop.sock"
 : > "$FAKE/calls"
 echo '{"id":42,"app_id":"foot","is_floating":false}' > "$FAKE/focused.json"
 res=$(run window pop)
@@ -329,6 +333,12 @@ check "pop: a tiled window floats and takes a comfortable size ($res)" '[[ "$res
 echo '{"id":42,"app_id":"foot","is_floating":true}' > "$FAKE/focused.json"
 res=$(run window pop)
 check "pop: a floating window goes back to the strip ($res)" '[[ "$res" == "0|Back on the strip" ]] && grep -qx "niri msg action move-window-to-tiling --id 42" "$FAKE/calls"'
+: > "$FAKE/calls"
+echo '{"id":42,"app_id":"foot","is_floating":false}' > "$FAKE/focused.json"
+check "pop: let the compositor restore a window previously put back" '[[ "$(run window pop)" == "0|Popped out" ]] && ! grep -q set-window "$FAKE/calls"'
+check "pop: explicit dimensions still win" '[[ "$(run window pop 500 420)" == "0|Popped out" ]] && grep -qx "niri msg action set-window-height --id 42 420" "$FAKE/calls"'
+: > "$FAKE/calls"
+check "pop: ids do not survive the desktop session" '[[ "$(NIRI_SOCKET="$t/next.sock" run window pop)" == "0|Popped out" ]] && grep -qx "niri msg action set-window-width --id 42 1120" "$FAKE/calls"'
 : > "$FAKE/calls"
 echo '[{"id":11},{"id":12}]' > "$FAKE/windows.json"
 res=$(run window close-all)
@@ -344,6 +354,18 @@ sed '/^    \/\/ Keep a tap invisible/,/^    binds {/ { /^    binds {/!d; }' "$st
 check "compact previews install once and preserve the eight bindings" '! cmp -s "$switch_file" "$stock" && upgrade_switcher && upgrade_switcher && cmp -s "$switch_file" "$stock"'
 sed 's/max-height 180/max-height 222/' "$stock" > "$switch_file"
 check "personal switcher sizes stay personal" 'upgrade_switcher && grep -q "max-height 222" "$switch_file"'
+
+upgrade_motion() { HOME="$switch_home" bash migrations/20261224150000-window-motion.sh; }
+awk '
+  /Click to focus/ { print "    focus-follows-mouse max-scroll-amount=\"0%\"\n    warp-mouse-to-focus"; next }
+  /^    (dnd-edge-|window-movement |window-resize )/ { next }
+  /^    horizontal-view-movement / { sub("1200","800") }
+  { print }
+' "$stock" > "$switch_file"
+check "motion: existing homes get the same window behaviour only once" 'upgrade_motion && upgrade_motion && cmp -s "$stock" "$switch_file" && [[ $(find "$switch_home" -name "*.bak-motion-*" | wc -l) -eq 1 ]]'
+printf 'input {\n    focus-follows-mouse max-scroll-amount="10%%"\n    warp-mouse-to-focus\n}\nanimations {\n    window-movement { off; }\n}\n' > "$switch_file"
+cp "$switch_file" "$t/custom"
+check "motion: keep personal hover and animation settings" 'upgrade_motion && cmp -s "$t/custom" "$switch_file"'
 
 # What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
 . test/goes-back.sh

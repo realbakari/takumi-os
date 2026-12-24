@@ -17,8 +17,7 @@ input {
         scroll-factor 0.5            // libinput's own speed runs well ahead of the fingers
     }
     mouse { accel-profile "flat"; }
-    focus-follows-mouse max-scroll-amount="0%"
-    warp-mouse-to-focus
+    // Click to focus. Crossing the gap to a floating handle must not focus the window underneath.
 }
 
 // The pointer: Breeze (breeze-cursors) at 24, drawn by niri for itself and for every app that lets it draw
@@ -60,6 +59,8 @@ switch-events {
 // The pointer at the top-left corner opens the overview, niri's own choice, said here so the guide can say it
 // too. takumi window corner writes corners.kdl, which replaces this whole (docs/the-strip.md).
 gestures {
+    dnd-edge-view-scroll { trigger-width 20; delay-ms 180; max-speed 1100; }
+    dnd-edge-workspace-switch { trigger-height 32; delay-ms 220; max-speed 1000; }
     hot-corners {
         top-left
     }
@@ -176,7 +177,9 @@ animations {
             }
         "
     }
-    horizontal-view-movement { spring damping-ratio=1.0 stiffness=800 epsilon=0.0001; }
+    horizontal-view-movement { spring damping-ratio=1.0 stiffness=1200 epsilon=0.0001; }
+    window-movement { duration-ms 140; curve "ease-out-cubic"; }
+    window-resize { duration-ms 160; curve "ease-out-cubic"; }
 }
 // Animations off, when you turn them off (takumi switch motion, docs/accessibility.md). Missing until then.
 include optional=true "motion.kdl"

@@ -73,7 +73,7 @@ builtin=" Binding Shortcut Item Rectangle Text TextInput TextEdit Image Canvas R
  SequentialAnimation ParallelAnimation PauseAnimation PropertyAction ScriptAction Behavior Connections Gradient GradientStop TextMetrics Translate Shape ShapePath PathRectangle LinearGradient PathLine PathMove PathAngleArc RadialGradient PathSvg PathText RectangularShadow QtObject Component
  Process SplitParser StdioCollector FileView IpcHandler PanelWindow Variants Scope ShellRoot Singleton SystemClock Region LazyLoader 
  WlSessionLock WlSessionLockSurface IdleMonitor PamContext Window FloatingWindow NotificationServer IconImage Grid FocusScope WheelHandler Flow Loader HoverHandler TapHandler Component DropArea Flickable PointHandler PinchHandler DragHandler ClippingRectangle AnchorChanges State FontMetrics ListModel Instantiator 
- FrameAnimation ScriptModel TerminalSession TerminalView WorkshopWorld "   # the last three: Takumi's native module (native/terminal)
+ Socket FrameAnimation ScriptModel TerminalSession TerminalView WorkshopWorld "   # the last three: Takumi's native module (native/terminal)
 local=" $(find shell -name '*.qml' -exec basename {} .qml \; | tr '\n' ' ') "
 # shellcheck disable=SC2044
 for f in $(find shell -name '*.qml'); do
@@ -137,7 +137,7 @@ r=$(grep -nE '\b(anchors|font|border|margins)[[:space:]]*\{[^{}]*\}[[:space:]]*;
 [[ -z "$r" ]] || { echo "a grouped property followed by ';' does not load: $r"; status=1; }
 # A Quickshell.Io type without its import shows only when the shell loads, and then the whole shell refuses.
 for f in $qml; do
-  grep -qE '(^[[:space:]]*|: )(Process|StdioCollector|SplitParser|FileView|IpcHandler)[[:space:]]*\{' "$f" || continue
+  grep -qE '(^[[:space:]]*|: )(Process|Socket|StdioCollector|SplitParser|FileView|IpcHandler)[[:space:]]*\{' "$f" || continue
   grep -q '^import Quickshell.Io' "$f" || { echo "$f uses Quickshell.Io types without importing Quickshell.Io"; status=1; }
 done
 

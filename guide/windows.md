@@ -183,6 +183,11 @@ move it, or drag with the right button to change its size. Floating
 windows have their own icons in the capsule, after the thin line;
 right-click one to close it or put it back on the strip.
 
+For free placement, press `Super+Shift+P`, then drag the title bar or
+the handle above the window. Press the shortcut again to return to the
+strip. The next time you pop that window out, it remembers where you left
+it and how large you made it.
+
 A video you pop out of Firefox or a Chromium browser (picture in picture)
 floats by itself, small, in the bottom-right corner, without taking the
 keyboard.
@@ -213,11 +218,11 @@ When more than one screen is attached, Quick settings (`Super+I`) has a
 Arranging screens, their size and their brightness are in
 [Screens](screens.md).
 
-## The pointer follows the keyboard
+## Focus and the pointer
 
-When you move to a window with the keys, the pointer goes with it. Moving
-the pointer over a window that is already on screen puts the keyboard there,
-but the strip never slides because of the pointer alone.
+Click a window to type in it. Moving across another window on the way to a
+handle keeps focus where it was. When you switch windows with the keyboard,
+the pointer stays where you left it.
 
 ## What it never asks of you
 

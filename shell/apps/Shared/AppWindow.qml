@@ -69,12 +69,21 @@ Window {
             MouseArea {
                 anchors.fill: parent
                 property point origin
-                onPressed: mouse => origin = Qt.point(mouse.x, mouse.y)
-                onPositionChanged: mouse => {
-                    if (pressed && Math.hypot(mouse.x - origin.x, mouse.y - origin.y) >= Qt.styleHints.startDragDistance)
-                        frame.startSystemMove();
+                property bool armed: false
+                onPressed: mouse => {
+                    origin = Qt.point(mouse.x, mouse.y);
+                    armed = true;
                 }
-                onDoubleClicked: frame.zoom()
+                onReleased: armed = false
+                onCanceled: armed = false
+                onPositionChanged: mouse => {
+                    // Let the compositor recognise the drag. Waiting for a second full drag
+                    // threshold here makes short pulls stick, particularly with a touchpad.
+                    if (!armed || !pressed || Math.hypot(mouse.x - origin.x, mouse.y - origin.y) < 3) return;
+                    armed = false;
+                    frame.startSystemMove();
+                }
+                onDoubleClicked: { armed = false; frame.zoom(); }
             }
             Loader {
                 id: toolbarSlot

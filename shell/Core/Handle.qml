@@ -3,11 +3,12 @@
 // same controls (apps/Shared/AppWindow.qml), so they get none: it would only cover what is in them.
 // Minimise parks the window on the last workspace. The Core keeps its place until it is restored.
 // Where the window is comes from niri's event stream (Sources/Niri.qml: layout.tile_pos_in_workspace_view, which
-// niri gives only floating windows). Every action goes through takumi window act (commands/window/act). A move is
-// sent as you drag, a few times a second, and the bar follows the pointer, not niri, until you let go.
+// niri gives only floating windows). Buttons use takumi window act. Drag samples use a separate, ordered IPC
+// connection so they don't spawn a command on every pointer update.
 // See docs/the-strip.md, Floating windows.
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import "../Look"
 import "../Parts"
@@ -26,7 +27,11 @@ PanelWindow {
         return w && w.is_floating && w.app_id !== "org.quickshell" && w.workspace_id === ws.id && w.layout?.tile_pos_in_workspace_view ? w : null;
     }
     property var held: null                      // the window it shows, kept while the bar fades out
-    onTargetChanged: if (target) held = target
+    onTargetChanged: {
+        if (target) held = target;
+        if (dragId !== target?.id) cancelDrag();
+    }
+    onShownChanged: if (!shown) cancelDrag()
     readonly property var w: target ?? held
     readonly property bool shown: target !== null && !niri.overviewOpen && core.openOn === "" && !core.fullScreen
     readonly property var pos: w?.layout?.tile_pos_in_workspace_view ?? [0, 0]
@@ -58,22 +63,59 @@ PanelWindow {
     readonly property string reading: hint !== "" ? hint : appName
     readonly property string sizeWords: size[0] > 0 ? Words.tr("{w} × {h}", { w: Math.round(size[0]), h: Math.round(size[1]) }) : ""
 
-    // Dragging: the bar follows the pointer from where it was; what niri has not been sent yet goes out on a timer.
+    // Keep the press tied to its original window, even when another app opens mid-drag.
     property bool dragging: false
     property int dragId: -1
     property point from: Qt.point(0, 0)          // the bar's place when the drag began
+    property point startPos: Qt.point(0, 0)
     property point sent: Qt.point(0, 0)          // how far niri has been asked to move it in this drag
     property point moved: Qt.point(0, 0)         // how far the pointer has gone
-    property bool settling: false                // let go: niri's next reading takes over
-    function send() {
-        const dx = Math.round(moved.x - sent.x), dy = Math.round(moved.y - sent.y);
-        if (!shown || target.id !== dragId || (dx === 0 && dy === 0)) return;
-        sent = Qt.point(sent.x + dx, sent.y + dy);
-        Quickshell.execDetached(["takumi", "window", "act", "shift", String(w.id), String(dx), String(dy)]);
+    property bool settling: false
+    property int outstanding: 0
+    function cancelDrag() {
+        dragging = false;
+        settling = false;
+        dragId = -1;
     }
-    Timer { id: pace; interval: Style.handlePace; repeat: true; running: win.dragging; onTriggered: win.send() }
-    Timer { id: settle; interval: Style.handleSettle; onTriggered: win.settling = false }
-    onPosChanged: if (!dragging) settling = false
+    // niri processes newline-delimited requests in order. A busy frame only updates
+    // moved. On release send the remaining distance even if the last reply is pending.
+    Socket {
+        id: motion
+        path: Quickshell.env("NIRI_SOCKET") || ""
+        connected: win.shown && path !== ""
+        onConnectionStateChanged: if (!connected) win.outstanding = 0
+        parser: SplitParser {
+            onRead: line => {
+                if (!line) return;
+                win.outstanding = Math.max(0, win.outstanding - 1);
+            }
+        }
+    }
+    function send(finalMove) {
+        if (!dragging || !shown || target.id !== dragId) return;
+        if (!finalMove && (!motion.connected || outstanding)) return;
+        const dx = Math.round(moved.x) - sent.x, dy = Math.round(moved.y) - sent.y;
+        if (!dx && !dy) return;
+        if (motion.connected) {
+            outstanding++;
+            motion.write(JSON.stringify({ Action: { MoveFloatingWindow: {
+                id: dragId, x: { AdjustFixed: dx }, y: { AdjustFixed: dy }
+            } } }) + "\n");
+            motion.flush();
+        } else {
+            Quickshell.execDetached(["takumi", "window", "act", "shift", String(dragId), String(dx), String(dy)]);
+        }
+        sent = Qt.point(sent.x + dx, sent.y + dy);
+    }
+    FrameAnimation { running: win.dragging; onTriggered: win.send(false) }
+    readonly property bool caughtUp: Math.abs(pos[0] - startPos.x - sent.x) < 1
+                                  && Math.abs(pos[1] - startPos.y - sent.y) < 1
+    onCaughtUpChanged: if (caughtUp) settling = false
+    Timer {
+        id: settle
+        interval: Style.handleSettle
+        onTriggered: win.settling = false
+    }
 
     function act(verb) {
         if (!shown) return;
@@ -121,24 +163,28 @@ PanelWindow {
         Accessible.role: Accessible.ToolBar
         Accessible.name: Words.tr("{app} window", { app: win.appName })
 
-        // The grip: the whole bar, under the controls. A press that does not move does nothing.
+        // Disable a cancelled grab until release so it cannot pick up a different window.
         DragHandler {
             id: grip
             target: null
             cursorShape: active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
             onActiveChanged: {
-                if (active) {
-                    win.dragId = win.target?.id ?? -1;
+                if (active && win.shown) {
+                    settle.stop();
+                    win.dragId = win.target.id;
                     win.from = Qt.point(bar.x, bar.y);
+                    win.startPos = Qt.point(win.pos[0], win.pos[1]);
                     win.sent = Qt.point(0, 0); win.moved = Qt.point(0, 0);
                     win.dragging = true;
-                } else {
-                    win.send();
+                    win.settling = false;
+                } else if (win.dragging) {
+                    win.send(true);
+                    win.settling = !win.caughtUp;
                     win.dragging = false;
-                    win.settling = win.dragId === win.target?.id; settle.restart();
+                    if (win.settling) settle.restart();
                 }
             }
-            onTranslationChanged: if (active) win.moved = Qt.point(activeTranslation.x, activeTranslation.y)
+            onTranslationChanged: if (active && win.dragging) win.moved = Qt.point(activeTranslation.x, activeTranslation.y)
         }
 
         Row {
