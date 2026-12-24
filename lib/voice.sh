@@ -134,12 +134,12 @@ voice_spawn() {
   voice_pid=$!
 }
 
-# voice_level <recording>: how loud its last tenth of a second was, 0 to 100: -55 dB of full scale is 0, -10 dB
+# voice_level <recording> [bytes]: how loud its last tenth of a second was, 0 to 100: -55 dB of full scale is 0, -10 dB
 # is 100. The recording is 16-bit samples at 16 kHz after a 44-byte header, growing as it records.
 voice_level() {
   local size skip
   [[ -f "$1" ]] || { echo 0; return 0; }
-  size=$(wc -c < "$1" | tr -d ' ')
+  size=${2:-$(wc -c < "$1")}
   (( size > 44 + 3200 )) || { echo 0; return 0; }
   skip=$(( size - 3200 )); skip=$(( skip - (skip - 44) % 2 ))
   od -An -v -t d2 -j "$skip" -N 3200 "$1" 2>/dev/null | awk '

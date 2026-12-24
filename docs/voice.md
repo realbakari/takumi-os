@@ -130,8 +130,10 @@ again, the key was let go and what you said is sent.
 **Listening.** `takumi voice listen` records the microphone in use with
 `pw-record` at 16 kHz, one channel, named "Talking to Takumi" for the sound
 rows. It checks for mute and binds to the selected input. A recorder that
-delivers no samples within two seconds fails. If it exits while listening,
-Takumi discards the partial request. Ten times a second it prints
+delivers no samples within two seconds fails. If it exits while listening
+or stops delivering samples for ten consecutive checks, Takumi discards
+the partial request. A disconnected headset can leave the recorder running.
+Only new samples count toward speech or silence. Ten times a second it prints
 `level <0-100>` from the last tenth of a
 second (-55 dB of full scale is empty, -10 dB full), which the bars follow. A
 line on its stdin stops it, except `until-quiet` which keeps the same

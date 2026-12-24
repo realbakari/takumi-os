@@ -51,11 +51,21 @@ exec 3<&0
 ) &
 reader=$!
 
-ticks=0 spoke=0 quiet=0 loudest=0
+ticks=0 spoke=0 quiet=0 loudest=0 previous=0 stalled=0
 while kill -0 "$rec" 2>/dev/null && [[ ! -e "$stop" ]]; do
   sleep 0.1
   ticks=$((ticks + 1))
-  lvl=$(voice_level "$wav")
+  # PipeWire can leave pw-record alive but unlinked when a headset goes
+  # away. Never count its last block repeatedly as speech or silence.
+  size=$(wc -c < "$wav")
+  if (( size > previous )); then
+    previous=$size; stalled=0
+  else
+    stalled=$((stalled + 1))
+    (( stalled < 10 && ticks < voice_talk_limit * 10 )) || break
+    continue
+  fi
+  lvl=$(voice_level "$wav" "$size")
   printf 'level %s\n' "$lvl"
   (( lvl <= loudest )) || loudest=$lvl
   if [[ $until_quiet == yes || -e "$stop.quiet" ]]; then
@@ -66,6 +76,10 @@ while kill -0 "$rec" 2>/dev/null && [[ ! -e "$stop" ]]; do
   (( ticks < voice_talk_limit * 10 )) || break
 done
 kill -0 "$rec" 2>/dev/null || { rec=""; echo "The microphone stopped recording. Check the input in Sound."; exit 1; }
+if (( stalled >= 10 )) || { (( stalled )) && ! pactl get-source-mute "$mic" >/dev/null 2>&1; }; then
+  echo "The microphone stopped recording. Check the input in Sound."
+  exit 1
+fi
 voice_end "$rec"; rec=""
 printf 'level 0\n'
 voice_heard "$wav" "$loudest" || { echo "Nothing heard"; exit 4; }

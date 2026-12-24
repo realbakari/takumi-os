@@ -36,7 +36,9 @@ $SIG{TERM} = sub { say_("pw-record ended"); close $o; exit 0 };
 sleep 1 while -e "$fake/header-only";
 my $frames = 0;
 while (1) {
-  exit 1 if -e "$fake/disconnect" && ++$frames > 7;
+  ++$frames;
+  exit 1 if -e "$fake/disconnect" && $frames > 7;
+  sleep 1 while -e "$fake/stalled" && $frames > 7;
   my $v = @plan ? shift @plan : 20;
   print $o pack('s<*', map { $_ % 2 ? $v : -$v } 1 .. 1600);
   select(undef, undef, undef, 0.1);
@@ -173,6 +175,8 @@ reset; : > "$FAKE/header-only"; listen "" --until-quiet
 check "a live recorder with just a WAV header is not a working microphone" '[[ $rc == 1 && "$(lastline)" == "The microphone did not start" && -z "$(ls "$XDG_RUNTIME_DIR")" ]] && ! called whisper-cli'
 reset; : > "$FAKE/disconnect"; listen "" --until-quiet
 check "losing the microphone discards an incomplete spoken request" '[[ $rc == 1 && "$(lastline)" == "The microphone stopped recording."* && -z "$(ls "$XDG_RUNTIME_DIR")" ]] && ! called whisper-cli'
+reset; : > "$FAKE/stalled"; printf '8 loud\n' > "$FAKE/pattern"; listen 3 --until-quiet
+check "a detached microphone can leave a live recorder stuck on its last loud block" '[[ $rc == 1 && "$(lastline)" == "The microphone stopped recording."* && -z "$(ls "$XDG_RUNTIME_DIR")" ]] && ! called whisper-cli'
 
 reset
 listen 1.6
