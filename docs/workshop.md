@@ -124,6 +124,8 @@ cannot be read are left alone.
 An agent launched through Takumi that does not say what it does is read from its project's folder every few seconds: which files changed
 and which lines, through Git. The window says so. Who changed a file is then a judgement: one agent alone at
 work in the folder is taken to be it, and with several, or none, nobody is named.
+Project scans list symbolic links without following them for a preview. Hooks
+also omit previews for links and for patch moves from a protected filename.
 
 **An agent asks in its own window.** Takumi cannot answer its question for you, so the button is **Go to it**.
 
@@ -161,5 +163,8 @@ The worlds are Takumi's own (`native/terminal/src/world.cpp`), in the native mod
 redrawn only while something moves; at rest nothing is. With Reduce motion they turn and fly at once. Without
 the module the window opens in its pages.
 
-`lib/workshop/watch.py` is what looks (records twice a second, folders and processes every four), and runs only
-while the window is open. `shell/apps/Workshop/Read.js` works out what a moment shows. `test/workshop` checks all of it.
+`lib/workshop/watch.py` checks records twice a second, processes about every two seconds and
+project changes at most every four seconds. It skips malformed events, waits for a partial line
+to finish and starts fresh if a hook replaces its record or a process number is reused.
+It runs only while the window is open. `shell/apps/Workshop/Read.js` works out what a moment shows.
+`test/workshop` checks all of it.

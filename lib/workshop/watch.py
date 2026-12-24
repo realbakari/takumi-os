@@ -3,10 +3,9 @@
 JSON each time something is so: "agents" (each one, whole), "ev" (new events of one), "world" (a project's folders),
 "out" (what is outside the projects, whole) and "now" (all of it has been said once). It only reads, and ends when the
 window that reads it does."""
-import json, os, select, subprocess, sys, time
+import fcntl, json, os, select, stat as S, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pathlib import Path
-from common import AGENTS, HOME, NAMES, RUN, SECRET, code, read, stat
+from common import AGENTS, HOME, NAMES, RUN, SECRET, read, stat
 from changes import change, compare
 from discovery import Discovery
 import outside
@@ -23,6 +22,32 @@ def git(root, *a, raw=False):
     try: got = subprocess.run(["git", "--no-optional-locks", "-C", root, "-c", "core.quotepath=false", "-c", "core.fsmonitor=false", *a], capture_output=True, timeout=20)
     except (OSError, subprocess.SubprocessError): return None
     return (got.stdout if raw else got.stdout.decode("utf-8", "replace")) if got.returncode == 0 else None
+
+def preview(root, rel, entry):
+    """Only the small regular file we saw. An edit can replace it between lstat and open."""
+    if entry is None or not S.S_ISREG(entry.st_mode) or entry.st_size > 262144 or SECRET.search(rel):
+        return None
+    # Git can still report tracked children of a folder replaced by a
+    # shortcut. Open each component from its parent and never cross a link.
+    parts = rel.split("/")
+    if any(part in ("", ".", "..") for part in parts): return None
+    folder = None
+    try:
+        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+        folder = os.open(root, flags | os.O_DIRECTORY)
+        for part in parts[:-1]:
+            child = os.open(part, flags | os.O_DIRECTORY, dir_fd=folder)
+            os.close(folder)
+            folder = child
+        with os.fdopen(os.open(parts[-1], flags, dir_fd=folder), "rb") as f:
+            now = os.fstat(f.fileno())
+            if not S.S_ISREG(now.st_mode) or not os.path.samestat(entry, now): return None
+            data = f.read(262145)
+            if len(data) <= 262144: return data.decode("utf-8")
+    except (OSError, UnicodeDecodeError): pass
+    finally:
+        if folder is not None: os.close(folder)
+    return None
 
 class Project:
     def __init__(self, root):
@@ -78,18 +103,15 @@ class Project:
         for rel in names[:3000]:
             path = os.path.join(self.root, rel)
             try: st = os.lstat(path); t = st.st_mtime
-            except OSError: t = None                                           # it is gone
+            except OSError: st = t = None                                      # it is gone
             if self.seen.get(rel, 0) == t: continue
             self.seen[rel] = t
             when = t if t is not None else begun
-            text = None
-            if t is not None and st.st_size <= 262144 and os.path.isfile(path) and not SECRET.search(rel):
-                try: text = Path(path).read_text(encoding="utf-8")
-                except (OSError, UnicodeDecodeError): pass
+            text = preview(self.root, rel, st)
             if when >= since and not (first and t is None) and abs(heard.get(path, 0) - when) > 6 and not any(when - 6 < h < when + 6 for h in (heard.get(path, 0),)):
-                old = self.was(rel)
+                old = self.was(rel) if (t is None or text is not None) and not SECRET.search(path) else None
                 if t is None: out.append({"t": round(when, 2), **change(path, "gone", 0, len((old or "").splitlines()), [])})
-                elif text is None: out.append({"t": round(when, 2), "k": "file", "path": path, "how": "seen", "add": None, "del": None})
+                elif text is None: out.append({"t": round(when, 2), **change(path, "seen", None, None, [])})
                 elif old is None: out.append({"t": round(when, 2), **change(path, "new", len(text.splitlines()), 0, ["+" + l for l in text.splitlines()[:14]])})
                 else:
                     a, d, rows = compare(old, text)
@@ -97,6 +119,20 @@ class Project:
             if text is not None and len(self.texts) < 400: self.texts[rel] = text
         self.next = time.time() + max(FOLDERS, 30 * (time.time() - begun))     # a huge project is looked at less often
         return out
+
+def timestamp(t):
+    return type(t) in (float, int) and 0 <= t < 1e12
+
+def valid_event(e):
+    if not isinstance(e, dict) or not timestamp(e.get("t")) or not isinstance(e.get("id", ""), str):
+        return False
+    kind = e.get("k")
+    if kind == "file":
+        path = e.get("path")
+        return isinstance(path, str) and path.startswith("/") and "\0" not in path
+    if kind == "turn": return isinstance(e.get("goal"), str)
+    if kind in ("ask", "run"): return isinstance(e.get("what"), str)
+    return kind in ("idle", "end")
 
 class Watch:
     def __init__(self):
@@ -108,7 +144,7 @@ class Watch:
         d = path if os.path.isdir(path) else os.path.dirname(path)
         if d in self.roots: return self.roots[d]
         p, got = d, ""
-        while p not in ("/", str(HOME), ""):
+        while p not in ("/", "//", str(HOME), ""):
             if os.path.exists(os.path.join(p, ".git")): got = p; break
             p = os.path.dirname(p)
         self.roots[d] = got
@@ -120,7 +156,9 @@ class Watch:
         for past, folder in ((False, AGENTS), (True, AGENTS / "past")):
             for f in sorted(folder.glob("*.json")) if folder.is_dir() else []:
                 s = read(f)
-                if not isinstance(s, dict) or not s.get("pid") or "session" not in s: continue
+                if not isinstance(s, dict) or type(s.get("pid")) is not int or s["pid"] <= 0: continue
+                if not all(isinstance(s.get(k), str) for k in ("session", "agent", "dir", "state")): continue
+                if not timestamp(s.get("since")) or not timestamp(s.get("changed")) or "\0" in s["dir"]: continue
                 proc = None if past else stat(s["pid"])
                 s["over"] = proc is None or ("start" in s and s["start"] != proc[2])
                 s["own"] = s["session"]
@@ -143,20 +181,30 @@ class Watch:
     def tail(self, s):
         """What was added to one agent's record since the last look."""
         name, f = s["session"], s["file"]
-        try: st = f.stat()
-        except OSError: return []
-        ino, at = self.at.get(name, (st.st_ino, 0))
-        if st.st_size < at: at = 0; self.evs[name] = []; say(k="again", s=name)      # its older half went
-        if st.st_size == at: return []
+        # A hook reuses the session name when a process number comes round
+        # again. The new file can already be as long as the previous one.
+        owner = (s["pid"], s.get("start"), s["since"])
+        previous, at = self.at.get(name, (None, 0))
+        if previous and previous[0] != owner:
+            self.evs[name] = []; say(k="again", s=name)
+            del self.at[name]
+            previous, at = None, 0
         try:
-            with open(f, "rb") as g: g.seek(at); raw = g.read()
-        except OSError: return []  # moved to past/ between stat and open
+            with open(f, "rb") as g:
+                fcntl.flock(g, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                st = os.fstat(g.fileno())
+                identity = (owner, st.st_dev, st.st_ino)
+                if previous and (previous != identity or st.st_size < at):
+                    at = 0; self.evs[name] = []; say(k="again", s=name)
+                g.seek(at); raw = g.read()
+        except OSError: return []  # moved to past/ or being written; retry next poll
         cut = raw.rfind(b"\n") + 1
-        self.at[name] = (st.st_ino, at + cut)
+        self.at[name] = (identity, at + cut)
         out = []
         for line in raw[:cut].splitlines():
-            try: out.append(json.loads(line))
-            except ValueError: pass
+            try: event = json.loads(line)
+            except (ValueError, RecursionError): continue
+            if valid_event(event): out.append(event)
         return out
     def place(self, e, s):
         """An event as the window wants it: which project and which file in it."""

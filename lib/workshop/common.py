@@ -36,7 +36,7 @@ def code(text):
 
 def read(path):
     try: return json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError): return None
+    except (OSError, ValueError, RecursionError): return None
 def write(path, what):
     """Whole or not at all, and yours alone."""
     path = Path(path); path.parent.mkdir(parents=True, exist_ok=True)

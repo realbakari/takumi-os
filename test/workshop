@@ -103,6 +103,50 @@ for _ in range(32):
     w.discovery.last = time.monotonic() - 2
     _, usage = w.discovery.sessions([dict(session, over=False)])
 check(len(usage["codex-p28"]["history"]) == 30, "bounded history")
+
+# The process number in a hook's file name is reused. A replacement can
+# already be the same length when Workshop next reads it.
+f = AGENTS / "codex-p28.events"
+first = '{"k":"turn","t":1,"goal":"First"}\n'
+f.write_text(first)
+check(poll()[0][0]["goal"] == "First", "live turn")
+replacement = f.with_suffix(".new")
+replacement.write_text(first.replace("First", "Fresh"))
+replacement.replace(f)
+check(poll()[0][0]["goal"] == "Fresh" and len(w.evs["codex-p28"]) == 1, "replacement resets the reader")
+write(AGENTS / "broken.json", {"session": "broken", "pid": 20})
+with f.open("a") as feed:
+    feed.write('null\n[]\n{}\n{"k":"file","t":2}\n{"k":"run","t":3}\n{"k":"turn","t":"bad","goal":"Wrong"}\n')
+    feed.write(first.replace("First", "Later").rstrip())
+check(poll()[0][0]["goal"] == "Fresh" and len(w.evs["codex-p28"]) == 1, "bad records ignored and partial line held")
+with f.open("a") as feed: feed.write("\n")
+check(poll()[0][0]["goal"] == "Later", "completed line after corruption")
+process(28, "codex", parent=27, start=20)
+write(AGENTS / "codex-p28.json", dict(session, start=20))
+f.unlink()
+check(poll()[0][0]["goal"] == "", "no stale goal while the new hook is starting")
+
+# A project can contain shortcuts to private files outside it.
+from changes import files
+project = HOME / "Work" / "preview"
+project.mkdir()
+(HOME / ".env").write_text("private marker")
+(project / "shortcut").symlink_to(HOME / ".env")
+(project / "ordinary").write_text("public marker")
+changes = {e["path"].split("/")[-1]: e for e in watch.Project(str(project)).look(0, {})}
+check(changes["ordinary"]["code"] == ["+public marker"], "normal preview")
+check(changes["shortcut"].get("secret") and "code" not in changes["shortcut"], "shortcut has no preview")
+outside = HOME / "elsewhere"
+outside.mkdir()
+(outside / "tracked").write_text("private marker")
+(project / "src").symlink_to(outside)
+check(watch.preview(str(project), "src/tracked", (outside / "tracked").stat()) is None,
+      "tracked child of a folder replaced by a link has no preview")
+edit = files("Write", {"file_path":"shortcut","content":"private marker"}, {}, str(project))[0]
+check(edit.get("secret") and "code" not in edit, "hook shortcut has no preview")
+patch = "*** Update File: .env\n*** Move to: regular.txt\n-private marker\n+new\n*** Add File: safe.txt\n+public"
+moved, normal = files("apply_patch", {"command":patch}, {}, str(project))
+check(moved.get("secret") and "code" not in moved and normal["code"] == ["+public"], "a rename cannot expose a secret")
 print(n)
 PY
 ) || { echo "$py"; status=1; py=0; }

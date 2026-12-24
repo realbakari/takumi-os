@@ -1,6 +1,6 @@
 """What a tool of an agent's did to files, read from what the agent says about it (its hooks' own words, documented by
 each tool: docs/workshop.md), and what a command's answer comes to in a few words."""
-import difflib, re
+import difflib, os, re
 from common import LINES, SECRET, code, plain
 
 def shown(rows):
@@ -11,30 +11,33 @@ def compare(old, new):
     """(added, removed, rows) between two texts."""
     rows = [r for r in difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=2) if not r.startswith(("---", "+++", "@@"))]
     return sum(r[0] == "+" for r in rows), sum(r[0] == "-" for r in rows), rows
-def change(path, how, add, gone, rows):
+def private(path):
+    return bool(SECRET.search(path)) or os.path.islink(path)
+
+def change(path, how, add, gone, rows, original=None):
     e = {"k": "file", "path": path, "how": how, "add": add, "del": gone}
-    if SECRET.search(path): e["secret"] = True
+    if private(path) or (original and private(original)): e["secret"] = True
     elif rows: e["code"] = shown(rows)
     return e
 
 def patch(text, cwd):
     """apply_patch's own form: *** Update File, Add File, Delete File, Move to, then lines with +, - or a space."""
-    out, path, how, rows = [], None, "", []
+    out, path, original, how, rows = [], None, None, "", []
     def done():
-        if path: out.append(change(path, how, sum(r[:1] == "+" for r in rows), sum(r[:1] == "-" for r in rows), rows))
+        if path: out.append(change(path, how, sum(r[:1] == "+" for r in rows), sum(r[:1] == "-" for r in rows), rows, original))
     for line in text.splitlines():
         m = re.match(r"\*\*\* (Update|Add|Delete) File: (.+)", line)
         if m:
             done(); rows = []
             how = {"Update": "edit", "Add": "new", "Delete": "gone"}[m[1]]
+            original = None
             path = whole(m[2].strip(), cwd)
-        elif line.startswith("*** Move to: "): path = whole(line[13:].strip(), cwd)
+        elif line.startswith("*** Move to: "): original, path = path, whole(line[13:].strip(), cwd)
         elif line.startswith(("***", "@@")): continue
         elif path and line[:1] in ("+", "-", " "): rows.append(line)
     done()
     return out
 def whole(path, cwd):
-    import os
     return os.path.normpath(os.path.join(cwd or "/", os.path.expanduser(path)))
 
 def files(tool, given, answer, cwd):
