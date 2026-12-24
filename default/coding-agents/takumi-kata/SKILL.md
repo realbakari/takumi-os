@@ -68,9 +68,10 @@ End the first line of a kata you wrote with `from agent`: `plan "Movie night" fr
 | `takumi font size 15` | Any other Takumi command that says what it changes | what it says |
 <!-- END GENERATED: words -->
 
-- Values: brightness 1 to 100, volume 0 to 100 (`%` is allowed), quiet 1 to 480 minutes. `open` and `close` take a
-  kind, not an app's name: browser, mail, terminal, editor, pdf, images, video, music, files; each is the app the
-  person chose for it.
+- Values include brightness 1 to 100, volume 0 to 100 (`%` is allowed), and quiet 1 to 480 minutes. `open` and `close`
+  follow the person's choice for browser, mail, terminal, editor, pdf, images, video, music, table and files.
+  `open` also takes built-in names like `open notes` or `open workshop`. List them with `takumi app launch --list`.
+  To request a specific built-in such as Files even with a different default, use `takumi app launch files`.
 - Areas for `may change` and `never`: display, power, wifi, bluetooth, sound, focus, theme, apps, files. What is not
   under `may change` is refused already; `never` is the person's promise kept when somebody widens that line later. Add
   it when they say "never" or "don't touch".

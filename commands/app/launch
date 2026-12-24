@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open a built-in Takumi app or Quick settings by name
+usage: <name>|--list
+example: takumi app launch --list
+example: takumi app launch notes
+example: takumi app launch workshop
+example: takumi app launch settings
+risk: 0
+touches: apps
+undo: nothing
+glyph: apps
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do
+  [[ -f "$l/builtins.sh" ]] && { . "$l/builtins.sh"; . "$l/call.sh"; break; }
+done
+usage() { echo 'usage: takumi app launch <name>|--list' >&2; exit 2; }
+[[ $# == 1 ]] || usage
+if [[ $1 == --list ]]; then tr ' ' '\n' <<< "$takumi_builtin_apps"; exit 0; fi
+[[ $1 =~ ^[a-zA-Z][a-zA-Z\ -]*$ ]] || usage
+name=$(printf '%s' "$1" | LC_ALL=C tr 'A-Z' 'a-z' | tr -d ' -')
+case "$name" in
+  folio|foliokjv|kjv) name=bible ;;
+  calc) name=calculator ;;
+  audio|audiodeck) name=deck ;;
+  computerhealth) name=health ;;
+  quicksettings) name=settings ;;
+  capturestudio) name=studio ;;
+  update) name=updates ;;
+esac
+# One exact name only. Never pass an agent's arguments to a terminal, a
+# project runner or a desktop entry. app open handles preferred apps.
+[[ " $takumi_builtin_apps " == *" $name "* ]] || usage
+unset TAKUMI_READER TAKUMI_WHO TAKUMI_UNDO_FILE
+case "$name" in
+  bible) exec takumi kata bible ;;
+  calculator) exec takumi calc open ;;
+  deck) exec takumi audio open ;;
+  files) exec takumi files ;;
+  settings) shell_call -c takumi core settings ;;
+  updates) exec takumi update open ;;
+  *) exec takumi "$name" open ;;
+esac

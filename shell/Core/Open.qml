@@ -75,29 +75,15 @@ Item {
     // app is there at once and the grid never waits on the first read.
     property var apps: []
     property bool appsRead: false   // the list has been read once: until then the grid says it is looking, not "0"
-    Process {
-        id: appsReader
-        command: ["takumi", "palette", "index", "apps", ""]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const out = [];
-                for (const line of this.text.split("\n")) { if (!line) continue; try { out.push(JSON.parse(line)); } catch (e) {} }
-                out.sort((a, b) => String(a.title).localeCompare(String(b.title)));
-                // A read that came back empty (a slow start, a failed index) never replaces a good list.
-                // A refresh must not rebuild the delegates or take the selection
-                // back to the first tile while someone is moving through apps.
-                if (out.length && JSON.stringify(out) !== JSON.stringify(pane.apps)) {
-                    const selected = pane.browsing ? pane.apps[browse.currentIndex]?.id : undefined;
-                    pane.apps = out;
-                    if (selected !== undefined)
-                        browse.currentIndex = Math.max(0, out.findIndex(app => app.id === selected));
-                }
-                pane.appsRead = true;
-            }
-        }
-        // Read once as soon as the shell starts, so the grid is ready before the Palette first opens; each
-        // opening reads it again in the background and the list on show stays until the new one is in.
-        Component.onCompleted: running = true
+    function showApps(rows) {
+        appsRead = true;
+        // Keep the last good list and its selection through a failed read.
+        if (!rows.length) return;
+        const selected = browsing ? apps[browse.currentIndex]?.id : undefined;
+        apps = rows.map(r => Object.assign({}, r, {icon: r.appIcon}))
+                   .sort((a, b) => String(a.title).localeCompare(String(b.title)));
+        if (selected !== undefined)
+            browse.currentIndex = Math.max(0, apps.findIndex(app => app.id === selected));
     }
     // The everyday apps lead until your own use says otherwise.
     readonly property var everyday: ["firefox", "takumi-files", "takumi-terminal", "org.gnome.TextEditor", "libreoffice-writer", "io.github.celluloid_player.Celluloid"]
@@ -276,7 +262,13 @@ Item {
         return Math.min(most, h);
     }
 
-    Providers { id: providers; niri: pane.niri; query: field.text }
+    Providers {
+        id: providers
+        niri: pane.niri
+        query: field.text
+        gridOnly: pane.browsing || pane.browsingThemes
+        onAppsLoaded: rows => pane.showApps(rows)
+    }
 
     // A row above risk tier 0 asks first, in place: the first Enter arms it, the second runs it.
     property string armed: ""
@@ -292,7 +284,7 @@ Item {
     }
     Timer { id: previewSafety; interval: 5000; onTriggered: Theme.endPreview() }
     function previewCheck() {
-        // The hidden results list continues to receive provider updates while the gallery owns selection.
+        // A late answer for the previous query must not compete with the gallery.
         if (!active || browsingThemes) { previewDwell.stop(); return; }
         const r = shownRows[list.currentIndex];
         if (active && !talk && r && String(r.id).startsWith("theme:")) previewDwell.restart();
@@ -311,6 +303,7 @@ Item {
     onActiveChanged: {
         if (active) {
             previewSafety.stop();
+            Theme.peekCache = ({});
             opening = true; openingDone.restart();
             field.text = pane.core.query; pane.core.query = "";
             providers.warmCache();
@@ -318,7 +311,6 @@ Item {
             providers.refresh();
             armed = ""; card = null; pinnedId = ""; altHeld = false; stripIndex = -1; themeModeFilter = "all";
             strip.pointer = Qt.point(-1, -1); browse.pointer = Qt.point(-1, -1);   // a pointer resting there takes nothing
-            appsReader.running = true;
             if (!talker.running) { talk = null; answer.text = ""; }
             home();
             const asked = pane.core.converseRow;
@@ -540,7 +532,6 @@ Item {
         if (ok) {
             providers.remember(t.row.id);
             if (String(t.row.id ?? "").startsWith("remove:") || String(t.row.id ?? "").startsWith("get:")) {
-                appsReader.running = true;
                 providers.warmCache();
             }
             // The last sentence stays long enough to read: two seconds, and more for a longer one.
@@ -861,6 +852,8 @@ Item {
             pane.core.close();
         }
     }
+
+    ListRail { flick: themeGrid }
 
     // An empty gallery says why: nothing matches the words or the filter, or no theme could be read at all.
     Column {

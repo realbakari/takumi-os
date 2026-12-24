@@ -17,6 +17,7 @@
 for __l in "${BASH_SOURCE[0]%/*}" /usr/share/takumi/lib; do
   [[ -f "$__l/undo.sh" ]] && { declare -F words >/dev/null || . "$__l/words.sh"; . "$__l/undo.sh"; . "$__l/changes.sh"; break; }
 done
+. "${BASH_SOURCE[0]%/*}/builtins.sh"
 kata_dir="$HOME/.config/takumi/kata"
 kata_state="$HOME/.local/state/takumi/kata"      # what each run changed, and how it goes back
 kata_runs=40                                     # runs kept
@@ -40,7 +41,7 @@ kata_words='[
   {"v":"line","ex":"takumi font size 15","run":[],"w":"takumi"}
 ]'
 kata_areas="display power wifi bluetooth sound focus theme apps files"
-kata_apps="browser mail terminal editor pdf images video music files"
+kata_apps="browser mail terminal editor pdf images video music table files"
 
 # --- Reading it ---
 # What reading a kata and changing what its app remembers (commands/kata/keep) share: a line without its remark, and
@@ -116,11 +117,12 @@ def value_ok($d): . as $v
     elif $d.v == "percent" then (capture("^(?<n>[0-9]{1,3})%?$") | .n | tonumber | select(. <= 100 and . >= ($d.least // 0)) | tostring)
     elif $d.v == "minutes" then (low | capture("^(?<n>[0-9]{1,3})( ?(m|min|minutes?))?$") | .n | tonumber | select(. >= 1 and . <= 480) | tostring)
     elif $d.v == "theme" then (low | select(. as $x | $themes | index([$x]) != null))
-    elif $d.v == "app" then (low | select(. as $x | $apps | index([$x]) != null))
+    elif $d.v == "app" then (low | select(. as $x | ($apps | index([$x]) != null) or ($d.w == "open" and ($builtins | index([$x]) != null))))
     elif $d.v == "line" then select(length > 0)
     else select(. == "") end][0];
 def step_of: . as $s | low as $l | first($known[] | . as $d | select($l == $d.w or ($l | startswith($d.w + " "))) | {d: $d, v: ($s | sub("(?i)wi-fi"; "wifi") | .[$d.w | length:] | trim)}) // null;
 def command($d; $v): if $d.v == "line" then null
+  elif $d.w == "open" and ($apps | index([$v]) == null) then ["app", "launch", $v]
   elif $d.v == "switch" then $d.run + [if $v == "on" then ($d.on // "on") else ($d.off // "off") end]
   elif $d.v == "" then $d.run else $d.run + [$v] end;
 
@@ -197,7 +199,7 @@ def body($nodes; $c):
           | if $m == null then unknown($x; $s; $c.words; $c.mem != null)
             else ($m.v | value_ok($m.d)) as $v
               | if $v == null then
-                  ($m.v | low | near(if $m.d.v == "theme" then $themes elif $m.d.v == "app" then $apps elif $m.d.v == "switch" then ["on", "off"] else [] end)) as $g
+                  ($m.v | low | near(if $m.d.v == "theme" then $themes elif $m.d.w == "open" then ($apps + $builtins | unique) elif $m.d.v == "app" then $apps elif $m.d.v == "switch" then ["on", "off"] else [] end)) as $g
                   | {err: {line: ($c.at // $x.n), code: "bad-value", with: {word: $m.d.w, got: $m.v, kind: $m.d.v, example: $m.d.ex, near: $g}, put: (if $g == null then null else $m.d.w + " " + $g end), via: $c.via}}
                 else {step: {line: $x.n, at: ($c.at // $x.n), via: $c.via, w: $m.d.w, v: $v, text: $s, guards: $c.guards, cmd: command($m.d; $v)}} end
             end
@@ -344,7 +346,7 @@ def judged: . as $s
       | if $m == null then {why: "gone"} else $m + {args: $s.cmd[2:], line: ((["takumi"] + $s.cmd) | map(q) | join(" "))} end end) as $m
   | ($m | if .why then null else undo_says end) as $u
   | . + {group: ($m.group // ""), name: ($m.name // ""), args: ($m.args // []), cmd: ($m.line // .text), risk: ($m.risk // 0), summary: ($m.summary // ""),
-         touches: ($m.touches // []), how: ($u.how // ""), stays: (if ($m.group // "") + ($m.name // "") == "appopen" then "The app it opened stays open" else $u.stays // "" end),
+         touches: ($m.touches // []), how: ($u.how // ""), stays: (if $m.group == "app" and ($m.name == "open" or $m.name == "launch") then "The app it opened stays open" else $u.stays // "" end),
          bad: (if $m.why and ($m.why == "gone" or $m.unknown) then "unlabelled" elif $m.why or ($s.cmd == null and $m.group == "kata") then "not-allowed" elif ($m.touches // []) == [] or $u.how == "" then "unlabelled"
                elif $m.once == true then "not-allowed" elif $m.converse or $m.interactive or $m.sudo then "asks" else "" end)};
 def limits($may; $never): . as $s | def e($c; $w): {line: .at, code: $c, with: ({step: $s.i, got: .text} + $w), put: null};
@@ -389,6 +391,7 @@ kata_read() {
   kata_seen=$(cksum <<< "$src"); kata_seen=${kata_seen%% *}
   read=$(jq -Rsc --argjson oversize "$oversize" --argjson known "$kata_words" --argjson version "$kata_version" --argjson themes "$(kata_themes)" \
     --argjson areas "$(jq -cn --arg a "$kata_areas" '$a | split(" ")')" --arg file "$1" --argjson apps "$(jq -cn --arg a "$kata_apps" '$a | split(" ")')" \
+    --argjson builtins "$(jq -cn --arg a "$takumi_builtin_apps" '$a | split(" ")')" \
     --argjson shows '["battery","brightness","volume","wifi","bluetooth","night light","do not disturb","power saver","theme","time"]' "$kata_jq_line$kata_jq_read" <<< "$src") || return 1
   # Only the commands it uses are read, not all of them.
   names=$(jq -r '[.steps[], .items[].steps[]?] | map(if .cmd then .cmd[0:2] else (.text | split(" ") | .[1:3], [.[1], "main"]) end | map(. // "main") | join("/")) | unique[]' <<< "$read")
@@ -416,7 +419,10 @@ kata_areas_said() {  # <variable> <area…>
 }
 kata_app_said() {  # <variable> <kind>
   case "$2" in browser) words -v "$1" "Browser" ;; mail) words -v "$1" "Mail" ;; terminal) words -v "$1" "Terminal" ;; editor) words -v "$1" "Editor" ;; pdf) words -v "$1" "PDFs" ;;
-    images) words -v "$1" "Images" ;; video) words -v "$1" "Video" ;; music) words -v "$1" "Music" ;; files) words -v "$1" "Files" ;; *) printf -v "$1" '%s' "$2" ;; esac
+    images) words -v "$1" "Images" ;; video) words -v "$1" "Video" ;; music) words -v "$1" "Music" ;; table) words -v "$1" "Table" ;; files) words -v "$1" "Files" ;;
+    bible) words -v "$1" "Folio KJV" ;; deck) words -v "$1" "Audio Deck" ;; health) words -v "$1" "Computer Health" ;; movein) words -v "$1" "Move in" ;;
+    settings) words -v "$1" "Quick settings" ;; studio) words -v "$1" "Capture Studio" ;;
+    *) words -v "$1" "$(printf '%s' "${2:0:1}" | tr 'a-z' 'A-Z')${2:1}" ;; esac
 }
 # kata_say <variable> <word> <value> [the line, and what its command does]: a step in plain words.
 kata_say() {
@@ -477,7 +483,13 @@ kata_wrong() {
         brightness) words -v kata_fix "It takes a number from {least} to 100, such as: {example}" least=1 example="$example" ;;
         volume) words -v kata_fix "It takes a number from {least} to 100, such as: {example}" least=0 example="$example" ;;
         quiet) words -v kata_fix "It takes minutes, such as: {example}" example="$example" ;;
-        open | close) words -v kata_fix "It takes one of these: {list}" list="${kata_apps// /, }" ;;
+        open | close)
+          all=$kata_apps
+          if [[ "$kind" == open ]]; then
+            local app
+            for app in $takumi_builtin_apps; do [[ " $all " == *" $app "* ]] || all+=" $app"; done
+          fi
+          words -v kata_fix "It takes one of these: {list}" list="${all// /, }" ;;
         theme) words -v kata_fix "It takes a theme you have: takumi theme list" ;;
         wifi | bluetooth | "night light" | "do not disturb" | "power saver") words -v kata_fix "It takes one of these: {list}" list="on, off" ;;
         *) words -v kata_fix "Write it like this: {example}" example="$example" ;; esac; fi ;;

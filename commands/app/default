@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Show or choose the default apps: browser, mail, terminal, editor, PDFs, images, video, music and files
-usage: [<browser|mail|terminal|editor|pdf|images|video|music|files> [app]] [--json]
+summary: Show or choose the default apps: browser, mail, terminal, editor, PDFs, images, video, music, tables and files
+usage: [<browser|mail|terminal|editor|pdf|images|video|music|table|files> [app]] [--json]
 example: takumi app default browser chromium
 example: takumi app default
 example: takumi app default mail gmail
@@ -9,7 +9,7 @@ risk: 0
 thing: Default app
 undo: said
 says: first
-words: default apps browser mail terminal editor pdf images video music files open with
+words: default apps browser mail terminal editor pdf images video music table csv tsv files open with
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; . "$l/undo.sh"; break; }; done

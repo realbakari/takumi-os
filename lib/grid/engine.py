@@ -371,6 +371,7 @@ def read_csv(path, marks):
     if "\0" in text: raise Stop(6, "{name} is not a file of values", name=os.path.basename(path))
     m = re.match(r"sep=(.)\r?\n", text)
     if m: sep, text = m[1], text[m.end():]
+    elif str(path).lower().endswith(".tsv"): sep = "\t"
     else:
         # What parts it is what comes equally often in its first lines, outside quotes
         head = [re.sub(r'"[^"]*"', "", x) for x in text[:20000].splitlines()[:20] if x.strip()]

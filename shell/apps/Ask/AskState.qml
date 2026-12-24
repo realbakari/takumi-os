@@ -95,8 +95,26 @@ Item {
         stdout: StdioCollector { onStreamFinished: { book.lastText = this.text; book.parse(); } }
         onExited: if (book.transcriptAgain) { book.transcriptAgain = false; Qt.callLater(book.readTranscript); }
     }
+    readonly property bool deleting: erase.running
+    signal deleted(string rid)
+    signal deleteFailed(int code)
+    function deleteHistory(rid) {
+        if (deleting || (rid !== "--all" && !run(rid))) return;
+        erase.targetId = rid;
+        erase.command = ["takumi", "ask", "delete", rid];
+        erase.running = true;
+    }
+    Process {
+        id: erase
+        property string targetId: ""
+        onExited: code => {
+            if (code !== 0) { book.deleteFailed(code); return; }
+            book.deleted(targetId);
+            book.readTranscript();
+        }
+    }
     // The conversations on screen change in place: one that grew is updated, a new one is added, and the view keeps
-    // where it was. The transcript only grows, so the order never changes.
+    // where it was. Removing an entry preserves the order of the others.
     property ListModel runModel: ListModel {}
     function sync() {
         const ids = runs.map(r => r.id);

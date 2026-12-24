@@ -22,7 +22,7 @@ exec 3<&0   # the conversation's stdin, for commands that ask the person somethi
 command -v jq >/dev/null || core_fail 1 "The assistant needs jq."
 engine=$(intent_engine)
 intent_ready "$engine" || core_fail $? "$intent_why"
-intent_begin; trap intent_end EXIT; trap 'exit 143' TERM INT
+intent_begin history; trap intent_end EXIT; trap 'exit 143' TERM INT
 intent_step_run
 printf '%s' "$request" > "$intent_tmp/request"
 model=$(intent_model)

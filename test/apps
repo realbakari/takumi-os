@@ -146,7 +146,8 @@ entry "$SYS" org.gnome.TextEditor.desktop "Name=Text Editor" "Exec=gnome-text-ed
 entry "$SYS" code.desktop "Name=Visual Studio Code" "Exec=code %F" "Categories=TextEditor;Development;IDE;" "MimeType=text/plain;inode/directory;application/json;"
 entry "$SYS" org.gnome.Papers.desktop Name=Papers "Exec=papers %U" "Categories=GNOME;GTK;Graphics;Viewer;" "MimeType=application/pdf;"
 entry "$SYS" org.gnome.Loupe.desktop "Name=Image Viewer" "Exec=loupe %U" "Categories=GNOME;GTK;Graphics;Viewer;" "MimeType=image/png;image/jpeg;image/webp;image/heic;"
-cp default/applications/takumi-music.desktop "$SYS/"
+cp default/applications/takumi-music.desktop default/applications/takumi-grid.desktop default/applications/takumi-notes.desktop "$SYS/"
+entry "$SYS" libreoffice-calc.desktop "Name=LibreOffice Calc" "Exec=libreoffice --calc %U" "Categories=Office;Spreadsheet;" "MimeType=text/csv;text/tab-separated-values;application/vnd.ms-excel;"
 entry "$SYS" io.github.celluloid_player.Celluloid.desktop Name=Celluloid "Exec=celluloid %U" "Categories=GTK;AudioVideo;Video;Player;" "MimeType=video/mp4;video/webm;audio/mpeg;audio/flac;"
 entry "$SYS" gimp.desktop "Name=GNU Image Manipulation Program" "Exec=gimp %U" "Categories=Graphics;2DGraphics;RasterGraphics;GTK;" "MimeType=image/png;image/jpeg;application/pdf;"
 entry "$SYS" libreoffice-draw.desktop "Name=LibreOffice Draw" "Exec=libreoffice --draw %U" "Categories=Office;FlowChart;Graphics;2DGraphics;VectorGraphics;" "MimeType=application/pdf;"
@@ -181,11 +182,13 @@ check "browsers: the web browsers, by name" '[[ "$(lib apps_candidates browser |
 check "terminals: the terminal emulators a person can see" '[[ "$(lib apps_candidates terminal | names)" == "Foot|kitty|Terminal|" ]]'
 check "PDFs: viewers and browsers, not a drawing app" '[[ "$(lib apps_candidates pdf | names)" == "Chromium|Firefox|Papers|" ]]'
 check "images: image apps, not a browser" '[[ "$(lib apps_candidates images | names)" == "GNU Image Manipulation Program|Image Viewer|" ]]'
-check "editors and files" '[[ "$(lib apps_candidates editor | names)" == "Text Editor|Visual Studio Code|" && "$(lib apps_candidates files | names)" == "Files|GNOME Files|" ]]'
+check "editors exclude Notes, which takes note IDs only" '[[ "$(lib apps_candidates editor | names)" == "Text Editor|Visual Studio Code|" ]]'
+check "file managers" '[[ "$(lib apps_candidates files | names)" == "Files|GNOME Files|" ]]'
 check "Music is a real alternative to Celluloid for audio only" '[[ "$(lib apps_candidates music | names)" == "Celluloid|Music|" && "$(lib apps_candidates video | names)" == "Celluloid|" ]]'
+check "table apps declare CSV support" '[[ "$(lib apps_candidates table | names)" == "Grid|LibreOffice Calc|" ]]'
 check "a name comes from the main entry, not an action" '[[ "$(lib apps_name firefox.desktop)" == Firefox && "$(lib apps_name firefox)" == Firefox ]]'
 list=$(commands/app/default)
-check "the defaults a new home has (config/mimeapps.list)" '[[ "$(tr -s " " <<< "$list" | tr "\n" "|")" == "Browser Firefox (firefox.desktop)|Mail none chosen|Terminal Terminal (takumi-terminal.desktop)|Editor Text Editor (org.gnome.TextEditor.desktop)|PDFs Papers (org.gnome.Papers.desktop)|Images Image Viewer (org.gnome.Loupe.desktop)|Video Celluloid (io.github.celluloid_player.Celluloid.desktop)|Music Music (takumi-music.desktop)|Files Files (takumi-files.desktop)|" ]]'
+check "the defaults a new home has (config/mimeapps.list)" '[[ "$(tr -s " " <<< "$list" | tr "\n" "|")" == "Browser Firefox (firefox.desktop)|Mail none chosen|Terminal Terminal (takumi-terminal.desktop)|Editor Text Editor (org.gnome.TextEditor.desktop)|PDFs Papers (org.gnome.Papers.desktop)|Images Image Viewer (org.gnome.Loupe.desktop)|Video Celluloid (io.github.celluloid_player.Celluloid.desktop)|Music Music (takumi-music.desktop)|Table Grid (takumi-grid.desktop)|Files Files (takumi-files.desktop)|" ]]'
 check "the defaults as JSON" '[[ "$(commands/app/default --json | jq -sc "map(.kind + \"=\" + .id) | .[0:2]")" == "[\"browser=firefox.desktop\",\"mail=\"]" ]]'
 check "a kind lists its apps, the one in use marked" '[[ "$(commands/app/default browser | tr -s " " | tr "\n" "|")" == " Chromium chromium.desktop| * Firefox firefox.desktop|" ]]'
 res=$(last commands/app/default browser chromium)
@@ -205,6 +208,14 @@ check "not a kind: 2" '[[ "${res%%|*}" == 2 ]]'
 check "Super+B opens the browser chosen" 'grep -qx "gio launch $SYS/chromium.desktop" "$FAKE/calls"'
 commands/app/open files
 check "Super+E opens the file manager" 'grep -qx "gio launch $SYS/takumi-files.desktop" "$FAKE/calls"'
+commands/app/open table "$HOME/My data.csv"
+check "Grid opens a table by default" 'grep -Fxq "gio launch $SYS/takumi-grid.desktop $HOME/My data.csv" "$FAKE/calls"'
+check "choosing Calc changes both table formats" '[[ "$(last commands/app/default table calc)" == "0|Table: LibreOffice Calc" ]] && grep -Fxq "xdg-mime default libreoffice-calc.desktop text/csv text/tab-separated-values" "$FAKE/calls"'
+xdg-mime default takumi-grid.desktop text/tab-separated-values
+commands/app/open table "$HOME/sample.csv"
+commands/app/open table "$HOME/sample.TSV"
+check "opening a table honours distinct CSV and TSV choices" 'grep -Fxq "gio launch $SYS/libreoffice-calc.desktop $HOME/sample.csv" "$FAKE/calls" && grep -Fxq "gio launch $SYS/takumi-grid.desktop $HOME/sample.TSV" "$FAKE/calls"'
+check "back to Grid, without taking Excel files" '[[ "$(last commands/app/default table Grid)" == "0|Table: Grid" && "$(xdg-mime query default application/vnd.ms-excel)" == libreoffice-calc.desktop ]] && grep -Fxq "xdg-mime default takumi-grid.desktop text/csv text/tab-separated-values" "$FAKE/calls"'
 # Super+B goes to the browser's window you were in last (docs/the-strip.md); a fake niri lists the windows.
 printf '#!/bin/sh\nprintf "niri %%s\\n" "$*" >> "$FAKE/calls"\n[ "$*" = "msg --json windows" ] && cat "$FAKE/windows.json"\nexit 0\n' | fake niri
 cat > "$FAKE/windows.json" <<'JSON'
@@ -255,16 +266,17 @@ check "only email links: 2" '[[ "${res%%|*}" == 2 ]]'
 reset
 d() { commands/palette/defaults "$1"; }
 r=$(d default)
-check "default: one row a kind, in order" '[[ "$(jq -r .title <<< "$r" | tr "\n" "|")" == "Browser: Firefox|Mail: none chosen|Terminal: Terminal|Editor: Text Editor|PDFs: Papers|Images: Image Viewer|Video: Celluloid|Music: Music|Files: Files|" ]]'
+check "default: one row a kind, in order" '[[ "$(jq -r .title <<< "$r" | tr "\n" "|")" == "Browser: Firefox|Mail: none chosen|Terminal: Terminal|Editor: Text Editor|PDFs: Papers|Images: Image Viewer|Video: Celluloid|Music: Music|Table: Grid|Files: Files|" ]]'
 check "a kind row says Enter chooses, and searches for its apps" '[[ "$(jq -c "select(.id == \"default:browser\") | [.subtitle, .run[-1], .kind]" <<< "$r")" == "[\"Web links and pages · Enter to choose\",\"default browser\",\"Defaults\"]" ]]'
 r=$(d browser)
 check "browser: the one in use, then the others, then more" '[[ "$(jq -r ".title + \" · \" + .subtitle" <<< "$r" | tr "\n" "|")" == "Browser: Firefox · In use for web links and pages|Browser: Chromium · Enter to use it for web links and pages|Get another browser · Apps you can get by name|" ]]'
 check "Enter on another browser chooses it" '[[ "$(jq -c "select(.title == \"Browser: Chromium\") | .run" <<< "$r")" == "[\"takumi\",\"app\",\"default\",\"browser\",\"chromium.desktop\"]" ]]'
 check "the rows keep their order whatever the history" '[[ "$(jq -r .steady <<< "$r" | sort -u)" == true ]]'
+check "Table, CSV and TSV find the same choice in the Palette" '[[ "$(d "default table")" == "$(d csv)" && "$(d tsv | jq -r ".run | join(\" \")" | tr "\n" "|")" == "true|takumi app default table libreoffice-calc.desktop|" ]]'
 check "pdf: Papers in use, the browsers offered" '[[ "$(d pdf | jq -r .title | tr "\n" "|")" == "PDFs: Papers|PDFs: Chromium|PDFs: Firefox|" ]]'
 check "mail: none chosen, and a way to get one" '[[ "$(d mail | jq -r ".title + \" · \" + .subtitle" | tr "\n" "|")" == "Mail: none chosen · Nothing opens email links yet|Get a mail app · Apps you can get by name|" ]]'
 check "an app's name beside default finds it for every kind it can be" '[[ "$(d "make chromium default" | jq -r .title | tr "\n" "|")" == "Browser: Chromium|PDFs: Chromium|" ]]'
-check "change, set and open with" '[[ -n "$(d "change terminal")" && "$(d "open with" | jq -s length)" -eq 9 ]]'
+check "change, set and open with" '[[ -n "$(d "change terminal")" && "$(d "open with" | jq -s length)" -eq 10 ]]'
 check "other words: nothing" '[[ -z "$(d zebra)" && -z "$(d fire)" && -z "$(d de)" ]]'
 
 # Web apps.

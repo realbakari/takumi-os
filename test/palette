@@ -98,6 +98,7 @@ rm -f "$HOME/.local/state/takumi/updates.json"
 # --- The words people bring from a Mac's System Settings: each finds a real first row (test/palette-words.js).
 if command -v node >/dev/null; then
   n=$((n + 1)); node test/palette-words.js || status=1
+  n=$((n + 1)); node test/palette-cache.js || status=1
 else
   echo "   (node not installed; the settings words are not checked)"
 fi

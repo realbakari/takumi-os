@@ -6,6 +6,6 @@ Comment=Plain notes in a folder that is yours
 Exec=takumi notes open
 Icon=takumi-notes
 Terminal=false
-Categories=Office;Utility;TextEditor;
+Categories=Office;Utility;
 Keywords=notes;note;write;jot;memo;markdown;text;list;todo;remember;
 StartupNotify=false

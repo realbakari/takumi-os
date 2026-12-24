@@ -119,8 +119,11 @@ written, neither is guessed at: the window keeps its own to be copied. A file
 that is no table, one from a newer Takumi, or one with cells Grid does not know
 is never written over.
 
-**In and out.** **Make a table from a file** reads CSV and TSV: it finds the
-separator, keeps codes as words, and leaves the file as it is. **Copy its
+**In and out.** Grid is the [default table app](apps.md#default-apps).
+Opening a CSV or TSV creates a new table, just like **Make a table from
+a file**. Grid detects the separator in CSV and uses tabs in TSV unless
+the file declares a separator. It keeps codes as words and leaves the
+original untouched. **Copy its
 values to a CSV file** and **Copy it to a spreadsheet file** (`.ods`, with
 formulas and looks, for LibreOffice, Excel and the rest) write a new file next
 to your table and never over one that is there. A formula

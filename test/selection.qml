@@ -14,6 +14,7 @@ Rectangle {
     property int mode: 0
     property int appIndex: apps.currentIndex
     property int icons: Theme.iconRevision
+    property bool rendering: Theme.peek.running
     property string wallpaper: Theme.previewWallpaper
     property string phase: Theme.phase
     property string iconFile: ""
@@ -26,6 +27,12 @@ Rectangle {
     function request(name) { Theme.preview(name); return Theme.peekSerial; }
     function finish(serial, path) {
         Theme.peek.stdout.text = serial + "\n__TAKUMI_WP__=" + path + "\n[palette]\naccent = \"#336699\"";
+        Theme.peek.stdout.streamFinished();
+    }
+    function fitted(serial, path) {
+        Theme.peek.running = false;
+        Theme.peek.stdout.text = serial + "\n__TAKUMI_WP__=" + path
+            + "\n[look]\nname = \"fitted\"\nphase = \"day\"\naccent = \"#4488aa\"\ntext_faint = \"0.7\"";
         Theme.peek.stdout.streamFinished();
     }
     function phasePreview() { Theme.previewPhase("night"); return Theme.peekSerial; }
@@ -59,6 +66,7 @@ Rectangle {
     AppGrid {
         id: apps
         visible: root.mode === 2
+        onPointed: i => currentIndex = i
         width: parent.width; height: cellHeight * 3
         currentIndex: 0
         apps: Array.from({length: 53}, (_, i) => ({

@@ -101,6 +101,8 @@ ShellRoot {
         function search(text: string): void { coreState.search(text); }
         function spaces(): void { coreState.open_("spaces"); }
         function quick(): void { coreState.quick(); }
+        // An app launch is idempotent. Only the keyboard shortcut toggles.
+        function settings(): void { coreState.view = "quick"; coreState.openOn = coreState.target(); }
         function today(): void { coreState.today(); }
         function keys(): void { coreState.keys(); }
         function sound(): void { coreState.sound(); }

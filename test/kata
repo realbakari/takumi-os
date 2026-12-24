@@ -207,7 +207,7 @@ long='plan "A"\n  may change display\n'; for i in 1 2 3 4 5 6 7 8 9 10 11; do lo
 check "nor can a few short words, together" '[[ "$(wrong "$long")" == *too-long* ]]'
 check "the screen is never turned black: brightness begins at 1" '[[ "$(wrong "plan \"A\"\n  may change display\n  brightness 0\n")" == "3:bad-value" ]]'
 fix() { printf 'plan "A"\n  may change display, sound, focus, apps\n  %s\n' "$1" > "$t/w.kata"; takumi kata check "$t/w.kata" --json | jq -r '.errors[0].fix'; }
-check "a value it cannot take says what it can" '[[ "$(fix "volume 500")" == "It takes a number from 0 to 100, such as: volume 20" && "$(fix "quiet 1 hour")" == "It takes minutes, such as: quiet 90 minutes" && "$(fix "close spotify")" == "It takes one of these: browser, mail, terminal, editor, pdf, images, video, music, files" && "$(fix "wifi maybe")" == "It takes one of these: on, off" ]]'
+check "a value it cannot take says what it can" '[[ "$(fix "volume 500")" == "It takes a number from 0 to 100, such as: volume 20" && "$(fix "quiet 1 hour")" == "It takes minutes, such as: quiet 90 minutes" && "$(fix "close spotify")" == "It takes one of these: browser, mail, terminal, editor, pdf, images, video, music, table, files" && "$(fix "wifi maybe")" == "It takes one of these: on, off" ]]'
 check "two questions on a line are two lines" '[[ "$(fix "if plugged in and wifi is on")" == "Ask one thing on a line, and put a second if under the first" ]]'
 check "a promise wider than it needs is said, and is no mistake" '[[ "$(printf "plan \"A\"\n  may change display, files\n  brightness 5\n" > "$t/w.kata"; takumi kata check "$t/w.kata" --json | jq -c "[.ok, .unused]")" == "[true,[\"files\"]]" ]]'
 check "a word one letter off is offered, whole" '[[ "$(printf "plan \"A\"\n  may change display\n  brigthness 40\n" > "$t/w.kata"; takumi kata check "$t/w.kata" --json | jq -r ".errors[0].put")" == "brightness 40" ]]'
@@ -300,6 +300,15 @@ check "with its own yes it runs, and undo says what stays" 'takumi kata run bin 
 reset
 
 # --- Apps that open and close ---
+cmd notes open $'summary: fake\nrisk: 0\nhidden: yes' 'echo "Notes $#" >> "$FAKE/calls"'
+plan study <<'K'
+plan "Study"
+  may change apps
+  open Notes
+K
+check "a built-in app has its own reviewed launcher and stays open" 'takumi kata show study --json | jq -e ".steps[0] | .cmd == \"takumi app launch notes\" and .say == \"Open Notes\" and .stays == \"The app it opened stays open\"" >/dev/null'
+check "a built-in opens after confirmation only" '! takumi kata run study <<< no >/dev/null 2>&1 && ! grep -q "^Notes" "$FAKE/calls" && takumi kata run study <<< yes >/dev/null && grep -qx "Notes 0" "$FAKE/calls"'
+check "a built-in obeys the apps boundary" '[[ "$(wrong "plan \"A\"\n  may change sound\n  open notes\n")" == "3:outside-limits" ]]'
 plan apps <<'K'
 plan "Apps"
   may change apps

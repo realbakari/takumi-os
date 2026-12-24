@@ -48,7 +48,7 @@ if [[ -z "$pressed" && "$(jq -r '.risk // 1' <<< "$call")" != 0 ]]; then
 fi
 line=$(jq -r .line <<< "$call")
 
-intent_begin
+intent_begin history
 trap intent_end EXIT
 [[ "${TAKUMI_CORE:-}" != 1 ]] || printf 'run %s\n' "$intent_id"
 intent_log "$(jq -cn --arg r "${said:-$line}" --arg v "${pressed:+pressed}" '{request: $r, via: (if $v == "" then "instant" else $v end)}')"

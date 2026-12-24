@@ -8,7 +8,7 @@ from shutil import copyfile, copytree
 from tempfile import TemporaryDirectory
 
 os.environ.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QPoint, Qt, QUrl
 from PySide6.QtGui import QGuiApplication, QImage, QWindow
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickView
@@ -81,6 +81,12 @@ def check(folder):
     root.finish(root.leavePhase(), photo)
     assert root.property("phase") == "day"
     assert root.property("icons") == 0
+    root.fitted(root.request("fitted"), photo)
+    late = root.request("late")
+    assert root.property("rendering")
+    root.request("fitted")
+    root.finish(late, "")
+    assert not root.property("rendering") and root.property("wallpaper") == photo
 
     root.setProperty("mode", 1)
     for key in [Qt.Key_Right, Qt.Key_Down, Qt.Key_PageDown, Qt.Key_PageDown]:
@@ -102,8 +108,20 @@ def check(folder):
     QTest.keyClick(view, Qt.Key_Left)
     QTest.qWait(450)
     assert root.property("preview") == "other"
+    # Park on the first card, arrow to the second and move back within the old
+    # half-second dead period. A real move in the same card should count.
+    QTest.mouseMove(view, QPoint(60, 50))
+    QTest.mouseMove(view, QPoint(65, 50))
+    QTest.keyClick(view, Qt.Key_Right)
+    QTest.qWait(40)
+    assert root.property("themeIndex") == 1
+    QTest.mouseMove(view, QPoint(75, 50))
+    QTest.qWait(40)
+    assert root.property("themeIndex") == 0
     root.setProperty("mode", 2)
     QTest.qWait(250)
+    QTest.mouseMove(view, QPoint(35, 40))
+    QTest.mouseMove(view, QPoint(45, 40))
     for key, index in [(Qt.Key_Right, 1), (Qt.Key_PageDown, 19), (Qt.Key_PageDown, 37),
                        (Qt.Key_PageDown, 52), (Qt.Key_PageUp, 34)]:
         QTest.keyClick(view, key)
@@ -280,6 +298,14 @@ def check_ask(folder):
     click("Done")
     assert window.activeFocusItem().property("text") == draft
     click("Earlier")
+    click("Delete · Remove KDE Connect")
+    assert find(window.contentItem(), "Delete")
+    key(Qt.Key_Escape)
+    assert not find(window.contentItem(), "Delete")
+    click("Clear history")
+    assert find(window.contentItem(), "Delete all")
+    click("Cancel")
+    assert find(window.contentItem(), "Delete · Remove KDE Connect")
     key(Qt.Key_K)
     key(Qt.Key_Escape)
     assert window.property("historyOpen")

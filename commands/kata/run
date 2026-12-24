@@ -144,7 +144,7 @@ say_step() { if [[ $json == yes ]]; then [[ -z "${2:-}" ]] || printf '{"at":%s}\
 run_step() {
   local rc=0 pid i start=()
   export TAKUMI_UNDO_FILE="$kata_tmp/undo"; : > "$TAKUMI_UNDO_FILE"
-  if [[ "$1 $2" == "app open" ]]; then
+  if [[ "$1 $2" == "app open" || "$1 $2" == "app launch" ]]; then
     if command -v setsid >/dev/null; then start=(setsid); fi
     TAKUMI_CORE=0 ${start[@]+"${start[@]}"} takumi "$@" </dev/null >"$kata_tmp/out" 2>&1 & pid=$!
     for (( i = 0; i < 40; i++ )); do kill -0 "$pid" 2>/dev/null || { wait "$pid" || rc=$?; break; }; sleep 0.1; done
@@ -166,7 +166,7 @@ while (( i < total )); do
   if (( rc != 0 )); then state=failed; [[ -s "$kata_tmp/undo" ]] || { undo_is=nothing undo_stays=""; }; fi
   # What an app remembers looks after this itself: back <number> refuses what was changed since.
   if [[ "$undo_is" == "takumi "* && "${argv[0]} ${argv[1]}" != "kata keep" ]]; then after=$(changes_stands "$(changes_same "$undo_is")" "$(changes_same "$(__undo_line "${argv[@]}")")") || after=""; fi
-  if [[ "${argv[0]} ${argv[1]}" == "app open" ]]; then undo_stays=$(jq -r .stays <<< "$s"); (( rc == 0 )) || undo_stays=""; fi
+  if [[ "${argv[0]} ${argv[1]}" == "app open" || "${argv[0]} ${argv[1]}" == "app launch" ]]; then undo_stays=$(jq -r .stays <<< "$s"); (( rc == 0 )) || undo_stays=""; fi
   kata_write "$rec" '.steps += [{say: $s, cmd: $c, undo: $u, stays: $k, after: $a, state: $st}]' --arg s "$say" --arg c "$(jq -r .cmd <<< "$s")" --arg u "$undo_is" --arg k "$undo_stays" --arg a "$after" --arg st "$state"
   if (( rc != 0 )); then
     failed=$say; why=$(sed '/^[[:space:]]*$/d' "$kata_tmp/out" | tail -n 1 | tr -d '\000-\037')

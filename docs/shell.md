@@ -237,7 +237,7 @@ qs -c takumi ipc --any-display call core search power
 ```
 
 **A word under the pointer.** Rest the pointer on a part of the Core for
-450 ms and a word appears above it: what it is and what it holds ("Wired ·
+260 ms and a word appears above it: what it is and what it holds ("Wired ·
 Sound 40%", "Sunday 8 November 2026", a tray app's own title). Moving along
 the Core changes the word instead of hiding it. The word sits outside the
 Core's input mask, so it never takes a click. Screen readers get the same

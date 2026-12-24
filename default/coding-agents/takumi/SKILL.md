@@ -14,6 +14,13 @@ files or calling the tools underneath (nmcli, bluetoothctl, pacman, systemctl).
 - `takumi --manifest` prints every command as JSON: group, name, summary, usage, risk, sudo.
 - `takumi --help` lists the groups; `takumi <group> <name> --help` shows one command.
 - `takumi <group>` runs the group's main command, for example `takumi update` or `takumi doctor`.
+- For credentials, use `vault_request` with `["login","example.org"]`, `["code","Example"]`
+  or `["new"]`. Only include a public service label. Let the person choose and use the secret
+  in Vault. Never request, copy, print or pass a secret through chat or tool arguments.
+- List built-in apps with `takumi app launch --list`. Open one with `takumi app launch notes` or
+  `takumi app launch workshop`. The MCP tool is `app_launch` with a single name in `args`.
+  Use `takumi app open files` for the person's preferred file manager and `takumi app launch files`
+  specifically for Takumi Files. Opening a window gives you no access to its contents.
 
 ## Ask before changing
 

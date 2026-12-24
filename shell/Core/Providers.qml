@@ -14,12 +14,14 @@ QtObject {
     id: providers
     required property var niri
     property string query: ""
+    property bool gridOnly: false          // apps and themes read their catalogues directly
     property var rows: []
     property var acc: []                   // this query's rows so far, before ranking
     property var plan: []
     property int generation: 0
     property var topics: []
     Component.onCompleted: {
+        warmCache("apps");   // ready for the first opening, shared with the grid
         start({ kind: "Topic", weight: 1 }, ["takumi", "palette", "index", "topics"], -1, r => {
             topics = r;
             if (Rank.settingsQuery(query)) refresh();
@@ -28,12 +30,13 @@ QtObject {
 
     // In-memory session caches for static catalogues (warmed when the Core opens).
     property var cache: ({ apps: [], commands: [], keys: [], themes: [] })
-    property bool cacheReady: false
+    property var warming: ({})
+    signal appsLoaded(var rows)
     // Whether an answer may still come: only when it is false is "No matches" true.
     property int running: 0
     readonly property bool looking: running > 0 || debounce.running
     property bool themesRead: false        // the themes catalogue came back once, empty or not: the gallery can say "none"
-    readonly property var cachedThemes: (cache.themes ?? []).filter(r => String(r.id ?? "").startsWith("theme:"))
+    property var cachedThemes: []  // unrelated catalogue replies must not rebuild the gallery
 
     function fold(s) { return Rank.fold(s); }
     // Every word somewhere in the row, or its title a near miss ("firfox", "vsc"): Look/Rank.js, tested by test/logic.
@@ -113,7 +116,7 @@ QtObject {
         { kind: "Capsule",   weight: 0.95, icon: "pin",    cmd: q => ["takumi", "palette", "readings", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["capsule", "core", "reading", "readings", "keep", "glance", "pin", "weather", "limit", "limits", "claude", "codex", "headphone"]) || l.startsWith(letGoWord) },
         { kind: "Defaults",  weight: 0.85, icon: "globe",  cmd: q => ["takumi", "palette", "defaults", q],
-          accept: (q, l) => q.length >= 3 && hasAny(l, ["default", "browser", "terminal", "editor", "files", "mail", "video", "music", "open with"]) },
+          accept: (q, l) => q.length >= 3 && hasAny(l, ["default", "browser", "terminal", "editor", "files", "mail", "video", "music", "table", "csv", "tsv", "open with"]) },
         { kind: "Quit",      weight: 0.9,  icon: "cross",  appIcons: true, cmd: q => ["takumi", "palette", "quit", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["quit", "force", "kill", "stuck", "frozen", "restart", "close", "hang"]) },
         { kind: "Remote",    weight: 0.9,  icon: "person", cmd: q => ["takumi", "palette", "remote", q],
@@ -187,6 +190,7 @@ QtObject {
                 providers.menuCache = next;
                 if (win !== providers.menuWindow) return;
                 providers.menuRows = out;
+                if (providers.gridOnly) return;
                 // In place of the kept rows, without asking the other providers again.
                 const q = providers.query.trim(), l = providers.fold(q);
                 if (providers.menuOnly(l)) { providers.refresh(); return; }
@@ -227,23 +231,28 @@ QtObject {
         if (Style.intentPreview && query.trim().split(/\s+/).length >= 3) planTimer.restart(); else planTimer.stop();
     }
 
-    function warmCache() {
+    function warmCache(only) {
         for (const prov of builtin) {
-            if (!prov.cached) continue;
             const key = prov.cached;
-            start(prov, prov.cmd(""), -1, r => {
-                const next = Object.assign({}, providers.cache);
-                next[key] = r;
-                providers.cache = next;
-                providers.cacheReady = true;
+            if (!key || (only && key !== only) || warming[key]) continue;
+            warming[key] = true;
+            start(prov, prov.cmd(""), -1, rows => {
+                providers.warming[key] = false;
                 if (key === "themes") providers.themesRead = true;
-                providers.arrived(prov, r);
+                const previous = providers.cache[key];
+                if (key === "apps" && !rows.length) { providers.appsLoaded([]); return; }
+                if (previous.length === rows.length && JSON.stringify(rows) === JSON.stringify(previous)) return;
+                providers.cache[key] = rows;
+                if (key === "apps") providers.appsLoaded(rows);
+                if (key === "themes") providers.cachedThemes = rows.filter(r => String(r.id ?? "").startsWith("theme:"));
+                providers.arrived(prov, rows);
             });
         }
     }
 
     // A list that comes in while words are already typed joins the answer; nothing else is asked again.
     function arrived(prov, all) {
+        if (gridOnly) return;
         const q = query.trim();
         if (q === "" || q.startsWith(":") || Rank.settingsQuery(q) || menuOnly(fold(q))) return;
         acc = acc.filter(x => x.provider !== prov.kind).concat(all.filter(r => fits(r, q)));
@@ -251,7 +260,13 @@ QtObject {
     }
 
     function refresh() {
+        debounce.stop();   // opening with words already typed is one lookup
         generation++;
+        if (gridOnly) {
+            acc = []; rows = [];
+            planTimer.stop();
+            return;
+        }
         const q = query.trim(), gen = generation, l = fold(q);
         // A settings request has a fixed destination. Never replace it with
         // a shortcut hint or a reset command while local providers load.
@@ -385,7 +400,7 @@ QtObject {
     function rank(list) { return Rank.rank(list, query, history); }
 
     function fetchPlan() {
-        if (!Style.intentPreview) return;
+        if (gridOnly || !Style.intentPreview) return;
         planProc.running = false;
         planProc.gen = generation;
         planProc.command = ["takumi", "intent", "--plan", query.trim()];

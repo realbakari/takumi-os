@@ -22,6 +22,7 @@ unset TAKUMI_CORE TAKUMI_MCP_LOG TAKUMI_MCP_ALLOW_RISK
 # --- A world of fake commands: risk 0, 1 and 2, one that asks "Keep this?", one that talks, one that needs a
 # terminal, two that print a secret.
 ln -s "$repo/commands/intent" "$t/commands/intent"
+ln -s "$repo/commands/ask" "$t/commands/ask"
 ln -s "$repo/commands/mcp" "$t/commands/mcp"
 fake_command() {  # <group/name> <about lines> <body>
   mkdir -p "$t/commands/${1%/*}"
@@ -456,6 +457,8 @@ risk_of() {  # <tool> [argument…]: the risk a model's call comes to, and "once
   real intent_call "$(cat "$t/real.json")" "$tool" "$(jq -cn '{args: $ARGS.positional}' --args -- "$@")" | jq -r '.why // "\(.risk)\(if .once then " once" else "" end)"'
 }
 check "the commands that print a secret are never offered" '[[ "$(TAKUMI_COMMANDS="$repo/commands" takumi --manifest | jq -c "[.[] | select(.secret) | .group + \" \" + .name]")" == "[\"backup key\",\"disk recovery\",\"vault generate\",\"vault key\",\"wifi share\"]" ]] && jq -e "map(select(.secret)) == []" "$t/real.json" >/dev/null'
+check "Vault requests need a separate yes each time" '[[ "$(risk_of vault_request login example.org)" == "1 once" && "$(risk_of vault_request code Example)" == "1 once" && "$(risk_of vault_request new)" == "1 once" ]]'
+check "agents cannot read or copy Vault secrets through a tool" 'jq -e "all(.[]; .group != \"vault\" or (.name | IN(\"list\", \"codes\", \"show\", \"copy\", \"clip\", \"key\", \"generate\") | not))" "$t/real.json" >/dev/null'
 check "a terminal alone, or in a folder, opens at once" '[[ "$(risk_of terminal_open)|$(risk_of terminal_open --dir "$HOME")|$(risk_of terminal_open "--dir=$HOME")|$(risk_of app_open terminal)|$(risk_of app_open --focus terminal)" == "0|0|0|0|0" ]]'
 check "given a command it is asked, however it is written" 'for a in "-- htop" "-e htop" "htop" "--dir / htop" "--dir / -- sh -c id" "--dir=/ sh" "--dir / --dir / sh"; do read -ra w <<< "$a"; [[ "$(risk_of terminal_open "${w[@]}")" == "1 once" ]] || { echo "   not asked: terminal open $a"; false; break; }; done'
 check "so is one given to the chosen terminal, or made into an app" '[[ "$(risk_of app_open terminal btop)|$(risk_of app_open --focus terminal sh -c id)|$(risk_of app_open terminal --focus)|$(risk_of app_terminal btop)" == "1 once|1 once|1 once|1 once" ]]'
@@ -493,6 +496,92 @@ check "ask: both wait for the yes, and the card with its password goes to the Co
 check "ask: the password is in nothing sent to the model or written down" '! grep -q hunter22 "$FAKE/curl.bodies" "$state/transcript.jsonl"'
 rm -rf "${t:?}/commands/terminal" "${t:?}/commands/agent" "${t:?}/commands/screen"
 
+# Every built-in starts through the router, even with another desktop entry
+# of the same name. Record the exact command and reject any extra arguments.
+check "agents see the app launcher with its actual permissions" 'jq -e "any(.[]; .group == \"app\" and .name == \"launch\" and .risk == 0 and .touches == [\"apps\"] and .undo == \"nothing\")" "$t/real.json" >/dev/null'
+mkdir -p "$t/launch/app"
+ln -s "$repo/commands/app/launch" "$t/launch/app/launch"
+cat > "$t/bin/qs" <<'FAKE'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$FAKE/shell"
+FAKE
+chmod +x "$t/bin/qs"
+export TAKUMI_COMMANDS="$t/launch:$t/commands"
+for entry in default/applications/takumi-*.desktop; do
+  title=$(sed -n 's/^Name=//p' "$entry" | head -n 1)
+  read -r group action <<< "$(sed -n 's/^Exec=takumi //p' "$entry" | cut -d' ' -f1-2)"
+  [[ "$action" != %* ]] || action=main
+  mkdir -p "$t/launch/$group"
+  stub=$t/launch/$group/$action
+  printf '%s\n' '#!/usr/bin/env bash' ": <<'ABOUT'" 'summary: fake' 'risk: 0' 'hidden: yes' 'ABOUT' \
+    '[[ $# == 0 && -z ${TAKUMI_READER:-} ]] || exit 9' 'echo "$0" >> "$FAKE/launched"' > "$stub"
+  chmod +x "$stub"
+  check "launch routes $title to $group $action" 'takumi app launch "$title" && [[ "$(tail -n 1 "$FAKE/launched")" == "$stub" ]]'
+done
+check "settings uses the non-toggling Core door" 'takumi app launch "Quick settings" && grep -qx -- "-c takumi ipc --any-display call core settings" "$FAKE/shell"'
+check "the launcher lists one name per app plus Quick settings" '[[ $(takumi app launch --list | sort -u | wc -l) -eq $(( $(printf "%s\n" default/applications/takumi-*.desktop | wc -l) + 1 )) ]]'
+: > "$FAKE/launched"
+check "agents cannot supply a command, a path, a desktop file or an arbitrary app" '! takumi app launch terminal sh 2>/dev/null && ! takumi app launch ../notes 2>/dev/null && ! takumi app launch notes.desktop 2>/dev/null && ! takumi app launch spotify 2>/dev/null && [[ ! -s "$FAKE/launched" ]]'
+out=$(mcp "$(callj 1 app_launch '{"args":["Workshop"]}')" "$(callj 2 app_launch '{"args":["terminal","sh"]}')")
+check "MCP opens Workshop and rejects arguments for Terminal" '[[ $(r 1 | jq .result.isError) == false && $(r 2 | jq .result.isError) == true && $(cat "$FAKE/launched") == "$t/launch/workshop/open" ]]'
+check "Ask can launch the KJV reader" 'takumi intent run app launch bible && [[ "$(tail -n 1 "$FAKE/launched")" == "$t/launch/kata/bible" ]]'
+export TAKUMI_COMMANDS="$t/commands"
+rm -f "$t/bin/qs"
+
+# --- Ask history is shared with the Core, routines, Focus, agents and Earlier.
+reset
+history_file=$state/transcript.jsonl
+check "delete needs an explicit choice" '! takumi ask delete 2>/dev/null && ! takumi ask delete --all extra 2>/dev/null'
+check "delete: an empty home has no history to clear" 'takumi ask delete --all && [[ ! -e "$history_file" ]]'
+check "delete is never offered as a tool" 'takumi --manifest | jq -e "all(.[]; .group != \"ask\" or .name != \"delete\")" >/dev/null'
+mkdir -p "$state"
+cat > "$t/others" <<'ROWS'
+{"id":"mcp-7","via":"mcp","ran":"takumi switch dnd","status":0}
+{"id":"20260101000000-8","focus_draft":"Keep this"}
+{"id":"20260101000000-1","other":true}
+{"id":"20260101000000-1","via":"mcp","asked":"keep"}
+null
+{"id":null,"request":"keep"}
+ROWS
+printf 'bad\377data\n{"truncated":' >> "$t/others"
+cat > "$t/more" <<'ROWS'
+{"id":"20260101000000-11","via":"routine","routine":"Morning"}
+{"id":"20260101000000-11","stopped":"Stopped"}
+{"id":"20260101000000-12","via":"instant","request":"dim"}
+{"id":"20260101000000-12","said":"Done"}
+ROWS
+{
+  echo '{"id":"20260101000000-1","request":"old"}'
+  cat "$t/more"
+  echo '{"id":"20260101000000-1","ran":"takumi switch dnd","status":0,"undo":"takumi switch dnd","at":"2026-01-01T00:00:00Z"}'
+  echo '{"id":"20260101000000-1","said":"Done"}'
+  cat "$t/others"
+} > "$history_file"
+cp "$history_file" "$t/before"
+check "delete: rejects wildcards, traversal and agents" '! takumi ask delete "*" 2>/dev/null && ! takumi ask delete ../x 2>/dev/null && ! takumi ask delete mcp-7 2>/dev/null && cmp "$history_file" "$t/before"'
+touch "$state/.active-undo-$$"
+rc=0; takumi ask delete 20260101000000-1 || rc=$?
+check "delete: preserves the transcript until Undo finishes" '[[ $rc == 3 ]] && cmp "$history_file" "$t/before"'
+rm -f "$state/.active-undo-$$"
+printf '#!/bin/sh\nexit 1\n' > "$t/bin/python3"; chmod +x "$t/bin/python3"
+check "delete: a failed rewrite leaves the original untouched" '! takumi ask delete --all && cmp "$history_file" "$t/before"'
+rm -f "$t/bin/python3"
+cat "$t/more" "$t/others" > "$t/remaining"
+check "delete: one exact run, including interleaved steps and Undo, preserved neighbours" 'takumi ask delete 20260101000000-1 && cmp "$history_file" "$t/remaining"'
+check "delete: repeat is harmless; the replacement stays private" 'takumi ask delete 20260101000000-1 && cmp "$history_file" "$t/remaining" && [[ "$(ls -l "$history_file" | cut -c1-10)" == "-rw-------" ]]'
+check "delete: clear includes routine and Core history, preserves unrelated and malformed bytes" 'takumi ask delete --all && cmp "$history_file" "$t/others"'
+if (
+  . lib/intent.sh
+  intent_begin history; trap intent_end EXIT
+  intent_log '{"request":"still here"}'
+  rc=0; takumi ask delete "$intent_id" || rc=$?; [[ $rc == 3 ]] || exit 1
+  rc=0; takumi ask delete --all || rc=$?; [[ $rc == 3 ]] || exit 1
+  intent_log '{"said":"finished"}'
+  [[ $(tail -n 2 "$history_file" | jq -s length) == 2 ]]
+); then :; else echo "intent: deletion split a running conversation"; status=1; fi
+echo >> "$t/others"
+check "delete: the finished run is removable even after a partial line" 'takumi ask delete --all && cmp "$history_file" "$t/others"'
+
 # --- The Palette's rows: three ways to set the assistant up, each a conversation; the plan and ask in the shell.
 reset; touch "$FAKE/claude.signed-in"; rm -rf "$HOME/.claude"; setup claude > /dev/null
 check "Claude Code gets Takumi's skill, linked into its skills folder" '[[ -L "$HOME/.claude/skills/takumi" ]] && grep -q "^name: takumi" "$HOME/.claude/skills/takumi/SKILL.md"'
@@ -503,7 +592,7 @@ rows=$(commands/palette/index commands assistant | jq -c 'select(.id | startswit
 check "four assistant rows, conversations, the one in use says so" '[[ "$(jq -sc "map([.title, .converse, (.run | join(\" \"))])" <<< "$rows")" == "[[\"Use Claude for the assistant\",true,\"takumi intent setup claude\"],[\"Use an Anthropic API key for the assistant\",true,\"takumi intent setup anthropic\"],[\"Use OpenAI for the assistant\",true,\"takumi intent setup openai\"],[\"Use a model on this computer for the assistant\",true,\"takumi intent setup local\"]]" && "$(jq -sr ".[0].subtitle" <<< "$rows")" == "In use · "* ]]'
 check "the words find them" '[[ "$(commands/palette/index commands openai | jq -r .title)" == "Use OpenAI for the assistant" && "$(commands/palette/index commands "api key" | jq -sr length)" == 2 ]]'
 check "preview is the only direct Intent setting" '[[ "$(commands/palette/index commands "" | jq -r "select(.id | startswith(\"cmd:intent\")) | .id")" == "cmd:intent preview" ]]'
-check "only explicit conversations ask Intent and preview defaults off" 'grep -Fq "converse: true, run: [\"takumi\", \"intent\", \"ask\", q]" shell/Core/Providers.qml && grep -q "if (!Style.intentPreview) return" shell/Core/Providers.qml && grep -q "bool intentPreview: false" shell/Look/Style.qml && ! grep -q "runIntent(" shell/Core/Open.qml'
+check "only explicit conversations ask Intent and preview defaults off" 'grep -Fq "converse: true, run: [\"takumi\", \"intent\", \"ask\", q]" shell/Core/Providers.qml && grep -q "if (gridOnly || !Style.intentPreview) return" shell/Core/Providers.qml && grep -q "bool intentPreview: false" shell/Look/Style.qml && ! grep -q "runIntent(" shell/Core/Open.qml'
 
 # Preview is opt-in, including when the preference is absent.
 prefs="$HOME/.config/takumi/shell.toml"

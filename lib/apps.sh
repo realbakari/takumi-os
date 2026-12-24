@@ -99,26 +99,26 @@ apps_exec_arg() {
 
 # --- Default apps -------------------------------------------------------------------------------------
 
-apps_kinds="browser mail terminal editor pdf images video music files"
+apps_kinds="browser mail terminal editor pdf images video music table files"
 apps_kind_ok() { [[ -n "$1" && " $apps_kinds " == *" $1 "* ]]; }
 apps_kind_label() {
   case "$1" in browser) words "Browser" ;; mail) words "Mail" ;; terminal) words "Terminal" ;; editor) words "Editor" ;; pdf) words "PDFs" ;;
-    images) words "Images" ;; video) words "Video" ;; music) words "Music" ;; files) words "Files" ;; esac
+    images) words "Images" ;; video) words "Video" ;; music) words "Music" ;; table) words "Table" ;; files) words "Files" ;; esac
 }
 # What a kind's app opens, in words.
 apps_kind_what() {
   case "$1" in browser) words "web links and pages" ;; mail) words "email links" ;; terminal) words "Super+Return and terminal apps" ;;
     editor) words "text and code files" ;; pdf) words "PDF documents" ;; images) words "pictures and photos" ;;
-    video) words "films and clips" ;; music) words "songs and recordings" ;; files) words "folders and Super+E" ;; esac
+    video) words "films and clips" ;; music) words "songs and recordings" ;; table) words "CSV and TSV files" ;; files) words "folders and Super+E" ;; esac
 }
 apps_kind_glyph() {
   case "$1" in browser) echo globe ;; mail) echo quote ;; terminal) echo term ;; editor|pdf) echo edit ;; images) echo shot ;;
-    video) echo video ;; music) echo headphones ;; files) echo folder ;; esac
+    video) echo video ;; music) echo headphones ;; table) echo table ;; files) echo folder ;; esac
 }
 # The type a kind's default is read from, and every type it is set for (the app's own among them).
 apps_kind_primary() {
   case "$1" in browser) echo x-scheme-handler/https ;; mail) echo x-scheme-handler/mailto ;; editor) echo text/plain ;;
-    pdf) echo application/pdf ;; images) echo image/png ;; video) echo video/mp4 ;; music) echo audio/mpeg ;; files) echo inode/directory ;; esac
+    pdf) echo application/pdf ;; images) echo image/png ;; video) echo video/mp4 ;; music) echo audio/mpeg ;; table) echo text/csv ;; files) echo inode/directory ;; esac
 }
 apps_kind_types() {
   case "$1" in
@@ -129,6 +129,7 @@ apps_kind_types() {
     images)  echo "image/png image/jpeg image/gif image/webp image/bmp image/tiff image/svg+xml image/heic image/heif image/avif image/jxl" ;;
     video)   echo "video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo video/mpeg video/ogg video/3gpp" ;;
     music)   echo "audio/mpeg audio/flac audio/ogg audio/x-vorbis+ogg audio/x-opus+ogg audio/opus audio/x-wav audio/wav audio/mp4 audio/aac audio/x-m4a audio/x-aiff audio/x-ms-wma audio/x-ape audio/x-matroska" ;;
+    table)   echo "text/csv text/tab-separated-values" ;;
     files)   echo "inode/directory" ;;
   esac
 }
@@ -145,6 +146,7 @@ apps_kind_rule() {
     images)   echo "|image/png image/jpeg|WebBrowser Office" ;;
     video)    echo "|video/mp4 video/x-matroska video/webm|WebBrowser Office" ;;
     music)    echo "|audio/mpeg audio/flac audio/ogg|WebBrowser Office" ;;
+    table)    echo "|text/csv|" ;;
     files)    echo "FileManager||" ;;
   esac
 }
@@ -153,6 +155,7 @@ apps_takumi_default() {
   case "$1" in browser) echo firefox.desktop ;; terminal) echo takumi-terminal.desktop ;; editor) echo org.gnome.TextEditor.desktop ;;
     pdf) echo org.gnome.Papers.desktop ;; images) echo org.gnome.Loupe.desktop ;; video) echo io.github.celluloid_player.Celluloid.desktop ;;
     music) echo takumi-music.desktop ;;
+    table) echo takumi-grid.desktop ;;
     files) echo takumi-files.desktop ;; esac
 }
 
@@ -203,16 +206,17 @@ apps_listed_default() {
   awk -F '=' -v t="$1" '/^\[/ { g = ($0 == "[Default Applications]"); next } g && $1 == t { sub(/;.*/, "", $2); print $2; exit }' "$f"
 }
 
-# apps_default <kind>: the app a kind opens: the one chosen (mimeapps.list, else xdg-mime, or
+# apps_default <kind> [type]: the app a kind opens: the one chosen (mimeapps.list, else xdg-mime, or
 # xdg-terminals.list for the terminal), else Takumi's own. Fails when neither is installed.
 apps_default() {
-  local id=""
+  local id="" type=${2:-}
   if [[ $1 == terminal ]]; then id=$(apps_terminal_listed)
   else
-    id=$(apps_listed_default "$(apps_kind_primary "$1")")
+    [[ -n "$type" ]] || type=$(apps_kind_primary "$1")
+    id=$(apps_listed_default "$type")
     if [[ -z "$id" ]] || ! apps_path "$id" >/dev/null; then
       id=""
-      if command -v xdg-mime >/dev/null; then id=$(xdg-mime query default "$(apps_kind_primary "$1")" 2>/dev/null | head -n 1 | sed 's/;.*//' || true); fi
+      if command -v xdg-mime >/dev/null; then id=$(xdg-mime query default "$type" 2>/dev/null | head -n 1 | sed 's/;.*//' || true); fi
     fi
   fi
   if [[ -n "$id" ]] && apps_path "$id" >/dev/null; then printf '%s\n' "$id"; return 0; fi

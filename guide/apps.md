@@ -89,7 +89,7 @@ why it stopped before anything runs.
 ## Choose the default apps
 
 Type `default` and the Palette lists each kind of app and the one that opens
-it: Browser, Mail, Terminal, Editor, PDFs, Images, Video, Music and Files. A
+it: Browser, Mail, Terminal, Editor, PDFs, Images, Video, Music, Table and Files. A
 row reads like "Browser: Firefox", or "Mail: none chosen". Enter on one lists
 the apps that can do it, the one in use first. Enter on another app makes it
 the default, and the Palette says so.
@@ -98,8 +98,9 @@ You can also start from the kind or the app: `browser`, `pdf`, `photos`, or
 "make chrome default". `Super+B`, `Super+E` and `Super+Return` open the
 browser, files and terminal you chose.
 
-A web app cannot be the mail app yet. Other file types, such as documents and
-archives, are chosen in Files, with Open With.
+For email links, you can also choose Gmail, Outlook or Fastmail in your
+browser. In Files, **Open with** lets you use a different app just once
+without changing the default.
 
 ## Apps that open when you log in
 
@@ -234,10 +235,11 @@ how it goes.
 - **Undo**: `Super+Z`, as everywhere. A table you moved to the Trash comes back
   the same way.
 
-You never save a table: each one keeps itself in Documents › Tables as you
-type. The **More** button (three dots) makes a table from a CSV file, and copies one to a CSV or a
-spreadsheet file for someone else. Grid does not open Excel files: save them as
-CSV first, or open them in LibreOffice.
+Grid saves your work in Documents › Tables as you type. Opening a CSV or
+TSV file makes a new table and leaves the original file untouched. Type
+`default table` in the Palette to choose another app. The **More** button
+(three dots) lets you import a file or share a copy as a CSV or spreadsheet.
+Open Excel files in LibreOffice or save them as CSV to use in Grid.
 
 You can also ask: "add up what I spent in Trip", "put Friday's dinner, 38, in
 the budget". Ask reads and writes your tables with your yes, what it changed is

@@ -250,6 +250,7 @@ limit fails as a whole.
 | `power saver on` | on or off |
 | `theme washi` | any theme you have |
 | `open music`, `close browser` | an app you chose for the kind; closing asks it, as its own close button does |
+| `open notes`, `open workshop` | a built-in app from `takumi app launch --list`, under `may change apps`. The window stays open after Undo. For music, terminal and files, `open` follows your default. Use `takumi app launch files` to request Takumi Files by name. |
 | `empty trash` | for good |
 | `takumi font size 15` | any other Takumi command that says what it touches |
 

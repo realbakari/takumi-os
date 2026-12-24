@@ -172,5 +172,7 @@ app "Shopping" from agent
 Available steps and their areas:
 PROMPT
     TAKUMI_LANGUAGE=en takumi kata words --json | jq -r '.[] | select(.touches != "") | .write + " (" + .touches + ")"'
+    printf 'Use open NAME for a built-in app, e.g. open notes (apps). Names: '
+    takumi app launch --list | paste -sd ' ' -
   fi
 }

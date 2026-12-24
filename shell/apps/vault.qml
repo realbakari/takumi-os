@@ -16,6 +16,12 @@ ShellRoot {
 
     IpcHandler {
         target: "vault"
+        function navigate(section: string, filter: string): string {
+            win.visible = true;
+            if (!page.navigate(section, filter.slice(1))) return "busy";
+            vaultModel.refresh();
+            return "ok";
+        }
         function front(): void {
             win.visible = true;
             vaultModel.refresh();
@@ -54,7 +60,7 @@ ShellRoot {
 
     Component.onCompleted: {
         const at = Quickshell.env("TAKUMI_VAULT_PAGE") || "";
-        if (["codes", "make", "copy"].indexOf(at) >= 0) page.mode = at;
         page.forceActiveFocus();
+        page.navigate(at || "logins", Quickshell.env("TAKUMI_VAULT_SITE") || "");
     }
 }

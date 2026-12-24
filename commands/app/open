@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Open the browser, files, terminal or another app you chose, in a new window, or go to the one open
-usage: [--focus] <browser|mail|terminal|editor|pdf|images|video|music|files> [file, link or command...]
+usage: [--focus] <browser|mail|terminal|editor|pdf|images|video|music|table|files> [file, link or command...]
 example: takumi app open browser
 example: takumi app open --focus files
 example: takumi app open terminal btop
@@ -38,7 +38,10 @@ if [[ $kind == terminal ]]; then
   takumi notice term "No terminal is installed" "" >/dev/null 2>&1 || true
   echo "No terminal is installed" >&2; exit 3
 fi
-if ! id=$(apps_default "$kind"); then
+# A table app can support CSV alone. Honour a separate TSV preference.
+type=""
+if [[ $kind == table && ${1:-} == *.[Tt][Ss][Vv] ]]; then type=text/tab-separated-values; fi
+if ! id=$(apps_default "$kind" "$type"); then
   words -v said "No app opens {what}" what="$(apps_kind_what "$kind")"; words -v how "type default in the Core to choose one"
   takumi notice "$(apps_kind_glyph "$kind")" "$said" "$how" >/dev/null 2>&1 || true
   echo "$said: $how" >&2; exit 3

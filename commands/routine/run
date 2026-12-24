@@ -59,7 +59,7 @@ fi
 lock="$routine_run_dir/takumi-routine-$slug.lock"
 mkdir -p "$routine_run_dir"
 mkdir "$lock" 2>/dev/null || core_fail 1 "$(words "{name} is already running." name="$title")"
-intent_begin; trap 'intent_end; rmdir "$lock" 2>/dev/null || true' EXIT; trap 'exit 143' TERM INT
+intent_begin history; trap 'intent_end; rmdir "$lock" 2>/dev/null || true' EXIT; trap 'exit 143' TERM INT
 intent_step_run
 intent_log "$(jq -cn --arg n "$title" --argjson s "$([[ $scheduled == yes ]] && echo true || echo false)" '{via: "routine", routine: $n, scheduled: $s}')"
 manifest=$(intent_manifest)

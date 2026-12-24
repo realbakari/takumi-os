@@ -1,4 +1,4 @@
-# Takumi's default apps. Change one with your file manager's "Open With", or edit this file.
+# Takumi's default apps. Type "default" in the Palette to choose one, or edit this file.
 [Default Applications]
 text/html=firefox.desktop
 x-scheme-handler/http=firefox.desktop
@@ -46,6 +46,7 @@ application/msword=libreoffice-writer.desktop
 application/vnd.oasis.opendocument.text=libreoffice-writer.desktop
 application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=libreoffice-calc.desktop
 application/vnd.ms-excel=libreoffice-calc.desktop
-text/csv=libreoffice-calc.desktop
+text/csv=takumi-grid.desktop
+text/tab-separated-values=takumi-grid.desktop
 application/vnd.openxmlformats-officedocument.presentationml.presentation=libreoffice-impress.desktop
 application/vnd.ms-powerpoint=libreoffice-impress.desktop

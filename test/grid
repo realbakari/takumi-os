@@ -116,9 +116,37 @@ row() { takumi palette grid "$1" | jq -r .title | tr '\n' '|'; }
 check "the Palette: a table by the start of a word in its name, nothing under three letters" '[[ "$(row bud)" == "House budget|" && "$(row tri)" == "Trip|" && -z "$(row bu)" && -z "$(row ouse)" ]]'
 check "its row opens it" '[[ "$(takumi palette grid trip | jq -c .run)" == "[\"takumi\",\"grid\",\"open\",\"Trip\"]" ]]'
 check "opening at a table that is not there (4)" 'no 4 takumi grid open Nowhere && no 4 takumi grid open "$t/none.csv"'
+check "a malformed CSV cannot open a window" 'no 6 takumi grid open "$t/not.csv" && [[ ! -s "$FAKE/args" ]]'
+printf 'Name, town, country\tTotal\nAda, London, UK\t7\n' > "$t/City sales.tsv"
+check "open a TSV with commas in the fields at its own table" 'b=$(cksum < "$t/City sales.tsv"); takumi grid open "$t/City sales.tsv" >/dev/null && [[ "$(tail -1 "$FAKE/args")" == "City sales.grid" && "$(at "City sales" A2)" == "Ada, London, UK" && "$(at "City sales" B2)" == 7 && "$(cksum < "$t/City sales.tsv")" == "$b" ]]'
 mkdir -p "$HOME/.config/takumi" "$HOME/Sync"; echo 'folder = "~/Sync/T"' > "$HOME/.config/takumi/grid.toml"
 check "another folder, from grid.toml" 'g new Here "a" >/dev/null; [[ -f "$HOME/Sync/T/Here.grid" ]]'
 rm "$HOME/.config/takumi/grid.toml"
+
+# --- Existing homes get the same table handler unless they chose their own. ---
+export XDG_CONFIG_HOME="$t/custom config"
+mkdir -p "$XDG_CONFIG_HOME"
+file="$XDG_CONFIG_HOME/mimeapps.list"; migration=migrations/20261224153000-grid-opens-tables.sh
+sed -e 's@^text/csv=.*@text/csv=libreoffice-calc.desktop@' -e '/^text\/tab-separated-values=/d' config/mimeapps.list > "$t/stock"
+printf '[Added Associations]\ntext/csv=libreoffice-calc.desktop\n' >> "$t/stock"
+cp "$t/stock" "$file"
+"$migration"; "$migration"
+check "stock upgrades once with a backup and keeps unrelated associations" 'cmp "$t/stock" "$file".bak-grid-* && cmp "$file" <(cat config/mimeapps.list; printf "[Added Associations]\ntext/csv=libreoffice-calc.desktop\n")'
+for choice in 'text/csv=other.desktop' 'text/csv=libreoffice-calc.desktop;other.desktop;' 'text/tab-separated-values=other.desktop'; do
+  printf '[Default Applications]\n%s\n' "$choice" > "$t/user"
+  if [[ $choice == text/tab-* ]]; then echo "text/csv=libreoffice-calc.desktop" >> "$t/user"; fi
+  cp "$t/user" "$file"; "$migration"
+  check "leaves $choice in place" 'cmp "$t/user" "$file"'
+done
+legacy="$HOME/.local/share/applications"
+mkdir -p "$legacy"
+cp "$t/stock" "$file"
+printf '[Default Applications]\ntext/tab-separated-values=other.desktop\n' > "$legacy/mimeapps.list"
+"$migration"
+check "a separate legacy TSV preference stays effective" 'cmp "$t/stock" "$file"'
+rm "$legacy/mimeapps.list"
+ln -sf "$t/stock" "$file"; "$migration"
+check "a linked file stays linked" '[[ -L "$file" ]] && cmp "$file" "$file".bak-grid-*'
 
 # --- The window's files ---
 w="shell/apps/grid.qml shell/apps/Grid"

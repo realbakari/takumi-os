@@ -8,40 +8,21 @@ import Quickshell.Widgets
 import "../Look"
 import "../Parts"
 
-GridView {
+TileGrid {
     id: grid
     property var themes: []                // rows from themes provider: { id, title, subtitle, preview, swatch, keywords, run }
-    readonly property int columns: Math.max(1, Math.min(Style.themeColumns, Math.floor(width / Style.space(138))))
+    columns: Math.max(1, Math.min(Style.themeColumns, Math.floor(width / Style.space(138))))
     readonly property int pictureHeight: Math.max(1, Math.round((cellWidth - 2 * Style.stepItem) * 9 / 16))
     signal chosen(var row)
     signal previewRequested(string slug)
 
-    function page(direction) {
-        if (!count) return;
-        const rows = Math.max(1, Math.floor(height / cellHeight));
-        currentIndex = Math.max(0, Math.min(count - 1, currentIndex + direction * rows * columns));
-    }
-
-    cacheBuffer: 2 * cellHeight
-    cellWidth: Math.max(1, Math.floor(width / columns))
     cellHeight: pictureHeight + 2 * Style.stepItem + Style.stepSnug + Math.ceil(Style.caption * 1.45)
     model: themes
-    clip: true
-    boundsBehavior: Flickable.StopAtBounds
-    keyNavigationEnabled: false
-    highlightMoveDuration: Style.quick
+    onPointed: i => currentIndex = i
 
-    // The pointer takes the selection only when it moves to a card: a card scrolled under a resting pointer by the
-    // arrows does not take it back from them.
-    property bool byPointer: false
-    property real keyedAt: 0
     // The theme on show follows the selection once it rests (Style.previewDwell): a pointer crossing the grid
     // does not recolour the screen at every card it passes.
-    onCurrentIndexChanged: {
-        if (!byPointer) keyedAt = Date.now();
-        byPointer = false;
-        previewRest.restart();
-    }
+    onCurrentIndexChanged: if (visible) previewRest.restart()
     onVisibleChanged: { if (!visible) { previewRest.stop(); return; } previewRest.restart(); showCurrent(); }
     onModelChanged: {
         if (!themes.length) { currentIndex = -1; previewRest.stop(); if (visible) Theme.endPreview(); return; }
@@ -55,7 +36,11 @@ GridView {
     }
     // The selected card in view once the cards are laid out: the model and the gallery's height arrive together
     // as the Core opens, so this waits for the next turn of the event loop, and again when the height settles.
-    function showCurrent() { Qt.callLater(() => { if (grid.currentIndex >= 0 && grid.height > 0) grid.positionViewAtIndex(grid.currentIndex, GridView.Contain); }); }
+    function showCurrent() { Qt.callLater(containCurrent); }
+    function containCurrent() {
+        if (visible && currentIndex >= 0 && height > 0 && !moving)
+            positionViewAtIndex(currentIndex, GridView.Contain);
+    }
     onHeightChanged: if (!moving) showCurrent()
     onChosen: previewRest.stop()
     Timer {
@@ -88,12 +73,7 @@ GridView {
         selected: false
         color: "transparent"
         onClicked: { previewRest.stop(); grid.chosen(modelData); }
-        // The pointer and the arrows share one selection, so the theme on show is always the one Enter applies.
-        onHoveredChanged: {
-            if (!hovered || index === grid.currentIndex || grid.moving || Date.now() - grid.keyedAt < Style.pointerYield) return;
-            grid.byPointer = true;
-            grid.currentIndex = index;
-        }
+        onPointerMoved: (x, y) => grid.pointerAt(card, x, y, index)
 
         // The ring round the picture you are on: the tab's one accent, concentric with the picture.
         Rectangle {

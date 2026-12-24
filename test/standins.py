@@ -81,7 +81,7 @@ MODULES = {
     }""",
     "Io/SplitParser": "QtObject { signal read(string line) }",
     "Io/StdioCollector": "QtObject { property string text; signal streamFinished() }",
-    "Widgets/ClippingRectangle": "Rectangle { clip: true }",
+    "Widgets/ClippingRectangle": "Rectangle { id: surface; clip: true; readonly property Item contentItem: surface }",
     "Widgets/IconImage": "Item { property string source; property real implicitSize; property bool asynchronous }",
 }
 

@@ -22,6 +22,18 @@ sent anywhere until you choose one.
 | Ask the computer to do something | Siri | Copilot | a sentence in the Palette, then Enter on "Ask Intent"; or hold `Super+Space` and say it |
 | Choose who answers | Apple | Microsoft | you: Claude, OpenAI, a model on this computer, or none |
 
+## Delete a conversation
+
+Open **Ask** and choose **Earlier** or press `Ctrl+B`. Use the bin beside
+a conversation, or focus its row and press Delete. Check the title before
+choosing **Delete**. Escape cancels. **Clear history** includes older
+conversations outside the list and any hidden by search, including requests
+from the Core and routine runs.
+
+Deletion removes the local conversation and its Undo records permanently.
+It leaves your changes, saved routines and any records held by your model
+provider in place.
+
 ## Set it up
 
 Type `assistant` in the Palette. Four rows offer a choice; the one in use

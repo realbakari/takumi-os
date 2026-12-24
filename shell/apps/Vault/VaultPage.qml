@@ -42,6 +42,19 @@ FocusScope {
             form = null;
         }
     }
+    // Opening from another app never submits a field, discards a draft
+    // or automatically picks a match. Only the person can copy a secret.
+    function navigate(target, site) {
+        if (form !== null || addingCode || !["logins", "codes", "make", "copy"].includes(target)) return false;
+        if (mode === "copy" && (copyFile.text || copyKeyField.text)) return false;
+        openId = "";
+        switchPage(target);
+        search.text = (target === "logins" || target === "codes") ? site : "";
+        if (site) search.selectAll();
+        loginList.positionViewAtBeginning();
+        codeList.positionViewAtBeginning();
+        return true;
+    }
     function switchPage(target) {
         askId = "";
         store.hide();
@@ -54,12 +67,12 @@ FocusScope {
         form = login ? { id: login.id, code: login.code === true } : { id: "", code: false };
         dropCode = false;
         nameField.text = login ? login.name : "";
-        userField.text = login ? login.username : "";
+        userField.text = login?.username || "";
         passField.text = password || "";
         passField.shown = (password || "") !== "";
-        urlField.text = login ? login.url : "";
+        urlField.text = login?.url || "";
         seedField.text = "";
-        notesField.text = login ? login.notes : "";
+        notesField.text = login?.notes || "";
         mode = "logins";
         nameField.take();
     }
@@ -286,7 +299,7 @@ FocusScope {
                             Text {
                                 width: parent.width
                                 visible: text !== ""
-                                text: login.modelData.username
+                                text: login.modelData.username || ""
                                 horizontalAlignment: Text.AlignLeft
                                 color: Theme.withAlpha(Theme.foreground, Style.textDim)
                                 elide: Text.ElideRight
@@ -319,9 +332,9 @@ FocusScope {
                         bottomPadding: Style.stepSnug
 
                         Line {
-                            visible: login.modelData.username !== ""
+                            visible: !!login.modelData.username
                             label: Words.tr("Name")
-                            value: login.modelData.username
+                            value: login.modelData.username || ""
                             Act { text: Words.tr("Copy"); onClicked: page.store.copy(login.modelData.id, "username") }
                         }
                         Line {
@@ -343,13 +356,14 @@ FocusScope {
                             }
                             Act { text: Words.tr("Copy"); onClicked: page.store.copy(login.modelData.id, "code") }
                         }
-                        Line { visible: login.modelData.url !== ""; label: Words.tr("Address"); value: login.modelData.url }
+                        Line { visible: !!login.modelData.url; label: Words.tr("Address"); value: login.modelData.url || "" }
                         Text {
-                            visible: login.modelData.notes !== ""
+                            visible: !!login.modelData.notes
                             width: parent.width
                             topPadding: Style.stepSnug; bottomPadding: Style.stepSnug
                             wrapMode: Text.Wrap
-                            text: login.modelData.notes
+                            text: login.modelData.notes || ""
+                            textFormat: Text.PlainText
                             color: Theme.withAlpha(Theme.foreground, Style.textDim)
                             font.family: Style.uiFamily
                             font.pixelSize: Style.body

@@ -249,11 +249,12 @@ Dawn, Day, Dusk and Night. The chosen phase is the one in
 `~/.config/takumi/phase.toml` (`Theme.phasePin`): Auto while the sky follows
 the clock, or the pinned phase. A small mark sits under the phase the sky
 shows now (`Theme.phaseInUse`), so Auto never repeats its name. Resting the
-pointer on a phase for 350 ms shows it on the shell and Sky and leaving it puts the
+pointer on a phase for 210 ms shows it on the shell and Sky and leaving it puts the
 phase in use back (`Theme.endPhasePreview`). Page Up and Page Down move a
 screenful of cards. Only the gallery drives previews while it is visible.
 The Sky holds the last complete frame while the next picture loads, and
-late replies from older selections are discarded. Browsing keeps app
+late replies from older selections are discarded. Returning to the same theme
+and phase during one opening reuses its fitted colours. Browsing keeps app
 icons cached until Takumi applies a theme. The filters are grey: the
 tab's one accent is a ring round the picture you are on. Each name appears
 under its picture, with four colour swatches where space allows. The current
@@ -262,7 +263,8 @@ selected, so it never changes width, and nothing rises in when the gallery
 opens, because it opens many times a day. The arrow keys and the pointer
 move one selection, so the theme on show is always the one Enter applies; a
 card the arrows scroll under a resting pointer does not take the selection
-back (`Style.pointerYield`).
+back. Both grids compare pointer positions in the scene (`Parts/TileGrid.qml`),
+so moving the mouse works immediately after an arrow key.
 
 Pressing `Super+K` (or `Super+Shift+/`) opens the native themed **Keys**
 sheet (`KeysSheet.qml`) inside the Core; typing any letter jumps straight into
@@ -416,7 +418,9 @@ moment in the first ten minutes.
 The Palette is the Core's open state (`shell/Core/Open.qml`): it grows out of
 the capsule rather than appearing as a window. `shell/Core/Providers.qml`
 caches static catalogues (`apps`, `commands`, `keys`, `themes`) in memory per
-session for instant synchronous filtering, gates dynamic topic providers by
+session for instant synchronous filtering. The apps and themes grids use their
+catalogues directly, so they skip hidden searches and plan previews. Elsewhere
+the Palette gates dynamic topic providers by
 query relevance (debounced at 40 ms under a generation counter), and merges
 rows as they arrive. Sizes, colours and motion are in [shell.md](shell.md).
 
@@ -425,6 +429,7 @@ rows as they arrive. Sizes, colours and motion are in [shell.md](shell.md).
 The grid uses 96-pixel rows (`Style.appCellFull`) with 44-pixel icon boxes at
 the default text size; the empty Palette's row is 76 (`Style.appCell`), an
 icon and one line. Two rows on either side of the view can stay loaded while the
-grid scrolls. Returning tiles appear at full opacity. An unchanged app
+grid scrolls. The grid and search share one app index read. Returning tiles
+appear at full opacity. An unchanged app
 index leaves the grid alone, and a changed index keeps the selected app
 by ID when it is still present.

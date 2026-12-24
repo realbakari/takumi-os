@@ -126,21 +126,31 @@ Singleton {
     // change live; apps are recoloured only when chosen.
     property string previewing: ""
     property string previewingPhase: ""
+    // Fitted colours, scoped to one opening of the Palette. Never cache an
+    // interrupted render or a fallback from a raw theme file.
+    property var peekCache: ({})
     function preview(targetName) {
-        if (!/^[a-z0-9-]+$/.test(targetName) || (targetName === previewing && previewingPhase === "")) return;
+        if (!/^[a-z0-9-]+$/.test(targetName) || targetName === previewing) return;
+        if (targetName === name && !previewingPhase) { endPreview(); return; }
         previewing = targetName;
         runPeek(targetName, previewingPhase || theme.phaseInUse);
     }
     function previewPhase(targetPhase) {
-        if (!["dawn", "day", "dusk", "night"].includes(targetPhase)) return;
+        if (!["dawn", "day", "dusk", "night"].includes(targetPhase) || targetPhase === previewingPhase) return;
         const target = previewing !== "" ? previewing : theme.name;
         previewing = target;
         previewingPhase = targetPhase;
         runPeek(target, targetPhase);
     }
     function runPeek(targetName, targetPhase) {
-        peek.running = false;
         peekSerial++;
+        peek.running = false;
+        const cached = peekCache[targetName + "/" + targetPhase];
+        if (cached) {
+            previewWallpaper = cached.wallpaper;
+            apply(cached.palette, true);
+            return;
+        }
         peek.command = [
             "sh", "-c",
             't=""; for d in "$HOME/.config/takumi/themes" /usr/share/takumi/themes "$3"; do [ -f "$d/$1/theme.toml" ] && { t="$d/$1"; break; }; done; ' +
@@ -182,10 +192,14 @@ Singleton {
                     else if (sect === "phase." + activePhase) out[m[1]] = m[2];
                     else if (sect === "meta" && (m[1] === "mode" || m[1] === "horizon")) out[m[1]] = m[2];
                 }
+                if (!out.accent) return;
+                const complete = out.name === theme.previewing && out.phase === activePhase && !!out.text_faint;
                 out.phase = activePhase;
+                const palette = Object.keys(out).map(k => k + ' = "' + out[k] + '"').join("\n");
+                if (complete) theme.peekCache[theme.previewing + "/" + activePhase] = { wallpaper: wp, palette: palette };
                 theme.previewWallpaper = wp;
                 // Phase keys win over the palette whichever comes first in the file.
-                theme.apply(Object.keys(out).map(k => k + ' = "' + out[k] + '"').join("\n"), true);
+                theme.apply(palette, true);
             }
         }
     }

@@ -32,6 +32,10 @@ for a in "$@"; do
 done
 id_re='^[0-9]{14}-[0-9]+$' n_re='^[1-9][0-9]{0,3}$'
 [[ -z "$pick" || "$pick" =~ $n_re || "$pick" =~ $id_re ]] || usage
+if [[ -n "$pick" ]]; then
+  intent_history_start "undo-$$"
+  trap intent_end EXIT
+fi
 from=$(date -d "today 00:00" +%s 2>/dev/null || date -j -f "%Y-%m-%d %H:%M:%S" "$(date +%Y-%m-%d) 00:00:00" +%s 2>/dev/null || echo 0)
 all='[]'
 if [[ -s "$intent_state/transcript.jsonl" ]]; then
@@ -82,7 +86,7 @@ name_of() {  # <takumi line>
     | if $c == null then ($l | ltrimstr("takumi ")) elif ($c.title // "") != "" then $c.title
       else ($c.summary | split(": ")[0] | rtrimstr(".")) end' <<< "$manifest" 2>/dev/null || printf '%s\n' "${1#takumi }"
 }
-said_tmp=$(mktemp "${TMPDIR:-/tmp}/takumi-undo.XXXXXX"); trap 'rm -f "${said_tmp:?}"' EXIT
+said_tmp=$(mktemp "${TMPDIR:-/tmp}/takumi-undo.XXXXXX"); trap 'rm -f "${said_tmp:?}"; intent_end' EXIT
 done_n=0 kept_n=0 total=$(jq '.left | length' <<< "$c") last=""
 export TAKUMI_UNDO_OF=ask TAKUMI_UNDO_HOW=back   # what goes back is a change of yours (lib/changes.sh)
 exec 3<&0   # yours, for a command that asks: the loop below reads the list

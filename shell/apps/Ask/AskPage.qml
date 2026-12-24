@@ -35,7 +35,7 @@ Item {
         // Its title, not the whole sentence: the sentence is right there under the bar.
         return entry?.routine || History.title(entry?.request || "");
     }
-    readonly property bool historyOpen: !needsSetup && list.count > 0 && (wide ? pinned : overlay)
+    readonly property bool historyOpen: list.count > 0 && (wide ? pinned : overlay)
     readonly property int inset: wide && historyOpen ? history.width : 0
     property int maximumMeasure: Style.space(740)
     readonly property int measure: Math.max(1, Math.min(maximumMeasure, width - inset - AskStyle.pad * 2))
@@ -46,14 +46,14 @@ Item {
     onVisibleChanged: if (!visible) overlay = false
 
     function toggleHistory() {
-        if (!list.count || needsSetup) return;
+        if (!list.count) return;
         if (wide) pinned = !pinned;
         else overlay = !overlay;
         if (historyOpen && !wide) history.search();
         else focusField();
     }
     function searchHistory() {
-        if (!list.count || needsSetup) return;
+        if (!list.count) return;
         if (wide) pinned = true;
         else overlay = true;
         history.search();
@@ -87,14 +87,35 @@ Item {
         width: Math.min(Style.space(264), page.width - Style.stepRegionWide)
         runs: page.store.runs
         selectedId: page.selectedId || (runs.length ? runs[runs.length - 1].id : "")
+        locked: page.talk.live || page.store.deleting
+        onRemove: rid => page.store.deleteHistory(rid)
         onJump: rid => page.jumpTo(rid)
         onDismiss: page.toggleHistory()
+    }
+
+    Connections {
+        target: page.store
+        function onDeleteFailed(code) { history.failed(code); }
+        function onDeleted(rid) {
+            history.reset();
+            if (rid === "--all" || rid === page.selectedId) list.resume();
+            // The last response also lives in the footer until another request starts.
+            if (!page.talk.live && (rid === "--all" || page.talk.runId === rid)) {
+                page.talk.meta = {};
+                page.talk.runId = "";
+                page.talk.cards = [];
+                page.talk.cardModel.clear();
+                page.talk.said = "";
+                page.talk.lastLine = "";
+            }
+            if (page.visible) page.focusField();
+        }
     }
 
     // Requests can also start through IPC or Routines, without Composer.send.
     Connections {
         target: page.talk
-        function onLiveChanged() { if (page.talk.live) list.resume(); }
+        function onLiveChanged() { if (page.talk.live) { history.reset(); list.resume(); } }
         function onQuestionChanged() {
             if (page.talk.question) {
                 list.resume();
@@ -247,8 +268,7 @@ Item {
     }
 
     SetupPanel {
-        anchors.centerIn: parent
-        anchors.verticalCenterOffset: -composerBox.height / 2
+        anchors.centerIn: list
         width: page.measure
         visible: page.needsSetup
         talk: page.talk
@@ -275,7 +295,7 @@ Item {
         height: composer.implicitHeight + Style.stepGroup * 2 + (context.visible ? context.height : 0)
         Item {
             id: context
-            visible: !page.needsSetup && page.height >= Style.space(340)
+            visible: (!page.needsSetup || list.count > 0) && page.height >= Style.space(340)
             // The instant command takes this line's room while it shows (Composer.qml).
             opacity: composer.instantShown ? 0 : 1
             enabled: !composer.instantShown

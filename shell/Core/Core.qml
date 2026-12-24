@@ -526,7 +526,7 @@ PanelWindow {
         Timer { id: dwell; interval: Style.peekDwell; onTriggered: peek.shown = true }
         opacity: shown ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity { id: peekFade; NumberAnimation { duration: peekFade.targetValue > 0 ? Style.enter : Style.exit } }
+        Behavior on opacity { id: peekFade; NumberAnimation { duration: peekFade.targetValue > 0 ? Style.quick : Style.exit } }
         width: Math.min(peekLabel.implicitWidth, Style.peekWidth, win.width - Style.gap * 2 - Style.space(22)) + Style.space(22)   // a page's whole title can be a paragraph
         height: Style.peekHeight
         radius: height / 2
@@ -535,7 +535,7 @@ PanelWindow {
         Elevation { anchors.fill: parent; radius: parent.radius; level: 16; z: -1 }
         x: Math.max(Style.gap, Math.min(win.width - width - Style.gap, capsule.x + rest.x + rest.peekX - width / 2))
         y: win.atTop ? capsule.y + capsule.height + Style.space(8) : capsule.y - height - Style.space(8)
-        Behavior on x { enabled: peek.shown; NumberAnimation { duration: Style.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove } }
+        Behavior on x { enabled: peek.shown; NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
         Label { id: peekLabel; anchors.centerIn: parent; width: parent.width - Style.space(22); text: rest.peekText; font.pixelSize: Style.caption }
     }
 

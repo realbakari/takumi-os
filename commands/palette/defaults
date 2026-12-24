@@ -16,7 +16,7 @@ q=${1:-}
 
 # kind:word. A word of the query (three letters at least) that starts one of these is about that kind; the
 # broad words count only beside "default".
-own="browser:browser browser:browsers mail:mail mail:email terminal:terminal editor:editor pdf:pdf pdf:pdfs images:images images:photos images:pictures video:video video:videos video:movies music:music music:songs files:files files:folders files:finder files:explorer"
+own="browser:browser browser:browsers mail:mail mail:email terminal:terminal editor:editor pdf:pdf pdf:pdfs images:images images:photos images:pictures video:video video:videos video:movies music:music music:songs table:table table:tables table:csv table:tsv files:files files:folders files:finder files:explorer"
 broad="browser:web browser:internet editor:text editor:code images:image images:photo images:picture images:viewer video:films video:film music:audio terminal:console terminal:shell"
 filler=" default defaults app apps the my set change choose make use as to for open with a an of in "
 read -r -a words <<< "$(printf '%s' "$q" | tr '[:upper:]' '[:lower:]')"

@@ -44,6 +44,14 @@ See "The sealed copy" below.
 when it has one, "Copy Example Bank's code" (`commands/palette/vault`). The
 rows hold names only; the secret is read when you choose one.
 
+**From Ask or an agent.** After approval, `takumi vault request login example.org`
+opens the filtered login list. Use `code Example` to view matching sign-in
+codes or `new` to open the generator. Only a service name belongs in the
+request. It can appear in history. The agent receives a window status and
+cannot tell which records matched. You choose what to copy in Vault. A
+request leaves an unsaved login or code intact and reports that the editor
+is busy. A search match does not establish a site's identity.
+
 ## Where secrets are
 
 | What | Where |

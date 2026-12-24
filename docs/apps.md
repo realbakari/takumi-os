@@ -3,6 +3,21 @@
 Apps come and go in the Core, like everything else. There is no app store
 window, no default apps page and no uninstaller: type what you want.
 
+## Opening a built-in app
+
+`takumi app launch --list` prints the built-in names, one per line.
+`takumi app launch notes` opens Notes and `takumi app launch "Audio Deck"`
+opens the mixer. `takumi app launch settings` shows Quick settings and leaves
+it open if it is already there. `takumi app launch files` always means
+Takumi Files. `takumi app open files` follows your preferred file manager.
+
+Ask, Hands and MCP discover this command through the manifest as
+`app_launch`. Pass a single name, with no file, request or command attached.
+The launcher uses the built-in entry points directly. An installed desktop
+file with the same name cannot change the target. The tool returns the
+launcher's status without reading the window's contents. Each app keeps its
+own prompts and permissions.
+
 ## Default apps
 
 Type "default" and the Palette lists each kind of app and the one that opens
@@ -18,6 +33,7 @@ it, one row each:
 | Images: Image Viewer | pictures and photos |
 | Video: Celluloid | films and clips |
 | Music: Music | songs and recordings |
+| Table: Grid | CSV and TSV files ([grid.md](grid.md)) |
 | Files: Files | folders, and Super+E: Takumi's own ([files.md](files.md)); GNOME Files is installed only for the open and save dialogs, and hidden |
 
 Enter on one lists the apps installed that can be it, the one in use first.
@@ -35,7 +51,15 @@ mailto links, a terminal is a TerminalEmulator, an editor a TextEditor or an
 IDE, a file manager a FileManager. For PDFs, pictures, video and music it is
 the types the app declares, without the apps that make such files rather
 than show them: a browser is not offered for pictures, a drawing app not for
-PDFs. Hidden entries never show.
+PDFs. Hidden entries never show. Notes opens a note by ID, so it stays out
+of the general text editor list.
+
+Table offers apps that declare CSV support. Choosing one sets CSV and, if
+the app supports it, TSV. `takumi app open table` follows the CSV default
+unless given a TSV file, which follows its own preference. Existing homes
+switch to Grid only if their table defaults match the original single
+Calc entry for CSV. The migration keeps a backup and skips linked files,
+fallback lists and explicit TSV preferences. Excel files stay with Calc.
 
 Mail can also be a webmail: "Gmail in the browser", "Outlook in the
 browser" and "Fastmail in the browser" are offered beside the mail apps
@@ -285,7 +309,7 @@ ships writes yours with `Hidden=true`. niri's session starts them; where niri
 runs on its own (a VM, or drawing without a graphics driver) `takumi-session`
 starts them one by one.
 
-The kinds are browser, mail, terminal, editor, pdf, images, video, music and
+The kinds are browser, mail, terminal, editor, pdf, images, video, music, table and
 files. The last line of each says what happened in words; the exit status
 says it for scripts:
 
@@ -346,9 +370,9 @@ The code: `lib/apps.sh`, `commands/app/*`, `commands/install/windows`,
 - The Wayland window name is Chromium's own rule, worked out here; if a
   Chromium release changes it, the resting Core shows the address instead of
   the web app's name.
-- Files previews common archive formats by default. Other file types can be opened from
-  Files' Open with ([files.md](files.md)), once; the Core covers the nine
-  kinds above, and making another app the default for them is not here yet.
+- Files previews common archive formats by default. [Open with](files.md)
+  chooses an app for one opening. The Core changes defaults for the ten
+  kinds listed above.
 
 ## Testing
 

@@ -482,6 +482,22 @@ command's closing message. Keys and full command output stay out of the log.
 A plan writes nothing. `install.log` beside it keeps what
 Anthropic's installer said.
 
+After confirmation in Ask, `takumi ask delete <conversation>` removes that
+run's events by exact id. `takumi ask delete --all` clears the entire local
+history, including older runs outside the window's list, Core requests and
+routine runs. These hidden commands also remove the corresponding Earlier
+entries and Undo records. They leave changes in place, keep saved routines
+and do not contact the provider. Standalone agent calls, Focus drafts and
+unreadable lines are preserved.
+
+Writers and deletion share `.transcript.lock` beside the transcript. Deletion
+streams the retained bytes to a private file in the same directory and
+renames it over the transcript. An active request or routine keeps an
+`.active-<id>` marker through its last event. Undo registers before choosing
+its run. Deletion returns 3 if the target is busy or Undo is running, 2 for
+invalid arguments, 1 for a storage failure and 0 on success, including when
+the history was already gone.
+
 The model sees the request, the tools, and what the risk 0 commands it ran
 printed: never your files, clipboard or shell history unless one of those
 commands returns them. A spoken request is its written-down words and

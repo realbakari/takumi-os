@@ -139,5 +139,15 @@ check "the Backup page scrolls, clipped, and stops at its ends" 'grep -A8 "id: b
 check "a notice keeps its place: the page does not move as it comes and goes" '! grep -A6 "id: feedback" shell/apps/Vault/VaultPage.qml | grep -q "visible ? implicitHeight"'
 check "its buttons are AppActions: one corner, a fill at rest, danger with a hairline" 'grep -q "component Act: AppAction" shell/apps/Vault/VaultPage.qml'
 check "every word it shows goes through Words" '[[ -z "$(grep -rhnE "(text|hint|label|accessibleName): *\"[A-Za-z]|say\(\"[A-Z]|\+ *\"[ .A-Za-z]{3,}" $w | grep -v "// words: ")" ]]'
+# No list, keyring or clipboard command runs on behalf of an agent.
+fake qs 'printf "%s\n" "$*" >> "$FAKE/ipc"; echo "${STATE:-ok}"'
+fake niri 'echo "[]"'
+cp "$FAKE/args" "$t/untouched"
+check "a login request sends one service filter, and only window status returns" '[[ $(takumi vault request login "Example Store") == "Vault is open" ]] && grep -q "call vault navigate logins .Example Store$" "$FAKE/ipc"'
+check "a code request opens the filtered list" 'takumi vault request code example.org >/dev/null && grep -q "navigate codes .example.org$" "$FAKE/ipc"'
+check "new opens the generator with no arguments" 'takumi vault request new >/dev/null && grep -q "navigate make [.]$" "$FAKE/ipc"'
+check "an editor stays intact" 'rc=0; STATE=busy takumi vault request login Example >/dev/null 2>&1 || rc=$?; [[ $rc == 3 ]]'
+: > "$FAKE/ipc"
+check "no code, password, URL, flags or extra arguments" '! takumi vault request code 123456 2>/dev/null && ! takumi vault request login https://example.org 2>/dev/null && ! takumi vault request login --show 2>/dev/null && ! takumi vault request new password 2>/dev/null && ! takumi vault request show Example 2>/dev/null && [[ ! -s "$FAKE/ipc" ]] && cmp "$FAKE/args" "$t/untouched"'
 echo "   $n vault checks"
 exit $status

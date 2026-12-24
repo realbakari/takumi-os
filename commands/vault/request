@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Find a login or code in Vault or open the password generator for the person. No secrets are returned
+usage: login|code <site> | new
+example: takumi vault request login example.org
+example: takumi vault request code Example
+example: takumi vault request new
+risk: 1
+undo: nothing
+glyph: lock
+ABOUT
+set -euo pipefail
+# Only a public service label belongs in a request. The launcher has no
+# access to the list, the keyring, the clipboard or the matching rows.
+usage() { echo "usage: takumi vault request login|code <site> | new" >&2; exit 2; }
+case "${1:-}" in
+  login|code)
+    [[ $# == 2 && ${#2} -le 80 && $2 =~ ^[[:alpha:]][[:alnum:].\ -]*$ ]] || usage
+    export TAKUMI_VAULT_SITE="$2"
+    case "$1" in login) page=logins ;; code) page=codes ;; esac ;;
+  new) [[ $# == 1 ]] || usage; page=new; unset TAKUMI_VAULT_SITE ;;
+  *) usage ;;
+esac
+exec takumi vault open "$page"

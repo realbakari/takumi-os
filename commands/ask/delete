@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Delete a conversation or clear Ask history, including its Undo records
+usage: <conversation>|--all
+risk: 2
+hidden: yes
+record: no
+undo: never · Deleted conversations and their Undo records are gone
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/intent.sh" ]] && { . "$l/intent.sh"; break; }; done
+declare -F intent_history_lock >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# Ask confirms before calling. Exit 0 also covers an already deleted conversation,
+# 1 a storage error, 2 usage, 3 a conversation or Undo still in progress.
+[[ $# == 1 && ( $1 == --all || $1 =~ ^[0-9]{14}-[0-9]+$ ) ]] || {
+  echo 'usage: takumi ask delete <conversation>|--all' >&2; exit 2
+}
+file="$intent_state/transcript.jsonl"
+[[ -d "$intent_state" ]] || exit 0
+exec 8>> "$intent_state/.transcript.lock"
+intent_history_lock
+[[ ! -L "$file" ]] || exit 1
+[[ -e "$file" ]] || exit 0
+[[ -f "$file" ]] || exit 1
+
+# A killed process may leave its marker behind. No writer can register
+# between this check and the rename. Undo can select a run by number.
+for marker in "$intent_state"/.active-*; do
+  [[ -f "$marker" ]] || continue
+  id=${marker##*/.active-}
+  [[ $id =~ ^(undo|[0-9]{14})-[1-9][0-9]*$ ]] || continue
+  if ! kill -0 "${id##*-}" 2>/dev/null; then rm -f "$marker"; continue; fi
+  [[ $1 != --all && $1 != "$id" && $id != undo-* ]] || exit 3
+done
+
+# Keep unrelated lines byte for byte, including invalid UTF-8 or a partial
+# final line. Focus and standalone agents also use this file.
+tmp=$(mktemp "$intent_state/.transcript.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+python3 - "$file" "$1" > "$tmp" <<'PY'
+import json
+import re
+import sys
+
+path, target = sys.argv[1:]
+keys = {"request", "asked", "ran", "undone", "said", "stopped", "skipped"}
+
+def remove(line):
+    try:
+        event = json.loads(line.decode("utf-8"))
+    except (ValueError, RecursionError):
+        return False
+    if not isinstance(event, dict) or event.get("via") == "mcp" or "focus_draft" in event:
+        return False
+    run = event.get("id")
+    if not isinstance(run, str) or not re.fullmatch(r"[0-9]{14}-[0-9]+", run):
+        return False
+    return (target == "--all" or target == run) and (
+        event.get("via") == "routine" or not keys.isdisjoint(event)
+    )
+
+with open(path, "rb") as source:
+    for line in source:
+        if not remove(line):
+            sys.stdout.buffer.write(line)
+PY
+mv -f "$tmp" "$file"
