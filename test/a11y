@@ -173,7 +173,7 @@ check "no shell: 3, said ($res)" '[[ "$res" == "3|Zoom needs the desktop'"'"'s s
 res=$(run commands/switch/zoom wide)
 check "a wrong word: 2" '[[ "$res" == 2\|* ]]'
 d=config/niri/takumi/defaults.kdl
-check "the keys: Super+Alt+= closer, - farther, 0 off, arrows move it" 'grep -qE "^    Mod\+Alt\+Equal .*\"zoom\" \"closer\"; \}$" "$d" && grep -qE "^    Mod\+Alt\+Minus .*\"zoom\" \"farther\"; \}$" "$d" && grep -qE "^    Mod\+Alt\+0 .*\"zoom\" \"hide\"; \}$" "$d" && [[ $(grep -cE "^    Mod\+Alt\+(Left|Right|Up|Down) +\{ spawn .*\"zoom\" \"pan\" \"(left|right|up|down)\"; \}$" "$d") -eq 4 ]]'
+check "the keys: Super+Alt+= closer, - farther, 0 off, arrows move it" 'grep -qE "^    Super\+Alt\+Equal .*\"zoom\" \"closer\"; \}$" "$d" && grep -qE "^    Super\+Alt\+Minus .*\"zoom\" \"farther\"; \}$" "$d" && grep -qE "^    Super\+Alt\+0 .*\"zoom\" \"hide\"; \}$" "$d" && [[ $(grep -cE "^    Super\+Alt\+(Left|Right|Up|Down) +\{ spawn .*\"zoom\" \"pan\" \"(left|right|up|down)\"; \}$" "$d") -eq 4 ]]'
 z=shell/Core/Zoom.qml
 check "the shell answers each call the keys and the command make" 'for f in toggle:toggle start:turnOn hide:turnOff closer:closer farther:farther pan:pan state:said; do grep -qE "function ${f%%:*}\(.*\): string \{ return zoom\.${f#*:}\(" shell/shell.qml || return 1; done; grep -q "^    Zoom { id: zoom; niri: niriService }" shell/shell.qml'
 check "the strip takes no input and no keyboard, keeps its band for itself, and never shows itself" 'grep -q "mask: Region {}" "$z" && grep -q "keyboardFocus: WlrKeyboardFocus.None" "$z" && grep -q "exclusiveZone: band" "$z" && grep -q "Math.max(band, " "$z"'

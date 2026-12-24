@@ -419,7 +419,7 @@ res=$(commands/app/quit spotify --restart 2>&1; echo "rc=$?")
 check "restart: it goes, and opens again from its entry ($res)" '[[ "$res" == "Spotify opened again"*"rc=0" ]] && ! kill -0 $calm 2>/dev/null && grep -qx "gio launch $t/apps/spotify.desktop" "$FAKE/calls"'
 res=$(commands/app/quit Photoshop 2>&1; echo "rc=$?"); res2=$(commands/app/quit spotify --gently 2>&1; echo "rc=$?")
 check "no such window: 4; a wrong word: 2" '[[ "$res" == "No window of Photoshop is open"*"rc=4" && "$res2" == *"rc=2" ]]'
-check "Super+Alt+Escape opens the Core on force quit" 'grep -qE "^    Mod\+Alt\+Escape .*\"core\" \"search\" \"force quit\"; \}$" config/niri/takumi/defaults.kdl'
+check "Super+Alt+Escape opens the Core on force quit" 'grep -qE "^    Super\+Alt\+Escape .*\"core\" \"search\" \"force quit\"; \}$" config/niri/takumi/defaults.kdl'
 check "existing homes get the new defaults.kdl" 'm=$(ls migrations/2026111002*-niri-defaults-*.sh) && grep -q "cp \"\$src\" \"\$f\"" "$m"'
 
 windows

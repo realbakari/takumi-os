@@ -112,7 +112,7 @@ check "the provider is gated in the shell" 'has shell/Core/Providers.qml "cmd: q
 
 # ---- niri: the bind, the Esc include, the migration.
 k=config/niri/takumi/defaults.kdl
-check "Super+Alt+Space toggles Hands, once per press, named in the keys overlay" 'grep -qE "^    Mod\+Alt\+Space repeat=false hotkey-overlay-title=\"[^\"]+\" \{ spawn \"takumi\" \"hands\"; \}$" $k'
+check "Super+Alt+Space toggles Hands, once per press, named in the keys overlay" 'grep -qE "^    Super\+Alt\+Space repeat=false hotkey-overlay-title=\"[^\"]+\" \{ spawn \"takumi\" \"hands\"; \}$" $k'
 check "the Esc bind's file is included, optional, after the binds" 'grep -qx "include optional=true \"hands.kdl\"" $k && [[ $(grep -n "^binds {" $k | cut -d: -f1) -lt $(grep -n "hands.kdl\"$" $k | cut -d: -f1) ]]'
 m=migrations/20261215050000-niri-hands.sh
 check "the migration comes after the pointer theme's" '[[ "$(ls migrations/*.sh | sort | tail -n 1)" == "$m" || "$(basename "$m")" > "20261215043000-niri-pointer-theme.sh" ]]'

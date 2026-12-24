@@ -171,6 +171,6 @@ for w in go end; do
 done
 tools=$(bash -c '. lib/intent.sh; intent_manifest' | jq -r '.[] | select(.group == "agent") | .name')
 check "a model is offered stop, never go or end" 'grep -qx stop <<< "$tools" && ! grep -qxE "go|end" <<< "$tools"'
-check "the key only stops, and works at the lock screen" 'grep -q "Mod+Alt+Period repeat=false allow-when-locked=true .*spawn \"takumi\" \"agent\" \"stop\"" config/niri/takumi/defaults.kdl'
+check "the key only stops, and works at the lock screen" 'grep -q "Super+Alt+Period repeat=false allow-when-locked=true .*spawn \"takumi\" \"agent\" \"stop\"" config/niri/takumi/defaults.kdl'
 echo "   $count checks of one stop for every agent"
 exit $status

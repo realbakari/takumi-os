@@ -299,6 +299,15 @@ cp "$file" "$t/migrated"
 bash migrations/*-panel-shortcuts.sh
 check "a second panel migration makes no change" 'cmp -s "$file" "$t/migrated"'
 
+sed 's/^    Super+Alt+/    Mod+Alt+/' config/niri/takumi/defaults.kdl > "$file"
+echo '    Mod+Alt+Period { spawn "custom"; }' >> "$file"
+cp config/niri/takumi/defaults.kdl "$t/expected"
+echo '    Mod+Alt+Period { spawn "custom"; }' >> "$t/expected"
+bash migrations/*-distinct-modifiers.sh
+check "the VM keeps Alt shortcuts separate from Super+Alt and preserves custom actions" 'cmp -s "$file" "$t/expected" && ! grep -Fq "Mod+Alt+" config/niri/takumi/defaults.kdl'
+bash migrations/*-distinct-modifiers.sh
+check "repeating the modifier migration leaves the bindings alone" 'cmp -s "$file" "$t/expected"'
+
 # --- What the docs promise ---
 check "docs/intent.md and the guide say exactly what is sent when you talk" \
   'grep -qi "only the words" docs/intent.md && grep -qi "only the words" guide/the-assistant.md && grep -q "never leaves" guide/the-assistant.md'

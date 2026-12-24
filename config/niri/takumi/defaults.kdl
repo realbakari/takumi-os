@@ -334,10 +334,10 @@ binds {
     Mod+Space hotkey-overlay-title="The Core (hold to talk)" { spawn-sh "date +%s%3N >> \"$XDG_RUNTIME_DIR/takumi-core-key\""; }
     // Hands works the computer with you; pressed again, it stops (docs/hands.md). Once per press: held, it would
     // start and stop forty times a second.
-    Mod+Alt+Space repeat=false hotkey-overlay-title="Hands: start or stop" { spawn "takumi" "hands"; }
+    Super+Alt+Space repeat=false hotkey-overlay-title="Hands: start or stop" { spawn "takumi" "hands"; }
     // Stops every agent, Hands too (docs/development.md), at the lock screen as well. Only stops: pressed again it
     // never lets them go on.
-    Mod+Alt+Period repeat=false allow-when-locked=true hotkey-overlay-title="Stop every agent" { spawn "takumi" "agent" "stop"; }
+    Super+Alt+Period repeat=false allow-when-locked=true hotkey-overlay-title="Stop every agent" { spawn "takumi" "agent" "stop"; }
     // Super+I, the key Windows opens Settings with (Super+A is select all: docs/harmony-keys.md).
     Mod+I repeat=false hotkey-overlay-title="Quick settings" { spawn-sh "date +%s%3N:quick >> \"$XDG_RUNTIME_DIR/takumi-core-key\""; }
     // Emoji where Windows (Win+. and Win+;) and macOS (Ctrl+Cmd+Space) keep them; clipboard history on Super+P
@@ -363,8 +363,8 @@ binds {
     Mod+Escape hotkey-overlay-title="Put every notice away" { spawn "qs" "-c" "takumi" "ipc" "call" "notices" "clear"; }
     // Super+Alt+Page Up and Page Down (with Fn on a Mac keyboard: Fn+Up, Fn+Down) go back and forth through the
     // notices waiting behind the one on show. Super+Shift+Up and Down stay with moving windows.
-    Mod+Alt+Page_Up hotkey-overlay-title="The notice before" { spawn "qs" "-c" "takumi" "ipc" "call" "notices" "previous"; }
-    Mod+Alt+Page_Down hotkey-overlay-title="The next notice" { spawn "qs" "-c" "takumi" "ipc" "call" "notices" "next"; }
+    Super+Alt+Page_Up hotkey-overlay-title="The notice before" { spawn "qs" "-c" "takumi" "ipc" "call" "notices" "previous"; }
+    Super+Alt+Page_Down hotkey-overlay-title="The next notice" { spawn "qs" "-c" "takumi" "ipc" "call" "notices" "next"; }
     // Accessibility (docs/accessibility.md): the screen reader on the keys Windows (Ctrl+Win+Enter) and the Mac
     // (Cmd+F5) use, at the lock screen too; Super+U, Windows' key for these settings, opens the Core on them.
     Mod+Ctrl+Return allow-when-locked=true hotkey-overlay-title="Screen reader on or off" { spawn "takumi" "switch" "reader"; }
@@ -372,16 +372,16 @@ binds {
     Mod+U hotkey-overlay-title="Accessibility" { spawn "qs" "-c" "takumi" "ipc" "call" "core" "search" "accessibility"; }
     // Zoom (docs/accessibility.md): a magnified strip docked at the top of the screen. Super+Alt+= closer,
     // Super+Alt+- farther, Super+Alt+0 off; Super+Alt+arrows move what it shows.
-    Mod+Alt+Equal hotkey-overlay-title="Zoom in" { spawn "qs" "-c" "takumi" "ipc" "call" "zoom" "closer"; }
-    Mod+Alt+Minus hotkey-overlay-title="Zoom out" { spawn "qs" "-c" "takumi" "ipc" "call" "zoom" "farther"; }
-    Mod+Alt+0 hotkey-overlay-title="Zoom off" { spawn "qs" "-c" "takumi" "ipc" "call" "zoom" "hide"; }
-    Mod+Alt+Left  { spawn "qs" "-c" "takumi" "ipc" "call" "zoom" "pan" "left"; }
-    Mod+Alt+Right { spawn "qs" "-c" "takumi" "ipc" "call" "zoom" "pan" "right"; }
-    Mod+Alt+Up    { spawn "qs" "-c" "takumi" "ipc" "call" "zoom" "pan" "up"; }
-    Mod+Alt+Down  { spawn "qs" "-c" "takumi" "ipc" "call" "zoom" "pan" "down"; }
+    Super+Alt+Equal hotkey-overlay-title="Zoom in" { spawn "qs" "-c" "takumi" "ipc" "call" "zoom" "closer"; }
+    Super+Alt+Minus hotkey-overlay-title="Zoom out" { spawn "qs" "-c" "takumi" "ipc" "call" "zoom" "farther"; }
+    Super+Alt+0 hotkey-overlay-title="Zoom off" { spawn "qs" "-c" "takumi" "ipc" "call" "zoom" "hide"; }
+    Super+Alt+Left  { spawn "qs" "-c" "takumi" "ipc" "call" "zoom" "pan" "left"; }
+    Super+Alt+Right { spawn "qs" "-c" "takumi" "ipc" "call" "zoom" "pan" "right"; }
+    Super+Alt+Up    { spawn "qs" "-c" "takumi" "ipc" "call" "zoom" "pan" "up"; }
+    Super+Alt+Down  { spawn "qs" "-c" "takumi" "ipc" "call" "zoom" "pan" "down"; }
     // Force quit, on the Mac's keys (Cmd+Option+Esc): the Core opens on the apps you can force to quit
     // (docs/harmony-keys.md).
-    Mod+Alt+Escape hotkey-overlay-title="Force quit an app" { spawn "qs" "-c" "takumi" "ipc" "call" "core" "search" "force quit"; }
+    Super+Alt+Escape hotkey-overlay-title="Force quit an app" { spawn "qs" "-c" "takumi" "ipc" "call" "core" "search" "force quit"; }
 
     Mod+Left  { focus-column-left; }
     Mod+Right { focus-column-right; }

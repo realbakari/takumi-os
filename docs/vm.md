@@ -17,6 +17,10 @@ mark. On real hardware none of this applies.
 
 In the VM niri's modifier is Alt, not Super, because the Mac keeps
 Command+Space for Spotlight: Alt+Space opens the Core, Alt+L locks.
+Alt+Period opens Emoji. Shortcuts that already require both Super and
+Alt keep both keys, including Super+Alt+Period to stop agents and
+Super+Alt+Space for Hands. Alt+Arrow moves focus, while Super+Alt+Arrow
+pans the zoomed view.
 
 ## First run
 
