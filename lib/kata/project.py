@@ -186,6 +186,25 @@ def prepare(work, source, attachments):
     (work / "request").write_text(json.dumps(request, ensure_ascii=False))
 
 
+def exchange(work, seen=None, reply=None):
+    # The exported packet has exactly the provider's input. Bind the review
+    # token to local bytes too, even when the JSON shape and length match.
+    packet = dict(system=(work / "system.txt").read_text(),
+                  request=parse((work / "request").read_bytes()))
+    files = work / "files"
+    manifest = {str(p.relative_to(files)): digest(p.read_bytes())
+                for p in files.rglob("*") if p.is_file()}
+    token = digest(json.dumps([packet, manifest], sort_keys=True).encode())
+    if reply is None:
+        print(json.dumps(dict(packet, seen=token), ensure_ascii=False))
+        return
+    if seen != token:
+        sys.exit(6)
+    answer = read(Path(reply), 2097152).decode()
+    require("\0" not in answer and answer.lstrip().startswith("{"))
+    print(answer)
+
+
 def response(work):
     draft = (work / "draft").read_text()
     if not draft.lstrip().startswith("{"):
@@ -252,6 +271,10 @@ def publish(work, target, title, base):
                 assets=[key for key in files if not is_source(key)],
                 changes={p: "added" if p not in baseline else "kept" if baseline[p] == digest(raw)
                          else "changed" for p, raw in files.items()})
+    stage_project(target, base, files, meta, validate_source=True)
+
+
+def stage_project(target, base, files, meta, *, validate_source):
     target.parent.mkdir(parents=True, exist_ok=True)
     require(not target.parent.is_symlink() and not os.path.lexists(target))
     # Stage on the destination filesystem. Discovery never sees half a project.
@@ -264,7 +287,8 @@ def publish(work, target, title, base):
                 out.write(raw)
         (stage / "Takumi").symlink_to(base / "shell/apps")
         (stage / "project.json").write_text(json.dumps(meta, ensure_ascii=False))
-        check_code(stage, files)
+        if validate_source:
+            check_code(stage, files)
         require(not os.path.lexists(target))
         stage.rename(target)
     finally:
@@ -274,8 +298,15 @@ def publish(work, target, title, base):
 
 
 def main(action, *args):
-    if action == "prepare":
+    if action == "template":
+        base = Path(args[0])
+        files, meta = snapshot(base / "default/kata/folio")
+        meta["name"] = args[2]
+        stage_project(Path(args[1]), base, files, meta, validate_source=False)
+    elif action == "prepare":
         prepare(Path(args[0]), args[1], args[2:])
+    elif action == "exchange":
+        exchange(Path(args[0]), *args[1:])
     elif action == "title":
         title = response(Path(args[0])).get("title", "").strip()
         require(not re.search(r'[\x00-\x1f\x7f"]', title))

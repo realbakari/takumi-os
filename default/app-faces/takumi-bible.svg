@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="blue" data-spark="yellow">
+  <!-- Folio KJV. Two arched leaves and a herringbone ribbon caught over the right page. -->
+  <defs>
+    <linearGradient id="fo-paper" x1="23" y1="17" x2="35" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="0.55" stop-color="{{ink}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+    <linearGradient id="fo-silk" x1="37" y1="17" x2="45" y2="27" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{spark-lo}}"/>
+      <stop offset="0.35" stop-color="{{spark-hi}}"/>
+      <stop offset="0.65" stop-color="{{spark}}"/>
+      <stop offset="1" stop-color="{{spark-lo}}"/>
+    </linearGradient>
+  </defs>
+  <path d="M11 24Q11 21 14 21H50Q53 21 53 24V44Q53 47 50 47Q41 46 35 49Q32 51 29 49Q23 46 14 47Q11 47 11 44Z" fill="{{tile-deep}}" fill-opacity="0.35"/>
+  <path d="M11 23Q11 20 14 20H50Q53 20 53 23V42Q53 45 50 45Q41 44 35 47Q32 49 29 47Q23 44 14 45Q11 45 11 42Z" fill="{{tile-mid}}"/>
+  <path d="M14 19Q14 17 16 16.5Q24 15 30 20V44Q24 40 16.5 41Q14 41.3 14 39Z M34 20Q40 15 48 16.5Q50 17 50 19V39Q50 41.3 47.5 41Q40 40 34 44Z" fill="url(#fo-paper)"/>
+  <path d="M39 18Q42 16 47 17V33Q47 34 46 33.5L43 31L40 33.5Q39 34 39 33Z" fill="{{tile-deep}}" fill-opacity="0.25"/>
+  <path d="M38 17.5Q41 15.8 46 16.2V31.5Q46 32.5 45 32L42 29.5L39 32Q38 32.5 38 31.5Z" fill="url(#fo-silk)"/>
+  <path d="M38 20L42 23L46 20M38 24L42 27L46 24" fill="none" stroke="{{ink}}" stroke-opacity="0.22" stroke-width="1.5"/>
+</svg>

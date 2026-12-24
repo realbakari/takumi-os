@@ -141,7 +141,8 @@ Scope {
     }
     function keep(line, value) {
         const i = target(line);
-        if (!shown?.ok || readFailed || !i || (i.kind !== "field" && i.kind !== "list")) return false;
+        if (!shown?.ok || readFailed || !i || !["field", "list", "choice"].includes(i.kind)) return false;
+        if (i.kind === "choice" && !i.options.includes(value)) return false;
         const d = { file, line, value, kind: i.kind, of: i.of, holds: i.holds, text: i.text, seen: i.seen };
         if (i.kind === "field" && unsaved.length) drafts = drafts.concat([d]);
         else { waiting = waiting.concat([d]); next(); }

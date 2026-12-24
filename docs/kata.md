@@ -31,6 +31,13 @@ has changed since review, Kata asks you to review it again before launch.
 **Start from a template** works without an assistant. Choose a plan or app
 for the Kata language, or a project for a custom window.
 
+## The installed Bible reader
+
+**Folio KJV** opens from the Palette or with `takumi kata bible`. It includes
+the full King James text offline. Make an editable copy with
+`takumi kata project new "My reader" --bible` and refine it in Kata.
+See [Folio KJV](examples/folio/README.md) for navigation, bookmarks and data sources.
+
 ## Custom projects
 
 `takumi kata project new "Daily steps"` creates a folder under
@@ -47,12 +54,52 @@ establish what code will do, that all its dependencies exist or that the app
 will work. The permission and Undo rules for the small language below apply
 only to `.kata` files. Run only projects you trust.
 
+In project review, **Ctrl+P** searches source and asset names. Use the arrow
+keys or Tab to move, Enter to inspect a file and Escape to return. Searching
+changes the selected file only when you choose a result.
+
+Projects can add the same control by importing `"Takumi/Kata"`. Put
+`ActionSearch` last in the window, fill its parent and bind the underlying
+page's `enabled` to `!finder.opened`. Supply unique string keys and labels,
+with optional `detail` and `enabled`. The default shortcut is **Ctrl+K**.
+
+```qml
+ActionSearch {
+    id: finder
+    anchors.fill: parent
+    actions: [{key: "next", label: "Next chapter", enabled: win.hasNext}]
+    onChosen: key => { if (key === "next") win.nextChapter() }
+}
+```
+
 Use `takumi kata project show daily-steps --json` to inspect the folder,
 `takumi kata project pin daily-steps` to put its review page in the Palette,
 and `takumi kata project unpin daily-steps` to remove that shortcut.
 `takumi kata open project:daily-steps` opens the review page.
 `takumi kata project run daily-steps` asks before launch. A coding agent
 cannot confirm it on your behalf.
+
+### Using a separate coding agent
+
+Use `--request` to prepare a multi-file build for an agent you already use.
+This writes JSON to stdout without contacting a provider. It includes the
+description, the source being revised and asset names, sizes and shapes.
+Review it before sharing. Keep the local `seen` value and give the agent
+the `system` instructions and `request` data. Save its single project JSON
+object as `reply.json`.
+
+```sh
+takumi kata build Reader --asset bible.json --request < brief.txt > packet.json
+takumi kata build Reader --asset bible.json --reply reply.json \
+  --seen "$(jq -r .seen packet.json)" < brief.txt
+```
+
+For a revision, use a new name and add `--from "$entry"` to both commands.
+Use identical input for both calls. A changed description, prompt, source or
+asset invalidates the token (exit 6). Start again with a fresh request.
+The token checks freshness, not authorship. Review the new copy before running it.
+
+### Using the configured assistant
 
 To build from a terminal, pipe a description into `takumi kata build --auto`.
 Without flags it requests a simple app or plan. Use `--project` for a QML app
@@ -201,6 +248,7 @@ piece of shell.
 | `show battery` | a reading, kept up to date: battery, brightness, volume, wifi, bluetooth, night light, do not disturb, power saver, theme, time |
 | `slider brightness` | a level: brightness, volume. It is set as you let go |
 | `switch wifi` | on and off: wifi, bluetooth, night light, do not disturb, power saver |
+| `choice "Binding" into binding` | a menu of two to eight options, saved as text |
 | `button "…"` | your words; under it, its steps |
 | `undo` | alone in a button: puts back what this app changed last, a slider let go of included; pressed again, the press before |
 
@@ -262,6 +310,10 @@ it starts as:
 
 - `field "…" into tasks` is a line to type in: it adds to a list, and sets a
   number or words. Enter keeps it.
+- A list with eight or more entries has a search field. **Ctrl+F** opens it
+  for shorter lists too. Enter moves focus to the first match. Clear the
+  search to see all entries again. The count,
+  progress and `clear ticked` action still apply to the whole list.
 - `text "{glasses} of 8 glasses"` says it among words. A list is said as how many
   are not ticked. `{battery}`, `{brightness}`, `{volume}`, `{theme}` and `{time}`
   work too.
@@ -282,6 +334,46 @@ same name. A terminal changes it too, and `takumi undo` puts that back:
 ```
 takumi kata keep to-do tasks add "Buy milk"
 ```
+
+### Choices and calculations
+
+```
+app "Print order"
+  remember binding as "Paperback"
+  remember pages as 40
+  remember copies as 12
+  remember total as 0
+  choice "Binding" into binding
+    option "Paperback"
+    option "Hard cover"
+  row
+    field "Pages per copy" into pages
+    field "Copies" into copies
+  metric "{total}" as "Pages to print"
+  row
+    button "Calculate"
+      set total to pages * copies
+      if binding is "Hard cover"
+        set total to total + copies
+    button "Undo"
+      undo
+```
+
+Each hard cover adds one printed page per copy in this example. The menu
+saves the exact option text, including case. Enter chooses the highlighted
+option and Escape closes the menu without changing the value. Use two to
+eight different nonblank options. A choice needs a text value to remember.
+
+Use `set total to pages` to copy a number. Add one operator per step to
+calculate with two remembered numbers or whole numbers from 0 to 999999.
+Space the operator on both sides. Use `+` to add, `-` to subtract, `*` to
+multiply and `/` to divide. Division drops the remainder. Division by zero
+and results outside the allowed range fail.
+
+Steps can use the result of an earlier assignment. All questions, including
+`if pages is above limit`, `if pages is below limit` and `if pages is limit`,
+use the values at the start of the press. To check a newly calculated result,
+put that check in a separate button.
 
 ### In the Palette
 
@@ -420,8 +512,8 @@ written here anew for a desktop. No code or text of it is here:
 
 - **Start by itself.** Nothing runs on a schedule or when something happens;
   [routines](routines.md) do.
-- **Reckon.** It adds and takes away; it does not multiply, compare two things it
-  remembers, or put one into another. A calculator cannot be written in it.
+- **Numbers.** Use a project for fractions, negative numbers or calculations
+  that need values beyond 999999.
 - **Custom drawing.** Use a project for a canvas,
   overlapping elements or controls that appear only under certain conditions.
 - **Run anywhere but Takumi.** The same file on a phone or another system would
@@ -443,6 +535,7 @@ default/coding-agents/takumi-kata/       the skill a coding agent reads
 commands/kata/                           the commands above, and read (hidden), what an app shows now
 shell/apps/kata.qml, shell/apps/Kata/    the window
 default/kata/                            the examples: daybook, evening, flight, morning, to-do, water
+default/kata/folio/                      Folio KJV, its offline text and source
 ~/.config/takumi/kata/<name>.kata        yours
 ~/.local/share/takumi/kata/<name>.json   what an app remembers, and its last 40 changes
 ~/.local/state/takumi/kata/<run>.json    a run: its steps and how each goes back

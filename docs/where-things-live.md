@@ -220,6 +220,7 @@ lib/kata.sh, lib/kata-build.sh, lib/kata/project.py, commands/kata/             
 shell/apps/kata.qml, shell/apps/Kata/ /usr/share/takumi/shell/apps/      its window
 default/kata/*.kata                   /usr/share/takumi/default/kata/    the examples
 default/kata/project/                 /usr/share/takumi/default/kata/project/   the QML and JavaScript starter
+default/kata/folio/                   /usr/share/takumi/default/kata/folio/   the offline KJV reader and text
 ~/.config/takumi/kata/projects/<id>/                                    project source, title and link to the controls
 ~/.config/takumi/kata/<name>.kata                                        your katas
 ~/.local/share/takumi/kata/<name>.json                                   what an app remembers

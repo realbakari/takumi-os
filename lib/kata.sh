@@ -84,14 +84,21 @@ def tree: if length == 0 then [] else .[0] as $h
 
 def isif: low | startswith("if ");
 def undoall: low | test("^if a step fails,? undo (all|everything)$");
-def question: low | sub("^if\\s+"; "")
-  | (capture("^battery (is )?(?<op>below|above) (?<n>[0-9]{1,3})%?$") | {if: "battery", op, n: (.n | tonumber)})
+def question: . as $original | low | sub("^if\\s+"; "")
+  | ($original | capture("^if\\s+(?<of>[a-z][a-z0-9]*) is \"(?<value>[^\"]*)\"$"; "i")
+      | {if: "memory", of: (.of | low), op: "text", value})
+  // (capture("^battery (is )?(?<op>below|above) (?<n>[0-9]{1,3})%?$") | {if: "battery", op, n: (.n | tonumber)})
   // (capture("^(?<p>plugged in|on battery)$") | {if: "plugged", is: (.p == "plugged in")})
   // (capture("^(?<of>wifi|bluetooth|night light|do not disturb|power saver) is (?<is>on|off)$") | {if: "state", of, is})
   // (capture("^(the )?time is (?<op>after|before) (?<at>([01]?[0-9]|2[0-3]):[0-5][0-9])$") | {if: "time", op, at: (if (.at | length) == 4 then "0" + .at else .at end)})
   // (capture("^(?<of>[a-z][a-z0-9]*) is ((?<op>above|below) )?(?<n>[0-9]{1,6})$") | {if: "memory", of, op: (.op // "is"), n: (.n | tonumber)})
   // (capture("^(?<of>[a-z][a-z0-9]*) is empty$") | {if: "memory", of, op: "is", n: 0})
+  // (capture("^(?<of>[a-z][a-z0-9]*) is ((?<op>above|below) )?(?<other>[a-z][a-z0-9]*)$") | {if: "memory", of, op: (.op // "is"), other})
   // null;
+def valid_question($mem): . as $q
+  | . != null and (.if != "memory" or (
+      any($mem[]?; .name == $q.of and (if $q.op == "text" then .kind == "text" elif $q.other then .kind == "number" else true end))
+      and ($q.other == null or any($mem[]?; .name == $q.other and .kind == "number"))));
 
 # --- Words of your own: to dim to {level} ---
 def tokens: [splits("\\s+") | select(. != "")];
@@ -117,9 +124,16 @@ def command($d; $v): if $d.v == "line" then null
   elif $d.v == "switch" then $d.run + [if $v == "on" then ($d.on // "on") else ($d.off // "off") end]
   elif $d.v == "" then $d.run else $d.run + [$v] end;
 
+# One numeric literal or register, optionally followed by an operator and a second operand.
+# Parse once. A calculation is only ever lowered to a checked number for kata keep.
+def calculation:
+  def operand: if . != null and test("^[0-9]") then tonumber else . end;
+  "(?:[a-z][a-z0-9]{0,30}|[0-9]{1,6})" as $term
+  | low | (capture("^(?<left>" + $term + ")(?:\\s*(?<op>[-+*/])\\s*(?<right>" + $term + "))?$")
+    | .left |= operand | .right |= operand) // null;
 # What changes what an app remembers: add 1 to glasses, add "Milk" to shopping, take 1 from glasses, set glasses to 0,
 # clear shopping, clear ticked shopping. null when the line is none of these; $mem is null in a plan, which has no memory.
-def keeps($mem): . as $s
+def keeps($mem; $template): . as $s
   | if low | test("^(add|take|set|clear)(\\s|$)") | not then null
     elif $mem == null then {code: "only-in-app", with: {got: (low | split(" ")[0])}}
     else (capture("^(?<op>add)\\s+(?<v>.+)\\s+to\\s+(?<n>\\S+)$"; "i") // capture("^(?<op>take)\\s+(?<v>.+)\\s+from\\s+(?<n>\\S+)$"; "i")
@@ -127,9 +141,19 @@ def keeps($mem): . as $s
       | if $k == null then {code: "bad-keep", with: {got: $s}}
         else ($k.n | low) as $n | ($k.op | low) as $op | ($k.v | trim | if test("^\"[^\"]*\"$") then .[1:-1] else . end) as $v
           | (first($mem[] | select(.name == $n)) // null) as $m
+          | (($v | test("^[0-9]{1,6}$")) or ($template and ($v | contains("{")))) as $literal
           | if $m == null then {code: "not-remembered", with: {got: $n, near: ($n | near([$mem[].name]))}}
+            elif $m.kind == "number" and $op == "set" and ($literal | not) then
+              ($k.v | trim | calculation) as $calc
+              | ([$calc.left, $calc.right] | map(strings)) as $refs
+              | (first($refs[] | . as $ref | select(all($mem[]; .name != $ref))) // null) as $missing
+              | if $missing then {code: "not-remembered", with: {got: $missing, near: ($missing | near([$mem[].name]))}}
+                elif $calc == null or ($calc.op == "/" and $calc.right == 0)
+                  or any($refs[]; . as $ref | any($mem[]; .name == $ref and .kind != "number"))
+                then {code: "wrong-keep", with: {got: $s, kind: "number", example: $n}}
+                else {step: {w: "keep set number", v: ($v + "\u001e" + $n), cmd: ["kata", "keep", $file, $n, "set", $v], calc: $calc}} end
             elif ({number: ["add", "take", "set"], text: ["set", "clear"], list: ["add", "clear", "clear-ticked"]}[$m.kind] | index([$op])) == null
-              or ($m.kind == "number" and ($v | test("^[0-9]{1,6}$|\\{") | not)) then {code: "wrong-keep", with: {got: $s, kind: $m.kind, example: $n}}
+              or ($m.kind == "number" and ($literal | not)) then {code: "wrong-keep", with: {got: $s, kind: $m.kind, example: $n}}
             else {step: {w: ("keep " + $op + " " + $m.kind), v: ($v + "\u001e" + $n), cmd: (["kata", "keep", $file, $n, $op] + (if $v == "" and $op != "set" then [] else [$v] end))}} end end end;
 
 def starts: [$known[].w];
@@ -139,7 +163,7 @@ def unknown($x; $s; $words; $app): ($s | low) as $l | ($l | tokens) as $t | ($t[
     elif ["while", "for", "repeat", "loop", "forever", "every"] | index([$f]) != null then e("no-loops"; {}; null)
     elif $f == "else" or $f == "elif" then e("say-otherwise"; {}; "otherwise")
     elif ["may", "never", "plan", "app", "to", "kata"] | index([$f]) != null then e("misplaced"; {got: $s}; null)
-    elif ["text", "metric", "show", "slider", "switch", "button", "field", "list", "progress", "remember", "row", "grid", "section"] | index([$f]) != null then (if $app then e("misplaced"; {got: $s}; null) else e("only-in-app"; {got: $f}; null) end)
+    elif ["text", "metric", "show", "slider", "switch", "button", "field", "choice", "option", "list", "progress", "remember", "row", "grid", "section"] | index([$f]) != null then (if $app then e("misplaced"; {got: $s}; null) else e("only-in-app"; {got: $f}; null) end)
     else
       ([range(1; ([($t | length), 3] | min) + 1) as $i | ($t[0:$i] | join(" ")) as $head | ($head | near(starts)) as $g | select($g != null) | {i: $i, g: $g, d: ($head | apart($g))}] | min_by(.d)) as $hit
       | ($l | near([$words[] | .tokens | join(" ")])) as $own
@@ -156,7 +180,7 @@ def body($nodes; $c):
   | def e($code; $w): {err: {line: ($c.at // $x.n), code: $code, with: $w, put: null, via: $c.via}};
     if $x.s | undoall then e("misplaced"; {got: $x.s})
     elif $s | isif then ($s | question) as $k
-      | if $k == null or ($k.if == "memory" and (any($c.mem // [] | .[]; .name == $k.of) | not)) then e("unknown-if"; {got: ($s | sub("^(?i)if\\s+"; ""))})
+      | if ($k | valid_question($c.mem) | not) then e("unknown-if"; {got: ($s | sub("^(?i)if\\s+"; ""))})
         elif $x.kids == [] then e("empty-block"; {got: $s})
         else body($x.kids; $c + {guards: ($c.guards + [$k])}) end
     elif $l == "otherwise" then (if $i > 0 then $nodes[$i - 1].s | fill($c.args) else "" end) as $p
@@ -165,10 +189,10 @@ def body($nodes; $c):
         else ($p | question) as $k | if $k == null then empty else body($x.kids; $c + {guards: ($c.guards + [$k + {not: true}])}) end end
     elif $l | test("^(else|elif|while|for|repeat|loop|forever|every)\\b") then unknown($x; $s; $c.words; $c.mem != null)
     elif $x.kids != [] then e("indent"; {got: $s})
-    else [($s | match_word($c.words)) as $own
+    else [($s | match_word($c.words)) as $own | ($s | keeps($c.mem; $c.template)) as $k
       | if $own != null then body($own.word.kids; $c + {args: $own.args, via: ($c.via // $own.word.name), at: ($c.at // $x.n)})
-        elif ($s | keeps($c.mem)) != null then ($s | keeps($c.mem)) as $k
-          | if $k.code then e($k.code; $k.with) else {step: ({line: $x.n, at: ($c.at // $x.n), via: $c.via, text: $s, guards: $c.guards} + $k.step)} end
+        elif $k != null then
+          if $k.code then e($k.code; $k.with) else {step: ({line: $x.n, at: ($c.at // $x.n), via: $c.via, text: $s, guards: $c.guards} + $k.step)} end
         else ($s | step_of) as $m
           | if $m == null then unknown($x; $s; $c.words; $c.mem != null)
             else ($m.v | value_ok($m.d)) as $v
@@ -241,7 +265,7 @@ def lines: [.. | objects | select(has("s"))] | length;
     [$rest[] | controls | . as $x | (($x.s // "") | low) as $l
      | def e($code; $w): {err: {line: $x.n, code: $code, with: $w, put: null}};
        if $x.err then $x
-       elif $x.kids != [] and ($l | test("^button\\b") | not) then e("indent"; {got: $x.s})
+       elif $x.kids != [] and ($l | test("^(button|choice)\\b") | not) then e("indent"; {got: $x.s})
        elif $l | test("^(text|metric)\\b") then ($l | tokens[0]) as $kind | ($x.s | named($kind)) as $q
          | (if $kind == "metric" and $q.rest then ($q.rest | named("\\s+as")) else null end) as $caption
          | if $q == null or ($q.rest != "" and ($caption == null or $caption.rest != "" or ($caption.name | test("\\S") | not))) then e("no-quotes"; {got: $kind, example: ($kind + " \"Wind down\"")})
@@ -254,13 +278,18 @@ def lines: [.. | objects | select(has("s"))] | length;
          | (first($known[] | select(.w == $w and .v == (if $k == "slider" then "percent" else "switch" end))) // null) as $d
          | if $d == null then e("unknown-control"; {got: $w, kind: $k, near: ($w | near([$known[] | select(.v == (if $k == "slider" then "percent" else "switch" end)) | .w]))})
            else {item: {kind: $k, line: $x.n, of: $w, steps: [({line: $x.n, at: $x.n, via: null, w: $w, v: (if $k == "slider" then "50" else "on" end), text: $x.s, guards: []} | .cmd = command($d; .v))]}} end
-       elif $l | test("^field\\b") then ($x.s | named("field")) as $q
-         | if $q == null then e("no-quotes"; {got: "field", example: "field \"What needs doing?\" into tasks"})
+       elif $l | test("^(field|choice)\\b") then ($l | tokens[0]) as $kind | ($x.s | named($kind)) as $q
+         | if $q == null or ($kind == "choice" and ($q.name | test("\\S") | not)) then e("no-quotes"; {got: $kind, example: ($kind + " \"Color\" into color")})
            else ($q.rest | low | trim | capture("^into\\s+(?<n>\\S+)$") // null) as $i | (first($mem[] | select(.name == $i.n)) // null) as $m
-             | if $i == null then e("no-into"; {got: $q.name})
+             | [$x.kids[] | select(.ind == $x.ind + 2 and .kids == []) | .s | named("option")
+                | select(.rest == "" and (.name | trim == . and test("\\S") and (test("[\\x00-\\x1f\\x7f]") | not))) | .name] as $opts
+             | if $i == null then e("no-into"; {got: $q.name, kind: $kind})
                elif $m == null then e("not-remembered"; {got: $i.n, near: ($i.n | near([$mem[].name]))})
-               else {item: {kind: "field", line: $x.n, text: $q.name, of: $m.name, memory: true, holds: $m.kind,
-                      steps: [((if $m.kind == "list" then "add 1 to " + $m.name else "set " + $m.name + " to 1" end) | keeps($mem) | .step) + {line: $x.n, at: $x.n, via: null, text: $x.s, guards: []}]}} end end
+               elif $kind == "choice" and $m.kind != "text" then e("wrong-keep"; {got: $x.s, kind: $m.kind, example: $m.name})
+               elif $kind == "choice" and (($opts | length) < 2 or ($opts | length) > 8 or ($opts | unique | length) != ($x.kids | length)) then e("unknown-item"; {got: $q.name, kind: $kind})
+               else {item: ({kind: $kind, line: $x.n, text: $q.name, of: $m.name, memory: true, holds: $m.kind,
+                      steps: [((if $m.kind == "list" then "add 1 to " + $m.name else "set " + $m.name + " to 1" end) | keeps($mem; false) | .step) + {line: $x.n, at: $x.n, via: null, text: $x.s, guards: []}]}
+                      + (if $kind == "choice" then {options: $opts} else {} end))} end end
        elif $l | test("^list\\b") then ($l | sub("^list\\s*"; "")) as $w | (first($mem[] | select(.name == $w)) // null) as $m
          | if $m == null then e("not-remembered"; {got: $w, near: ($w | near([$mem[].name]))}) elif $m.kind != "list" then e("wrong-keep"; {got: $x.s, kind: $m.kind, example: $w})
            else {item: {kind: "list", line: $x.n, of: $w, memory: true, steps: [{line: $x.n, at: $x.n, via: null, text: $x.s, guards: [], w: "keep tick list", v: ("\u001e" + $w), cmd: ["kata", "keep", $file, $w, "tick", "1"]}]}} end
@@ -274,13 +303,13 @@ def lines: [.. | objects | select(has("s"))] | length;
            elif [$x.kids[].s | low] == ["undo"] then {item: {kind: "button", line: $x.n, text: $q.name, undo: true, steps: []}}
            elif any($x.kids[].s; low == "undo") then e("undo-alone"; {})
            elif $sound | not then empty
-           else [body($x.kids; $c)] as $b | {item: {kind: "button", line: $x.n, text: $q.name, steps: [$b[] | .step // empty]}}, ($b[] | select(.err)) end
+           else [body($x.kids; $c)] as $b | {item: {kind: "button", line: $x.n, text: $q.name, steps: [$b[] | .step // empty | . + {owner: $x.n}]}}, ($b[] | select(.err)) end
        elif ($l | test("^(add|take|set|clear)\\s")) or ($x.s | step_of) != null or ($x.s | match_word($words)) != null then e("step-in-app"; {got: $x.s})
        else e("unknown-item"; {got: $x.s}) end
        | if .item and $x.layout then .item.layout = $x.layout else . end]
    elif $sound then [body($rest; $c)] else [] end) as $out
 | (if $sound then [$words[] | . as $w | ([$w.tokens[] | select(blank)] | map({key: ., value: .}) | from_entries) as $b
-      | body($w.kids; $c + {args: $b}) | select(.err) | .err | select((.via // null) == null)] else [] end) as $inside
+    | body($w.kids; $c + {args: $b, template: true}) | select(.err) | .err | select((.via // null) == null)] else [] end) as $inside
 | {version: 1, kind: ($h.kind // ""), name: ($h.name // ""), from: (if ($h.rest // "") | test("\\bfrom agent\\b"; "i") then "agent" else "" end), line: ($head.n // 1),
    may: (if any($limits[]; .s | test("^may change"; "i")) then ($may | unique) else null end), never: ($never | unique),
    memory: ($mem // []), all: any($kids[]; .s | undoall), words: [$words[] | {name, line, uses: any($tops[]; (.kids | calls($words)) | index([$words[0].name]) != null)} | {name, line}],
@@ -462,7 +491,9 @@ kata_wrong() {
     wrong-keep) words -v kata_why "“{got}” does not go with what {name} holds" got="$got" name="$example"
       case "$kind" in number) all="show $example, progress $example of 8, add 1 to $example, take 1 from $example, set $example to 0" ;; text) all="show $example, set $example to \"Ada\", clear $example" ;; *) all="list $example, show $example, add \"Milk\" to $example, clear $example, clear ticked $example" ;; esac
       words -v kata_fix "Choose from: {list}" list="$all" ;;
-    no-into) words -v kata_why "“{got}” does not say where what is typed goes" got="$got"; words -v kata_fix "Write it like this: {example}" example="field \"$got\" into tasks" ;;
+    no-into) words -v kata_why "“{got}” does not say where what is typed goes" got="$got"
+      if [[ "$kind" == choice ]]; then words -v kata_fix "Write it like this: {example}" example="choice \"$got\" into color"
+      else words -v kata_fix "Write it like this: {example}" example="field \"$got\" into tasks"; fi ;;
     bad-progress) words -v kata_why "“{got}” does not say how far there is to go" got="$got"; words -v kata_fix "Write it like this: {example}" example="progress water of 8" ;;
     otherwise-alone) words -v kata_why "“otherwise” needs an “if” right before it"; words -v kata_fix "Put it straight after the lines of that if, as far in as the if" ;;
     indent) words -v kata_why "The lines under “{got}” cannot belong to it" got="$got"; words -v kata_fix "Start them as far in as the line above" ;;
@@ -481,7 +512,14 @@ kata_wrong() {
     say-otherwise) words -v kata_why "Kata says “otherwise” where other languages say “else”"; words -v kata_fix "Write it like this: {example}" example=otherwise ;;
     only-in-app) words -v kata_why "“{got}” is for an app, and this is a plan" got="$got"; words -v kata_fix "Start the file with: {example}" example='app "Evening corner"' ;;
     step-in-app) words -v kata_why "“{got}” needs a button around it" got="$got"; words -v kata_fix "Write a button line, and this under it, two spaces further in" ;;
-    unknown-item) words -v kata_why "An app does not know “{got}”" got="$got"; words -v kata_fix "An app is made of these lines: {list}" list="text, metric, show, slider, switch, button, field, list, progress, remember, row, grid, section" ;;
+    unknown-item)
+      if [[ "$kind" == choice ]]; then
+        words -v kata_why "“{name}” needs 2 to 8 distinct options" name="$got"
+        words -v kata_fix "Write it like this: {example}" example='option "Red"'
+      else
+        words -v kata_why "An app does not know “{got}”" got="$got"
+        words -v kata_fix "An app is made of these lines: {list}" list="text, metric, show, slider, switch, button, field, choice, list, progress, remember, row, grid, section"
+      fi ;;
     no-quotes) words -v kata_why "The words after “{got}” go in quotes" got="$got"; words -v kata_fix "Write it like this: {example}" example="$example" ;;
     undo-alone) words -v kata_why "“undo” stands alone in its button"; words -v kata_fix "Give undo a button of its own" ;;
     no-steps) words -v kata_why "It does nothing yet"; words -v kata_fix "Add a step under its name, such as: {example}" example="brightness 40" ;;
@@ -557,9 +595,40 @@ kata_hold() {
 kata_jq_now='def answer($f): (if .if == "battery" then ($f.battery // "") as $b | if $b == "" then null elif .op == "below" then ($b | tonumber) < .n else ($b | tonumber) > .n end
     elif .if == "plugged" then ($f.plugged == "on") == .is
     elif .if == "state" then $f[.of] == .is
-    elif .if == "memory" then ($f.memory[.of] // 0) as $v | if .op == "above" then $v > .n elif .op == "below" then $v < .n else $v == .n end
+    elif .if == "memory" and .op == "text" then $held[0][.of].value == .value
+    elif .if == "memory" then ($f.memory[.of] // 0) as $v | (if .other then $f.memory[.other] else .n end) as $n
+      | if .op == "above" then $v > $n elif .op == "below" then $v < $n else $v == $n end
     else if .op == "after" then $f.time >= .at else $f.time < .at end end) as $a | if $a == null then false elif .not then ($a | not) else $a end;
-  def runs_now($f): all(.guards[]; answer($f));'
+  def runs_now($f): all(.guards[]; answer($f));
+
+  # Guards choose branches from the initial snapshot. Within one button, a calculation
+  # sees the numeric effects of preceding active steps, never those of another button.
+  def solve($m):
+    def number: if type == "string" then $m[.] else . end;
+    (.calc.left | number) as $a | (.calc.right | number) as $b
+    | (if .calc.op == "+" then $a + $b elif .calc.op == "-" then $a - $b
+       elif .calc.op == "*" then $a * $b elif .calc.op == "/" then (if $b == 0 then null else ($a / $b | floor) end)
+       else $a end) as $result
+    | .inputs = [$m[.args[1]], $a, $b]
+    | if $result == null or $result < 0 or $result > 999999 then
+        .blocked = (if $result == null then "division" else "range" end) | .cmd = "" | .args = []
+      else .args[3] = ($result | tostring)
+        | .cmd = (["takumi", .group, .name] + (.args | map(@sh)) | join(" "))
+        | .say += (" = " + .args[3])
+      end;
+  def resolve($initial):
+    if any(.[]; .calc) then
+      reduce .[] as $s ({out: []};
+        if .owner != $s.owner then .owner = $s.owner | .values = $initial else . end
+        | .values as $m
+        | ($s | if .runs and .calc then solve($m) else . end) as $r
+        | if $r.owner and $r.runs and $r.numeric and ($r.blocked | not) then
+            $r.args as $args | ($args[3] | tonumber) as $x
+            | .values[$args[1]] |= (if $args[2] == "add" then [999999, . + $x] | min
+                elif $args[2] == "take" then [0, . - $x] | max else $x end)
+          else . end
+        | .out += [$r]) | .out
+    else . end;'
 kata_question() {  # <variable> <guard JSON fields: if op n is of at not>
   local __k=$1 __k_x="" __k_s=$5
   case "$2:$3" in
@@ -586,12 +655,15 @@ kata_shown() {
   local facts i say line said='[]' errs='[]' ctl='{}' when stays g us=$'\x1f' rows areas='{}' a w v cmd sum st ln code got near area step kind ex put
   kata_hold "$kata_from" "$(jq -c .memory <<< "$kata_json")" || return 1
   facts=$(kata_facts "$kata_json")
-  rows=$(jq -r --arg u "$us" '.every[] | [.w, .v, .cmd, .summary, .stays, (.guards | map([.if, (.op // ""), (.n // "" | tostring), (.is | if . == null then "" else tostring end), (.of // ""), (.at // ""), (.not // false | tostring)] | join("|")) | join(";"))] | join($u)' <<< "$kata_json")
+  rows=$(jq -r --arg u "$us" '.every[] | [.w, .v, .cmd, .summary, .stays, (.guards | map([.if, (.op // ""),
+    (if .op == "text" then .value | @base64 else (.other // .n // "" | tostring) end),
+    (.is | if . == null then "" else tostring end), (.of // ""), (.at // ""), (.not // false | tostring)] | join("|")) | join(";"))] | join($u)' <<< "$kata_json")
   while IFS=$us read -r w v cmd sum st g; do
     [[ -n "$w" ]] || continue
     kata_say say "$w" "$v" "$cmd" "$sum"; words_as_is stays "$st"; when=""
     while IFS='|' read -r -d ';' i a line ln code got near; do
       [[ -n "$i" ]] || continue
+      if [[ "$a" == text ]]; then line=$(jq -Rr '@base64d | @json' <<< "$line"); fi
       kata_question area "$i" "$a" "$line" "$ln" "$code" "$got" "$near"; when+="${when:+ · }$area"
     done <<< "$g;"
     printf '%s%s%s%s%s\n' "$say" "$us" "$stays" "$us" "$when"
@@ -615,7 +687,7 @@ kata_shown() {
   printf '%s' "$said" > "$kata_tmp/descriptions"
   jq -c --slurpfile descriptions "$kata_tmp/descriptions" --slurpfile diagnostics "$kata_tmp/diagnostics" --argjson f "$facts" --slurpfile held "$kata_tmp/held" --arg recovery "$kata_recovery" --arg seen "$kata_seen" --rawfile areas "$kata_tmp/areas" --rawfile controls "$kata_tmp/controls" "$kata_jq_now"'
     def table: split("\n") | map(select(. != "") | split("\t") | {key: .[0], value: .[1]}) | from_entries;
-    def mark($line): $seen + "@" + ($line | tostring) + ":" + (map(if .runs then "1" else "0" end) | join(""));
+    def mark($line): $seen + "@" + ($line | tostring) + ":" + (map(if .inputs then (.inputs | tostring) elif .runs then "1" else "0" end) | join(""));
     def preview:
       map(select(.runs)) as $active
       | {commands: [$active[].cmd], touches: ([$active[].touches[]?] | unique),
@@ -623,7 +695,9 @@ kata_shown() {
          irreversible: [$active[] | select(.how == "never") | .line], undoable: [$active[] | select(.how == "back") | .line]};
     $descriptions[0] as $said | $diagnostics[0] as $errs
     | ($areas | table) as $a | ($controls | table) as $c
-    | (.every | map(. as $s | $said[.i] + {cmd, risk, how, via, line, at, touches, runs: runs_now($f), group, name, args, bad})) as $e
+    | (.every | map($said[.i] + {cmd, risk, how, via, line, at, touches, runs: runs_now($f), group, name, args, bad, owner, calc,
+          numeric: (.w | IN("keep add number", "keep take number", "keep set number"))})
+        | resolve($f.memory) | map(del(.owner, .calc, .numeric))) as $e
     | (.button.line // 0) as $origin
     | (.steps | length) as $n
     | {ok: ($errs == []), kind, name, from, seen: ($e | mark($origin)), may: ((.may // []) | map({id: ., name: ($a[.] // .)})), never: (.never | map({id: ., name: ($a[.] // .)})), all, words: [.words[].name], memory: $held[0], recovery: $recovery,
@@ -668,6 +742,7 @@ kata_print() {
         show | progress) if [[ "$(jq -r '.memory // false' <<< "$it")" == true ]]; then jq -r --slurpfile h "$kata_tmp/held" '$h[0][.of] as $m | "\(.label): \(if $m.kind == "text" then $m.value else $m.n end)\(if .most then " / \(.most)" else "" end)"' <<< "$it"
           else printf '%s: %s\n' "$(jq -r .label <<< "$it")" "$(kata_now "$(jq -r .of <<< "$it")")"; fi ;;
         field) jq -r '"[ \(.text) ]"' <<< "$it" ;;
+        choice) jq -r --slurpfile h "$kata_tmp/held" '$h[0][.of].value as $v | .text + ": " + (.options | map(if . == $v then "[" + . + "]" else . end) | join(" / "))' <<< "$it" ;;
         list) jq -r --slurpfile h "$kata_tmp/held" '$h[0][.of].value[] | "[\(if .done then "x" else " " end)]  \(.text)"' <<< "$it" ;;
         slider | switch) printf '[%s]  %s\n' "$(jq -r .label <<< "$it")" "$(kata_now "$(jq -r .of <<< "$it")")" ;;
         button) printf '( %s )\n' "$(jq -r .text <<< "$it")"

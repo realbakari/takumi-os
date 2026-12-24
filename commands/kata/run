@@ -65,9 +65,11 @@ if [[ -n "$item" ]]; then
   kata_hold "$file" "$(jq -c .memory <<< "$kata_json")"
   kata_json=$(jq -c --argjson n "$item" --arg v "$value" --argjson known "$kata_words" --slurpfile held "$kata_tmp/held" '
     (.steps | length) as $s | (reduce .items[] as $it ({at: $s}; if .is then . elif $it.line == $n then .is = $it | .len = ($it.steps // [] | length) else .at += ($it.steps // [] | length) end)) as $f
-    | if $f.is == null or ($f.is.kind | IN("slider", "switch", "button", "field", "list") | not) then .every = [] else .every = .every[$f.at:$f.at + $f.len] | .button = $f.is
+    | if $f.is == null or ($f.is.kind | IN("slider", "switch", "button", "field", "choice", "list") | not) then .every = [] else .every = .every[$f.at:$f.at + $f.len] | .button = $f.is
         | def keep($w; $say; $args): .every[0] |= (.w = $w | .v = ($say + "\u001e" + $f.is.of) | .args = .args[:2] + $args | .cmd = (["takumi", .group, .name] + (.args | map(@json)) | join(" ")));
           if $f.is.kind == "button" then .
+          elif $f.is.kind == "choice" then
+            if any($f.is.options[]; . == $v) then keep("keep set text"; $v; ["set", $v]) else .every = [] end
           elif $f.is.kind == "field" then ($v | gsub("[\u0000-\u001f\u007f]"; " ") | sub("^ +"; "") | sub(" +$"; "")) as $t
             | if ($t == "" and $f.is.holds != "text") or ($f.is.holds == "number" and ($t | test("^[0-9]{1,6}$") | not)) then .every = []
               else (if $f.is.holds == "list" then "add" else "set" end) as $op | keep("keep " + $op + " " + $f.is.holds; $t; [$op, $t]) end
@@ -96,6 +98,10 @@ fi
 [[ $kind == plan || -n "$item" ]] || end 5 "$(words "{name} is an app: open it with takumi kata open" name="$name")"
 steps=$(jq -c '[.steps[] | select(.runs)]' <<< "$shown"); total=$(jq length <<< "$steps")
 (( total > 0 )) || end 5 "$(words "Nothing in {name} is for now" name="$name")"
+if blocked=$(jq -er 'first(.[] | select(.blocked) | .blocked)' <<< "$steps"); then
+  if [[ "$blocked" == division ]]; then end 5 "$(words "Cannot divide by zero")"; fi
+  end 5 "$(words "The result must be between 0 and 999999")"
+fi
 risky=$(jq -r '[.[] | select(.how == "never")] | length' <<< "$steps")
 
 # --- Your yes ---
@@ -124,7 +130,7 @@ kata_lock "$hold" 2 || end 7 "$(words "A kata is running already")"
 lock=$hold
 # A confirmation can stay open across a clock boundary or a save from another window.
 # Recheck the selected guards under the run lock. Never silently substitute a new set of steps.
-if jq -e 'any(.every[]; .guards | length > 0)' <<< "$kata_json" >/dev/null; then
+if jq -e 'any(.every[]; .calc or (.guards | length > 0))' <<< "$kata_json" >/dev/null; then
   current=$(kata_shown)
   [[ "$(jq -r .seen <<< "$shown")" == "$(jq -r .seen <<< "$current")" ]] || changed
 fi

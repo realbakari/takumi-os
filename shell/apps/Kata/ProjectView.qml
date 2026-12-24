@@ -30,6 +30,7 @@ Item {
     }
     Scroller {
         id: review
+        enabled: !finder.opened
         anchors { left: rail.right; right: parent.right; top: parent.top; bottom: parent.bottom }
         Column {
             id: body
@@ -193,6 +194,7 @@ Item {
     }
     Scroller {
         id: tree
+        enabled: !finder.opened
         parent: project.wide ? rail : slot
         anchors.fill: parent
         ground: project.wide ? Theme.surface : Theme.background
@@ -210,13 +212,24 @@ Item {
                 font.pixelSize: Style.title
                 font.weight: Font.DemiBold
             }
-            Verb {
-                most: parent.width
-                flat: true
-                small: true
+            Flow {
+                width: parent.width
+                spacing: Style.stepTight
                 enabled: project.ready && !project.confirming
-                text: Words.tr("Reload files")
-                onClicked: { project.store.hush(); project.store.read(); }
+                Verb {
+                    most: parent.width
+                    flat: true
+                    small: true
+                    text: Words.tr("Search") + "  Ctrl+P"
+                    onClicked: finder.show(project.current?.path)
+                }
+                Verb {
+                    most: parent.width
+                    flat: true
+                    small: true
+                    text: Words.tr("Reload files")
+                    onClicked: { project.store.hush(); project.store.read(); }
+                }
             }
             Repeater {
                 objectName: "project-files"
@@ -246,5 +259,15 @@ Item {
                 }
             }
         }
+    }
+    ActionSearch {
+        id: finder
+        objectName: "project-search"
+        anchors.fill: parent
+        enabled: project.ready && !project.confirming
+        hint: Words.tr("Project files")
+        shortcut: "Ctrl+P"
+        actions: project.files.map(f => ({key: f.path, label: f.path, detail: Words.size(f.bytes)}))
+        onChosen: key => project.selection = key
     }
 }

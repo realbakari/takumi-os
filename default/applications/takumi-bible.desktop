@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Folio KJV
+GenericName=King James Bible
+Comment=Read and search the King James Bible offline
+Exec=takumi kata bible
+Icon=takumi-bible
+Terminal=false
+Categories=Education;Literature;
+Keywords=Folio;Bible;KJV;King James;scripture;verse;chapter;gospel;
+StartupNotify=false

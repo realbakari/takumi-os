@@ -6,6 +6,7 @@ import "../Parts"
 
 Column {
     id: list
+    property int line: -1
     property string name: ""
     property var lines: []                   // [{id, text, done}]
     property bool pending: false
@@ -27,10 +28,34 @@ Column {
     }
     readonly property int ticked: lines.filter(line => checked(line.id, line.done)).length
 
+    // Search affects only visibility. Retain every keyed delegate, the full
+    // progress total and any outstanding presses through edits and Undo.
+    readonly property string needle: filter.text.trim().toLocaleLowerCase()
+    function matches(text) { return !needle || text.toLocaleLowerCase().includes(needle); }
+    readonly property int firstMatch: lines.findIndex(item => matches(item.text))
+    function hasFocus() {
+        if (filter.active) return true;
+        for (let i = 0; i < rows.count; ++i) if (rows.itemAt(i)?.focused) return true;
+        return false;
+    }
+    function find() {
+        filter.revealed = true;
+        filter.take();
+        filter.selectAll();
+    }
+    function reach(index, step) {
+        for (let i = index; i >= 0 && i < rows.count; i += step) {
+            const item = rows.itemAt(i);
+            if (item?.visible) { item.focusTick(); return true; }
+        }
+        return false;
+    }
+
     ListModel { id: tasks }
     onLinesChanged: sync()
     function sync() {
         if (!pending) meant = {};
+        if (!lines.length && filter.text !== "") filter.clear();
         const ids = new Set(lines.map(line => line.id));
         let lost = -1;
         for (let i = tasks.count - 1; i >= 0; --i) {
@@ -53,7 +78,8 @@ Column {
         }
         // Return to a checkbox, never arm the next removal. When none remain, go back to the field.
         if (lost < 0 || !visible) return;
-        if (tasks.count) rows.itemAt(Math.min(lost, tasks.count - 1)).focusTick();
+        if (reach(lost, 1) || reach(lost - 1, -1)) return;
+        if (lines.length) find();
         else emptied();
     }
 
@@ -76,6 +102,7 @@ Column {
             }
             Label {
                 id: count
+                objectName: "count-" + list.line
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 width: Math.min(implicitWidth, parent.width * 0.6)
                 text: list.lines.length ? Words.tr("{n} of {total} ticked", { n: list.ticked, total: list.lines.length }) : Words.tr("Empty")
@@ -100,9 +127,35 @@ Column {
             }
         }
     }
+    FindBox {
+        id: filter
+        objectName: "filter-" + list.line
+        property bool revealed: false
+        visible: list.lines.length >= 8 || revealed || text !== ""
+        width: parent.width
+        compact: true
+        hint: Words.tr("Search")
+        named: hint + " · " + list.name
+        onActiveChanged: revealed = active
+        onAccepted: list.reach(0, 1)
+        Keys.onDownPressed: list.reach(0, 1)
+        Keys.onEscapePressed: event => {
+            if (text !== "") clear();
+            else if (!list.reach(0, 1)) event.accepted = false;
+        }
+    }
+    Label {
+        objectName: "no-match-" + list.line
+        visible: list.needle !== "" && list.firstMatch < 0
+        width: parent.width
+        text: Words.tr("No matches for “{query}”", { query: filter.text })
+        dim: Style.textDim
+        wrapMode: Text.Wrap
+        elide: Text.ElideNone
+    }
     Rectangle {
         width: parent.width
-        visible: tasks.count > 0
+        visible: list.firstMatch >= 0
         height: contents.height + Style.stepTight * 2
         radius: Style.tileRadius
         color: Theme.surface
@@ -122,16 +175,21 @@ Column {
                     required property string title
                     required property bool saved
                     readonly property bool done: list.checked(key, saved)
-                    readonly property bool focused: tick.focus || out.focus
+                    readonly property bool focused: tick.activeFocus || out.activeFocus
+                    visible: list.matches(title)
                     width: contents.width
                     height: Math.max(Sizes.verb, words.implicitHeight + Style.stepItem * 2)
                     opacity: list.meant[key] === "drop" ? Style.textFaint : 1
                     function focusTick() { tick.forceActiveFocus(); }
-                    Keys.onUpPressed: if (index > 0) rows.itemAt(index - 1).focusTick()
-                    Keys.onDownPressed: if (index + 1 < rows.count) rows.itemAt(index + 1).focusTick()
+                    Keys.onUpPressed: if (!list.reach(index - 1, -1) && filter.visible) filter.take()
+                    Keys.onDownPressed: list.reach(index + 1, 1)
+                    Keys.onEscapePressed: event => {
+                        if (filter.text === "") event.accepted = false;
+                        else { filter.clear(); list.find(); }
+                    }
 
                     Rectangle {
-                        visible: row.index > 0
+                        visible: row.index !== list.firstMatch
                         x: Style.stepItem + box.width + Style.stepGroup
                         width: parent.width - x - Style.stepItem
                         height: Style.hairline

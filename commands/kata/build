@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Describe an app or plan for the assistant to write for review
-usage: [name] [--auto|--project] [--from <file>] [--asset <file>]… < description
+usage: [name] [--auto|--project] [--from <file>] [--asset <file>]… [--request | --reply <file> --seen <token>] < description
 risk: 1
 undo: hand · Delete the new draft to discard it
 hidden: yes
@@ -13,13 +13,17 @@ done
 declare -F kata_draft >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # See docs/kata.md. The assistant receives source and attachment metadata, never asset bodies.
 # Success prints the path to review. Never load a project, install a launcher or run a generated command.
-usage() { echo "usage: takumi kata build [name] [--auto|--project] [--from <file>] [--asset <file>]… < description" >&2; exit 2; }
+usage() { echo "usage: takumi kata build [name] [--auto|--project] [--from <file>] [--asset <file>]… [--request | --reply <file> --seen <token>] < description" >&2; exit 2; }
 bad() { words "The assistant could not write a valid draft. Try a simpler description." >&2; exit 5; }
 project_files() { python3 -I "$l/kata/project.py" "$@"; }
 name="" project=no from="" given=no stage="" parent=""
 assets=()
+mode=provider reply="" seen=""
 while (( $# )); do
   case "$1" in
+    --request) [[ $mode == provider ]] || usage; mode=request ;;
+    --reply) [[ $mode == provider && -n "${2:-}" ]] || usage; mode=reply; reply=$2; shift ;;
+    --seen) [[ -z "$seen" && -n "${2:-}" ]] || usage; seen=$2; shift ;;
     --project) [[ $project == no ]] || usage; project=yes ;;
     --auto) [[ $project == no ]] || usage; project=auto ;;
     --asset) [[ -n "${2:-}" ]] || usage; assets+=("$2"); shift ;;
@@ -30,6 +34,12 @@ while (( $# )); do
   shift
 done
 [[ "${#name}" -le 60 && ! "$name" =~ [[:cntrl:]\"] ]] || usage
+if [[ $mode == reply ]]; then [[ $seen =~ ^[0-9a-f]{64}$ ]] || usage; else [[ -z "$seen" ]] || usage; fi
+if [[ $mode != provider ]]; then
+  # A coding agent can exchange a project as data, never as a program to invoke.
+  [[ $project != auto ]] && ! core_at_tty || usage
+  project=yes
+fi
 if (( ${#assets[@]} )); then project=yes; fi
 umask 077
 trap '[[ -z "$stage" ]] || rm -f "$stage"; intent_end' EXIT
@@ -82,9 +92,18 @@ if [[ $project != no ]]; then
   project_files prepare "$intent_tmp" "$parent" ${assets[@]+"${assets[@]}"} || { words "Kata could not open this project" >&2; exit 5; }
 fi
 kata_build_prompt "$project" > "$intent_tmp/system.txt"
-rc=0
-kata_draft || rc=$?
-if (( rc )); then [[ -n "$intent_why" ]] || bad; printf '%s\n' "$intent_why" >&2; exit "$rc"; fi
+case "$mode" in
+  request) project_files exchange "$intent_tmp" || bad; exit 0 ;;
+  reply)
+    rc=0
+    intent_text=$(project_files exchange "$intent_tmp" "$seen" "$reply") || rc=$?
+    if (( rc == 6 )); then words "It changed since you looked: read it again first" >&2; exit 6; fi
+    (( rc == 0 )) || bad ;;
+  provider)
+    rc=0
+    kata_draft || rc=$?
+    if (( rc )); then [[ -n "$intent_why" ]] || bad; printf '%s\n' "$intent_why" >&2; exit "$rc"; fi ;;
+esac
 
 # Strip only the outer fence. Keep duplicate JSON keys intact until the project parser can reject them.
 jq -Rser 'gsub("\r\n"; "\n") | sub("^\\s+"; "") | sub("\\s+$"; "")

@@ -162,6 +162,19 @@ while IFS='|' read -r want text; do [[ -z "$want" ]] || { i=$((i + 1)); printf '
 3:misplaced|app "A"\n  section "Today"\n      show time\n
 3:indent|app "A"\n  grid 2\n    metric "Count"\n      show time\n
 2:only-in-app|plan "A"\n  metric "Count"\n
+3:unknown-item|app "A"\n  remember kind as "A"\n  choice "Kind" into kind\n    option "A"\n
+3:unknown-item|app "A"\n  remember kind as "A"\n  choice "Kind" into kind\n    option "A"\n    option "A"\n
+3:unknown-item|app "A"\n  remember kind as "A"\n  choice "Kind" into kind\n    option "A"\n    option " "\n
+3:unknown-item|app "A"\n  remember kind as "A"\n  choice "Kind" into kind\n    option "A"\n    option "B"\n    wifi off\n
+3:unknown-item|app "A"\n  remember kind as "A"\n  choice "Kind" into kind\n    option "A"\n    option "B"\n    option "C"\n    option "D"\n    option "E"\n    option "F"\n    option "G"\n    option "H"\n    option "I"\n
+3:wrong-keep|app "A"\n  remember kind as 0\n  choice "Kind" into kind\n    option "A"\n    option "B"\n
+4:not-remembered|app "A"\n  remember n as 2\n  button "Next"\n    set n to n + missing\n
+4:wrong-keep|app "A"\n  remember n as 2\n  button "Next"\n    set n to n / 0\n
+4:wrong-keep|app "A"\n  remember n as 2\n  button "Next"\n    set n to n * 2 + 1\n
+4:wrong-keep|app "A"\n  remember x as 2\n  button "Press"\n    set x to {bad}\n    set x to x + 2\n
+5:wrong-keep|app "A"\n  remember n as 2\n  remember label as "5"\n  button "Next"\n    set n to label + 1\n
+4:unknown-if|app "A"\n  remember n as 2\n  button "Next"\n    if n is "2"\n      set n to 1\n
+4:unknown-if|app "A"\n  remember n as 2\n  button "Next"\n    if n is below missing\n      set n to 1\n
 4:outside-limits|app "A"\n  may change display\n  grid 2\n    switch wifi\n
 5:outside-limits|app "A"\n  may change display\n  section "Desk"\n    button "Quiet"\n      volume 20\n
 6:never-touch|app "A"\n  may change wifi\n  never wifi\n  row\n    show time\n    switch wifi\n
@@ -410,6 +423,55 @@ rm -rf "${HOME:?}/.local/share/takumi/kata"
 # --- What an app remembers ---
 export TAKUMI_CORE=0
 memory() { jq -c ".values$1" "$HOME/.local/share/takumi/kata/$2.json"; }
+# Drive the same example the coding agent sees. An option may contain spaces.
+plan editions < "$skill/examples/editions.kata"
+order=$(takumi kata show editions --json)
+check "the menu exposes only its declared options" 'jq -e ".items[0] | .kind == \"choice\" and .of == \"binding\" and .options == [\"Paperback\",\"Hard cover\"]" <<< "$order" >/dev/null'
+check "a value outside the menu and a direct option press both fail" '! takumi kata run editions --yes --item 9 --value "hard cover" >/dev/null 2>&1 && ! takumi kata run editions --yes --item 10 >/dev/null 2>&1 && [[ ! -e "$HOME/.local/share/takumi/kata/editions.json" ]]'
+mark=$(jq -r '.items[] | select(.text == "Calculate") | .seen' <<< "$order")
+takumi kata run editions --yes --item 9 --value "Hard cover" >/dev/null
+rc=0; takumi kata run editions --yes --item 18 --seen "$mark" >/dev/null 2>&1 || rc=$?
+check "a changed answer invalidates the calculation preview" '[[ $rc == 6 && $(memory .binding editions) == "\"Hard cover\"" && $(memory .total editions) == null ]]'
+takumi kata run editions --yes --item 18 >/dev/null
+check "two assignments run in order and Undo restores only this press" '[[ $(memory .total editions) == 492 ]] && takumi kata run editions --yes --item 22 >/dev/null && takumi kata show editions --json | jq -e ".memory.total.value == 0 and .memory.binding.value == \"Hard cover\"" >/dev/null'
+takumi kata run editions --yes --item 13 --value 13 >/dev/null
+takumi kata run editions --yes --item 18 >/dev/null
+check "a question can compare remembered numbers" 'takumi kata run editions --yes --item 24 >/dev/null && [[ $(memory .total editions) == 533 ]] && takumi kata show editions | grep "Hard cover · Order paper" >/dev/null'
+
+plan math <<'K'
+app "Math"
+  remember x as 7
+  remember y as 3
+  remember result as 0
+  button "Calculate"
+    set result to x
+    set result to result - 2
+    set result to result / y
+    if x is above y
+      set result to result + 8
+    if y is below x
+      set result to result * 2
+    if result is 0
+      set result to result + 1
+  button "Divide"
+    set result to x / y
+  button "Subtract"
+    set result to y - x
+  button "Multiply"
+    set result to x * 999999
+  button "Equal"
+    if x is y
+      set result to 42
+K
+check "integer division drops the remainder and questions use the initial values" 'takumi kata run math --yes --item 5 >/dev/null && [[ $(memory .result math) == 19 ]]'
+takumi kata keep math y set 0 >/dev/null
+cp "$HOME/.local/share/takumi/kata/math.json" "$t/math-before"
+for item in 15 17 19; do
+  rc=0; takumi kata run math --yes --item "$item" >/dev/null 2>&1 || rc=$?
+  check "undefined or out-of-range calculation at $item leaves memory intact" '[[ $rc == 5 ]] && cmp "$t/math-before" "$HOME/.local/share/takumi/kata/math.json"'
+done
+takumi kata keep math y set 7 >/dev/null
+check "equality compares the saved values" 'takumi kata run math --yes --item 21 >/dev/null && [[ $(memory .result math) == 42 ]]'
 odd='Buy "milk" & $(touch '$t'/ran) `id` | {tasks} \\ é'
 takumi kata run to-do --yes --item 6 --value "$odd" >/dev/null; takumi kata run to-do --yes --item 6 --value "Two" >/dev/null
 check "what is typed is kept as it was typed, and nothing in it runs" '[[ "$(memory ".tasks | map(.text)" to-do | jq -r ".[0]")" == "$odd" && ! -e "$t/ran" ]]'
@@ -561,6 +623,10 @@ check "a non-Latin title opens by the same path it printed" 'p=$(takumi kata pro
 entry=$HOME/.local/share/applications/takumi-project-daily-steps.desktop
 check "a pin opens the review page, never runs code" 'takumi kata project pin "$project" && grep -qx "Exec=takumi kata open project:daily-steps" "$entry" && takumi kata project show daily-steps --json | jq -e .pinned >/dev/null'
 check "the shortcut can be removed without changing the source" 'takumi kata project unpin daily-steps && [[ ! -e "$entry" ]] && cmp "$project" default/kata/project/Main.qml'
+folio=$(takumi kata project new "My reader" --bible)
+check "editable Folio keeps the entire bundled text and controls" 'cmp "${folio%/*}/bible.json" default/kata/folio/bible.json && [[ -f "${folio%/*}/Takumi/Kata/ActionSearch.qml" ]] && takumi kata project show my-reader --json | jq -e ".name == \"My reader\" and (.files | length) == 8" >/dev/null'
+check "a second copy cannot overwrite a reader" '! takumi kata project new "My reader" --bible >/dev/null 2>&1'
+check "Folio is available offline in the Palette" 'grep -qx "Exec=takumi kata bible" default/applications/takumi-bible.desktop && [[ -f default/kata/folio/Takumi/Kata/ActionSearch.qml ]]'
 fake qs 'touch "$FAKE/started"'
 rc=0; takumi kata project run daily-steps <<< no >/dev/null 2>&1 || rc=$?
 check "a refusal never starts project code" '[[ $rc == 4 && ! -f "$FAKE/started" ]]'
@@ -774,6 +840,28 @@ open(sys.argv[1], "w").write(s[:i] + """
             [() => button("new-name")?.visible, () => { button("template").clicked(); button("new-name").text = "Window project"; button("new-project").clicked(); }],
             [() => kataModel.shown?.kind === "project", () => {
                 console.log("T project", kataModel.name, kataModel.projectFile, kataModel.shown.pinned);
+                button("project-search").show("Main.qml");
+            }],
+            [() => button("project-search").opened, () => {
+                const finder = button("project-search");
+                finder.move(1);
+                console.log("T next file", finder.selected);
+                button("action-filter").text = "absent-file";
+                finder.pick("Logic.js");
+                console.log("T empty", finder.opened, finder.matches.length, finder.selected === "");
+                finder.close();
+            }],
+            [() => !button("project-search").opened, () => {
+                console.log("T dismissed", button("project-source").path);
+                button("project-search").show("Main.qml");
+                button("action-filter").text = "LoGiC";
+            }],
+            [() => button("project-search").selected === "Logic.js", () => {
+                console.log("T matches", button("project-search").matches.length);
+                button("action-filter").accepted();
+            }],
+            [() => !button("project-search").opened, () => {
+                console.log("T picked", button("project-source").path);
                 button("project-run").clicked();
             }],
             [() => button("project-confirm").visible, () => {
@@ -798,6 +886,11 @@ PY
   KATA_WINDOW_TEST=1 TAKUMI_KATA_FILE="" QT_QPA_PLATFORM=offscreen timeout 60 "$REAL_QS" -p "$t/w/shell/apps/kata.qml" > "$t/window" 2>&1 || true
   w=$(sed -n 's/^.*qml.*: T /T /p' "$t/window")
   check "project creation, explicit consent, cancel, pins, failure, retry and missing file: $w $(tail -n 4 "$t/window")" '[[ "$w" == "T project Window project true false
+T next file Logic.js
+T empty true 0 true
+T dismissed Main.qml
+T matches 1
+T picked Logic.js
 T cancel false -1
 T pinned Unpin
 T unpinned Pin
@@ -908,12 +1001,21 @@ app "Books"
   row
     metric "{pages}" as "Page"
     button "Advance"
-      add 1 to pages
+      set pages to pages + 1
   grid 2
     text "Morning"
     text "A long title that wraps on a narrow screen without covering the next row"
     text "Evening"
+  remember color as "Red"
+  remember tasks as a list
+  choice "Color" into color
+    option "Red"
+    option "Blue"
+  list tasks
+  button "Undo"
+    undo
 K
+  jq -cn '{v:1,n:8,was:[],values:{tasks:[range(1;9) | {id:., text:(if .==3 then "Read chapter" else "Note \(.)" end),done:false}]}}' > "$HOME/.local/share/takumi/kata/layout-window.json"
   cp test/kata-layout.qml "$t/w/shell/apps/KataLayout.qml"
   { sed '$d' shell/apps/kata.qml; printf '%s\n' '    KataLayout { frame: win; store: kataModel }' '}'; } > "$t/w/shell/apps/kata.qml"
   layout="$HOME/.config/takumi/kata/layout-window.kata"
@@ -927,8 +1029,39 @@ T labels true true true true
 T compact true true true 7
 T moved true 7 1
 T saved 7 true
-T advanced 8 8 true true" ]]'
+T advanced 8 8 true true
+T cancel true Red Red
+T choose Blue Blue true
+T match true true 0 of 8 ticked
+T saved tick true 1 of 8 ticked
+T no matches true true
+T restored true true 1 of 8 ticked" ]]'
   check "no layout UI errors" '! grep -E "ERROR|TypeError|ReferenceError|is not a type|Unable to assign|Binding loop" "$t/layout-window"'
+  # Instantiate the actual reader and its controls. qmlformat alone accepts
+  # missing imports and methods that collide with built-in JavaScript names.
+  mkdir "$t/folio"
+  cp default/kata/folio/*.qml default/kata/folio/Bible.js "$t/folio/"
+  ln -s "$repo/shell/apps" "$t/folio/Takumi"
+  printf '%s\n' '[{"name":"Genesis","chapters":[["Beginning"]]},{"name":"1 John","chapters":[["First","Second"]]}]' > "$t/folio/bible.json"
+  sed '$d' default/kata/folio/Main.qml > "$t/folio/Main.qml"
+  cat >> "$t/folio/Main.qml" <<'QML'
+    Timer {
+        running: root.ready
+        interval: 150
+        onTriggered: {
+            root.submit("1 John 1:2")
+            root.toggleBookmark(saved.verse)
+            root.step(-1)
+            picker.show()
+            picker.pick("jump:1:0:1")
+            console.log("Folio", root.currentKey, root.highlightVerse, root.marks.length, picker.opened)
+            Qt.quit()
+        }
+    }
+}
+QML
+  TAKUMI_PROJECT_NAME=Folio QT_QPA_PLATFORM=offscreen timeout 15 "$REAL_QS" -p "$t/folio/Main.qml" > "$t/folio-window" 2>&1 || true
+  check "Folio opens a numbered book and returns to its bookmark: $(tail -6 "$t/folio-window")" 'grep -q "Folio 1:0:1 1 1 false" "$t/folio-window" && ! grep -E "ERROR|TypeError|ReferenceError|Unable to assign|Binding loop" "$t/folio-window"'
   rm -f "$HOME/.config/takumi/intent.toml" "$t/bin/claude" "$t/bin/qmlformat"
 else echo "   (Quickshell not installed; Kata's window not opened here)"; fi
 
@@ -988,6 +1121,21 @@ offline_request() {
 }
 check "the model learns the asset name and size, never its contents or host path" offline_request
 printf 'my bookmark\n' > "$book/reading.ini"
+# The agent may be running outside Takumi. Exchange only source and data
+# shapes. A response to an earlier snapshot cannot enter a different build.
+external() { printf 'Revise this reader' | takumi kata build Revised --from "$reader" "$@"; }
+external --request > "$t/packet"
+token=$(jq -r .seen "$t/packet")
+check "the exchange packet includes code and no private state or asset values" 'jq -e --rawfile js "$t/reader.js" '"'"'.request.files["Logic.js"] == $js and .request.assets[0].shape == ["string"] and (.system | contains("Main.qml"))'"'"' "$t/packet" >/dev/null && ! grep -Eq "my bookmark|reading.ini|local text|offline edition" "$t/packet"'
+printf '%s\n' '{"files":{"Extra.js":"function value() { return 3; }"}}' > "$t/reply"
+sed 's/local text/other text/g' "$edition" > "$book/kjv.json"
+rc=0; external --reply "$t/reply" --seen "$token" >/dev/null 2>&1 || rc=$?
+check "even same-sized replaced data invalidates the reply" '[[ $rc == 6 && ! -e "$projects/revised" ]]'
+cp "$edition" "$book/kjv.json"
+printf '%s\n' '{"files":{"../Lost.js":"bad"}}' > "$t/bad-reply"
+check "an external agent has the same path checks as any provider" '! external --reply "$t/bad-reply" --seen "$token" >/dev/null 2>&1 && [[ ! -e "$projects/revised" ]]'
+external_copy=$(external --reply "$t/reply" --seen "$token")
+check "the reply produces a separate review with the same data" 'cmp "$reader" "$external_copy" && cmp "$edition" "$projects/revised/kjv.json" && [[ -s "$projects/revised/Extra.js" && ! -e "$book/Extra.js" && ! -e "$projects/revised/reading.ini" ]]'
 takumi kata project show "$reader" --json > "$t/preview"
 check "review shows complete sources and asset metadata, with no user state" 'jq -e --rawfile js "$t/reader.js" '"'"'
   .generated and (.pinned | not) and any(.files[]; .path == "Logic.js" and .kind == "source" and .text == $js)

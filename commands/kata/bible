@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Read and search the King James Bible offline in Folio
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+[[ $# == 0 ]] || { echo "usage: takumi kata bible" >&2; exit 2; }
+# Open only the shipped reader. Editable copies take the normal Kata review path.
+here=$(dirname "$(readlink -f "$0")")
+for base in "$here/../.." /usr/share/takumi; do
+  [[ -f "$base/lib/call.sh" && -f "$base/default/kata/folio/Main.qml" ]] && break
+done
+. "$base/lib/call.sh"
+qml=$(cd "$base/default/kata/folio" && pwd)/Main.qml
+command -v qs >/dev/null || { echo "Folio needs Quickshell (qs)" >&2; exit 1; }
+if shell_call -p "$qml" folio front >/dev/null 2>&1; then
+  id=$(niri msg -j windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Folio KJV") | .id) // empty' || true)
+  [[ -z "$id" ]] || niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
+  exit 0
+fi
+umask 077
+state=$HOME/.local/share/takumi/folio
+mkdir -p "$state"
+TAKUMI_FOLIO_STATE=$(python3 -I -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).as_uri())' "$state/state.ini")
+export TAKUMI_FOLIO_STATE TAKUMI_PROJECT_NAME="Folio KJV"
+app_start "$qml" "$TAKUMI_PROJECT_NAME"

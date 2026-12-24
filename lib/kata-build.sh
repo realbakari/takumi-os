@@ -73,6 +73,13 @@ imports next to Main.qml. Use a ShellRoot containing an AppWindow with
 title: Quickshell.env("TAKUMI_PROJECT_NAME"), heading: title, color: Theme.background
 and onVisibleChanged: if (!visible) Qt.quit(). Import JS as a namespace. QML components must receive
 state via declared properties and emit signals for actions. Keep selection and focus stable on edits.
+Imports are file-local. Each QML file using Pressable, Label, TypeBox, CheckRow, Switch or PickBox
+must import "Takumi/Parts". For Verb or ActionSearch import "Takumi/Kata". Use distinct component
+names or qualified imports to avoid shadowing built-ins and Takumi types such as Library.
+Pressable already declares selected and keyboard. Assign them without redeclaring properties.
+Avoid JS global names such as escape for QML methods. Give ids descriptive names that do not
+collide with inherited properties like ListView.footer. In Shared/AppWindow set preferredWidth,
+preferredHeight and minimumSize: Qt.size(w, h). It provides the title bar and content area.
 
 Choose the composition around the actual task. A reader might emphasize typography and a collapsible
 index, a planner a time grid with direct manipulation, a game an interactive scene. Give each its own
@@ -90,6 +97,11 @@ Use these interfaces where they serve the interaction. Avoid QtQuick.Controls na
 - Kata/Verb supports primary, flat and small. Parts/ChoiceRow takes title, detail, chosen and
   onClicked. CheckRow emits toggled() without arguments. Switch takes name and checked and
   emits toggled(bool). PickBox takes label, options: [{value:"...",label:"..."}], value, onPicked.
+- Kata/ActionSearch is a keyboard and pointer command menu. As the last AppWindow child use
+  ActionSearch { id: picker; anchors.fill: parent; actions: [{key:"back",label:"Previous",enabled:true}];
+  onChosen: key => win.handle(key) }. Use unique string keys. Enable the underlying content only
+  while !picker.opened. Ctrl+K opens it, picker.show() opens it by click, Escape cancels.
+  The menu emits only a key. Implement the relevant actions in the app.
 - For long content use a ListView with clip: true, required delegate properties, stable selection
   and keyboard scrolling. For short forms use Parts/Scroller with a single Column of its width.
   Use QtQuick.TextEdit for multiline edits. Keep undo, selection and IME composition intact.
@@ -110,13 +122,33 @@ Declare only the areas needed in a "may change display, sound" line before any s
 A plan contains steps. An app contains controls, with steps only underneath a button.
 Controls: show battery, show time, slider brightness, slider volume, switch wifi, switch night light.
 For a number: remember glasses as 0, progress glasses of 8, text "{glasses} of 8 glasses".
-Under a button: add 1 to glasses, take 1 from glasses, set glasses to 0. No expressions.
+Under a button: add 1 to glasses, take 1 from glasses, set glasses to 0. Copy a remembered number
+with set total to pages or calculate with set total to pages * copies. Declare all three first.
+One operator per assignment (+ - * /), spaces around it. Operands are remembered numbers or
+integers from 0 to 999999. Division drops the remainder. Zero divisors and out-of-range results fail.
+Steps can use earlier results. Conditions like if pages is above limit, if pages is below limit,
+and if pages is limit compare remembered numbers at the start of the press. Indent steps under if.
+For a choice, remember the value as text. Use two to eight different option lines:
+app "Binding" from agent
+  remember binding as "Paperback"
+  remember sheets as 0
+  choice "Binding" into binding
+    option "Paperback"
+    option "Hard cover"
+  button "Count a book"
+    if binding is "Hard cover"
+      add 2 to sheets
+    otherwise
+      add 1 to sheets
+  show sheets
+  button "Undo"
+    undo
 Choose the arrangement for this task. Use metric "{glasses} of 8" for a prominent value.
 Give short numbers context with a caption, e.g. metric "{tasks}" as "Tasks left".
 Use row for exactly two controls, grid 2 or grid 3 for wrapping columns, section "Title" for
 a titled stack. Groups go directly under app. Indent controls four spaces inside them and
 button steps six. Never nest groups or put declarations inside. Controls stack at narrow widths.
-List example:
+Lists show a search field at eight entries. List example:
 app "Shopping" from agent
   remember tasks as a list
   metric "{tasks} left"

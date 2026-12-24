@@ -1,0 +1,28 @@
+app "Print order" from agent
+  remember binding as "Paperback"
+  remember copies as 12
+  remember pages as 40
+  remember total as 0
+  remember limit as 500
+  remember status as "Check supply after calculating"
+
+  choice "Binding" into binding
+    option "Paperback"
+    option "Hard cover"
+  row
+    field "Copies" into copies
+    field "Pages per copy" into pages
+  metric "{total}" as "Pages to print"
+  text "{binding} · {status}"
+  row
+    button "Calculate"
+      set total to pages * copies
+      if binding is "Hard cover"
+        set total to total + copies
+    button "Undo"
+      undo
+  button "Check paper supply"
+    if total is above limit
+      set status to "Order paper"
+    otherwise
+      set status to "Enough paper"

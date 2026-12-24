@@ -65,6 +65,22 @@ Item {
         }
     }
 
+    // A shortcut per checklist would collide when an app has more than one.
+    Shortcut {
+        sequence: "Ctrl+F"
+        enabled: app.visible && app.items.some(i => i.kind === "list")
+        onActivated: {
+            let first = null;
+            for (let i = 0; i < entries.count; ++i) {
+                const list = entries.itemAt(i)?.checklist;
+                if (!list?.lines.length) continue;
+                if (list.hasFocus()) { list.find(); return; }
+                if (!first) first = list;
+            }
+            first?.find();
+        }
+    }
+
     // A failed save must not replace the next line being typed. Keep retrying a deliberate action,
     // even when the original field went away and all we can do is let the user copy the draft.
     Column {
@@ -124,6 +140,7 @@ Item {
             objectName: "entry-" + modelData.line
             readonly property bool remembers: modelData.memory === true
             readonly property string kind: modelData.kind ?? ""
+            readonly property var checklist: keptList.item
             readonly property string now: String(app.store.now[modelData.of ?? ""] ?? "")
             readonly property bool busy: app.store.busy === modelData.line
             readonly property var layout: modelData.layout
@@ -277,15 +294,55 @@ Item {
                     }
                     Keys.onEscapePressed: event => { if (text === kept) event.accepted = false; else text = kept; }
                 }
-                Kept {
+                Loader {
+                    active: entry.kind === "choice"
+                    visible: active
                     width: parent.width
-                    visible: entry.kind === "list"
-                    standalone: entry.before?.kind !== "field" || entry.before.of !== entry.modelData.of
-                    name: entry.modelData.label ?? ""
-                    lines: visible ? app.store.lines(entry.modelData.of) : []
-                    pending: entry.busy || app.store.waiting.some(w => w.line === entry.modelData.line)
-                    onChanged: how => app.store.keep(entry.modelData.line, how)
-                    onEmptied: app.focusField(entry.modelData.of)
+                    sourceComponent: PickBox {
+                        id: picker
+                        objectName: "choice-" + entry.modelData.line
+                        label: entry.modelData.text
+                        options: entry.modelData.options.map(option => ({ label: option, value: option }))
+                        property string requested: ""
+                        value: requested || app.store.held(entry.modelData.of)
+                        onPicked: value => { if (app.store.keep(entry.modelData.line, value)) requested = value; }
+                        onOptionsChanged: if (open) shut()
+                        // Show the last press until the write is read back, including a
+                        // second choice queued behind the first. A refusal drops the queue.
+                        Connections {
+                            target: app.store
+                            function onRefused() { picker.requested = ""; }
+                            function onShownChanged() {
+                                if (!entry.busy && !app.store.waiting.some(w => w.line === entry.modelData.line)) picker.requested = "";
+                            }
+                        }
+                        // A shared text field or an older version can hold a value outside the menu.
+                        Label {
+                            visible: picker.chosen < 0
+                            x: picker.inset
+                            width: parent.width - 2 * x - Style.iconSlot
+                            anchors.bottom: parent.bottom
+                            height: Style.fieldHeight
+                            verticalAlignment: Text.AlignVCenter
+                            dim: Style.textDim
+                            text: Words.tr("Choose one")
+                        }
+                    }
+                }
+                Loader {
+                    id: keptList
+                    active: entry.kind === "list"
+                    visible: active
+                    width: parent.width
+                    sourceComponent: Kept {
+                        line: entry.modelData.line
+                        standalone: entry.before?.kind !== "field" || entry.before.of !== entry.modelData.of
+                        name: entry.modelData.label ?? ""
+                        lines: app.store.lines(entry.modelData.of)
+                        pending: entry.busy || app.store.waiting.some(w => w.line === entry.modelData.line)
+                        onChanged: how => app.store.keep(entry.modelData.line, how)
+                        onEmptied: app.focusField(entry.modelData.of)
+                    }
                 }
                 Flow {
                     id: verbs
