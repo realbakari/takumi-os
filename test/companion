@@ -156,13 +156,13 @@ check "the envelope is twenty levels a second at the WAV's own rate: loud, then 
 
 # --- The ear: takumi voice listen ---
 reset; rm -f "$models/ggml-small.bin"
-listen 0.5
+listen ""
 check "not set up: exit 3, and it says how" '[[ $rc == 3 ]] && [[ "$(lastline)" == *"takumi voice setup"* ]] && ! called pw-record'
 reset; : > "$FAKE/source"
-listen 0.5
+listen ""
 check "no microphone: exit 1, nothing recorded" '[[ $rc == 1 && "$(lastline)" == "No microphone found" ]] && ! called pw-record'
 reset; touch "$FAKE/pw-fail"
-listen 0.5
+listen ""
 check "a microphone that does not start: exit 1" '[[ $rc == 1 && "$(lastline)" == "The microphone did not start" ]]'
 
 reset
@@ -196,13 +196,24 @@ listen "" --until-quiet
 check "until quiet: nothing said for a while, nothing heard" '[[ $rc == 4 ]] && ! called whisper-cli'
 
 reset
-( commands/voice/listen > "$FAKE/out" 2>&1 < <(sleep 30) ) &
+# Hold stdin open like the Core does. Signal the listener itself only once
+# its first level proves recording started. Wait for its EXIT cleanup.
+mkfifo "$FAKE/key"
+exec 7<> "$FAKE/key"
+commands/voice/listen > "$FAKE/out" 2>&1 <&7 &
 ear=$!
-sleep 1; kill -TERM "$ear" 2>/dev/null || true; pkill -TERM -f "commands/voice/listen" 2>/dev/null || true
-wait "$ear" 2>/dev/null || true; sleep 0.3
+for _ in $(seq 1 100); do
+  grep -q '^level ' "$FAKE/out" && break
+  kill -0 "$ear" 2>/dev/null || break
+  sleep 0.05
+done
+kill -TERM "$ear" 2>/dev/null || true
+rc=0; wait "$ear" || rc=$?
+exec 7>&-
+check "cancelled during recording (exit $rc)" '[[ $rc == 143 ]] && grep -q "^level " "$FAKE/out"'
 check "cancelled: nothing written down, the recording gone" '! called whisper-cli && ! grep -q "^heard" "$FAKE/out" && [[ -z "$(ls "$XDG_RUNTIME_DIR" 2>/dev/null)" ]]'
 reset
-listen 0.5 --loud
+listen "" --loud
 check "a word it does not know: usage, exit 2" '[[ $rc == 2 ]]'
 
 # --- Talk to Takumi ---
