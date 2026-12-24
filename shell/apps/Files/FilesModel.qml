@@ -590,6 +590,9 @@ Item {
         const fromHere = draggingOut;
         draggingOut = false;
         if (inTrash && into === folder) return;
+        // Carried here in the Core (Core/CarrySeg.qml): arrived. The Core cannot tell by itself, since a drop on a Qt
+        // window reports nothing back to where it came from.
+        if (!fromHere) Quickshell.execDetached(["takumi", "files", "carry", "--off"].concat(paths));
         if (places && places.trash && into === places.trash.path) {
             run(["takumi", "files", "trash"].concat(paths), (lines, code, err) => {
                 const back = lines.filter(l => l.trashed).map(l => l.trashed);

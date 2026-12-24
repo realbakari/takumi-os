@@ -106,11 +106,19 @@ chose is kept in two lists of your own, `~/.config/takumi/workspaces` and
 ## Workspace map
 
 `qs -c takumi ipc call core spaces` toggles the map. The Core button opens
-it on its own screen. Right-clicking that button or pressing O in the map
+it on its own screen. Right-clicking that button or pressing Ctrl+O in the map
 uses the compositor’s Overview ([Your work](#your-work)). `shell/Look/Atlas.js` groups live windows
 by output workspace, column and row. It draws proportions from tile sizes,
 including stacks in tabbed columns. Floats have cards only. The map omits
 minimised windows and requires no screenshots.
+
+Typing in the map finds a window (`Atlas.found`; Super+Shift+O opens the map to
+type in at once). Each word typed starts a word of the app's name or of the
+window's title, accents aside. An app whose name starts with it comes before a
+title that holds it. Rows keep only what fits. Enter goes to the marked one, or,
+when nothing fits, hands the words to the Palette. Esc clears the words, then
+closes. Letters are for finding, so the map's own keys need Ctrl: Ctrl+O the
+Overview, Ctrl+M a move; Delete closes the chosen window.
 
 `shell/Core/WorkspaceMap.qml` holds selections by ID. A move preview excludes
 the source strip. The outlined app indicates membership only. The compositor
@@ -365,6 +373,7 @@ Full list in `config/niri/takumi/defaults.kdl`; this is the shape.
 | `Super+[` / `]` | Bring a window into the column, or take it out |
 | `Super+M` | Maximize column |
 | `Super+O` | Overview |
+| `Super+Shift+O` | Workspace map, ready to type in |
 | `Super+1..9` | Workspace; `Super+0` the one before |
 | `Super+Shift+=` / `-` | The window taller or shorter in its column |
 | `Super+Backspace` | Space between windows, or none (`takumi window gaps`) |

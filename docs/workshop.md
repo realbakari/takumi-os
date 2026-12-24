@@ -52,6 +52,37 @@ this has its Undo.
 
 **Stop all** is `takumi agent stop` ([development.md](development.md#stopping-every-agent)); **Let them go on** ends it.
 
+## Limits
+
+Under the worlds and the pages stands what is left of each agent's own limits:
+the figure, a line of it, and in words which limit, when it resets and when it
+runs out at this pace. The mark on the line is how much of the limit's time is
+left: a line that ends short of its mark is being used faster than it comes back.
+A low window shows only the limit with the least left. `takumi agent limits` says
+the same, and one of them can stand in the Core ([shell.md](shell.md#readings-you-keep)).
+
+- Takumi asks nobody and reads no sign-in. Claude Code gives its figures only to
+  its [status line](https://code.claude.com/docs/en/statusline), so
+  `takumi agent statusline` keeps them (`agents/limits/claude.json`). It is put in
+  by `takumi agent connect`, and by `takumi agent run`, only where you have no
+  status line of your own. If you have one, pass its input on:
+  `takumi agent statusline < saved-input >/dev/null`. Codex writes its figures in
+  its session records, and only those are read (`lib/workshop/limits.py`).
+- So a figure is as old as the agent's last answer here, and work done on another
+  computer shows after the next one. It always says its age. After a reset
+  it shows a dash until the agent answers.
+- The forecast carries on the average pace since the limit began. It is only made
+  from a figure under half an hour old, with a twentieth of the time gone.
+- At a tenth left the Core says so, once for each limit until it resets
+  (`limits_warn`).
+- OpenCode and Gemini CLI give no figures Takumi knows how to read.
+- **Their logos.** Anthropic and OpenAI let nobody hand out their logos without
+  permission ([Anthropic](https://www.anthropic.com/legal/trademark-guidelines),
+  [OpenAI](https://openai.com/brand/)), so Takumi ships none and draws none. When
+  the maker's app or your icon theme has brought one, it is shown as it is
+  (`Faces.agent`): an icon named `claude` or `codex` in
+  `~/.local/share/icons/hicolor/scalable/apps/` is enough.
+
 ## How it hears an agent
 
 | Agent | Opened by Takumi | Started by you |

@@ -262,6 +262,8 @@ What is missing is asked for in the Core; words that are not a time are asked
 for again.
 
 `takumi timer <length> [name]` counts down: a number on its own is minutes.
+Started from the Palette, the Palette closes onto the timer already running in
+the Core, with when it rings in words above it ([shell.md](shell.md)).
 
 Each one is a line in `~/.local/state/takumi/reminders.tsv` and a timer in your
 own systemd, `takumi-remind-<n>` or `takumi-timer-<n>`, made with

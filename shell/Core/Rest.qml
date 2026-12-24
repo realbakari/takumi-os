@@ -116,11 +116,24 @@ Item {
             { key: "strip", want: marks.length > 1 ? Math.min(marks.length, Style.restMarks) * markSlot + (marks.length > Style.restMarks ? markEnds : 0) + row.spacing : 0,
               least: Math.min(marks.length, 3) * markSlot + (marks.length > 3 ? markEnds : 0) + row.spacing },
             all("spaces", slots.want),
+            // What you chose to keep here comes before the date, which the pointer on the time still says.
+            ...readings.map((r, i) => all("reading" + i, readingWants[i] ?? 0)),
             all("date", dateWords.implicitWidth + Style.space(8)),
             words("title", title !== "" ? Style.restTitle + Style.space(8) : 0),
+            all("song", mediaSeg.markWant),
             words("media", mediaSeg.wordsWant),
             all("atlas", spaces.length <= 1 ? atlasWord.implicitWidth + Style.space(8) : 0),
         ]);
+    }
+    // The readings you keep (ReadingSeg.qml), and what a press on one opens.
+    readonly property var readings: core?.readings.list ?? []
+    readonly property real rowGap: row.spacing
+    property var readingWants: []
+    function wantReading(i, want) { if (readingWants[i] !== want) { const w = readingWants.slice(); w[i] = want; readingWants = w; } }
+    function openReading(where) {
+        if (where === "quick") quickRequested();
+        else if (where === "workshop") Quickshell.execDetached(["takumi", "workshop", "open"]);
+        else todayRequested();
     }
     readonly property var shownMarks: marks.slice(markSpan.first, markSpan.last)
 
@@ -139,14 +152,28 @@ Item {
     }
     function openMenu(mark, item) {
         if (menuMark && menuMark.windowId === mark.windowId) { closeMenu(); return; }
+        closeMenu();
         peekFrom = null;
         menuX = item.mapToItem(rest, item.width / 2, 0).x;
         menuMark = mark;
     }
-    function closeMenu() { menuLinger.stop(); menuMark = null; }
+    function closeMenu() { menuLinger.stop(); menuMark = null; carryOpen = false; }
+    // The files you carry (CarrySeg.qml), listed above their mark by CarryMenu.qml; and one of them on its way out,
+    // so the Core does not offer to take what it is giving.
+    property bool carryOpen: false
+    property bool carryingOut: false
+    property bool carryBack: false         // it was dropped back on the Core: nothing changes (Core.qml)
+    function openCarry(item) {
+        const on = !carryOpen;
+        closeMenu();
+        if (!on) return;
+        peekFrom = null;
+        menuX = item.mapToItem(rest, item.width / 2, 0).x;
+        carryOpen = true;
+    }
     // The pointer on the menu or its mark keeps it; away from both a moment, it goes (it has no keyboard: the
     // Core at rest never takes the keys from your window).
-    function menuHover(on) { if (on) menuLinger.stop(); else if (menuMark) menuLinger.restart(); }
+    function menuHover(on) { if (on) menuLinger.stop(); else if (menuMark || carryOpen) menuLinger.restart(); }
     Timer { id: menuLinger; interval: Style.menuLinger; onTriggered: rest.closeMenu() }
     // What a mark's menu does, through takumi window act (commands/window/act): niri asked by the window's id.
     function act(verb, mark, dest) {
@@ -300,6 +327,28 @@ Item {
     }
     Timer { id: peekLeave; interval: 120; onTriggered: rest.peekFrom = null }
     readonly property string peekText: peekFrom ? (peekFrom.hint ?? "") : ""
+    // What a notice keeps beside its words (Beside.qml).
+    readonly property alias privacy: privacySeg
+    // A timer the Palette just started (Open.qml, "began"): the Core closes onto its mark, lit, and the word above it
+    // says what the command said, for as long as that takes to read. Only when that mark is the one that would show:
+    // a sooner timer, or a focus session's own, stands there instead.
+    property string timerSaid: ""
+    function canShowTimer(at) {
+        const now = Date.now() / 1000;
+        return at > now && (poll.timerAt <= now || at <= poll.timerAt) && !(poll.focusState === "running" && Math.abs(at - poll.focusEnds) < 2);
+    }
+    function showTimer(at, said) {
+        poll.timerStarted(at);
+        timerLeft.nowSecs = Date.now() / 1000;
+        timerSaid = said;
+        peekFrom = timerSeg;
+        saidRest.restart();
+    }
+    Timer {
+        id: saidRest
+        interval: Style.morph + Style.peekDwell + Style.holdFor(rest.timerSaid)
+        onTriggered: { rest.timerSaid = ""; if (rest.peekFrom === timerSeg && !timerSeg.hovered) rest.peekFrom = null; }
+    }
     // What Hands is doing, in the Core's words (the mark at rest and the one kept while the Core is away).
     readonly property string handsWords: HandsState.handsWords
     // Mapped again whenever the row's layout moves (the 0 * terms only make the binding listen to them).
@@ -730,8 +779,10 @@ Item {
             readonly property string song: [rest.player?.trackTitle, rest.player?.trackArtist].filter(s => s).join(" — ")
             readonly property bool told: !!rest.player?.trackTitle && rest.title.includes(rest.player.trackTitle)
             readonly property real wordsWant: rest.player !== null && song !== "" && !told ? Style.restMedia + Style.space(8) : 0
-            readonly property real firm: pad * 2 + Style.restIcon
-            visible: rest.player !== null
+            // The whole of it gives way on a screen with no room left: the song has its own window.
+            readonly property real markWant: rest.player !== null ? pad * 2 + Style.restIcon + row.spacing : 0
+            readonly property real firm: -row.spacing
+            visible: rest.player !== null && (rest.room.song ?? 0) > 0
             hint: [rest.player?.identity || Words.tr("Music"), song].filter(s => s).join(" · ") + " · " + (rest.player?.isPlaying ? Words.tr("press to pause") : Words.tr("press to play"))
             onHoveredChanged: rest.hover(mediaSeg, hovered)
             onClicked: if (rest.player?.canTogglePlaying) rest.player.togglePlaying()
@@ -790,10 +841,38 @@ Item {
             Label { id: time; anchors.verticalCenter: parent.verticalCenter; text: Style.formatTime(clock.date); font.weight: Font.DemiBold; font.pixelSize: Style.restTime }
         }
 
+        // What you keep here to glance at: three at most, in your order.
+        Repeater {
+            model: rest.readings.length
+            delegate: ReadingSeg { owner: rest; date: clock.date }
+        }
+
         Item { width: Style.space(4); height: 1 }
         Separator {}
         Item { width: Style.space(4); height: 1 }
 
+        // A one-time code whose message has left: it waits here for the rest of its minute (Sources/CoreState.qml), on
+        // the screen you are on and never while that is shared. A press copies it, the right button puts it away.
+        Segment {
+            id: codeSeg
+            readonly property var kept: rest.core?.keptCode ?? null
+            readonly property bool copied: kept !== null && rest.core.codeCopied === kept.code
+            visible: kept !== null && !rest.core.sharing && rest.core.target() === rest.output
+            pad: Style.space(9)
+            hint: copied ? Words.tr("Copied") : kept ? Words.tr("Code from {app} · press to copy", { app: Faces.sender(kept.app) }) : ""
+            onHoveredChanged: rest.hover(codeSeg, hovered)
+            asks: true
+            onClicked: rest.core.copyCode()
+            onRightClicked: rest.core.dropCode()
+            CodeDigits {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: Style.stepHair   // the digits level with the time, the line under them
+                code: codeSeg.kept?.code ?? ""; at: codeSeg.kept?.at ?? 0
+                copied: codeSeg.copied; says: true
+                size: Style.restTime
+            }
+        }
+        CarrySeg { owner: rest }
         // Apps that keep running in the background: a press opens one, the right button its menu.
         Repeater {
             model: SystemTray.items
@@ -980,14 +1059,16 @@ Item {
             id: timerSeg
             visible: timerLeft.secs > 0 && !(focusSeg.st === "running" && Math.abs(rest.poll.timerAt - rest.poll.focusEnds) < 2)
             pad: Style.space(9)
-            hint: Words.tr("Timer · rings at {time} · press for Today", { time: Style.formatTime(new Date(rest.poll.timerAt * 1000)) })
+            hint: rest.timerSaid || Words.tr("Timer · rings at {time} · press for Today", { time: Style.formatTime(new Date(rest.poll.timerAt * 1000)) })
             onHoveredChanged: rest.hover(timerSeg, hovered)
             onClicked: rest.todayRequested()
-            Icon { anchors.verticalCenter: parent.verticalCenter; name: "clock"; size: Style.restIcon; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: "clock"; size: Style.restIcon; color: timerLeft.color }
             Label {
                 id: timerLeft
                 anchors.verticalCenter: parent.verticalCenter
-                font.pixelSize: Style.restText; dim: Style.textDim
+                font.pixelSize: Style.restText
+                color: rest.timerSaid !== "" ? Theme.accentText : Theme.withAlpha(Theme.foreground, Style.textDim)
+                Behavior on color { ColorAnimation { duration: Style.recolor } }
                 property real nowSecs: Date.now() / 1000
                 readonly property int secs: rest.poll.timerAt > 0 ? Math.max(0, Math.ceil(rest.poll.timerAt - nowSecs)) : 0
                 text: rest.clockWords(secs)
@@ -1194,7 +1275,8 @@ Item {
             readonly property bool microphone: rest.poll.micInUse && !rest.poll.dictating
             readonly property bool screen: rest.poll.screenInUse && !rest.niri.sharing && rest.poll.remote === 0
             readonly property bool video: rest.poll.cameraInUse || rest.poll.videoUnclassified
-            visible: microphone || screen || video
+            readonly property bool capturing: microphone || screen || video
+            visible: capturing
             pad: Style.space(8)
             hint: {
                 const marks = [];
@@ -1207,12 +1289,13 @@ Item {
             }
             onHoveredChanged: rest.hover(privacySeg, hovered)
             onClicked: rest.searchRequested(microphone ? "microphone" : screen ? "screen sharing" : "camera")
-            // Since when: set as the mark appears, so the time counts what this capture has run.
+            // Since when: set as the capture begins. Never by `visible`, which is also false while a notice or the
+            // Palette has the Core: the count started over after each of them.
             property real since: 0
             property real now: 0
-            onVisibleChanged: since = visible ? Date.now() : 0
-            Component.onCompleted: if (visible) since = Date.now()
-            Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: privacySeg.visible; onTriggered: privacySeg.now = Date.now() }
+            onCapturingChanged: since = capturing ? Date.now() : 0
+            Component.onCompleted: if (capturing) since = Date.now()
+            Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: privacySeg.capturing; onTriggered: privacySeg.now = Date.now() }
             readonly property string what: video && microphone ? Words.tr("camera and microphone")
                 : video ? Words.tr("camera") : microphone ? Words.tr("microphone") : Words.tr("screen")
             readonly property string ran: {

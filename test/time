@@ -307,6 +307,8 @@ out=$(takumi timer 25 min tea)
 check "a timer: said, its systemd timer named apart ($out)" '[[ "$out" == "tea: 25 min timer · rings at 10:25" ]] && grep -q "^systemd-run .*--unit=takumi-timer-1 .*--on-calendar=2026-11-09 10:25:00 UTC .*takumi remind fire 1$" "$FAKE/calls"'
 said=$(printf '%s\n' soon 10 | TAKUMI_CORE=1 takumi timer; echo "rc=$?")
 check "in the Core: how long, asked again" '[[ "$said" == *"ask How long? 10, 90 s, 1 h 30"*"wrong That is not a length of time"*"done 10 min timer · rings at 10:10"*"rc=0" ]]'
+check "in the Core: it says what began and when that ends, before its last word, so the Core can close onto it" '[[ "$said" == *"began timer "[0-9]*"done 10 min timer"* && "$(sed -n "s/^began timer //p" <<< "$said")" == "$(awk -F "\t" "\$1 == 2 { print \$3 }" "$HOME/.local/state/takumi/reminders.tsv")" ]]'
+check "a terminal and a model never see that line" '[[ "$out" != *began* && "$(TAKUMI_CORE=1 TAKUMI_READER=model bash -c ". \"$repo/lib/core.sh\"; core_began timer 5")" == "" ]]'
 check "Today counts it down from when it rings" '[[ "$(takumi clock today | jq -c "[.coming[] | [.kind, .at - .made, .text]]")" == "[[\"timer\",600,\"\"],[\"timer\",1500,\"tea\"]]" ]]'
 : > "$FAKE/notify"; takumi remind fire 1
 check "done: it says so, through do not disturb, without waiting" 'grep -qxF -e "-a|Timer|-u|critical|-i|alarm-clock|tea|25 min timer|" "$FAKE/notify"'

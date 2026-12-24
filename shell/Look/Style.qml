@@ -117,6 +117,8 @@ Singleton {
     // whatever they say, so a page that renames itself never moves the Core; each has a least it is worth showing at.
     readonly property int restText:       space(14)
     readonly property int restTime:       space(15)
+    readonly property int restLogo:       space(24)   // an agent's own icon there, on its plate
+    readonly property int restTag:        space(72)   // a word before a reading's figure: a city, an agent
     readonly property int restSmall:      space(12)
     readonly property int restIcon:       space(18)
     readonly property int restAppIcon:    space(30)
@@ -126,6 +128,9 @@ Singleton {
     readonly property int restName:       space(150)  // an app's own name, and the app that records you
     readonly property int restWorking:    space(240)  // what a command or Hands is doing now
     readonly property int restLeast:      space(56)
+    readonly property int besideSong:     space(120)  // the song's name at the end of a notice (Core/Beside.qml)
+    readonly property int besideWide:     space(900)  // a screen this wide has room for that name; one of besideLeast, for the marks and the time
+    readonly property int besideLeast:    space(560)
     readonly property int restMark:       space(32)   // a window's mark on the strip: its slot
     readonly property int restMarkIcon:   space(16)   // and the app's icon in it, smaller than the app you are in
     readonly property int restMarkFace:   space(30)   // the same icon on its plate (Parts/AppIcon.qml): the logo has room to breathe
@@ -315,6 +320,8 @@ Singleton {
     readonly property int handlePace: 33           // a floating window being dragged by its handle is moved this often
     readonly property int handleSettle: 400        // after a drag the handle stays where you let go until niri says where the window is
     readonly property int menuLinger: 700          // a window's menu stays this long after the pointer leaves it
+    readonly property int codeStay:   60000        // a one-time code stays in sight this long: on its message, then in the Core at rest
+    readonly property int codeCopied: 1200         // "Copied" stands where the code was pressed this long
     readonly property int codeKeep:   600000       // a one-time code is offered for copying ten minutes, then it has done its work
     readonly property int keptAlive:  30           // messages kept answerable after their notice left (Sources/Notices.qml)
     readonly property real press:     reduceMotion ? 1 : 0.975
@@ -340,6 +347,8 @@ Singleton {
     // Preview sends ordinary searches to the chosen model. Require explicit opt-in.
     property bool intentPreview: false
 
+    // The readings kept in the Core at rest, by key, three at most (shell.toml: readings = [...], takumi core keep).
+    property var readings: []
     // ~/.config/takumi/clock.toml + /etc/localtime, watched: shared 12h / 24h setting and live TZ refresh
     // for Rest, LockFace and Today so every clock in the shell agrees immediately.
     property string lockClock: "light"
@@ -435,6 +444,8 @@ Singleton {
             workView = !ov || ov[1] === "work";
             const ct = text.match(/^core_tucked\s*=\s*(true|false)/m);
             coreTucked = !!ct && ct[1] === "true";
+            const rd = text.match(/^readings\s*=\s*\[(.*)\]/m), keep = rd ? (rd[1].match(/"[^"]*"/g) ?? []).map(s => s.slice(1, -1)).slice(0, 3) : [];
+            if (keep.join("\n") !== readings.join("\n")) readings = keep;
         } catch (e) { console.warn("shell.toml:", e); }
     }
 }

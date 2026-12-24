@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What the readings kept in the capsule say now
+usage: [--json]
+example: takumi core readings
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/readings.sh" ]] && { for f in core clock weather calendar bluetooth agents limits readings; do . "$l/$f.sh"; done; break; }; done
+declare -F readings_json >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Readings need jq" >&2; exit 1; }
+# --json: one array, in your order, for the shell (shell/Sources/Readings.qml), which asks once a minute while any is
+# kept; what has nothing to say now is left out. Nothing here waits on the network: the weather is the kept one, asked
+# again in the background when it is old. Exit status: 0 · 1 none is kept · 2 usage.
+[[ $# -eq 0 || "$*" == --json ]] || core_fail 2 "usage: takumi core readings [--json]"
+if [[ "${1:-}" == --json ]]; then
+  while IFS= read -r k; do readings_json "$k" || true; done < <(readings_kept) | jq -sc .
+  exit 0
+fi
+any=""
+while IFS= read -r k; do
+  any=yes; one=$(readings_json "$k" || true)
+  if [[ -z "$one" ]]; then words "{name}: nothing to say now" name="$(readings_name "$k")"; continue; fi
+  age=$(limits_age "$(jq -r .age <<< "$one")"); printf '%s%s\n' "$(jq -r .say <<< "$one")" "${age:+ · $age}"
+done < <(readings_kept)
+[[ -n "$any" ]] || core_fail 1 "The capsule keeps no reading yet: takumi core keep"

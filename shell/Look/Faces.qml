@@ -76,4 +76,15 @@ Singleton {
         const words = last.replace(/[-_]+/g, " ").trim();
         return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
     }
+
+    // A coding agent's own icon, when its maker's app or your icon theme brought one, else "" and its name stands alone:
+    // the makers let nobody else hand their logos out, so Takumi ships none and draws none (docs/workshop.md, "Limits").
+    readonly property var agentIcons: ({
+        claude: ["claude-code", "claude", "claude-desktop", "com.anthropic.Claude"],
+        codex: ["codex", "openai-codex", "codex-desktop", "com.openai.codex"]
+    })
+    function agent(id) {
+        for (const n of agentIcons[id] ?? []) if (Quickshell.hasThemeIcon(n)) return Quickshell.iconPath(n, true);
+        return "";
+    }
 }

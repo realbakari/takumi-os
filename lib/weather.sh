@@ -152,6 +152,16 @@ weather_fetch() {
   printf '%s\n' "$out"
 }
 
+# weather_again: ask for Today's place once more in the background, at most once a minute whoever wants it.
+weather_again() {
+  local mark="$clock_cache/takumi-weather-asked" last now
+  now=$(clock_now); last=$(cat "$mark" 2>/dev/null || echo 0); [[ "$last" =~ ^[0-9]+$ ]] || last=0
+  (( now - last >= 60 )) || return 0
+  mkdir -p "$clock_cache"; echo "$now" > "$mark"
+  if command -v setsid >/dev/null; then setsid -f takumi weather --refresh </dev/null >/dev/null 2>&1 || true
+  else (takumi weather --refresh </dev/null >/dev/null 2>&1 &); fi
+}
+
 # weather_glyph <json>: the row's icon: a drop when it is wet, the moon at night, else the sun.
 weather_glyph() {
   jq -r 'if ([51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99] | index(.code)) != null then "drop" elif .day == false then "moon" else "sun" end' <<< "$1" 2>/dev/null || echo sun

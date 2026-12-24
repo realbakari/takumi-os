@@ -21,7 +21,7 @@ def run(path):
     (path / "Quickshell/Quickshell.qml").write_text(
         'pragma Singleton\nimport QtQuick\nQtObject { function env(s) { return "" } function execDetached(a) {} }')
 
-    for name in ("Notice.qml", "NoticeChip.qml"):
+    for name in ("Notice.qml", "NoticeChip.qml", "CodeChip.qml", "CodeDigits.qml", "Beside.qml", "Segment.qml"):
         copyfile(Path("shell/Core") / name, path / "Core" / name)
     (path / "Case.qml").write_text("""import QtQuick
 import "Look"
@@ -48,6 +48,8 @@ Rectangle {
     property bool noticeThumb: false
     property string noticeImage: ""
     property string noticeCode: "482913"
+    property double noticeCodeAt: Date.now()
+    property string codeCopied: ""
     property string result: ""
     property bool held: false
     function plain(s) { return s; }

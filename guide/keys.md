@@ -56,6 +56,7 @@ On a Mac keyboard, Page Up and Page Down are `Fn+↑` and `Fn+↓`.
 | `Super+Tab` | The last window; hold `Super` and press again to choose |
 | `Super` and the key above `Tab` | The same app's other windows |
 | `Super+O` | See everything |
+| `Super+Shift+O` | Find a window by typing |
 | `Super+R` | Change the window's width (in a browser, reload) |
 | `Super+=` `-` | A little wider, a little narrower |
 | `Super+Shift+=` `-` | A little taller, a little shorter, in a stack |

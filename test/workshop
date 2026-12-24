@@ -65,6 +65,39 @@ echo '{ not json' > "$HOME/.gemini/settings.json"
 out=$(echo yes | takumi agent connect gemini 2>&1) && rc=0 || rc=$?
 check "connect: settings that cannot be read are left alone ($rc)" '[[ $rc == 4 && "$(cat "$HOME/.gemini/settings.json")" == "{ not json" ]]'
 rm -f "$HOME/.gemini/settings.json"
+# What is left of an agent's limits (docs/workshop.md, "Limits").
+check "connect: the status line is Takumi's when you have none" '[[ "$(echo yes | takumi agent connect claude >/dev/null 2>&1; jq -r ".statusLine.command // empty" "$HOME/.claude/settings.json")" == *"agent statusline"* ]]'
+takumi agent disconnect claude >/dev/null
+check "disconnect: and gone with the rest" '[[ "$(jq "has(\"statusLine\")" "$HOME/.claude/settings.json")" == false ]]'
+cp "$HOME/.claude/settings.json" "$t/line.was"; jq '.statusLine = {type: "command", command: "my-line"}' "$t/line.was" > "$HOME/.claude/settings.json"; cp "$HOME/.claude/settings.json" "$t/line.mine"
+echo yes | takumi agent connect claude >/dev/null 2>&1
+check "connect: a status line of your own stays yours" '[[ "$(jq -r .statusLine.command "$HOME/.claude/settings.json")" == my-line ]]'
+takumi agent disconnect claude >/dev/null
+check "disconnect: byte for byte again" 'cmp -s "$HOME/.claude/settings.json" "$t/line.mine"'; cp "$t/line.was" "$HOME/.claude/settings.json"
+(
+  mkdir -p "$t/limits/bin" "$t/limits/run"; export HOME=$t/limits XDG_RUNTIME_DIR=$t/limits/run
+  printf '#!/usr/bin/env bash\n[[ "$1" == notice ]] && { shift; printf "%%s|" "$@" >> "%s/said"; echo >> "%s/said"; exit 0; }\nexec "%s/bin/takumi" "$@"\n' "$HOME" "$HOME" "$repo" > "$HOME/bin/takumi"; chmod +x "$HOME/bin/takumi"; export PATH="$HOME/bin:$PATH"
+  now=$(date +%s); : > "$HOME/said"
+  says() { printf '{"rate_limits":{"five_hour":{"used_percentage":%s,"resets_at":%s},"seven_day":{"used_percentage":%s,"resets_at":%s}}}' "$1" "$((now + $3))" "$2" "$((now + 300000))" | takumi agent statusline; }
+  rc=0; takumi agent limits >/dev/null 2>&1 || rc=$?; [[ $rc == 1 ]] || echo "limits: nothing known is not said"
+  for bad in "" "{" '{"model":{}}' '{"rate_limits":{"five_hour":{"used_percentage":"x"}}}'; do printf '%s' "$bad" | takumi agent statusline >/dev/null || echo "statusline: $bad ended badly"; done
+  [[ ! -e "$HOME/.local/state/takumi/agents/limits/claude.json" ]] || echo "statusline: kept what was no figure"
+  says 61.4 20 7200 > "$t/line"; grep -q '^38% of the 5-hour limit left' "$t/line" || echo "limits: 61.4 used is not 38 left"
+  got=$(takumi agent limits claude --json)
+  [[ "$(jq -c '[.agent, .figure, .state, (.windows | map(.minutes))]' <<< "$got")" == '["claude","38%","ok",[300,10080]]' ]] || echo "limits: both windows, the least first at the top"
+  [[ "$(jq -r .windows[0].forecast <<< "$got")" == "runs out "*" at this pace" && "$(jq -r .windows[1].forecast <<< "$got")" == "lasts at this pace" ]] || echo "limits: the pace carried on"
+  [[ ! -s "$HOME/said" ]] || echo "warning: said with plenty left"
+  says 91 20 7200 >/dev/null; says 93 20 7203 >/dev/null; says 99 20 7200 >/dev/null
+  [[ "$(cat "$HOME/said")" == "pulse|Claude Code has 9% left|5-hour limit"* && "$(wc -l < "$HOME/said" | tr -d ' ')" == 1 ]] || echo "warning: not once a window"
+  says 95 20 18000 >/dev/null; [[ "$(wc -l < "$HOME/said" | tr -d ' ')" == 2 ]] || echo "warning: not again in the next window"
+  printf '{"at":%s,"windows":[{"minutes":300,"used":96,"resets":%s}]}' "$((now - 9000))" "$((now - 60))" > "$HOME/.local/state/takumi/agents/limits/claude.json"
+  [[ "$(takumi agent limits claude --json | jq -c '[.state, .figure]')" == '["again","–"]' ]] || echo "limits: a window begun again still shows the old figure"
+  d=$HOME/.codex/sessions/2026/12/24; mkdir -p "$d"
+  printf '%s\n' "{\"timestamp\":\"2026-12-24T10:00:00Z\",\"payload\":{\"rate_limits\":{\"primary\":{\"used_percent\":100,\"window_minutes\":300,\"resets_at\":$((now + 600))},\"secondary\":null}}}" '{"rate_limits": broken' '{"payload":{"rate_limits":null}}' > "$d/rollout-a.jsonl"
+  [[ "$(takumi agent limits codex --json | jq -c '[.agent, .state, .left, (.windows | length)]')" == '["codex","out",0,1]' ]] || echo "limits: Codex's last figure past a broken line"
+) > "$t/limits.bad" 2>&1 || echo "it stopped" >> "$t/limits.bad"
+sed 's/^/   FAIL: /' "$t/limits.bad"
+check "the limits, their forecast and the one warning (12 more)" '[[ ! -s "$t/limits.bad" ]]'
 goes_back --but '/agents/(connect|ledger|undo)' agent connect claude
 goes_back --but '/agents/(connect|ledger|undo)|/.codex/hooks.json' agent connect codex
 echo yes | takumi agent connect claude >/dev/null 2>&1

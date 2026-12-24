@@ -29,6 +29,7 @@ function hasAny(l, list) {
     return list.some(k => l.includes(k) || words.some(w => w.length >= 2 && k.startsWith(w)));
 }
 const undoWord = "undo";   // Words.tr("Undo") in English
+const letGoWord = "let go";   // Words.tr("Let go") in English
 const builtin = eval("[" + cut(providersQml, "readonly property var builtin: [", "\n    ]"));
 const bigChangeFits = eval("(function " + cut(providersQml, "function bigChangeFits", "\n    }") + ")");
 const galleryWords = eval(cut(openQml, "readonly property var galleryWords: ", "]"));
@@ -95,6 +96,8 @@ for (const q of ["security", "privacy & security", "privacy and security"]) {
     if (page.length !== 5) { console.log(`   FAIL: "${q}" keeps ${page.length} of the five Privacy & security rows`); failed++; }
 }
 if (!erase || finds("wifi") || finds("wi-fi") || !finds("erase") || !finds("accounts")) { console.log("   FAIL: Erase this computer answers to its subtitle, or not to its own words"); failed++; }
+// The right button on a reading in the capsule opens the Palette with "Let go": the readings must be asked for it.
+if (!builtin.find(p => p.kind === "Capsule").accept("Let go", "let go")) { console.log('   FAIL: "Let go" does not ask for the readings kept in the capsule'); failed++; }
 for (const [word, want] of words) {
     const r = first(word);
     const said = r ? `${r.kind ?? ""} ${r.id ?? ""} ${r.title ?? ""}` : "nothing";

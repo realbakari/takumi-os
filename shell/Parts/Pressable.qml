@@ -15,6 +15,9 @@ Rectangle {
     signal clicked()
     signal rightClicked()   // the right button: a menu, or a second action
     property bool asks: false              // it has such a menu, so a finger held on it asks for it too (PressArea.qml)
+    // haul: what a drag from here moves, for a control that can also be carried off (Core/Carry.qml). A finger presses.
+    property Item haul: null
+    readonly property alias hauling: area.drag.active
     signal pointerMoved(real x, real y)   // the pointer moved over it, with or without a button down
     // keyboard: it is a Tab stop of its own, rings when focused (FocusRing.qml) and Enter or Space press it.
     // Off for rows a list moves through with the arrows, where the list holds the focus.
@@ -53,6 +56,8 @@ Rectangle {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         scale: 1 / root.scale
         property bool finger: false
+        drag.target: finger ? null : root.haul
+        drag.threshold: Style.stepSnug
         onPressed: mouse => finger = mouse.source !== Qt.MouseEventNotSynthesized
         onPressAndHold: mouse => { if (root.asks && finger) root.rightClicked(); else mouse.accepted = false; }
         onClicked: mouse => mouse.button === Qt.RightButton ? root.rightClicked() : root.clicked()

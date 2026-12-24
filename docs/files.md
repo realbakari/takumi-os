@@ -251,6 +251,22 @@ trashed 09:23" (`takumi files trashed`, from the Trash's own records).
 **Emptying the Trash.** In the Trash, "Hold to empty the Trash" fills in the danger colour while it is held,
 for a second and a fifth; let go before it is full and nothing happens. Shift+Delete held does the same.
 
+## Carrying files
+
+Drag files onto the Core at rest and let go: it carries them while you go to
+another window or workspace, and shows how many. Drag them off it to drop them
+anywhere; press it for the list, to copy them all, let one go or let them all go.
+`takumi files carry <file…>` does the same, and `--off` lets go.
+
+- Only where each file is gets written down, in
+  `$XDG_RUNTIME_DIR/takumi/carried.json`: nothing is copied or moved, and logging
+  out forgets it. A file deleted meanwhile leaves the list by itself.
+- niri does not tell the app a drag came from whether the window under it took
+  the files. So the Core lets them go once they are dropped, says so, and offers
+  **Keep carrying**. Dropped back on the Core they stay.
+- A window that fills the whole screen hides the Core, so there is nothing to
+  drop on until you leave it.
+
 ## Earlier versions
 
 Choose a file in your home and press Ctrl+E or the history button at the

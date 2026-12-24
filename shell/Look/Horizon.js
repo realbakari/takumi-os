@@ -9,6 +9,10 @@ function hours(from, end, start) {
     return out;
 }
 
+// Minutes from now to a moment as the two clocks on the line read: 12:15 to 12:25 is ten, whatever the seconds. The
+// clock here ticks once a minute, so the seconds since its last tick would make it eleven. Never none: it is still ahead.
+function minutesTo(t, now) { return Math.max(1, Math.floor(t / 60) - Math.floor(now / 60)); }
+
 // Whether two boxes {x, w, lo, hi} touch, with `gap` between them.
 function touch(a, b, gap) { return a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.lo < b.hi + gap / 2 && b.lo < a.hi + gap / 2; }
 
@@ -191,4 +195,4 @@ function bare(title, name) {
 function keyOf(c) { return c.t + "|" + c.ran; }
 function who(name) { return ({ hands: "Hands", claude: "Claude", codex: "Codex", opencode: "OpenCode" })[name] || name; }
 
-if (typeof module !== "undefined") module.exports = { keyOf, who, hours, stand, touch, above, below, deskAt, busyAt, miniature, haze, ridged, bare, light, contrast };
+if (typeof module !== "undefined") module.exports = { keyOf, who, hours, minutesTo, stand, touch, above, below, deskAt, busyAt, miniature, haze, ridged, bare, light, contrast };

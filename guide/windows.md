@@ -76,10 +76,13 @@ windows have separate cards. Click a card to go to that window, or click the
 row to go back to the window you last used there.
 
 - Up and Down choose a workspace. Left and Right choose a window.
-  Enter goes there. **O** opens the full-screen Overview, as does a
+  Enter goes there. **Ctrl+O** opens the full-screen Overview, as does a
   right-click on the Workspaces button.
+- To find a window, just type: part of the app's name or of the title. Only
+  what fits stays, and Enter goes to the marked one. **Super+Shift+O** opens
+  the map from anywhere, ready to type. Delete closes the chosen window.
 - To move a window from your current workspace, select it with the arrow
-  keys and press **M**. You can also choose **Move to** from its window
+  keys and press **Ctrl+M**. You can also choose **Move to** from its window
   menu. Pick a row, check the highlighted app and choose **Move here**
   or press Enter. Esc cancels the preview. Esc again closes the map.
 - To revisit today, click a time on the **Earlier** line. With the keyboard,

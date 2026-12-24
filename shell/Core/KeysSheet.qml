@@ -39,6 +39,7 @@ FocusScope {
                 { key: "Super M", d: Words.tr("Maximize column") },
                 { key: "Super G", d: Words.tr("Column as tabs") },
                 { key: "Super O", d: Words.tr("Overview") },
+                { key: "Super Shift O", d: Words.tr("Find a window by typing") },
                 { key: "Super Tab", d: Words.tr("Recent windows") },
                 { key: "Super Ctrl ↑", d: Words.tr("Float window") },
                 { key: "Super Shift P", d: Words.tr("Pop window out") }

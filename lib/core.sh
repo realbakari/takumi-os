@@ -10,6 +10,8 @@
 #   note <text>        shown under the row while we work
 #   wrong <text>       the last answer was wrong: the field shakes and turns red, and we ask again
 #   done <text>        we are finished: the Core closes and says the text (then we exit 0)
+#   began <kind> <epoch>  said before done: what we started and when it ends (a timer). The Core closes onto its mark at
+#                      rest and the done text stands above it, where that can be seen; otherwise done is said as ever.
 #   card <json>        we are finished: the Core shows a card in place of the rows (a code to keep)
 #   progress <n> <of> <words>   n tries of <of> counted (0 of: not known), and what to do now; the Core draws them
 #                      (a fingertip lit ridge by ridge, for takumi security fingerprint). The same n again before
@@ -85,6 +87,8 @@ core_note()  { local __t; words_as_is __t "$*"; if core_in_core; then printf 'no
 core_wrong() { local __t; words_as_is __t "$*"; if core_in_core; then printf 'wrong %s\n' "$__t"; else printf '%s\n' "$__t"; fi; }
 # core_done <text>: the last word. The caller exits 0 after it.
 core_done()  { local __t; words_as_is __t "$*"; if core_in_core; then printf 'done %s\n' "$__t"; else printf '%s\n' "$__t"; fi; }
+# core_began <kind> <epoch>: what was started and when it ends, for the Core alone; nothing at a terminal or for a model.
+core_began() { if core_in_core && ! core_overread; then printf 'began %s %s\n' "$1" "$2"; fi; }
 # core_card <json>: the last word is a card, {kicker, title, detail, secretLabel, secret, qr}: the Core
 # shows it (the secret only when asked); at a terminal, its title, detail and secret. Where a model reads what is
 # printed (core_overread), the secret is left out, and the words say that you see it in the Core.

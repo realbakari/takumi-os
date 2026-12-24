@@ -73,7 +73,7 @@ FocusScope {
         }
     }
     Item {
-        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: bar.top; bottomMargin: Style.stepItem }
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: limits.visible ? limits.top : bar.top; bottomMargin: Style.stepItem }
         Worlds {
             id: worlds
             anchors.fill: parent
@@ -95,6 +95,14 @@ FocusScope {
         }
         Quiet { anchors.fill: parent; visible: page.empty && page.store !== null && !page.store.failed; store: page.store }
         ReadFailed { visible: page.store !== null && page.store.failed && page.empty; anchors.centerIn: parent; title: Words.tr("The agents cannot be read"); why: page.store ? page.store.failedWhy : ""; onRetry: page.store.again() }
+    }
+    // What the agents have left, now: it says nothing of a moment gone back to.
+    Limits {
+        id: limits
+        all: page.height >= Sizes.limitsAll
+        visible: page.store !== null && !page.store.past && page.store.limits.length > 0
+        store: page.store
+        anchors { left: parent.left; right: parent.right; bottom: bar.top; leftMargin: Sizes.pad; rightMargin: Sizes.pad; bottomMargin: Style.stepItem }
     }
     TimeBar {
         id: bar

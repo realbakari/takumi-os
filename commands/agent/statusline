@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What Claude Code tells its status line, on stdin: keeps how much of its limits is used, and prints a line of it
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/clock.sh"; . "$l/limits.sh"; break; }; done
+declare -F limits_keep >/dev/null || exit 0
+# Claude Code runs this after each answer (its statusLine setting, https://code.claude.com/docs/en/statusline), which
+# takumi agent run gives it when you have none of your own, and takumi agent connect puts in its settings on the same
+# condition. It is the only place it says what is left of a plan's limits, so the figures are kept for takumi agent
+# limits, the Workshop and the Core. Nothing else of what it sends is kept. With a status line of your own, have your
+# script pass its input on: `takumi agent statusline < saved-input >/dev/null`. Always exits 0.
+command -v jq >/dev/null || exit 0
+input=$(cat 2>/dev/null || true)
+[[ -n "$input" ]] || exit 0
+limits_keep "$input" || exit 0
+limits_line claude
+limits_warn claude </dev/null || true

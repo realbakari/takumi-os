@@ -32,4 +32,5 @@ length=$(clock_length "$secs") rings=$(clock_hm "$at")
 if [[ -n "$name" ]]; then words -v said "{name}: {length} timer · rings at {time}" name="$name" length="$length" time="$rings"
 else words -v said "{length} timer · rings at {time}" length="$length" time="$rings"; fi
 core_in_core || takumi notice clock "${name:-$(words "Timer")}" "$(words "{length} · rings at {time}" length="$length" time="$rings")" >/dev/null 2>&1 || true
+core_began timer "$at"
 core_done "$said"

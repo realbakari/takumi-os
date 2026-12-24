@@ -352,6 +352,17 @@ if command -v node >/dev/null; then check "the least ink that stands at that con
 # What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
 . test/goes-back.sh
 mkdir -p "$HOME/go/a" "$HOME/go/b"; echo 1 > "$HOME/go/a/it's one.txt"; echo 2 > "$HOME/go/b/two.txt"
+# Carried in the Core (docs/files.md, "Carrying files"): only where each is; none is copied or moved.
+( cd "$HOME/go/a"; takumi files carry "it's one.txt"; takumi files carry "$HOME/go/b/" "$HOME/go/a/it's one.txt" )
+check "carry: each once, the newest last, a folder told from a file" '[[ "$(jq -c "map([.kind, (.path | split(\"/\") | last)])" "$XDG_RUNTIME_DIR/takumi/carried.json")" == "[[\"folder\",\"b\"],[\"file\",\"it'"'"'s one.txt\"]]" ]]'
+rc=0; takumi files carry "$HOME/go/none" 2>/dev/null || rc=$?
+check "carry: a file that is not there is refused, the rest stay ($rc)" '[[ $rc == 4 && "$(takumi files carry | wc -l | tr -d " ")" == 2 ]]'
+takumi files carry --off "$HOME/go/b"
+check "carry --off: one let go, the file itself untouched" '[[ "$(takumi files carry)" == "$HOME/go/a/it'"'"'s one.txt" && -d "$HOME/go/b" ]]'
+: > "$HOME/go/soon"; takumi files carry "$HOME/go/soon"; rm "$HOME/go/soon"
+check "carry: one deleted meanwhile is let go by itself" '[[ "$(takumi files carry | wc -l | tr -d " ")" == 1 ]]'
+takumi files carry --off
+check "carry --off alone: nothing is carried" '[[ -z "$(takumi files carry)" ]]'
 goes_back --but "/Trash/" files copy "$HOME/go/a/it's one.txt" "$HOME/go/b"
 goes_back files move "$HOME/go/a/it's one.txt" "$HOME/go/b/two.txt" "$HOME/go"
 goes_back files rename "$HOME/go/b/two.txt" "2 two.txt"

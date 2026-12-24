@@ -26,6 +26,14 @@ it expects and asks whether the device shows the same.
 Nearby devices that only have an address, no name, are left out: they are
 someone else's watch or a television across the street.
 
+A device that connects says so in the Core, whether you asked for it or it came
+back by itself: its name and, when it reports one, its battery, which is given
+two and a half seconds to arrive. At 15 % it says once that it needs charging,
+and again only after it has been above 20 %. BlueZ announces all of it
+(`shell/Sources/Devices.qml`), so nothing is asked on a clock; what was connected
+before the desktop started is no news. To see the battery all the time, keep it
+in the capsule: `takumi core keep headphones` ([shell.md](shell.md#readings-you-keep)).
+
 ## Pairing
 
 `takumi bluetooth pair <address>` is a conversation (`lib/core.sh`). It runs

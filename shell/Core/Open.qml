@@ -413,6 +413,7 @@ Item {
         talker.running = true;
         Qt.callLater(() => answer.forceActiveFocus());
     }
+    property var begun: (kind, at, said) => false   // Core.qml's showBegun
     function heard(line) {
         const t = talk;
         if (!t) return;
@@ -439,6 +440,11 @@ Item {
         }
         case "note": t.step = null; t.note = rest; t.tone = "busy"; break;
         case "wrong": t.step = null; t.note = rest; t.tone = "error"; if (!Style.reduceMotion) shake.restart(); break;
+        case "began": {   // "began timer 1766557200": what it started, and when that ends
+            const m = rest.match(/^(\w+) (\d+)$/);
+            if (m) t.began = { kind: m[1], at: Number(m[2]) };
+            return;
+        }
         case "done": t.step = null; t.done = rest; break;
         case "card": t.step = null; try { t.card = JSON.parse(rest); } catch (e) { t.note = Words.tr("That did not work"); } break;
         // "progress 3 8 Touch the sensor": 3 tries of 8 counted (0 of: not known). The same count again, before it
@@ -538,7 +544,9 @@ Item {
                 providers.warmCache();
             }
             // The last sentence stays long enough to read: two seconds, and more for a longer one.
-            if (t.done) pane.core.announce(t.row.icon ?? "cmd", t.done, "", Math.min(8, Math.max(2, Math.round(t.done.length / 18))));
+            // What it started stands in the Core at rest: closing onto that says it better than a notice in its place.
+            const seen = active && !!t.began && pane.begun(t.began.kind, t.began.at, t.done);
+            if (t.done && !seen) pane.core.announce(t.row.icon ?? "cmd", t.done, "", Math.min(8, Math.max(2, Math.round(t.done.length / 18))));
             talk = null; answer.text = "";
             if (active) pane.core.close();
             return;

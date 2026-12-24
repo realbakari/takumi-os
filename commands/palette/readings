@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print Palette rows for the readings the capsule can keep, and to let go of the ones it does, as JSON lines
+usage: [query]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# Each row says what the reading is now, so you see what you would get. The ones kept come first, to be let go; with
+# three kept nothing more is offered. See docs/shell.md, "Readings you keep".
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/readings.sh" ]] && { for f in core palette clock weather calendar bluetooth agents limits readings; do . "$l/$f.sh"; done; break; }; done
+declare -F readings_json >/dev/null && declare -F palette_filter >/dev/null || exit 0
+q=${1:-}
+palette_short "$q" && exit 0
+command -v jq >/dev/null || exit 0
+common="core capsule reading readings keep pin glance"
+more() {
+  case "$1" in weather) echo "weather temperature forecast" ;; next) echo "next event calendar agenda reminder" ;; devices) echo "headphones earbuds bluetooth battery mouse" ;;
+    claude | codex) echo "agent limit limits left usage $1" ;; city:*) echo "city time clock world ${1##*:}" ;; esac
+}
+kept=$(readings_kept); n=$(printf '%s' "$kept" | grep -c . || true)
+{
+  while IFS= read -r k; do
+    [[ -n "$k" ]] || continue
+    now=$(readings_json "$k" | jq -r '.say // empty' || true)
+    K=$k T=$(words "Let go: {name}" name="$(readings_name "$k")") S="$(words "Kept in the capsule")${now:+ · $now}" W="$common drop remove $(more "$k")" jq -cn \
+      '{id: ("reading:" + env.K), title: env.T, subtitle: env.S, glyph: "cross", kind: "Capsule", keywords: env.W, score: 0.95, run: ["takumi", "core", "drop", env.K]}'
+  done <<< "$kept"
+  if (( n < readings_most )); then
+    { printf '%s\n' $readings_plain; clock_cities_in_order | awk -F '|' 'NF == 2 { print "city:" $2 ":" $1 }' | head -n 4; } | while IFS= read -r k; do
+      readings_ok "$k" && ! grep -qxF -- "$k" <<< "$kept" || continue
+      now=$(readings_json "$k" | jq -r '.say // empty' || true); [[ -n "$now" ]] || continue
+      K=$k T=$(words "Keep in the capsule: {name}" name="$(readings_name "$k")") S=$now W="$common $(more "$k")" jq -cn \
+        '{id: ("reading:" + env.K), title: env.T, subtitle: env.S, glyph: "pin", kind: "Capsule", keywords: env.W, score: 0.85, run: ["takumi", "core", "keep", env.K]}'
+    done
+  fi
+} | palette_filter "$q"

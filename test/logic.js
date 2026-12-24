@@ -194,6 +194,8 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
   check("two changes in the same second are told apart, and an agent is called by its name", Line.keyOf({ t: 5, ran: "a" }) !== Line.keyOf({ t: 5, ran: "b" }) && Line.who("hands") === "Hands" && Line.who("claude") === "Claude" && Line.who("aider") === "aider");
   check("the hours are every three, on the clock's own, from a late start too",
         Line.hours(21600, 86400, 0).join() === "6,9,12,15,18,21,24" && Line.hours(10800, 86400, 0).join() === "3,6,9,12,15,18,21,24");
+  check("a ten minute timer set at 12:15:40 is in 10 min, by the line's own clock, and never in 0",
+        Line.minutesTo(735 * 60 + 40 + 600, 735 * 60) === 10 && Line.minutesTo(745 * 60, 735 * 60) === 10 && Line.minutesTo(735 * 60 + 40, 735 * 60) === 1);
   const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.lo < b.hi && b.lo < a.hi;
   let clash = 0, lost = 0, cut = 0, crossed = 0, outside = 0, seed = 7;
   const roll = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
@@ -289,6 +291,14 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
         Atlas.rows(local, ws2, [16], null).map(r => r.id).join(",") === "1,3" && lanes[2].fresh);
   check("preview excludes the source and keeps stable IDs when a destination closes",
         Atlas.rows(local.slice(0, 2), ws2, [], {home:1}).map(r => r.id).join(",") === "2");
+  {
+    const names = { 11: ["Firefox", "Prices 2027"], 12: ["Terminal", "notes: vim"], 13: ["Files", "Café"], 14: ["Terminal", "fire drill"], 15: ["Photos", "A list of files"] };
+    const seek = q => Atlas.found(lanes, q, t => names[t.id] ?? ["", ""]);
+    check("typing in the map: words start with what is typed, an app's name before a title that holds it",
+          seek("fire").count === 2 && seek("fire").best.window === 11 && seek("ire").count === 0 && seek("files").best.window === 13);
+    check("typing in the map: every word counts, accents do not", seek("term vim").best.window === 12 && seek("cafe").best.window === 13);
+    check("typing in the map: nothing typed or nothing found goes nowhere", seek("").best === null && seek("zebra").rows.length === 0);
+  }
   check("the day rail clamps to midnight and now",
         Atlas.minute(-0.1, 800) === 0 && Atlas.minute(0.5, 800) === 720 && Atlas.minute(1, 800) === 800);
   check("Earlier receives unambiguous local time", Atlas.stamp(9) === "00:09" && Atlas.stamp(1381) === "23:01");

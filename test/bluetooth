@@ -74,6 +74,7 @@ out=$(printf 'no\n' | TAKUMI_CORE=1 takumi bluetooth pair AA:BB:CC:00:00:03 2>&1
 check "a no does not pair" '[[ $rc -ne 0 ]] && grep -q "Not paired" <<< "$out"'
 check "a bad address is refused" '! takumi bluetooth pair "not-an-address" >/dev/null 2>&1'
 out=$(TAKUMI_CORE=1 takumi bluetooth connect AA:BB:CC:00:00:02 2>&1 || true)
+check "connecting sends no notice of its own: the shell says every device that connects (shell/Sources/Devices.qml)" '! grep -n "takumi notice" commands/bluetooth/connect && grep -q "Devices { core: coreState }" shell/shell.qml'
 check "connecting says so in the Core" 'grep -q "^done Connected to Keyboard K380$" <<< "$out"'
 
 # Privacy on in BlueZ's main.conf, so controllers that need it keep their pairing; a choice already there stays.
