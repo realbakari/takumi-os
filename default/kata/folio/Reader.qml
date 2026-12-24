@@ -37,7 +37,7 @@ FocusScope {
     // position by verse instead, after the delegates have their new heights.
     property int anchorVerse: -1
     onTextWidthChanged: {
-        if (anchorVerse >= 0 && textWidth > 0 && pendingIndex < 0 && !track.running && !page.moving)
+        if (anchorVerse >= 0 && textWidth > 0 && pendingIndex < 0 && !page.moving)
             show(anchorVerse, "top");
     }
     function interruptJump() {
@@ -54,9 +54,8 @@ FocusScope {
     }
 
     function show(index, mode) {
-        track.stop();
-        page.cancelFlick();
         pendingIndex = Math.max(0, index);
+        page.cancelFlick();
         anchorVerse = pendingIndex;
         pendingMode = mode || "top";
         pendingPass = 0;
@@ -94,7 +93,29 @@ FocusScope {
         var top = page.originY;
         var bottom = page.originY + Math.max(0, page.contentHeight - page.height);
         page.contentY = Math.max(top, Math.min(bottom, page.contentY + delta));
-        track.restart();
+        rememberPosition();
+    }
+
+    // A key can be followed immediately by Bookmark, Zoom or Close. Keep
+    // the visible verse in that same turn. A flick only commits at rest.
+    function rememberPosition() {
+        if (pendingIndex >= 0 || page.count === 0)
+            return;
+        page.forceLayout();
+        var i = page.indexAt(Math.round(page.width / 2), page.contentY + (pastHeader ? bar.height : 0) + bodySize);
+        if (i < 0 && page.headerItem && page.contentY < page.originY + page.headerItem.height)
+            i = 0;
+        if (i >= 0) {
+            anchorVerse = i;
+            verseShown(i);
+        }
+    }
+
+    function finishScroll() {
+        if (page.moving) {
+            page.cancelFlick();
+            rememberPosition();
+        }
     }
 
     Timer {
@@ -102,23 +123,6 @@ FocusScope {
         interval: 30
         repeat: false
         onTriggered: reader.applyPending()
-    }
-
-    Timer {
-        id: track
-        interval: 300
-        repeat: false
-        onTriggered: {
-            if (reader.pendingIndex >= 0 || page.count === 0)
-                return;
-            var i = page.indexAt(Math.round(page.width / 2), page.contentY + (reader.pastHeader ? bar.height : 0) + reader.bodySize);
-            if (i < 0 && page.headerItem && page.contentY < page.originY + page.headerItem.height)
-                i = 0;
-            if (i >= 0) {
-                reader.anchorVerse = i;
-                reader.verseShown(i);
-            }
-        }
     }
 
     ListView {
@@ -134,8 +138,7 @@ FocusScope {
         Accessible.name: reader.bookName + " chapter " + reader.chapterNumber
 
         onMovementStarted: reader.interruptJump()
-        onMovementEnded: track.restart()
-        onContentYChanged: if (moving && reader.pendingIndex < 0) track.restart()
+        onMovementEnded: reader.rememberPosition()
 
         Keys.onPressed: event => {
             var delta = 0;
@@ -158,13 +161,13 @@ FocusScope {
             case Qt.Key_Home:
                 reader.interruptJump();
                 page.positionViewAtBeginning();
-                track.restart();
+                reader.rememberPosition();
                 event.accepted = true;
                 return;
             case Qt.Key_End:
                 reader.interruptJump();
                 page.positionViewAtEnd();
-                track.restart();
+                reader.rememberPosition();
                 event.accepted = true;
                 return;
             case Qt.Key_Left:

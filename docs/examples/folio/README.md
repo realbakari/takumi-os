@@ -4,10 +4,13 @@ Open **Folio KJV** from the Palette or run `takumi kata bible`. The reader
 and text ship together. No account, model or network connection is required.
 Find a passage with Ctrl+F, for example `1 John 4:8`, `Psalm 23` or a phrase.
 Enter opens an exact reference or a single match. For several matches use
-the arrows and Enter. Ctrl+L opens the book list. Alt+Left and Alt+Right
-move between chapters.
+the arrows and Enter. Ctrl+L focuses the book list. Use Up and Down to
+choose a book, then Right to enter its chapters. Move with the arrows,
+press Enter to read or Escape to return to your passage. Alt+Left and
+Alt+Right move between chapters while reading.
 
-Press a verse number or use Ctrl+D to toggle a bookmark. Press Ctrl+K and
+Press a verse number or use Ctrl+D to toggle a bookmark. After scrolling,
+Ctrl+D marks the verse at the top of the page. Press Ctrl+K and
 type `bookmarks` to jump back. The same menu changes the type size.
 The installed reader keeps its own reading position, bookmarks and type size
 in `~/.local/share/takumi/folio/state.ini`. It leaves personal projects alone.

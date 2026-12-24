@@ -50,6 +50,7 @@ ShellRoot {
         if (!ready || v < 0 || v >= verses.length)
             return;
         saved.verse = v;
+        reader.anchorVerse = v;
         highlightVerse = v;
         var key = Bible.keyFor(book, chapter, v);
         var next = marks.filter(function (k) { return k !== key; });
@@ -81,8 +82,6 @@ ShellRoot {
     function handleCommand(key) {
         if (key === "books") {
             showLibrary();
-            shelf.reveal();
-            shelf.focusCurrent();
             return;
         }
         if (key === "search") {
@@ -178,8 +177,7 @@ ShellRoot {
         if (!stage.wide)
             panel = "";
         goTo(b, c, 0, false);
-        if (!stage.wide)
-            reader.focusReader();
+        reader.focusReader();
     }
 
     function openResult(b, c, v) {
@@ -246,6 +244,7 @@ ShellRoot {
             saved.libraryOpen = true;
         }
         panel = "library";
+        shelf.focusCurrent();
     }
 
     function toggleLibrary() {
@@ -270,8 +269,9 @@ ShellRoot {
             closeSearch();
             return;
         }
-        if (!stage.wide && panel !== "") {
-            panel = "";
+        if (panel === "library" && (!stage.wide || shelf.activeFocus)) {
+            if (!stage.wide)
+                panel = "";
             reader.focusReader();
             return;
         }
@@ -280,6 +280,7 @@ ShellRoot {
     }
 
     function setScale(value) {
+        reader.finishScroll();
         textScale = Math.max(0.8, Math.min(1.8, Math.round(value * 20) / 20));
         saved.textScale = textScale;
         reader.show(saved.verse, "center");
@@ -326,7 +327,7 @@ ShellRoot {
         preferredWidth: 1180
         preferredHeight: 820
         minimumSize: Qt.size(Style.space(320), Style.space(380))
-        onVisibleChanged: if (!visible) { saved.sync(); Qt.quit(); }
+        onVisibleChanged: if (!visible) { reader.finishScroll(); saved.sync(); Qt.quit(); }
 
         actions: Component {
             Row {
@@ -368,9 +369,10 @@ ShellRoot {
             onWideChanged: {
                 if (!root.ready)
                     return;
-                if (!wide && root.panel === "library")
+                if (!wide && root.panel === "library") {
                     root.panel = "";
-                else if (wide && root.panel === "" && root.libraryPreferred)
+                    reader.focusReader();
+                } else if (wide && root.panel === "" && root.libraryPreferred)
                     root.panel = "library";
             }
 
@@ -386,7 +388,7 @@ ShellRoot {
             Shortcut {
                 sequence: "Ctrl+D"
                 enabled: root.ready && !picker.opened && !stage.overlay
-                onActivated: root.toggleBookmark(saved.verse)
+                onActivated: { reader.finishScroll(); root.toggleBookmark(saved.verse); }
             }
             Shortcut {
                 enabled: root.ready && !picker.opened
@@ -396,16 +398,19 @@ ShellRoot {
             Shortcut {
                 sequence: "Ctrl+L"
                 enabled: root.ready && !picker.opened
-                onActivated: root.toggleLibrary()
+                onActivated: {
+                    if (root.panel === "library" && shelf.activeFocus) root.toggleLibrary();
+                    else root.showLibrary();
+                }
             }
             Shortcut {
                 sequence: "Alt+Left"
-                enabled: root.ready && !picker.opened
+                enabled: root.ready && !picker.opened && !stage.overlay
                 onActivated: root.step(-1)
             }
             Shortcut {
                 sequence: "Alt+Right"
-                enabled: root.ready && !picker.opened
+                enabled: root.ready && !picker.opened && !stage.overlay
                 onActivated: root.step(1)
             }
             Shortcut {
@@ -488,6 +493,7 @@ ShellRoot {
                     width: parent.width - x
                     height: parent.height
                     visible: !stage.overlay
+                    enabled: !stage.overlay
                     bookName: root.currentBook ? root.currentBook.name : ""
                     chapterNumber: root.chapter + 1
                     chapterCount: root.currentBook ? root.currentBook.chapters.length : 0
@@ -511,6 +517,7 @@ ShellRoot {
             anchors.fill: parent
             visible: root.ready
             actions: root.commands()
+            onOpenedChanged: if (opened) reader.finishScroll()
             hint: "Commands and bookmarks"
             onChosen: key => root.handleCommand(key)
         }

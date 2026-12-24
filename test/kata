@@ -1142,13 +1142,25 @@ T restored true true 1 of 8 ticked" ]]'
   mkdir "$t/folio"
   cp default/kata/folio/*.qml default/kata/folio/Bible.js "$t/folio/"
   ln -s "$repo/shell/apps" "$t/folio/Takumi"
-  printf '%s\n' '[{"name":"Genesis","chapters":[["Beginning"]]},{"name":"1 John","chapters":[["First","Second"]]}]' > "$t/folio/bible.json"
+  jq -cn '[{name:"Genesis",chapters:[["Beginning", (range(1;100) | "Verse \(.)")],["Next"]]},{name:"1 John",chapters:[["First","Second"]]}]' > "$t/folio/bible.json"
   sed '$d' default/kata/folio/Main.qml > "$t/folio/Main.qml"
   cat >> "$t/folio/Main.qml" <<'QML'
     Timer {
         running: root.ready
         interval: 150
         onTriggered: {
+            reader.scrollBy(reader.height * 0.85)
+            if (saved.verse <= 0 || reader.anchorVerse !== saved.verse) throw new Error("Page left a stale bookmark target")
+            root.showLibrary()
+            shelf.enterChapters()
+            if (!shelf.activeFocus || window.activeFocusItem.accessibleName.indexOf("Genesis chapter 1") !== 0) throw new Error("Chapter focus")
+            root.showLibrary()
+            if (window.activeFocusItem.accessibleName.indexOf("Genesis,") !== 0) throw new Error("Stale grid focus")
+            root.dismissPanel()
+            if (!reader.activeFocus) throw new Error("No reading focus")
+            root.showLibrary()
+            root.chooseChapter(0, 1)
+            if (!reader.activeFocus || root.chapter !== 1) throw new Error("Chapter selection left focus on the grid")
             root.submit("1 John 1:2")
             if (!finder.rows.length) throw new Error("Missing reference result")
             root.editQuery("Beginning")

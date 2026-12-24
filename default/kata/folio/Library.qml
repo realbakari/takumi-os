@@ -20,8 +20,21 @@ FocusScope {
     readonly property real cell: Math.round(bodySize * 2.3)
 
     function focusCurrent() {
-        list.currentIndex = currentBook;
-        list.forceActiveFocus();
+        focusBook(currentBook);
+    }
+
+    function focusBook(at) {
+        list.currentIndex = Math.max(0, Math.min(at, list.count - 1));
+        list.forceLayout();
+        if (list.currentItem)
+            list.currentItem.focusBook();
+    }
+
+    function enterChapters() {
+        if (!list.currentItem)
+            return;
+        expanded = list.currentIndex;
+        list.currentItem.focusChapter(expanded === currentBook ? currentChapter : 0);
     }
 
     function reveal() {
@@ -72,6 +85,10 @@ FocusScope {
         boundsBehavior: Flickable.StopAtBounds
         model: lib.model
         Accessible.name: "Books of the Bible"
+        Keys.onUpPressed: lib.focusBook(currentIndex - 1)
+        Keys.onDownPressed: lib.focusBook(currentIndex + 1)
+        Keys.onRightPressed: lib.enterChapters()
+        Keys.onLeftPressed: lib.expanded = -1
         Keys.onReturnPressed: if (currentIndex >= 0) lib.toggle(currentIndex, lib.model.get(currentIndex).chapters)
         Keys.onEnterPressed: if (currentIndex >= 0) lib.toggle(currentIndex, lib.model.get(currentIndex).chapters)
 
@@ -107,6 +124,18 @@ FocusScope {
 
             width: list.width
 
+            function focusBook() {
+                bookRow.forceActiveFocus();
+            }
+
+            function focusChapter(at) {
+                var target = cells.itemAt(Math.max(0, Math.min(at, cells.count - 1)));
+                if (target) {
+                    grid.forceLayout();
+                    target.forceActiveFocus();
+                }
+            }
+
             Pressable {
                 id: bookRow
                 width: entry.width
@@ -115,7 +144,11 @@ FocusScope {
                 selected: list.activeFocus && list.currentIndex === entry.index
                 accessibleName: entry.name + ", " + entry.chapters + (entry.chapters === 1 ? " chapter" : " chapters") + (entry.chapters === 1 ? "" : (entry.open ? ", expanded" : ", collapsed"))
                 onClicked: lib.toggle(entry.bookIndex, entry.chapters)
-                onActiveFocusChanged: if (activeFocus) list.positionViewAtIndex(entry.index, ListView.Contain)
+                onActiveFocusChanged: {
+                    if (!activeFocus) return;
+                    list.currentIndex = entry.index;
+                    list.positionViewAtIndex(entry.index, ListView.Contain);
+                }
 
                 Rectangle {
                     x: 0
@@ -167,6 +200,8 @@ FocusScope {
             }
 
             Flow {
+                id: grid
+                readonly property int columns: Math.max(1, Math.floor((width + spacing) / (lib.cell + spacing)))
                 x: lib.pad
                 width: entry.width - lib.pad * 2
                 visible: entry.open
@@ -174,17 +209,29 @@ FocusScope {
                 bottomPadding: Math.round(lib.bodySize * 0.9)
 
                 Repeater {
+                    id: cells
                     model: entry.open ? entry.chapters : 0
 
                     delegate: Pressable {
                         id: cellItem
                         required property int index
                         selected: entry.current && cellItem.index === lib.currentChapter
+                        Keys.onRightPressed: entry.focusChapter(index + 1)
+                        Keys.onLeftPressed: {
+                            if (index === 0) bookRow.forceActiveFocus();
+                            else entry.focusChapter(index - 1);
+                        }
+                        Keys.onDownPressed: entry.focusChapter(index + grid.columns)
+                        Keys.onUpPressed: {
+                            if (index < grid.columns) bookRow.forceActiveFocus();
+                            else entry.focusChapter(index - grid.columns);
+                        }
                         onActiveFocusChanged: {
                             if (!activeFocus) return;
                             var y = mapToItem(list, 0, 0).y;
-                            if (y < 0) list.contentY += y;
-                            else if (y + height > list.height) list.contentY += y + height - list.height;
+                            var inset = grid.spacing * 2;
+                            if (y < inset) list.contentY += y - inset;
+                            else if (y + height + inset > list.height) list.contentY += y + height + inset - list.height;
                         }
                         width: lib.cell
                         height: Math.round(lib.cell * 0.82)
