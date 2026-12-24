@@ -3,6 +3,25 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 keys="accent background surface foreground muted red yellow green cyan blue magenta"
 status=0
+# The design preview and the installed gallery should offer the same choices.
+if command -v python3 >/dev/null; then
+  python3 - <<'PY'
+import json
+from pathlib import Path
+
+preview = json.loads(Path("preview/data.json").read_text(encoding="utf-8"))["themes"]
+shipped = {p.parent.name for p in Path("themes").glob("*/theme.toml")}
+if shipped != preview.keys():
+    raise SystemExit(f"Preview catalogue differs from shipped themes: {sorted(shipped ^ preview.keys())}")
+for name, phases in preview.items():
+    if set(phases) != {"dawn", "day", "dusk", "night"}:
+        raise SystemExit(f"Missing preview phase for {name}")
+    for asset in ("sample.png", "skies/default.jpg"):
+        path = Path("themes") / name / asset
+        if path.exists() and (not path.is_file() or not path.stat().st_size):
+            raise SystemExit(f"Invalid gallery asset: {path}")
+PY
+fi
 for t in themes/*/theme.toml; do
   for k in $keys; do
     grep -Eq "^$k += +\"#[0-9a-fA-F]{6}\"" "$t" || { echo "$t: missing or malformed $k"; status=1; }

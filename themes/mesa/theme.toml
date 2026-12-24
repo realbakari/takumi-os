@@ -1,0 +1,41 @@
+[meta]
+name = "mesa"
+mode = "light"
+title = "Mesa"
+about = "burnished sienna against desert sand"
+
+[palette]
+accent     = "#984317"
+background = "#f9eddf"
+surface    = "#f2e0cf"
+foreground = "#191a2b"
+muted      = "#646063"
+red        = "#b4223c"
+yellow     = "#8e5405"
+green      = "#316d34"
+cyan       = "#116d70"
+blue       = "#38569d"
+magenta    = "#943778"
+
+[phase.dawn]
+accent     = "#982517"
+background = "#f9ebdc"
+surface    = "#f3decc"
+red        = "#b51a4e"
+
+[phase.dusk]
+accent     = "#8c5415"
+background = "#f7e6db"
+surface    = "#f0dacc"
+cyan       = "#10696c"
+
+[phase.night]
+accent     = "#725510"
+background = "#e9ded1"
+surface    = "#e2d1c2"
+foreground = "#262736"
+muted      = "#5c585b"
+red        = "#ad213a"
+yellow     = "#834e05"
+green      = "#2d6530"
+cyan       = "#0f6568"

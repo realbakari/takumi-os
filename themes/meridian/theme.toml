@@ -1,0 +1,37 @@
+[meta]
+name = "meridian"
+mode = "dark"
+title = "Meridian"
+about = "apricot and electric violet"
+
+[palette]
+accent     = "#ffd294"
+background = "#181231"
+surface    = "#291f48"
+foreground = "#ececee"
+muted      = "#8f8d9b"
+red        = "#ff7389"
+yellow     = "#f4d569"
+green      = "#90dc9f"
+cyan       = "#7ed0d5"
+blue       = "#95a8f3"
+magenta    = "#ec98da"
+
+[phase.dawn]
+accent     = "#ffb994"
+background = "#241b36"
+surface    = "#34274c"
+muted      = "#9796a3"
+
+[phase.dusk]
+accent     = "#ffe694"
+background = "#231837"
+surface    = "#33244d"
+muted      = "#93929f"
+
+[phase.night]
+accent     = "#fff994"
+background = "#130e27"
+surface    = "#201839"
+foreground = "#dfdfe3"
+muted      = "#8a8897"

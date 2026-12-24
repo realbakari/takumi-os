@@ -1,0 +1,38 @@
+[meta]
+name = "permafrost"
+mode = "dark"
+title = "Permafrost"
+about = "polar cyan on storm slate"
+
+[palette]
+accent     = "#61dcff"
+background = "#112433"
+surface    = "#1d3347"
+foreground = "#ebedee"
+muted      = "#959da4"
+red        = "#ff7389"
+yellow     = "#e2c975"
+green      = "#7edda2"
+cyan       = "#6cdbe1"
+blue       = "#83b3ff"
+magenta    = "#d899ec"
+
+[phase.dawn]
+accent     = "#61fffd"
+background = "#1d2c38"
+surface    = "#283a4b"
+muted      = "#9da5ab"
+red        = "#ff798e"
+
+[phase.dusk]
+accent     = "#61bfff"
+background = "#1c2939"
+surface    = "#28374c"
+muted      = "#99a1a8"
+
+[phase.night]
+accent     = "#61a2ff"
+background = "#0d1c28"
+surface    = "#172838"
+foreground = "#dee1e3"
+muted      = "#879198"

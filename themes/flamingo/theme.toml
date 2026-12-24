@@ -1,0 +1,41 @@
+[meta]
+name = "flamingo"
+mode = "light"
+title = "Flamingo"
+about = "fuchsia over powdered rose"
+
+[palette]
+accent     = "#a5277a"
+background = "#fff0f5"
+surface    = "#f9e3eb"
+foreground = "#191a2b"
+muted      = "#6b656f"
+red        = "#b4223c"
+yellow     = "#955711"
+green      = "#336a40"
+cyan       = "#13687c"
+blue       = "#3a51a8"
+magenta    = "#963382"
+
+[phase.dawn]
+accent     = "#a52797"
+background = "#ffeef0"
+surface    = "#f9e1e7"
+
+[phase.dusk]
+accent     = "#a52763"
+background = "#fce9f0"
+surface    = "#f7dce6"
+muted      = "#67616b"
+red        = "#aa2510"
+yellow     = "#8f5410"
+
+[phase.night]
+accent     = "#a5274c"
+background = "#eee0e5"
+surface    = "#e9d4dc"
+foreground = "#272737"
+muted      = "#5f5963"
+red        = "#aa2510"
+yellow     = "#89510f"
+cyan       = "#126477"

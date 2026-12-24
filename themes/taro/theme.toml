@@ -1,0 +1,42 @@
+[meta]
+name = "taro"
+mode = "light"
+title = "Taro"
+about = "iris blue with a lavender haze"
+
+[palette]
+accent     = "#503dba"
+background = "#efebfc"
+surface    = "#e2def6"
+foreground = "#191a2c"
+muted      = "#60606d"
+red        = "#b4223c"
+yellow     = "#8b4718"
+green      = "#296d3d"
+cyan       = "#096c72"
+blue       = "#2e60a8"
+magenta    = "#8c3697"
+
+[phase.dawn]
+accent     = "#3d47ba"
+background = "#f0e9f7"
+surface    = "#e3ddf1"
+
+[phase.dusk]
+accent     = "#673dba"
+background = "#ede4f6"
+surface    = "#e1d8f1"
+muted      = "#5c5c69"
+cyan       = "#09686d"
+
+[phase.night]
+accent     = "#7439ac"
+background = "#dfdcec"
+surface    = "#d3d0e6"
+foreground = "#262738"
+muted      = "#585865"
+red        = "#ad213a"
+green      = "#256539"
+cyan       = "#096469"
+blue       = "#2a589b"
+magenta    = "#863491"

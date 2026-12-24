@@ -205,10 +205,11 @@ follows it at the next `takumi theme apply`. A theme with no pictures says so
 
 ## Shipped themes
 
-Fifty-five themes ship, light and dark, each with its four phases and a
-`sample.png` thumbnail and a 16:9 photograph in `skies/default.jpg`: bespoke
-ones for Takumi's seventeen native themes, Wikimedia Commons photographs
-(public domain, CC0 or CC BY, credited as `sky` in `theme.toml`) for the rest. Moving through them in the Palette
+Eighty themes ship, each with four phases, a `sample.png` thumbnail and a
+16:9 desktop picture in `skies/default.jpg`. Takumi's 42 original themes include
+25 with illustrated landscapes and abstract designs. The other 38 use community
+palettes with Wikimedia Commons photographs credited in `theme.toml`.
+Moving through them in the Palette
 (`theme`, or a theme's name) shows each one live on the shell and the Sky before
 you choose it; Esc puts yours back, Enter chooses it and recolours every app.
 
@@ -235,6 +236,31 @@ Takumi's own:
 | **washi** | handmade paper, ink and indigo | light |
 | **yoru** | a clear night and its stars | dark |
 | **yuki** | fresh snow under a clear sky | light |
+| **aonagi** | mint light on midnight tides | dark |
+| **baltic** | deep teal in sea fog | light |
+| **blue-hour** | periwinkle over a violet harbour | dark |
+| **bramble** | mulberry ink with a pink edge | dark |
+| **celadon** | jade glaze on pale porcelain | light |
+| **charcoal** | graphite and cold silver | dark |
+| **firefly** | chartreuse sparks in shadow green | dark |
+| **flamingo** | fuchsia over powdered rose | light |
+| **high-noon** | royal blue on warm chalk | light |
+| **lacustre** | alpine blue with glacial whites | light |
+| **lantern** | molten amber over smoked umber | dark |
+| **lupine** | bluebells fading into mist | light |
+| **meridian** | apricot and electric violet | dark |
+| **mesa** | burnished sienna against desert sand | light |
+| **nacre** | oyster white with a lilac sheen | light |
+| **nectar** | marigold on whipped cream | light |
+| **orchid** | magenta streaming through aubergine | dark |
+| **permafrost** | polar cyan on storm slate | dark |
+| **pitch** | lemon neon over soft black | dark |
+| **rainforest** | fern green under a pine canopy | dark |
+| **reef** | papaya orange and deep petrol | dark |
+| **saffron** | deep plum and peach sunlight | light |
+| **taro** | iris blue with a lavender haze | light |
+| **ultramarine** | cobalt silk and ice blue | dark |
+| **yuzu** | citron zest on fresh linen | light |
 
 From community palettes, kept as their authors made them and given Takumi's phases: a warmer accent at
 dawn and dusk from the palette's own oranges, a deeper, quieter night. In the day palette, body text is

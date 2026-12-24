@@ -93,7 +93,7 @@ The picture shows in the capsule, and a press opens it.
 
 ## Make it yours
 
-`Super+Space`, type `theme`, and move up and down: each of the fifty-five
+`Super+Space`, type `theme`, and move up and down: each of the eighty
 themes shows itself on the shell before you choose. Enter keeps one, Esc puts
 yours back. A theme follows the time of day by itself, warmer at dawn and
 dimmer at night.

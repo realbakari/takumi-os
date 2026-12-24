@@ -55,7 +55,7 @@ A theme is a palette plus four phases. At dawn the accent warms and the
 contrast softens, at night the backgrounds sink and the blues drop. The shift
 is slow and automatic, and the shell paints the background from it: a disc
 that rises, crosses and sets over a shore of monoliths, and a crescent at
-night. Fifty-five themes ship, light and dark: Takumi's own, led by **ion**
+night. Eighty themes ship, light and dark: Takumi's own, led by **ion**
 (electric, the default), and the community palettes people already love, each
 given its phases and shown live as you move through them. See
 [phase-themes.md](phase-themes.md).

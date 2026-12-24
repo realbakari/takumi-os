@@ -1,7 +1,7 @@
 # Preview
 
 An interactive mock of the Takumi desktop for design review: the Strip, the
-Core (rest, notice, open), the Sky and the Lock in all fifty-five themes and
+Core (rest, notice, open), the Sky and the Lock in all eighty themes and
 phases, built from the real `themes/*/theme.toml` palettes and the real
 `takumi --manifest` output in `data.json`. It paints the same sky from the
 same numbers as `shell/Look/Sky.js`. It is a picture of the design, not

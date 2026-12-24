@@ -1,0 +1,37 @@
+[meta]
+name = "lantern"
+mode = "dark"
+title = "Lantern"
+about = "molten amber over smoked umber"
+
+[palette]
+accent     = "#ffbd66"
+background = "#22140e"
+surface    = "#372219"
+foreground = "#edeceb"
+muted      = "#948e8a"
+red        = "#ff7389"
+yellow     = "#f4bb63"
+green      = "#90d98a"
+cyan       = "#7ed9c9"
+blue       = "#95b9ed"
+magenta    = "#e395da"
+
+[phase.dawn]
+accent     = "#ff9966"
+background = "#2d1d15"
+surface    = "#412a20"
+muted      = "#9c9793"
+
+[phase.dusk]
+accent     = "#ffd966"
+background = "#2c1a16"
+surface    = "#402721"
+muted      = "#9c9793"
+
+[phase.night]
+accent     = "#fff566"
+background = "#1b100b"
+surface    = "#2b1b14"
+foreground = "#e1dfde"
+muted      = "#908985"

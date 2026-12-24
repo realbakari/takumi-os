@@ -1,0 +1,37 @@
+[meta]
+name = "firefly"
+mode = "dark"
+title = "Firefly"
+about = "chartreuse sparks in shadow green"
+
+[palette]
+accent     = "#e0ed77"
+background = "#141f11"
+surface    = "#222f1d"
+foreground = "#ecedeb"
+muted      = "#939791"
+red        = "#ff7389"
+yellow     = "#f1cd65"
+green      = "#8ddf94"
+cyan       = "#7adbd1"
+blue       = "#91b3ef"
+magenta    = "#e79bdc"
+
+[phase.dawn]
+accent     = "#edde77"
+background = "#202718"
+surface    = "#2d3623"
+muted      = "#9b9f99"
+
+[phase.dusk]
+accent     = "#caed77"
+background = "#1f2419"
+surface    = "#2c3324"
+muted      = "#979b95"
+
+[phase.night]
+accent     = "#b5ed77"
+background = "#10180d"
+surface    = "#1b2517"
+foreground = "#dfe1de"
+muted      = "#898e87"

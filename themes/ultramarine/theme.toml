@@ -1,0 +1,37 @@
+[meta]
+name = "ultramarine"
+mode = "dark"
+title = "Ultramarine"
+about = "cobalt silk and ice blue"
+
+[palette]
+accent     = "#7daaff"
+background = "#080f3c"
+surface    = "#131f55"
+foreground = "#ebebef"
+muted      = "#888ba1"
+red        = "#ff7389"
+yellow     = "#e5d475"
+green      = "#81d7ae"
+cyan       = "#6fc8e1"
+blue       = "#869fff"
+magenta    = "#dd93e4"
+
+[phase.dawn]
+accent     = "#7dc8ff"
+background = "#141841"
+surface    = "#1f2758"
+muted      = "#9294a9"
+
+[phase.dusk]
+accent     = "#7d92ff"
+background = "#141542"
+surface    = "#1e2459"
+muted      = "#8d90a5"
+
+[phase.night]
+accent     = "#807dff"
+background = "#060c2f"
+surface    = "#0f1843"
+foreground = "#dddee4"
+muted      = "#83869d"

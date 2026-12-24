@@ -44,7 +44,7 @@ One object sits over your windows: **the Core**. At rest it is a capsule of
 status. It opens into the launcher and command palette (`Super+Space`), quick
 settings, your day, and every question the system asks you. Windows sit on
 **the Strip**, a scrolling row built on niri. **The Sky** behind them follows
-the time of day, and each of the 55 themes has its own dawn, day, dusk and
+the time of day, and each of the 80 themes has its own dawn, day, dusk and
 night.
 
 ## What it looks like
@@ -103,7 +103,7 @@ the VM (`test/vm`):
 - Bluetooth in the Core with pairing that shows the code (against a fake
   BlueZ), `takumi doctor`, firmware through fwupd, and updates and rollback
   as conversations in the Core instead of a terminal
-- fifty-five themes with phases: Takumi's own and the community palettes
+- eighty themes with phases: Takumi's own and the community palettes
   people already use
 
 - the setup disc and disk encryption: install from the disc, one password

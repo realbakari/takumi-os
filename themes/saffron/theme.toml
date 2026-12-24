@@ -1,0 +1,38 @@
+[meta]
+name = "saffron"
+mode = "light"
+title = "Saffron"
+about = "deep plum and peach sunlight"
+
+[palette]
+accent     = "#793271"
+background = "#fff0dc"
+surface    = "#f8e6cf"
+foreground = "#191a2a"
+muted      = "#6b6565"
+red        = "#b4223c"
+yellow     = "#8a5b0f"
+green      = "#2e6c43"
+cyan       = "#0e647b"
+blue       = "#354ca7"
+magenta    = "#91357d"
+
+[phase.dawn]
+accent     = "#703279"
+background = "#ffeed9"
+surface    = "#f8e4cc"
+
+[phase.dusk]
+accent     = "#793264"
+background = "#fce9d8"
+surface    = "#f6dfcc"
+muted      = "#676161"
+
+[phase.night]
+accent     = "#793257"
+background = "#eee0ce"
+surface    = "#e8d7c2"
+foreground = "#272735"
+muted      = "#635d5d"
+yellow     = "#7f540d"
+green      = "#2c6840"

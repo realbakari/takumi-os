@@ -774,7 +774,7 @@ function plan(q) {
 function startRows() {
   return [
     !net.current && { id:"start:wifi", title:"Connect to Wi-Fi", sub:"Pick a network and type its password", icon:"wifi", kind:"Start", score:1.01, run:() => openCoreWith("wifi") },
-    { id:"start:look", title:"Pick a look", sub:"Fifty-five themes; the sky follows your clock", icon:"sun", kind:"Start", score:1, run:() => openCoreWith("theme") },
+    { id:"start:look", title:"Pick a look", sub:"Eighty themes; the sky follows your clock", icon:"sun", kind:"Start", score:1, run:() => openCoreWith("theme") },
     { id:"start:keys", title:"Keys you already know", sub:"Super works like Command: copy, paste, undo, in every app", icon:"cmd", kind:"Start", score:.99, run:() => openCoreWith("keys") },
     { id:"start:apps", title:"Get your apps", sub:"Type an app's name: Spotify, Zoom, Steam, VS Code", icon:"down", kind:"Start", score:.98, run:() => openCoreWith("get") },
     { id:"start:assistant", title:"Set up the assistant", sub:"It runs on this computer and asks before it acts", icon:"quote", kind:"Start", score:.97, interactive:true, run:() => notice("term", "Set up the assistant", "opens a terminal: it downloads a model") },

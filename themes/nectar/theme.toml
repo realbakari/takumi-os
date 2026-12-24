@@ -1,0 +1,39 @@
+[meta]
+name = "nectar"
+mode = "light"
+title = "Nectar"
+about = "marigold on whipped cream"
+
+[palette]
+accent     = "#9c5600"
+background = "#fff7dc"
+surface    = "#f9eecd"
+foreground = "#191a2a"
+muted      = "#6b6865"
+red        = "#b4223c"
+yellow     = "#955f03"
+green      = "#327034"
+cyan       = "#136d6e"
+blue       = "#3a559a"
+magenta    = "#963973"
+
+[phase.dawn]
+accent     = "#a23400"
+background = "#fff4d9"
+surface    = "#f9ecca"
+
+[phase.dusk]
+accent     = "#846200"
+background = "#fcefd8"
+surface    = "#f7e7ca"
+muted      = "#676461"
+yellow     = "#8f5b03"
+
+[phase.night]
+accent     = "#6c6400"
+background = "#eee7ce"
+surface    = "#e9dfc0"
+foreground = "#272735"
+muted      = "#63605d"
+yellow     = "#895703"
+green      = "#306c32"

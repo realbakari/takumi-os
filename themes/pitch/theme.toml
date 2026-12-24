@@ -1,0 +1,37 @@
+[meta]
+name = "pitch"
+mode = "dark"
+title = "Pitch"
+about = "lemon neon over soft black"
+
+[palette]
+accent     = "#d2f850"
+background = "#10120e"
+surface    = "#1f231a"
+foreground = "#ebeceb"
+muted      = "#8b8d8a"
+red        = "#ff7389"
+yellow     = "#efdb61"
+green      = "#8be098"
+cyan       = "#79d3cd"
+blue       = "#90aaeb"
+magenta    = "#e69cd0"
+
+[phase.dawn]
+accent     = "#f8f750"
+background = "#1c1b15"
+surface    = "#2a2b20"
+muted      = "#90928f"
+
+[phase.dusk]
+accent     = "#b3f850"
+background = "#1c1816"
+surface    = "#2a2822"
+muted      = "#90928f"
+
+[phase.night]
+accent     = "#94f850"
+background = "#0d0e0b"
+surface    = "#181c15"
+foreground = "#dedfde"
+muted      = "#868885"

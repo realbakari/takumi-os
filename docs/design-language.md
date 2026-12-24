@@ -19,7 +19,7 @@ bug.
 
 ## The sky belongs to the theme
 
-Takumi's seventeen native themes ship cohesive 16:9 artwork tailored to their
+Takumi's 42 original themes ship 16:9 artwork tailored to their
 palettes (`themes/<name>/skies/default.jpg`). Themes without custom
 images get a distinct procedural landscape painted from the theme's name, full
 palette and the clock: a disc that rises, crosses and sets over theme-seeded

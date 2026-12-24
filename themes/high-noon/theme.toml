@@ -1,0 +1,37 @@
+[meta]
+name = "high-noon"
+mode = "light"
+title = "High Noon"
+about = "royal blue on warm chalk"
+
+[palette]
+accent     = "#274dbd"
+background = "#fcf8ee"
+surface    = "#f7ecd9"
+foreground = "#191a2b"
+muted      = "#69686c"
+red        = "#b4223c"
+yellow     = "#874f18"
+green      = "#246f41"
+cyan       = "#04727e"
+blue       = "#2b60b0"
+magenta    = "#873893"
+
+[phase.dawn]
+accent     = "#2468ae"
+background = "#fcf5ea"
+surface    = "#f7ead6"
+
+[phase.dusk]
+accent     = "#2731bd"
+background = "#faf0e9"
+surface    = "#f5e5d5"
+muted      = "#656468"
+
+[phase.night]
+accent     = "#3827bd"
+background = "#ece8df"
+surface    = "#e7ddcb"
+foreground = "#272737"
+muted      = "#616064"
+cyan       = "#046974"

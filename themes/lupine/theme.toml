@@ -1,0 +1,40 @@
+[meta]
+name = "lupine"
+mode = "light"
+title = "Lupine"
+about = "bluebells fading into mist"
+
+[palette]
+accent     = "#5141b3"
+background = "#f2f5ff"
+surface    = "#e6e9fb"
+foreground = "#191a2c"
+muted      = "#666873"
+red        = "#b4223c"
+yellow     = "#8b4917"
+green      = "#296d3e"
+cyan       = "#097079"
+blue       = "#3063af"
+magenta    = "#8c3694"
+
+[phase.dawn]
+accent     = "#414cb3"
+background = "#f3f2fa"
+surface    = "#e7e7f6"
+muted      = "#62646e"
+
+[phase.dusk]
+accent     = "#6641b3"
+background = "#f0edf9"
+surface    = "#e5e2f5"
+muted      = "#62646e"
+
+[phase.night]
+accent     = "#7b41b3"
+background = "#e2e5ee"
+surface    = "#d7daeb"
+foreground = "#262739"
+muted      = "#5a5c66"
+green      = "#27693c"
+cyan       = "#09686f"
+blue       = "#2e5fa8"

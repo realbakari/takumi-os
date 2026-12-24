@@ -1,0 +1,37 @@
+[meta]
+name = "charcoal"
+mode = "dark"
+title = "Charcoal"
+about = "graphite and cold silver"
+
+[palette]
+accent     = "#c1c8d1"
+background = "#151619"
+surface    = "#242529"
+foreground = "#ececec"
+muted      = "#8e8f90"
+red        = "#ff7389"
+yellow     = "#edba70"
+green      = "#89db95"
+cyan       = "#77dbd4"
+blue       = "#8ebcfa"
+magenta    = "#db96e6"
+
+[phase.dawn]
+accent     = "#c1ccd1"
+background = "#211f20"
+surface    = "#2f2d2f"
+muted      = "#979798"
+
+[phase.dusk]
+accent     = "#c1c5d1"
+background = "#201b21"
+surface    = "#2e2a30"
+muted      = "#939394"
+
+[phase.night]
+accent     = "#c1c2d1"
+background = "#111114"
+surface    = "#1c1d20"
+foreground = "#dfdfdf"
+muted      = "#898a8b"

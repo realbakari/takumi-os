@@ -1,0 +1,42 @@
+[meta]
+name = "baltic"
+mode = "light"
+title = "Baltic"
+about = "deep teal in sea fog"
+
+[palette]
+accent     = "#005c71"
+background = "#e8f3f5"
+surface    = "#d6e6e9"
+foreground = "#191a2b"
+muted      = "#5e636b"
+red        = "#b4223c"
+yellow     = "#78620e"
+green      = "#207047"
+cyan       = "#00647b"
+blue       = "#274ba7"
+magenta    = "#833979"
+
+[phase.dawn]
+accent     = "#006c68"
+background = "#e9f0f0"
+surface    = "#d8e4e5"
+yellow     = "#735e0d"
+
+[phase.dusk]
+accent     = "#004771"
+background = "#e7ebf0"
+surface    = "#d6dfe4"
+muted      = "#5a5f67"
+yellow     = "#735e0d"
+green      = "#1f6c44"
+
+[phase.night]
+accent     = "#003371"
+background = "#d9e3e5"
+surface    = "#c8d7da"
+foreground = "#252737"
+muted      = "#565b63"
+red        = "#ad213a"
+yellow     = "#6a560c"
+green      = "#1e6841"

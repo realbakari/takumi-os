@@ -1,0 +1,37 @@
+[meta]
+name = "reef"
+mode = "dark"
+title = "Reef"
+about = "papaya orange and deep petrol"
+
+[palette]
+accent     = "#ffaf61"
+background = "#071f22"
+surface    = "#112f32"
+foreground = "#ebeded"
+muted      = "#8c9798"
+red        = "#ff7389"
+yellow     = "#f4c263"
+green      = "#90d88f"
+cyan       = "#7ed8cf"
+blue       = "#95b0ed"
+magenta    = "#e894d9"
+
+[phase.dawn]
+accent     = "#ff8a61"
+background = "#132728"
+surface    = "#1d3637"
+muted      = "#959fa0"
+
+[phase.dusk]
+accent     = "#ffcc61"
+background = "#132429"
+surface    = "#1c3338"
+muted      = "#919b9c"
+
+[phase.night]
+accent     = "#ffe961"
+background = "#06181b"
+surface    = "#0d2528"
+foreground = "#dde1e1"
+muted      = "#828e90"

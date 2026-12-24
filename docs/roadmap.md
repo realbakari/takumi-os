@@ -5,7 +5,7 @@
 | 0.1 | Design and skeleton | done |
 | 0.2 | Installs on Arch and runs the desktop | done in the VM (Arch Linux ARM): installer, login screen, session, shell |
 | 0.3 | Rooms | done in the VM: update, accept on a good start, automatic return from a failed room with a login report, rollback, prune |
-| 0.4 | Phases and themes | done: the painted Sky, crossfades, the login screen wears your theme, a night light on the phase clock, fifty-five themes previewed live in the Palette |
+| 0.4 | Phases and themes | done: the painted Sky, crossfades, the login screen wears your theme, a night light on the phase clock, eighty themes previewed live in the Palette |
 | 0.5 | Intent | written for Claude (through Claude Code or an Anthropic API key) and OpenAI, acting only through `takumi` commands, with the plan shown before Enter and every risky step asked in the Core ([intent.md](intent.md)); tested against fake engines, not yet with a real account |
 | 0.6 | Setup disc | done in the VM: Takumi's own disc builder, keyboard, place, name and password, erase or install beside Windows, encryption with a recovery code, one password from boot to desktop ([iso.md](iso.md), [setup.md](setup.md)) |
 | 0.7 | Real hardware | x86_64 laptops first; hardware quirks as data applied inside the room being built |

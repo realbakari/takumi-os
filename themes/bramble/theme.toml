@@ -1,0 +1,38 @@
+[meta]
+name = "bramble"
+mode = "dark"
+title = "Bramble"
+about = "mulberry ink with a pink edge"
+
+[palette]
+accent     = "#f69bc4"
+background = "#2a0d1c"
+surface    = "#401a2c"
+foreground = "#eeebec"
+muted      = "#9c8f95"
+red        = "#ff7652"
+yellow     = "#f3be6e"
+green      = "#8fd599"
+cyan       = "#7dd5d8"
+blue       = "#94aff8"
+magenta    = "#e691e5"
+
+[phase.dawn]
+accent     = "#f69bd9"
+background = "#351622"
+surface    = "#4a2232"
+muted      = "#a09399"
+red        = "#ff7389"
+
+[phase.dusk]
+accent     = "#f69bb3"
+background = "#341323"
+surface    = "#491f32"
+muted      = "#a09399"
+
+[phase.night]
+accent     = "#f69ba3"
+background = "#210a16"
+surface    = "#331523"
+foreground = "#e2dee0"
+muted      = "#94858c"

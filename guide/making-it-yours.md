@@ -20,7 +20,7 @@ after the rest, with the theme's icons and your fonts.
 
 ![Themes shown before choosing](../docs/screens/themes.jpg)
 
-Fifty-five themes come with Takumi, light and dark. A theme's name finds it
+Eighty themes come with Takumi, light and dark. A theme's name finds it
 from anywhere: type `matcha` or `nord`.
 
 | | Mac | Windows | Takumi |

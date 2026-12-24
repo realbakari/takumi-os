@@ -1,0 +1,39 @@
+[meta]
+name = "celadon"
+mode = "light"
+title = "Celadon"
+about = "jade glaze on pale porcelain"
+
+[palette]
+accent     = "#0a6f5a"
+background = "#eaf6ef"
+surface    = "#ddece6"
+foreground = "#191a2b"
+muted      = "#63686c"
+red        = "#b4223c"
+yellow     = "#83540d"
+green      = "#217337"
+cyan       = "#01706e"
+blue       = "#2863a4"
+magenta    = "#843c85"
+
+[phase.dawn]
+accent     = "#0a6f42"
+background = "#ebf3eb"
+surface    = "#dfeae2"
+
+[phase.dusk]
+accent     = "#0a6f6d"
+background = "#e9eeea"
+surface    = "#dce5e2"
+muted      = "#5f6468"
+
+[phase.night]
+accent     = "#0a5f6f"
+background = "#dbe6df"
+surface    = "#cfddd7"
+foreground = "#262737"
+muted      = "#575c60"
+green      = "#1f6a33"
+cyan       = "#016866"
+blue       = "#265f9d"

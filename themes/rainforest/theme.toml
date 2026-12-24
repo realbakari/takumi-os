@@ -1,0 +1,37 @@
+[meta]
+name = "rainforest"
+mode = "dark"
+title = "Rainforest"
+about = "fern green under a pine canopy"
+
+[palette]
+accent     = "#91e8a9"
+background = "#0c201c"
+surface    = "#16312b"
+foreground = "#ebedec"
+muted      = "#8e9795"
+red        = "#ff7389"
+yellow     = "#e8d16b"
+green      = "#84de9d"
+cyan       = "#71d7d7"
+blue       = "#88aff5"
+magenta    = "#df9ae0"
+
+[phase.dawn]
+accent     = "#91e895"
+background = "#182822"
+surface    = "#223831"
+muted      = "#979f9d"
+
+[phase.dusk]
+accent     = "#91e8b9"
+background = "#182523"
+surface    = "#213532"
+muted      = "#939b99"
+
+[phase.night]
+accent     = "#91e8c9"
+background = "#091916"
+surface    = "#112722"
+foreground = "#dee1e0"
+muted      = "#848f8c"

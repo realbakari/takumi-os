@@ -1,0 +1,39 @@
+[meta]
+name = "nacre"
+mode = "light"
+title = "Nacre"
+about = "oyster white with a lilac sheen"
+
+[palette]
+accent     = "#76409d"
+background = "#f6f1fa"
+surface    = "#efe7f3"
+foreground = "#191a2b"
+muted      = "#686670"
+red        = "#b4223c"
+yellow     = "#8a5f14"
+green      = "#2d6d4a"
+cyan       = "#0e6480"
+blue       = "#354cac"
+magenta    = "#913681"
+
+[phase.dawn]
+accent     = "#60409d"
+background = "#f6eff5"
+surface    = "#f0e5ef"
+
+[phase.dusk]
+accent     = "#87409d"
+background = "#f4eaf4"
+surface    = "#ede0ee"
+muted      = "#64626c"
+yellow     = "#845b13"
+
+[phase.night]
+accent     = "#8c3b91"
+background = "#e6e1ea"
+surface    = "#dfd8e3"
+foreground = "#262737"
+muted      = "#605e68"
+yellow     = "#7f5712"
+green      = "#2b6947"

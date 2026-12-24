@@ -1,0 +1,38 @@
+[meta]
+name = "orchid"
+mode = "dark"
+title = "Orchid"
+about = "magenta streaming through aubergine"
+
+[palette]
+accent     = "#ee8cd8"
+background = "#230d28"
+surface    = "#381a3e"
+foreground = "#edebed"
+muted      = "#948a96"
+red        = "#ff7389"
+yellow     = "#f2b770"
+green      = "#8ed498"
+cyan       = "#7cd4d8"
+blue       = "#93b1fb"
+magenta    = "#e290e7"
+
+[phase.dawn]
+accent     = "#ed8cee"
+background = "#2e162e"
+surface    = "#422243"
+muted      = "#9c939e"
+
+[phase.dusk]
+accent     = "#ee8cc6"
+background = "#2d132f"
+surface    = "#411f43"
+muted      = "#9c939e"
+
+[phase.night]
+accent     = "#ee8cb4"
+background = "#1c0a20"
+surface    = "#2c1531"
+foreground = "#e1dee1"
+muted      = "#908592"
+red        = "#ff7652"

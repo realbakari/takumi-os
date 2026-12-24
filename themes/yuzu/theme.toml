@@ -1,0 +1,39 @@
+[meta]
+name = "yuzu"
+mode = "light"
+title = "Yuzu"
+about = "citron zest on fresh linen"
+
+[palette]
+accent     = "#596700"
+background = "#f7fadf"
+surface    = "#eef2ce"
+foreground = "#191a2b"
+muted      = "#686967"
+red        = "#b4223c"
+yellow     = "#8c6303"
+green      = "#2a7235"
+cyan       = "#0a6c6e"
+blue       = "#31549a"
+magenta    = "#8d3b71"
+
+[phase.dawn]
+accent     = "#675d00"
+background = "#f7f7dc"
+surface    = "#eff0cb"
+
+[phase.dusk]
+accent     = "#466700"
+background = "#f5f2db"
+surface    = "#eceacb"
+muted      = "#646563"
+yellow     = "#865f03"
+
+[phase.night]
+accent     = "#336700"
+background = "#e7ead1"
+surface    = "#dfe2c1"
+foreground = "#262736"
+muted      = "#60615f"
+yellow     = "#815b03"
+green      = "#286d33"

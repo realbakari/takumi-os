@@ -1,0 +1,37 @@
+[meta]
+name = "aonagi"
+mode = "dark"
+title = "Aonagi"
+about = "mint light on midnight tides"
+
+[palette]
+accent     = "#72edcb"
+background = "#071c27"
+surface    = "#142c38"
+foreground = "#ebeced"
+muted      = "#8c959a"
+red        = "#ff7389"
+yellow     = "#e4bc6f"
+green      = "#80df93"
+cyan       = "#6edfd1"
+blue       = "#85c2f9"
+magenta    = "#d09be6"
+
+[phase.dawn]
+accent     = "#72edae"
+background = "#13242d"
+surface    = "#20333d"
+muted      = "#959da2"
+
+[phase.dusk]
+accent     = "#72ede2"
+background = "#13212e"
+surface    = "#1f303e"
+muted      = "#91999e"
+
+[phase.night]
+accent     = "#72e2ed"
+background = "#06161f"
+surface    = "#10232c"
+foreground = "#dde0e1"
+muted      = "#828c92"

@@ -1,0 +1,38 @@
+[meta]
+name = "lacustre"
+mode = "light"
+title = "Lacustre"
+about = "alpine blue with glacial whites"
+
+[palette]
+accent     = "#1253a1"
+background = "#edf7fc"
+surface    = "#dfecf4"
+foreground = "#191a2c"
+muted      = "#646872"
+red        = "#b4223c"
+yellow     = "#845415"
+green      = "#226f41"
+cyan       = "#02707b"
+blue       = "#295dad"
+magenta    = "#85388d"
+
+[phase.dawn]
+accent     = "#116f9b"
+background = "#eef4f7"
+surface    = "#e1eaf0"
+
+[phase.dusk]
+accent     = "#1239a1"
+background = "#ebeff6"
+surface    = "#dee5ef"
+muted      = "#60646d"
+
+[phase.night]
+accent     = "#121fa1"
+background = "#dee7ec"
+surface    = "#d1dde4"
+foreground = "#262738"
+muted      = "#5c6069"
+green      = "#216b3e"
+cyan       = "#026871"

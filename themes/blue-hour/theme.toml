@@ -1,0 +1,37 @@
+[meta]
+name = "blue-hour"
+mode = "dark"
+title = "Blue Hour"
+about = "periwinkle over a violet harbour"
+
+[palette]
+accent     = "#b9acf9"
+background = "#181632"
+surface    = "#272645"
+foreground = "#ececee"
+muted      = "#9393a0"
+red        = "#ff7389"
+yellow     = "#ecd674"
+green      = "#88d7ae"
+cyan       = "#76c7e0"
+blue       = "#8d9efe"
+magenta    = "#e393e1"
+
+[phase.dawn]
+accent     = "#acb1f9"
+background = "#241f37"
+surface    = "#322e49"
+muted      = "#9b9ba8"
+
+[phase.dusk]
+accent     = "#c7acf9"
+background = "#231b38"
+surface    = "#312a4a"
+muted      = "#9797a4"
+
+[phase.night]
+accent     = "#d5acf9"
+background = "#131128"
+surface    = "#1f1e37"
+foreground = "#dfdfe3"
+muted      = "#8a8a98"
