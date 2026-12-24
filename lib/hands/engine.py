@@ -367,12 +367,18 @@ class Engine:
             self.write_draw()
             return item["id"]
 
-    def show_words(self, text: str) -> None:
+    def show_words(self, text: str, *, ring: dict | None = None) -> None:
         text = text.strip()
         if not text:
             return
-        self.draw({"id": "w", "kind": "words", "output": self.output, "x": 0, "y": 0, "text": text[:400],
-                   "color": conf_get("words", "ink"), "size": 18})
+        color = conf_get("words", "ink")
+        # Keep the pointer thread from publishing a new teaching target
+        # with the preceding step's explanation. draw() commits both items.
+        with self.lock:
+            if ring is not None:
+                self.items["t"] = {**ring, "id": "t", "output": self.output}
+            self.draw({"id": "w", "kind": "words", "x": 0, "y": 0, "text": text[:400],
+                       "color": color, "size": 18})
         self.rec.write(words=text)
         self.set_state(step=text.split("\n")[0][:120])
 
@@ -1108,9 +1114,11 @@ class Engine:
             r = 28
         else:
             return self.result(act, "Say where to press: a part's id, or x and y.", error=True)
-        self.draw({"id": "t", "kind": "ring", "x": x, "y": y, "r": max(16, r)})
+        ring = {"id": "t", "kind": "ring", "x": x, "y": y, "r": max(16, r)}
         if why:
-            self.show_words(why)
+            self.show_words(why, ring=ring)
+        else:
+            self.draw(ring)
         return self.result(act, "Shown; the person has not pressed it yet.", teach=True)
 
     def wait_for_press(self) -> list:

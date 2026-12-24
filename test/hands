@@ -263,6 +263,24 @@ check "the record keeps what was said, and how" 'jq -e "select(.said == \"no, le
 end
 
 # --- 6b. Teaching: a ring and why, nothing pressed, then it waits for the person's own press. A sketch.
+python3 - <<'PY'
+import sys, threading
+from unittest.mock import Mock
+sys.path.insert(0, "lib/hands")
+from engine import Engine
+
+teacher = Engine.__new__(Engine)
+teacher.lock = threading.RLock()
+teacher.items = {"w": {"text": "Previous step"}}
+teacher.output, teacher.scale = "display", 1
+teacher.rec, teacher.set_state = Mock(), Mock()
+frames = []
+teacher.write_draw = lambda: frames.append(teacher.items.copy())
+for x, why in [(10, "First"), (80, "Second")]:
+    teacher.do_teach({"id": "step", "input": {"x": x, "y": 20, "why": why}})
+assert [(f["t"]["x"], f["w"]["text"]) for f in frames] == [(10, "First"), (80, "Second")]
+assert all(f["t"]["output"] == f["w"]["output"] == "display" for f in frames)
+PY
 begin '{"acts": [{"kind": "teach", "name": "teach", "input": {"part": "p2", "why": "Bold is here, in the toolbar"}}, {"kind": "draw", "name": "sketch", "input": {"strokes": [[[10, 10], [20, 30], [40, 10]]], "boxes": [{"x": 100, "y": 50, "w": 60, "h": 40}]}}]}
 {"text": "Done."}'
 takumi hands tell --from voice-held "show me how to make it bold" >/dev/null

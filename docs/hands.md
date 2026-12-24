@@ -214,7 +214,7 @@ screenshot's; the engine turns one into the other):
 A `words` item with `x` and `y` both 0 sits under the Core.
 
 **Teaching.** Asked to show rather than do, the model calls `teach`: the
-engine rings the place (id `t`) with words saying why, presses nothing, and
+engine publishes the ring (id `t`) and its explanation together, presses nothing, and
 waits in mode `waiting` for your own press (a `touched` line that is not a
 move, then 0.8 s of quiet) or new words; then it clears the ring and looks
 again for the next step.
