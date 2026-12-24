@@ -196,3 +196,19 @@ load("../Look/Faces", "appOf", faces);
 assert.equal(faces.appOf("org.quickshell", "Choose in Files", true), "takumi-files");
 assert.equal(faces.appOf("org.quickshell", "Private.pdf", false), "takumi:Private.pdf");
 assert.equal(faces.appOf("org.quickshell", "Private.pdf", true), "takumi:Takumi");
+
+// A direct launch with a query must work without a second keystroke.
+// Simulate the outer active binding still holding its old value.
+const direct = {
+    suspended: true, active: false, browsing: false, browsingThemes: false,
+    checkCatalogues() {}, refresh() { direct.seen = !direct.gridOnly; }
+};
+const gridBinding = fs.readFileSync("shell/Core/Open.qml", "utf8").match(/^        gridOnly: (.+)$/m)[1];
+direct.pane = direct;
+Object.defineProperty(direct, "gridOnly", { get() { return vm.runInNewContext(gridBinding, direct); } });
+load("Providers", "resume", direct);
+direct.resume();
+assert.equal(direct.seen, true);
+direct.browsingThemes = true;
+direct.resume();
+assert.equal(direct.seen, false);

@@ -268,7 +268,16 @@ QtObject {
         lastWarm = now;
         warmCache();
     }
+    // onActiveChanged can run before a binding to pane.active sees its
+    // new value. Enable results here before the very first lookup.
+    property bool suspended: true
+    function resume() {
+        suspended = false;
+        checkCatalogues();
+        refresh();
+    }
     function suspend() {
+        suspended = true;
         needsMenu = true;
         generation++;
         debounce.stop();

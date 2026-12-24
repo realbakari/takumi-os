@@ -272,7 +272,7 @@ Item {
         id: providers
         niri: pane.niri
         query: field.text
-        gridOnly: !pane.active || pane.browsing || pane.browsingThemes
+        gridOnly: suspended || pane.browsing || pane.browsingThemes
         emojiOnly: pane.browsingEmoji
         onMenuNeeded: providers.readMenu(pane.niri.focusedWindow())
         onAppsLoaded: rows => pane.showApps(rows)
@@ -323,8 +323,7 @@ Item {
             previewSafety.stop();
             Theme.peekCache = ({});
             field.text = pane.core.query; pane.core.query = "";
-            providers.checkCatalogues();
-            providers.refresh();
+            providers.resume();
             armed = ""; card = null; pinnedId = ""; altHeld = false; stripIndex = -1; themeModeFilter = "all";
             strip.pointer = Qt.point(-1, -1); browse.pointer = Qt.point(-1, -1);   // a pointer resting there takes nothing
             if (!talker.running) { talk = null; answer.text = ""; }
