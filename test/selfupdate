@@ -155,6 +155,12 @@ echo original > "$link/shell.qml"
 out=$(takumi session desktop)
 check "desktop uses the installed shell and a cache for its own revision" '[[ "$link" -ef "$TAKUMI_SHELL_DIR" && "$out" == "$third $t/run/takumi/qml/$third -c takumi" ]]'
 check "the folder the dock watches is there before the desktop, also where no revision is known" 'rm -rf "$t/run2"; mkdir "$t/run2"; XDG_RUNTIME_DIR=$t/run2 TAKUMI_COMMIT_FILE=/dev/null takumi session desktop >/dev/null && [[ -d "$t/run2/takumi" ]]'
+printf '#!/bin/sh\necho "${TAKUMI_SESSION_MOD:-Super} ${QSG_RENDER_LOOP:-auto}"\n' > "$t/bin/qs"
+touch "$t/vm"
+unset TAKUMI_SESSION_MOD QSG_RENDER_LOOP
+check "only a software VM uses the basic Qt loop" '[[ "$(TAKUMI_VM_MARK=$t/vm TAKUMI_DRAWING=software takumi session desktop)" == "Alt basic" ]]'
+check "an explicit render loop wins" '[[ "$(TAKUMI_VM_MARK=$t/vm TAKUMI_DRAWING=software QSG_RENDER_LOOP=threaded takumi session desktop)" == "Alt threaded" ]]'
+check "physical graphics recovery keeps the real modifier and renderer" '[[ "$(TAKUMI_VM_MARK=$t/absent TAKUMI_DRAWING=software takumi session desktop)" == "Super auto" ]]'
 check "previous desktop files are preserved" 'grep -qx original "$XDG_CONFIG_HOME"/quickshell/.takumi-before.*/original/shell.qml'
 unlink "$link"; ln -s "$t/missing" "$link"
 takumi session desktop >/dev/null

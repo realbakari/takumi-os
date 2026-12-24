@@ -20,7 +20,13 @@ Command+Space for Spotlight: Alt+Space opens the Core, Alt+L locks.
 Alt+Period opens Emoji. Shortcuts that already require both Super and
 Alt keep both keys, including Super+Alt+Period to stop agents and
 Super+Alt+Space for Hands. Alt+Arrow moves focus, while Super+Alt+Arrow
-pans the zoomed view.
+pans the zoomed view. The shortcut sheet and Palette show Alt for
+desktop actions. Harmony editing shortcuts still use Super.
+
+On a VM marked for software drawing the shell starts with Qt's basic
+render loop, keeping scene updates and drawing on one thread. An explicit
+`QSG_RENDER_LOOP` takes precedence. The renderer itself is unchanged.
+A physical computer using software fallback keeps its normal Qt loop.
 
 ## First run
 

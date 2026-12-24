@@ -68,6 +68,15 @@ check "\"files\" still finds Nautilus" '[[ "$(jq -r "select(.title == \"Nautilus
 # --- Settings by topic, for "settings", "preferences" or "control panel".
 topics=$(index commands settings | jq -c 'select(.kind == "Topic")')
 check "the fast catalogue matches all settings rows" '[[ "$(index topics)" == "$topics" ]]'
+touch "$t/vm"
+TAKUMI_VM_MARK=$t/vm index keys > "$t/virtual"
+TAKUMI_VM_MARK=$t/absent index keys > "$t/physical"
+check "shortcut IDs remain stable on the virtual desktop" 'cmp <(jq -r .id "$t/physical") <(jq -r .id "$t/virtual")'
+shortcut_labels() { jq -r .subtitle "$1"; }
+check "Alt opens Quick settings in the VM" '[[ "$(jq -r "select(.view == \"quick\") | .subtitle" "$t/virtual")" == Alt+I ]]'
+check "Harmony, two-modifier chords and alternative keys" 'shortcut_labels "$t/virtual" > "$t/labels" &&
+  grep -Fxq "Super+Alt+Escape" "$t/labels" && grep -Fxq "Super+C · V · X" "$t/labels" && grep -Fxq "Alt+. or Alt+;" "$t/labels"'
+check "the normal desktop keeps its modifier" '[[ "$(jq -r "select(.view == \"quick\") | .subtitle" "$t/physical")" == Super+I ]]'
 check "the quick settings shortcut opens its panel" '[[ "$(index keys | jq -r "select(.id == \"key:Super+I\") | .view")" == quick ]]'
 check "a preview can be chosen explicitly" '[[ "$(index commands preview | jq -r "select(.id == \"cmd:intent preview\") | .risk")" == 1 ]]'
 check "twelve topics, Help last" '[[ "$(jq -r .title <<< "$topics" | tr "\n" "|")" == "Wi-Fi|Bluetooth|Sound|Displays|Keyboard & mouse|Power & battery|Look|Apps|Privacy & security|Accessibility|Backups|Help|" ]]'

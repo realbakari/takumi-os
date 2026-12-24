@@ -171,57 +171,60 @@ ROWS
   keys)
     # The keys worth knowing, as rows: typing "keys", "screenshot" or "copy" shows the key.
     keys_table() { cat <<'KEYS'
-Super+Space|Open the Core: find anything|search spotlight launcher start menu
+Mod+Space|Open the Core: find anything|search spotlight launcher start menu
 Super+C · V · X|Copy, paste, cut, in every app|copy paste cut clipboard command
 Super+Z · Shift+Z|Undo, redo|undo redo
 Super+A · S · F|Select all, save, find|select save find
 Super+W · T · N|Close tab, new tab, new window|tab window
-Super+Return|New terminal|terminal console
-Super+B|Browser|browser web firefox
-Super+E|Files|files finder explorer folders
-Super+Q|Close the window|close quit
-Super+← →|Move along the strip|move switch windows
-Super+↑ ↓|Up and down: windows in a column, then workspaces|workspaces spaces desktops
-Super+1 … 9|Go to a workspace|workspaces spaces desktops
-Super+Ctrl+1 … 5|Move the window to a workspace|move workspace
-Super+R|Change the window's width|resize width size
-Super+M|Fill the strip with this window|maximize fullscreen zoom
-Super+G|Show the column as tabs, one window at a time, and back|tabs tabbed group stack column
-Super+O|See everything|overview mission control expose task view
-Super+Tab|Switch windows: tap for the last one, hold Super to choose|switch alt tab cmd tab windows recent
-Super+`|The same app's other windows|switch windows app
-Super+Ctrl+↑|Float a window above the strip, and back|float floating on top pop out
-Super+Ctrl+← →|Go to the screen on that side|monitor screen display other
-Super+Shift+Ctrl+← →|Move the window to the screen on that side|monitor screen display move
-Super+L|Lock the screen|lock away
-Super+Shift+3|Screenshot of the screen|screenshot capture print
+Mod+Return|New terminal|terminal console
+Mod+B|Browser|browser web firefox
+Mod+E|Files|files finder explorer folders
+Mod+Q|Close the window|close quit
+Mod+← →|Move along the strip|move switch windows
+Mod+↑ ↓|Up and down: windows in a column, then workspaces|workspaces spaces desktops
+Mod+1 … 9|Go to a workspace|workspaces spaces desktops
+Mod+Ctrl+1 … 5|Move the window to a workspace|move workspace
+Mod+R|Change the window's width|resize width size
+Mod+M|Fill the strip with this window|maximize fullscreen zoom
+Mod+G|Show the column as tabs, one window at a time, and back|tabs tabbed group stack column
+Mod+O|See everything|overview mission control expose task view
+Mod+Tab|Switch windows: tap for the last one, hold Super to choose|switch alt tab cmd tab windows recent
+Mod+`|The same app's other windows|switch windows app
+Mod+Ctrl+↑|Float a window above the strip, and back|float floating on top pop out
+Mod+Ctrl+← →|Go to the screen on that side|monitor screen display other
+Mod+Shift+Ctrl+← →|Move the window to the screen on that side|monitor screen display move
+Mod+L|Lock the screen|lock away
+Mod+Shift+3|Screenshot of the screen|screenshot capture print
 Super+Alt+Escape|Force quit an app|force quit kill stuck frozen not responding
 Super+Alt+= · - · 0|Zoom in, out, off|zoom magnifier magnify accessibility
 Super+Alt+Page Up · Page Down|The notice before, the next notice|notices notifications next previous
-Super+Shift+4|Screenshot of a part|screenshot capture region
-Super+Shift+5|Screenshot of a window|screenshot capture window
-Super+Shift+6|Record the screen, again to stop|record recording video screencast capture
-Super+Shift+7|Screenshot of a part, then mark it up|screenshot markup annotate draw arrow
-Super+H|Dictate: speak, then press again to type it|dictation dictate voice speech speak talk typing
-Super+Shift+Space|Act on the notice: its button, or copy its code|notification notice message act copy code
-Super+Escape|Put every notice away|notification notice message dismiss clear
-Super+Ctrl+Enter or Super+F5|Screen reader on or off|accessibility screen reader orca blind speech narrator voiceover
-Super+U|Accessibility: screen reader, pointer, sticky keys, contrast|accessibility a11y ease of access
+Mod+Shift+4|Screenshot of a part|screenshot capture region
+Mod+Shift+5|Screenshot of a window|screenshot capture window
+Mod+Shift+6|Record the screen, again to stop|record recording video screencast capture
+Mod+Shift+7|Screenshot of a part, then mark it up|screenshot markup annotate draw arrow
+Mod+H|Dictate: speak, then press again to type it|dictation dictate voice speech speak talk typing
+Mod+Shift+Space|Act on the notice: its button, or copy its code|notification notice message act copy code
+Mod+Escape|Put every notice away|notification notice message dismiss clear
+Mod+Ctrl+Enter or Mod+F5|Screen reader on or off|accessibility screen reader orca blind speech narrator voiceover
+Mod+U|Accessibility: screen reader, pointer, sticky keys, contrast|accessibility a11y ease of access
 Shift+Mute|Send the sound to the next output|sound output speakers headphones switch
 Alt+Mute|Mute the microphone|microphone mic mute
 Shift+Play|Choose which app the media keys control|media player music keys
-Super+I|Quick settings: Wi-Fi, Bluetooth, sound, night light|quick settings control center action center wifi bluetooth
-Super+K|Shortcut sheet: every key at a glance|keys shortcuts cheatsheet help hotkeys
-Super+P|Clipboard history: paste something copied earlier|clipboard history paste copied
-Super+. or Super+;|Emoji and symbols|emoji emoticon symbol smiley
+Mod+I|Quick settings: Wi-Fi, Bluetooth, sound, night light|quick settings control center action center wifi bluetooth
+Mod+K|Shortcut sheet: every key at a glance|keys shortcuts cheatsheet help hotkeys
+Mod+P|Clipboard history: paste something copied earlier|clipboard history paste copied
+Mod+. or Mod+;|Emoji and symbols|emoji emoticon symbol smiley
 KEYS
     }
+    # Keep history IDs stable. Only Mod follows the desktop setting.
+    mod=Super
+    if [[ -f "${TAKUMI_VM_MARK:-/etc/takumi/vm}" ]]; then mod=Alt; fi
     while IFS='|' read -r keys what words; do
       [[ -n "$keys" && "$keys" != \#* ]] || continue
       words_as_is title "$what"
-      printf '%s\037%s\037%s\n' "$keys" "$title" "$words key keys shortcut hotkey keyboard $what"
-    done < <(keys_table) | jq -Rnc 'foreach (inputs | split("\u001f")) as [$k, $t, $w] (0; . + 1;
-      {id: ("key:" + $k), title: $t, subtitle: $k, keywords: $w, glyph: "cmd", kind: "Key", run: ["true"], score: ((600 - .) / 1000)} + (if $k == "Super+I" then {view: "quick"} else {} end))'
+      printf '%s\037%s\037%s\037%s\n' "${keys//Mod+/Super+}" "${title//Super/$mod}" "$words key keys shortcut hotkey keyboard $what" "${keys//Mod+/$mod+}"
+    done < <(keys_table) | jq -Rnc 'foreach (inputs | split("\u001f")) as [$k, $t, $w, $display] (0; . + 1;
+      {id: ("key:" + $k), title: $t, subtitle: $display, keywords: $w, glyph: "cmd", kind: "Key", run: ["true"], score: ((600 - .) / 1000)} + (if $k == "Super+I" then {view: "quick"} else {} end))'
     ;;
   shelf)
     # Apps you can get by name, web apps and what you can remove: takumi app shelf filters its own rows.

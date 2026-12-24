@@ -46,4 +46,14 @@ fi
 # The dock watches files in this folder (the agents' rings, minimised windows). A folder made after it started is never
 # seen, so it is here first.
 [[ -z "${XDG_RUNTIME_DIR:-}" ]] || mkdir -p "$XDG_RUNTIME_DIR/takumi"
+# Only the VM changes the desktop modifier. Physical machines can also
+# fall back to software drawing and must keep their usual shortcuts.
+if [[ -f "${TAKUMI_VM_MARK:-/etc/takumi/vm}" ]]; then
+  export TAKUMI_SESSION_MOD=Alt
+  # Keep Qt's scene graph, but avoid competing with the compositor for
+  # a second set of frame callbacks on a CPU-only virtual display.
+  if [[ "${TAKUMI_DRAWING:-}" == software && -z "${QSG_RENDER_LOOP:-}" ]]; then
+    export QSG_RENDER_LOOP=basic
+  fi
+fi
 exec qs -c takumi

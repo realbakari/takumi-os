@@ -2,6 +2,7 @@
 // the Core, the Strip, Harmony (Mac-style app keys), capture and system. Esc closes; typing anything opens
 // the Palette with what you typed. See docs/shell.md and docs/harmony-keys.md.
 import QtQuick
+import Quickshell
 import "../Look"
 import "../Parts"
 
@@ -15,34 +16,35 @@ FocusScope {
 
     onActiveChanged: if (active) Qt.callLater(() => { if (sheet.active) sheet.forceActiveFocus(); })
 
+    readonly property string mod: Quickshell.env("TAKUMI_SESSION_MOD") === "Alt" ? "Alt" : "Super"
     readonly property var groups: [
         {
             name: Words.tr("The Core"),
             items: [
-                { key: "Super Space", d: Words.tr("Open Palette") },
-                { key: Words.tr("Hold Super Space"), d: Words.tr("Talk to Takumi") },
-                { key: "Super I", d: Words.tr("Quick settings") },
-                { key: "Super K", d: Words.tr("Shortcut sheet") },
-                { key: "Super P", d: Words.tr("Clipboard history") },
-                { key: "Super .", d: Words.tr("Emoji & symbols") },
-                { key: "Super Shift Space", d: Words.tr("Act on notice") },
-                { key: "Super Esc", d: Words.tr("Clear notices") }
+                { key: sheet.mod + " Space", d: Words.tr("Open Palette") },
+                { key: Words.tr("Hold Super Space").replace("Super", sheet.mod), d: Words.tr("Talk to Takumi") },
+                { key: sheet.mod + " I", d: Words.tr("Quick settings") },
+                { key: sheet.mod + " K", d: Words.tr("Shortcut sheet") },
+                { key: sheet.mod + " P", d: Words.tr("Clipboard history") },
+                { key: sheet.mod + " .", d: Words.tr("Emoji & symbols") },
+                { key: sheet.mod + " Shift Space", d: Words.tr("Act on notice") },
+                { key: sheet.mod + " Esc", d: Words.tr("Clear notices") }
             ]
         },
         {
             name: Words.tr("The Strip"),
             items: [
-                { key: "Super ← →", d: Words.tr("Move along strip") },
-                { key: "Super ↑ ↓", d: Words.tr("Column or workspace") },
-                { key: "Super 1…9", d: Words.tr("Go to workspace") },
-                { key: "Super R", d: Words.tr("Cycle column width") },
-                { key: "Super M", d: Words.tr("Maximize column") },
-                { key: "Super G", d: Words.tr("Column as tabs") },
-                { key: "Super O", d: Words.tr("Overview") },
-                { key: "Super Shift O", d: Words.tr("Find a window by typing") },
-                { key: "Super Tab", d: Words.tr("Recent windows") },
-                { key: "Super Ctrl ↑", d: Words.tr("Float window") },
-                { key: "Super Shift P", d: Words.tr("Pop window out") }
+                { key: sheet.mod + " ← →", d: Words.tr("Move along strip") },
+                { key: sheet.mod + " ↑ ↓", d: Words.tr("Column or workspace") },
+                { key: sheet.mod + " 1…9", d: Words.tr("Go to workspace") },
+                { key: sheet.mod + " R", d: Words.tr("Cycle column width") },
+                { key: sheet.mod + " M", d: Words.tr("Maximize column") },
+                { key: sheet.mod + " G", d: Words.tr("Column as tabs") },
+                { key: sheet.mod + " O", d: Words.tr("Overview") },
+                { key: sheet.mod + " Shift O", d: Words.tr("Find a window by typing") },
+                { key: sheet.mod + " Tab", d: Words.tr("Recent windows") },
+                { key: sheet.mod + " Ctrl ↑", d: Words.tr("Float window") },
+                { key: sheet.mod + " Shift P", d: Words.tr("Pop window out") }
             ]
         },
         {
@@ -52,18 +54,18 @@ FocusScope {
                 { key: "Super Z · Shift Z", d: Words.tr("Undo, redo") },
                 { key: "Super A · S · F", d: Words.tr("Select all, save, find") },
                 { key: "Super W · T · N", d: Words.tr("Close tab, new tab, window") },
-                { key: "Super Q", d: Words.tr("Close window") }
+                { key: sheet.mod + " Q", d: Words.tr("Close window") }
             ]
         },
         {
             name: Words.tr("Apps, capture & sound"),
             items: [
-                { key: "Super Return", d: Words.tr("Terminal") },
-                { key: "Super B · E", d: Words.tr("Browser, Files") },
-                { key: "Super Shift 3 · 4 · 5", d: Words.tr("Screen, area, window shot") },
-                { key: "Super Shift 6 · 7", d: Words.tr("Record · Shot & mark up") },
-                { key: "Super H", d: Words.tr("Voice dictation") },
-                { key: "Super L", d: Words.tr("Lock screen") },
+                { key: sheet.mod + " Return", d: Words.tr("Terminal") },
+                { key: sheet.mod + " B · E", d: Words.tr("Browser, Files") },
+                { key: sheet.mod + " Shift 3 · 4 · 5", d: Words.tr("Screen, area, window shot") },
+                { key: sheet.mod + " Shift 6 · 7", d: Words.tr("Record · Shot & mark up") },
+                { key: sheet.mod + " H", d: Words.tr("Voice dictation") },
+                { key: sheet.mod + " L", d: Words.tr("Lock screen") },
                 { key: "Shift Mute · Alt Mute", d: Words.tr("Next output · Mute mic") }
             ]
         }
