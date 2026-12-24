@@ -15,6 +15,13 @@ the preview.
 
 ## Browser downloads
 
+When the compositor starts directly in a VM or after a graphics driver failure,
+`takumi session start` sets the desktop name to `takumi` and the session type
+to Wayland. The login script imports them before starting apps. This selects
+`takumi-portals.conf`, which keeps the same Files and Core handlers as
+`niri-portals.conf`. Other requests such as Settings use GTK in these sessions
+because the GNOME backend requires an active `graphical-session.target`.
+
 The session starts `takumi-files.service` after importing the display environment. It handles
 [FileManager1](https://wiki.freedesktop.org/Specifications/file-manager-interface/) on the session bus.
 “Show in folder” selects local files together in their parent folder, including hidden items.

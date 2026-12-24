@@ -136,20 +136,27 @@ FAKE
 case "$*" in
   "msg --json outputs") cat "$FAKE/outputs" ;;
   "msg action quit --skip-confirmation") echo quit >> "$FAKE/calls"; touch "$FAKE/quit" ;;
-  *) echo "niri $* driver=${MESA_LOADER_DRIVER_OVERRIDE:-}" >> "$FAKE/calls" ;;
+  *) echo "niri $* driver=${MESA_LOADER_DRIVER_OVERRIDE:-}" >> "$FAKE/calls"
+     echo "${XDG_CURRENT_DESKTOP:-} ${XDG_SESSION_TYPE:-}" > "$FAKE/desktop" ;;
 esac
 FAKE
   printf '#!/bin/sh\necho "mesa 1:26.2.6-1"\n' > "$t/bin/pacman"
   chmod +x "$t/bin/niri-session" "$t/bin/niri" "$t/bin/pacman"
-  start() { HOME=$t/home PATH="$t/bin:$PWD/bin:$PATH" TAKUMI_COMMANDS="$t/commands:$PWD/commands" commands/session/start >/dev/null 2>&1 || true; sleep 1.2; }
+  start() { XDG_CURRENT_DESKTOP= XDG_SESSION_TYPE=tty HOME=$t/home PATH="$t/bin:$PWD/bin:$PATH" TAKUMI_COMMANDS="$t/commands:$PWD/commands" commands/session/start >/dev/null 2>&1 || true; sleep 1.2; }
   failed=$t/home/.local/state/takumi/drawing-failed
   : > "$FAKE/calls"; echo '{}' > "$FAKE/outputs"; start
   check "no screens: that start ends and niri starts again drawing on the CPU" 'grep -qx niri-session "$FAKE/calls" && grep -qx quit "$FAKE/calls" && grep -q "niri --config .*niri-software.kdl driver=kms_swrast" "$FAKE/calls"'
+  check "driver fallback supplies the desktop identity for app portals" 'grep -Fxq "takumi wayland" "$FAKE/desktop"'
   check "it is remembered with this kernel and Mesa, and said once" '[[ "$(cat "$failed")" == "$(uname -r) mesa 1:26.2.6-1" ]] && sleep 8 && grep -q "^warn|Graphics are running without their driver|" "$FAKE/notices"'
   : > "$FAKE/calls"; : > "$FAKE/notices"; start
   check "remembered: the next start draws on the CPU at once, and does not say it again" '! grep -qx niri-session "$FAKE/calls" && grep -q "driver=kms_swrast" "$FAKE/calls" && [[ ! -s "$FAKE/notices" ]]'
   echo "5.0.0 mesa 1:25.0.0-1" > "$failed"; : > "$FAKE/calls"; echo '{"Virtual-1":{}}' > "$FAKE/outputs"; start
   check "after an update the driver is tried again, and a driver that draws keeps the session" 'grep -qx niri-session "$FAKE/calls" && ! grep -q kms_swrast "$FAKE/calls" && [[ ! -e "$failed" ]]'
+  : > "$FAKE/desktop"; touch "$t/vm"; TAKUMI_VM_MARK="$t/vm" start
+  check "the VM also supplies a Wayland desktop before the first app opens" 'grep -Fxq "takumi wayland" "$FAKE/desktop" && grep -q "niri-vm.kdl" "$FAKE/calls"'
+  check "the service manager receives the same desktop and session type as compositor children" 'grep -q "import-environment .*XDG_CURRENT_DESKTOP XDG_SESSION_TYPE" default/takumi-session'
+  portals=etc/xdg/xdg-desktop-portal
+  check "direct sessions keep Takumi handlers without requiring the graphical session target for Settings" 'sed "s/^default=.*/default=gtk;/" "$portals/niri-portals.conf" | cmp - "$portals/takumi-portals.conf" && grep -Fq "/$portals/takumi-portals.conf" install/steps/40-session.sh'
   rm -rf "$t"; unset FAKE TAKUMI_DRAWING_CHECK
 fi
 echo "   $(grep -cE '^ *check |; do check ' "$0") boot checks"

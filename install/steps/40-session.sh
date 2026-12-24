@@ -34,6 +34,8 @@ if [[ -f /usr/lib/systemd/user/gcr-ssh-agent.socket ]]; then
   sudo systemctl --global enable gcr-ssh-agent.socket >/dev/null 2>&1 || true   # /etc/systemd/user/sockets.target.wants/gcr-ssh-agent.socket
 fi
 sudo install -Dm644 "$TAKUMI_PATH/etc/xdg/xdg-desktop-portal/niri-portals.conf" /etc/xdg/xdg-desktop-portal/niri-portals.conf
+# /etc/xdg/xdg-desktop-portal/takumi-portals.conf for direct compositor sessions
+sudo install -Dm644 "$TAKUMI_PATH/etc/xdg/xdg-desktop-portal/takumi-portals.conf" /etc/xdg/xdg-desktop-portal/takumi-portals.conf
 # The login screen: greetd with Takumi's greeter, unless another login manager is already in charge.
 . "$TAKUMI_PATH/lib/rooms.sh"
 # One password when the disk is encrypted: it was opened with its owner's password a moment ago, so the
