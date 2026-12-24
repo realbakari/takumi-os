@@ -41,7 +41,7 @@ else now=$was; fi
 kept='[]'
 if [[ "$now" != '[]' ]]; then
   kept=$(while IFS= read -r -d '' p; do
-    if [[ -d "$p" ]]; then k=folder; elif [[ -e "$p" ]]; then k=file; else continue; fi
+    if [[ -d "$p" ]]; then k="folder"; elif [[ -e "$p" ]]; then k="file"; else continue; fi
     jq -cn --arg p "$p" --arg k "$k" '{path: $p, kind: $k}'
   done < <(jq -j '.[] | .path + "\u0000"' <<< "$now") | jq -cs .)
 fi
