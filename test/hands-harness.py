@@ -161,6 +161,15 @@ def check_engine():
         thread.start()
         wait_for(lambda: (folder / "state.json").exists() and state()["teaching"])
         assert state()["session"] == str(os.getpid()) and state()["engine"] == "claude"
+        if words == "go on":
+            # A delayed idle wake from the Core cannot distinguish a click
+            # from moving the mouse. It must never confirm a teaching step.
+            time.sleep(0.02)
+            with (folder / "touched").open("a") as events:
+                for suffix in ("", " move", " motion", " unknown"):
+                    events.write(f"{engine.now_ms()}{suffix}\n")
+            thread.join(1.3)
+            assert thread.is_alive() and state()["teaching"], "idle activity advanced the guide"
         with (folder / "inbox").open("a") as inbox:
             inbox.write("typed\t" + words + "\n")
         thread.join(3)

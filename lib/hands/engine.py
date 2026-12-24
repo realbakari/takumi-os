@@ -1151,11 +1151,15 @@ class Engine:
                 said = self.heard(got)
                 advance = not said   # heard() filters out "go on"
                 break
-            for l in self.read_lines("touched"):
-                t, kind = self._ms(l), (l.split() + ["", ""])[1]
-                if t is not None and t > self.since_ms and kind not in ("move", "motion"):
-                    pressed = time.time()
-            if pressed and time.time() - pressed > 0.8:
+            for line in self.read_lines("touched"):
+                # An idle wake can arrive late from the previous working
+                # state. Only a source that explicitly saw a press counts.
+                if line.split()[1:2] != ["press"]:
+                    continue
+                t = self._ms(line)
+                if t is not None and t > self.since_ms:
+                    pressed = time.monotonic()
+            if pressed and time.monotonic() - pressed > 0.8:
                 break
             if not pressed and time.time() - self.last_heard > self.idle:
                 self.stop("idle")

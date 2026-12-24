@@ -251,8 +251,10 @@ steps aside for the Core's input and approval surfaces.
 **Teaching.** Asked to show rather than do, the model calls `teach`: the
 engine publishes the ring (id `t`) and its explanation together, presses nothing, and
 waits in mode `waiting` with `teaching` set for Next step, a new instruction
-or a reported press (a `touched` line other than motion, then 0.8 s of quiet).
-Pointer movement alone does not confirm a step. If a plan combines teaching
+or a reported press (a `touched` line marked `press`, then 0.8 s of quiet).
+The Core's idle monitor cannot distinguish a click from pointer motion.
+On the desktop, use Next step or say “go on” after trying the step.
+An idle wake alone never confirms a step. If a plan combines teaching
 with other actions, Hands shows only the first teaching step and supporting
 annotations. It skips input, app commands and additional steps anywhere in
 that plan. The explanation and ring clear together before the next screen

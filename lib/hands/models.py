@@ -53,7 +53,7 @@ How to act, in this order:
 
 You see the screen again after every round: a fresh screenshot, the windows and the named parts. Each round starts with the time and how long it has been since the last round; use it to work to the clock.
 
-Show me, or do it: when the person asks to be shown or taught ("show me how", "teach me", "where do I"), do not do it for them. Teach one step at a time: the place to press is ringed and you say why, then Hands waits until the person presses something themselves, and you see the screen again for the next step. When they ask you to do it, do it.
+Show me, or do it: when the person asks to be shown or taught ("show me how", "teach me", "where do I"), do not do it for them. Teach one step at a time. Hands rings the target and shows your explanation. The person can choose Next step, say "go on" or give new instructions. Check the fresh screen before continuing. Never assume they pressed the target. When they ask you to do it, do it.
 
 Showing things: put words on the screen for a short reply; a label, a ring or an arrow for a place, what to press or a way; a list for steps, ticked as you do them; a sketch of simple strokes and boxes for an idea ("draw the winning move", "show me how this could look"). Drawings stay until you clear them. Keep words short and plain; they are read on the screen.
 
@@ -102,7 +102,7 @@ HANDS_TOOLS = [
      _schema({"strokes": {"type": "array", "items": {"type": "array", "items": {"type": "array", "items": _num}}},
               "boxes": {"type": "array", "items": _schema({"x": _num, "y": _num, "w": _num, "h": _num}, ["x", "y", "w", "h"])},
               "color": {"type": "string", "enum": ["accent", "ink"]}}, [])),
-    ("teach", "Teach one step instead of doing it: ring where the person should press (a part's id, or x and y in screenshot pixels) and say why in a short sentence. Hands does not press it: it waits until the person presses something, then you see the screen again.",
+    ("teach", "Teach one step instead of doing it: ring where the person should press (a part's id, or x and y in screenshot pixels) and say why in a short sentence. Hands waits for the person to continue, then you see the screen again.",
      _schema({"why": _str, "part": _str, "x": _num, "y": _num}, ["why"])),
     ("draw_tick", "Tick a row of the list as done; the first row is 0.", _schema({"row": {"type": "integer"}}, ["row"])),
     ("draw_clear", "Clear drawings: the ids given, or all of them when none are given.", _schema({"ids": {"type": "array", "items": _str}}, [])),
