@@ -52,6 +52,7 @@ Press Esc during the splash to see the messages behind it.
 | Seeing it | `test/splash` draws it with plymouth's X11 renderer in a virtual screen, in CI: the splash, the line asking, typed dots, checking, a wrong password and the German word, kept as pictures with the run. Caps Lock cannot be sent to that window |
 | Its images | drawn by `install/plymouth/render.qml` the way the shell draws the emblem: the mark, the line, the line lit and the line red (`line`, `lit`, `wrong`), its light and a dot. The glow is `install/plymouth/glow.py`'s, dithered so that no rings show (also `shell/Parts/boot-glow-*.png` for the login screen's copy). Each is there at three sizes (`-1`, `-15`, `-2`) and none is ever scaled |
 | Initramfs | `etc/mkinitcpio.conf.d/takumi-plymouth.conf` puts plymouth right after `systemd` (or `udev`) |
+| The security chip | `etc/systemd/system/systemd-tpm2-setup-early.service.d/takumi.conf` and `etc/mkinitcpio.conf.d/takumi-tpm.conf` (below) |
 | No menu | `timeout 0` in `<esp>/loader/loader.conf` |
 | Quiet start | options in `/etc/kernel/cmdline`, copied into each room's boot entry, or into its signed image with Secure Boot ([security.md](security.md#secure-boot)) |
 | The arrival, and leaving from the login screen | `commands/greeter/main`, `shell/Parts/Arrival.qml` (`leave()`, `stay()`) and `shell/greeter.qml` |
@@ -67,6 +68,18 @@ Core says once "Graphics are running without their driver". The failure is
 kept in `~/.local/state/takumi/drawing-failed` with the kernel and Mesa
 versions, so later logins draw on the CPU at once, and the first login after
 an update that changes either tries the driver again.
+
+**The security chip, with Secure Boot.** A room started as one signed image is
+one systemd measures, so `systemd-tpm2-setup-early` prepares records in the
+security chip (TPM) from the initramfs
+([systemd-tpm2-setup](https://www.freedesktop.org/software/systemd/man/latest/systemd-tpm2-setup.service.html)),
+and `systemd-pcrproduct` and `systemd-pcrlogin@` write to them later. The first
+waits for the chip through `tpm2.target`, which Arch's initramfs does not carry,
+so it could start before udev had seen the chip; all three then failed at every
+start and `takumi doctor` said so. Takumi's drop-in waits for the chip, five
+seconds at most, and goes on without it. The initramfs also gets udev's
+`60-tpm2-id.rules`, which marks chips that cannot keep these records. Nothing
+that opens the disk or checks signatures depends on them.
 
 The kernel options, each for one reason:
 

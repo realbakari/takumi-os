@@ -8636,5 +8636,8 @@
   "Let go of a reading in the capsule": "カプセルの表示項目を手放す",
   "Reading kept in the capsule": "カプセルに置いた表示項目",
   "Reading let go from the capsule": "カプセルから手放した表示項目",
-  "Capsule": "カプセル"
+  "Capsule": "カプセル",
+  "The firmware still has its maker's keys, so Takumi cannot add its own yet. Clearing them may not have been saved, or the firmware put them back": "ファームウェアにメーカーの鍵が残っているため、Takumi はまだ自分の鍵を追加できません。消去が保存されなかったか、ファームウェアが鍵を元に戻した可能性があります",
+  "Under Secure Boot, open Key Management. Turn off Factory Key Provision if it is there, clear the keys, do not restore the factory keys, then save and exit": "Secure Boot の Key Management を開きます。Factory Key Provision があればオフにし、鍵を消去し、工場出荷時の鍵は復元せずに、保存して終了してください",
+  "If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched": "その後 Takumi が起動しない場合は、ファームウェア設定で Secure Boot をオフにしてください。ファイルには影響しません"
 }

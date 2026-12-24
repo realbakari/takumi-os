@@ -178,7 +178,13 @@ before Takumi, does not start.
   forgets its own. The row says how: in the firmware's settings, under
   Secure Boot, choose "Reset to Setup Mode" or "Clear All Keys", keep Secure
   Boot on, then come back. It offers to restart straight into those
-  settings.
+  settings. Back from there with the maker's keys still in place, it says what
+  usually keeps them instead: the change was not saved, or the firmware puts
+  its factory keys back by itself (often "Factory Key Provision", under "Key
+  Management"). It remembers having sent you there in
+  `~/.local/state/takumi/secure-boot-asked`, until the firmware is ready or
+  Secure Boot is on. Turning Secure Boot on without clearing the keys stops
+  Takumi from starting; turning it off again brings it back.
 - **Ready for keys** (setup mode): one question, then Takumi makes this
   computer's own keys, signs systemd-boot and fwupd's firmware program, makes
   every room still kept into one signed image (rooms made long before

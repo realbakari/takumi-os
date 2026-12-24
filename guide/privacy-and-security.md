@@ -121,7 +121,9 @@ signed. Type `secure boot`:
 - "Turn on Secure Boot" with "Off · Enter shows how": in the firmware's
   settings, under Secure Boot, choose "Reset to Setup Mode" or "Clear All
   Keys", keep Secure Boot on, then come back. It offers to restart straight
-  into those settings.
+  into those settings. If the firmware kept its old keys, open it again: it
+  says what to look for. If Takumi does not start afterwards, turn Secure Boot
+  off in the firmware's settings; your files are not touched.
 - "Turn on Secure Boot" with "The firmware is ready": Takumi makes this
   computer's own keys and signs itself with them: every system you can go
   back to becomes one signed file, so going back still starts with Secure

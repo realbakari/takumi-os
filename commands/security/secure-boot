@@ -12,7 +12,8 @@ ABOUT
 # for keys (setup mode): asks once, then, as root, makes this computer's keys with sbctl, signs systemd-boot and
 # fwupd's UEFI program, makes every room kept into one signed unified kernel image, and enrolls the keys with
 # Microsoft's beside them, so Windows and graphics cards whose own programs Microsoft signed still start. Off, with
-# the maker's keys: says how to put the firmware in setup mode and offers to restart into its settings. Each new
+# the maker's keys: says how to put the firmware in setup mode and offers to restart into its settings; back from
+# there with the maker's keys still in place, says what usually keeps them. Each new
 # room is built and signed as one image as it is made (lib/rooms.sh), and sbctl's pacman hook signs each new
 # systemd-boot. Exit codes: 0 done or nothing to do, 1 not possible here or cancelled. See docs/security.md.
 set -euo pipefail
@@ -47,16 +48,26 @@ if [[ "${1:-}" == --root ]]; then
 fi
 
 self=$(readlink -f "$0")
+asked=${XDG_STATE_HOME:-$HOME/.local/state}/takumi/secure-boot-asked   # sent to the firmware's settings to clear its keys
 command -v sbctl >/dev/null || core_fail 1 "Secure Boot needs sbctl, which is not installed."
 case "$(security_boot_state)" in
   none) core_fail 1 "This computer starts the old way (BIOS), which has no Secure Boot." ;;
   unsupported) core_fail 1 "This computer's firmware has no Secure Boot." ;;
   on)
+    rm -f "$asked"
     core_done "Secure Boot is on: this computer starts only what its own keys signed, and Takumi signs every new system"
     exit 0 ;;
   off)
-    core_note "In the firmware settings, under Secure Boot, choose Reset to Setup Mode or Clear All Keys, keep Secure Boot on, then come back here"
+    # Asked before, and the maker's keys are still there: the same words again would not help.
+    if [[ -f "$asked" ]]; then
+      core_note "The firmware still has its maker's keys, so Takumi cannot add its own yet. Clearing them may not have been saved, or the firmware put them back"
+      core_note "Under Secure Boot, open Key Management. Turn off Factory Key Provision if it is there, clear the keys, do not restore the factory keys, then save and exit"
+    else
+      core_note "In the firmware settings, under Secure Boot, choose Reset to Setup Mode or Clear All Keys, keep Secure Boot on, then come back here"
+    fi
+    core_note "If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched"
     core_confirm "Restart into the firmware settings now?" || core_fail 1 "Nothing changed. Secure Boot is off."
+    mkdir -p "${asked%/*}" && : > "$asked" || true
     systemctl reboot --firmware-setup >/dev/null 2>&1 \
       || core_fail 1 "This computer cannot be sent to its firmware settings. Restart and press its setup key, often F2, F10, F12 or Delete."
     core_done "Restarting into the firmware settings"
@@ -64,6 +75,7 @@ case "$(security_boot_state)" in
 esac
 
 # The firmware has forgotten its keys and takes new ones.
+rm -f "$asked"
 if security_windows; then core_note "The firmware is ready for new keys. Windows keeps starting; if it uses BitLocker, it asks for its recovery key once"
 else core_note "The firmware is ready for this computer's own keys. Microsoft's stay, so graphics cards that need them keep working"; fi
 core_decide "Make this computer's own keys and sign Takumi with them?" || core_fail 1 "Nothing changed."
