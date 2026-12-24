@@ -51,9 +51,10 @@ FocusScope {
     property bool framed: false
 
     // Opened again: the map is framed afresh. A screen let go stays on its outline until the screens are read.
+    PanelRefresh { active: studio.active; onRequested: { studio.read(); studio.readBright(); } }
     onActiveChanged: if (active) {
         dragging = ""; settling = ""; landing = null; framed = false;
-        read(); readBright(); Qt.callLater(() => studio.forceActiveFocus());
+        Qt.callLater(() => { if (studio.active) studio.forceActiveFocus(); });
     }
     function read() {
         if (!reader.running) reader.running = true;

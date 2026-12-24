@@ -53,7 +53,7 @@ Parts/                Label, Icon, SignalIcon, Emblem, AppIcon (every app's icon
                       Centred (a sentence in the middle of a page, its lines about as long as each other), Picture (a picture cut to a rounded shape), Shade and EdgeShade (the ground's own soft shade, behind words on a picture and at a list's end);
                       and what every page is worked with, one of each ([below](#what-every-page-is-worked-with)): TypeBox, FindBox, PickBox, Caret, PressArea, Travel, Scroller, Follow, Fades
 Hands/                Hands working the computer with you (docs/hands.md): HandsState.qml (a singleton: state.json, draw.json and ask.json watched, the answer and touched files, the idle monitor), Overlay.qml (a layer per screen above everything, taking no input), Drawing.qml (words, labels, rings, arrows, lists, sketches, its pointer), checked by test/hands-shell
-Sky/                  Sky.qml (background layer surface), SkyCanvas.qml (the painting), Horizon.qml (your day along the line, on an empty workspace; ../Look/Horizon.js places it), Daylight.qml (the clock there instead, on a small screen or when chosen), Screensaver.qml
+Sky/                  Sky.qml (backdrop and interactive day surfaces), SkyCanvas.qml (the painting), Horizon.qml (your day along the line, on an empty workspace; ../Look/Horizon.js places it), Daylight.qml (the clock there instead, on a small screen or when chosen), Screensaver.qml
 Core/                 Core.qml, Work.qml (your work, over niri's overview), Rest.qml, Segment.qml, Notice.qml, Voice.qml (the Core talking with you), Open.qml, ResultRow.qml, Providers.qml, Card.qml, Scrim.qml,
                       AppGrid.qml (the app row and the grid of every app), ThemeGrid.qml (visual theme gallery with live phase preview),
                       EmojiGrid.qml (visual emoji grid), KeysSheet.qml (native shortcut cheat sheet), SoundDeck.qml (in-Core
@@ -83,12 +83,16 @@ apps/Shared/          what their windows share: AppWindow.qml (the bar and the e
 
 One capsule per screen, bottom centre (or top centre: [Capsule at the
 top](#capsule-at-the-top)), floating one gap from the edge and
-reserving its height plus that gap. It is a single shape with five states,
-and it moves between them by morphing (width and height on a 300 ms spring,
-the radius easing from half its height to 24). Each time it opens, a line of
-the accent runs from the middle of its top edge out to both corners and fades
-(`Parts/Trace.qml`), as if it grew out of the horizon; rows come in one after
-another from the field up, and Quick settings' tiles in a wave from the top left:
+reserving its height plus that gap. An open panel takes its final size immediately.
+Only the selected panel is visible and interactive. The edge light plays
+once on opening, so switching panels never starts another sweep over the
+controls. Closing eases back to the capsule in 120 ms, or immediately with
+reduced motion.
+
+Quick settings, Today, Displays, Connections and Ask and agents use
+`PanelRefresh.qml` for passive reads. Reopening within five seconds shows the
+last reading and starts a refresh after 160 ms if the panel is still open.
+Explicit actions and device change signals keep their own timing.
 
 | State | Shows | Size |
 |---|---|---|
@@ -237,9 +241,10 @@ qs -c takumi ipc --any-display call core search power
 ```
 
 **A word under the pointer.** Rest the pointer on a part of the Core for
-260 ms and a word appears above it: what it is and what it holds ("Wired ·
+160 ms and a word appears above it: what it is and what it holds ("Wired ·
 Sound 40%", "Sunday 8 November 2026", a tray app's own title). Moving along
-the Core changes the word instead of hiding it. The word sits outside the
+the Core moves the label directly to the next target. The label keeps
+its last text and position while fading out. The word sits outside the
 Core's input mask, so it never takes a click. Screen readers get the same
 words: every part, switch, level and row has an accessible name and role.
 
@@ -493,7 +498,10 @@ At the top everything is the same Core turned to face down the screen:
 On each empty workspace the Sky draws your day along its line: the Horizon
 ([earlier.md](earlier.md#the-horizon)). It is not drawn where there is too
 little room for it (`wide` in `Sky.qml`) or after `takumi switch horizon off`;
-Daylight is there instead.
+Daylight is there instead. The compositor keeps the wallpaper (`takumi-sky`)
+in its stationary backdrop, which receives no pointer events. Horizon and
+Daylight share a separate surface (`takumi-day`) below app windows. It never
+takes keyboard focus and drops its input region as soon as the day hides.
 
 Daylight shows the date (the weekday, day and month as
 the person's language writes them: its long date without the year,
@@ -820,8 +828,7 @@ columns. An explicit Glass off setting and the high-contrast themes keep the Cor
 via `glass_tint = "adaptive" | "tinted" | "clear"` in `shell.toml`), and the
 glass takes 10% of the phase's light at the surface's own brightness
 (`Style.skyTint`, `Look/Sky.js` `tone()`, docs/design-language.md, One
-material), once per palette applied. The Core's
-morph is 333 ms on a slight spring. Retints are 1.5 s.
+material), once per palette applied. The Core returns to its resting size in 120 ms. Retints are 1.5 s.
 Press scale is 0.975, given on press-down, quick and without bounce (Quick
 settings' discs, app and emoji tiles, a notice's buttons), and the hit area
 counter-scales so a press near an edge still lands. Nothing grows under the

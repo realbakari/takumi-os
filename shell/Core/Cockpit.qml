@@ -25,7 +25,8 @@ FocusScope {
     property bool changesRead: false
     readonly property int shown: 4
     property var agents: []                 // [{id, name, here}], from takumi agent open --list
-    onActiveChanged: if (active) { cfg.reload(); read(); if (!lister.running) lister.running = true; Qt.callLater(() => cockpit.forceActiveFocus()); }
+    PanelRefresh { active: cockpit.active; onRequested: { cockpit.read(); if (!lister.running) lister.running = true; } }
+    onActiveChanged: if (active) { cfg.reload(); Qt.callLater(() => { if (cockpit.active) cockpit.forceActiveFocus(); }); }
 
     function read() { if (!reader.running) reader.running = true; }
     Process {

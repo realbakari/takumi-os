@@ -104,8 +104,8 @@ Item {
     readonly property var desk: back && Line.busyAt(day.work, at) ? Line.deskAt(desks, at) : null
     function goTo(x) {
         const t = Math.min(now, timeAt(x));
-        if (sharing || t <= day.from) return;
-        at = Math.floor(t / 60) * 60;
+        if (sharing || now <= day.from) return;
+        at = Math.max(day.from, Math.floor(t / 60) * 60);
         if (!desksRead && !deskReader.running) deskReader.running = true;
         linger.restart();
     }
@@ -240,6 +240,16 @@ Item {
         }
     }
 
+    MouseArea {
+        x: words.x; y: words.y; width: Math.min(words.width, words.widest); height: words.height
+        enabled: horizon.ready && !horizon.back && !horizon.sharing
+        cursorShape: Qt.PointingHandCursor
+        onClicked: horizon.openToday()
+        Accessible.role: Accessible.Button
+        Accessible.name: Words.tr("Today") + " · " + horizon.sentence
+        Accessible.onPressAction: horizon.openToday()
+    }
+
     // ---- The line: the day so far is lit, brightest where it is now, and the rest is still to be drawn
 
     Item {
@@ -290,6 +300,8 @@ Item {
         all.forEach((o, i) => o.at = at[i]);
         return all;
     }
+    property int overIcon: -1
+    onDoneChanged: overIcon = -1
     Repeater {
         model: horizon.done
         Item {
@@ -306,14 +318,27 @@ Item {
                 visible: thing.modelData.at !== null
                 x: Math.round(thing.modelData.at ?? 0); y: Math.round(horizon.lineY) - horizon.foot - height
                 size: horizon.face; name: thing.modelData.name; source: Faces.find(thing.modelData.icon)
+                // A short stretch can be narrower than its icon. Always
+                // start inside that stretch, then scrub by position.
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onEntered: horizon.overIcon = thing.index
+                    onExited: if (horizon.overIcon === thing.index) horizon.overIcon = -1
+                    onPressed: horizon.goTo(horizon.iconX(thing.modelData))
+                    onPositionChanged: mouse => {
+                        if (pressed && !containsMouse) horizon.goTo(mouse.x + parent.x);
+                    }
+                }
             }
         }
     }
-    // The stretch under the pointer, or -1: its bead first, else the icon standing over it.
+    function iconX(stretch) { return xOf((stretch.t + stretch.end) / 2); }
     readonly property int pointedAt: {
         if (!hover.visible) return -1;
-        const on = done.findIndex(d => pointerX >= d.x && pointerX <= d.x + d.w);
-        return on >= 0 ? on : done.findIndex(d => d.at !== null && pointerX >= d.at && pointerX <= d.at + face);
+        if (overIcon >= 0) return overIcon;
+        return done.findIndex(d => pointerX >= d.x && pointerX <= d.x + d.w);
     }
 
     // ---- What is to come: hollow, for it has not happened, its name on a flag
@@ -475,7 +500,13 @@ Item {
 
     // ---- The hand on the line
 
-    readonly property real pointerX: held.mouseX + held.x
+    MouseArea {
+        x: horizon.nowX - Style.stepItem; y: horizon.lineY - Style.stepItem
+        width: parent.width - x; height: 2 * Style.stepItem
+        cursorShape: Qt.PointingHandCursor
+        onClicked: horizon.openToday()
+    }
+    readonly property real pointerX: done[overIcon] ? iconX(done[overIcon]) : held.mouseX + held.x
     MouseArea {
         id: held
         x: horizon.xOf(horizon.day.from); width: Math.max(0, horizon.nowX - x - Style.stepItem)
@@ -491,7 +522,7 @@ Item {
     }
     Item {      // where a press would take you, and what you did then
         id: hover
-        visible: held.containsMouse && !horizon.back
+        visible: (held.containsMouse || !!horizon.done[horizon.overIcon]) && !horizon.back
         x: Math.round(horizon.pointerX); y: Math.round(horizon.lineY) + 1
         z: 3
         Dot { across: Style.stepGroup }

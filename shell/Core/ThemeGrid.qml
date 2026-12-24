@@ -23,9 +23,15 @@ TileGrid {
     // The theme on show follows the selection once it rests (Style.previewDwell): a pointer crossing the grid
     // does not recolour the screen at every card it passes.
     onCurrentIndexChanged: if (visible) previewRest.restart()
-    onVisibleChanged: { if (!visible) { previewRest.stop(); return; } previewRest.restart(); showCurrent(); }
+    onVisibleChanged: {
+        if (!visible) { previewRest.stop(); return; }
+        if (themes.length) selectInUse();
+    }
     onModelChanged: {
         if (!themes.length) { currentIndex = -1; previewRest.stop(); if (visible) Theme.endPreview(); return; }
+        selectInUse();
+    }
+    function selectInUse() {
         // Opening Appearance should not preview the first alphabetical theme.
         const active = themes.findIndex(r => r.id === "theme:" + Theme.name);
         currentIndex = Math.max(0, active);

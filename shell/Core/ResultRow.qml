@@ -18,21 +18,9 @@ Pressable {
     // shows (it scrolls) and the group is more than a glance. Otherwise the number only repeats what you see.
     property bool counted: true
     property bool armed: false
-    property bool entering: false            // the Core just opened: come in from the field's side (up at the bottom, down at the top)
     property bool showKey: false             // Alt is held: show this row's Alt+number
     property real inSight: 1                 // how much of it the list shows (Open.qml): it goes as it passes the edge
-    property real arrived: 1
-    opacity: arrived * inSight * inSight
-    transform: Translate { id: rise }
-    Component.onCompleted: if (entering && !Style.reduceMotion && index < 9) { arrived = 0; rise.y = Style.coreTop ? -Style.space(8) : Style.space(8); appear.start(); }
-    SequentialAnimation {
-        id: appear
-        PauseAnimation { duration: row.index * Style.stagger }
-        ParallelAnimation {
-            NumberAnimation { target: row; property: "arrived"; to: 1; duration: Style.enter; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
-            NumberAnimation { target: rise; property: "y"; to: 0; duration: Style.enter * 1.4; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
-        }
-    }
+    opacity: inSight * inSight
     property string query: ""
     // A conversation's row: its question or note wraps onto up to four lines rather than being cut short.
     property bool wrap: false

@@ -223,6 +223,17 @@ check "asked for in words, yesterday too ($out)" '[[ $rc == 0 && "$(here_now)" =
 rc=0; takumi earlier reopen "now; ls" >/dev/null 2>&1 || rc=$?
 check "anything but a moment is refused" '[[ $rc == 2 ]]'
 
+# The wallpaper's stationary compositor backdrop cannot receive presses.
+# Keep both width variants together on the interactive layer below apps.
+check "Horizon and Daylight live below windows, outside the wallpaper backdrop" "awk '
+  /PanelWindow \{/ { bottom = 0; day = 0 }
+  /WlrLayershell.layer: WlrLayer.Bottom/ { bottom = 1 }
+  /WlrLayershell.namespace: \"takumi-day\"/ { day = 1 }
+  /Horizon \{/ && day && bottom { wide = 1 }
+  /Daylight \{/ && day && bottom { narrow = 1 }
+  END { exit !(wide && narrow) }
+' shell/Sky/Sky.qml"
+
 # --- Off, and forgotten ---
 takumi earlier apps off >/dev/null
 check "app history off: no stretches, no desks, and the line says so" '[[ "$(takumi earlier horizon | jq -r "[.history, (.work | length), .minutes] | map(tostring) | join(\"|\")")" == "off|0|0" && "$(takumi earlier desks)" == "[]" ]]'

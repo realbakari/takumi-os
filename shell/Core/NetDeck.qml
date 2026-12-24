@@ -25,7 +25,8 @@ FocusScope {
     property real changedAt: 0
     property real readAt: 0
 
-    onActiveChanged: if (active) { refreshAll(); Qt.callLater(() => net.forceActiveFocus()); }
+    PanelRefresh { active: net.active; onRequested: net.refreshAll() }
+    onActiveChanged: if (active) { Qt.callLater(() => { if (net.active) net.forceActiveFocus(); }); }
     function refreshAll() {
         if (!wifiProc.running) { wifiProc.buf = []; wifiProc.running = true; }
         if (!btProc.running) { btProc.buf = []; btProc.running = true; }

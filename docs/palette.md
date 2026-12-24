@@ -418,8 +418,12 @@ moment in the first ten minutes.
 The Palette is the Core's open state (`shell/Core/Open.qml`): it grows out of
 the capsule rather than appearing as a window. `shell/Core/Providers.qml`
 caches static catalogues (`apps`, `commands`, `keys`, `themes`) in memory per
-session for instant synchronous filtering. The apps and themes grids use their
-catalogues directly, so they skip hidden searches and plan previews. Elsewhere
+session for synchronous filtering. Populated indexes recheck after 160 ms if the Palette stays open.
+During a burst of openings within five seconds, the other catalogues are
+reused if available. Apps and themes keep their unfiltered grids after the
+first visit so icons and sample pictures can stay loaded. An emoji grid
+asks only the emoji provider and keeps its unfiltered page. Leaving the
+Palette cancels pending lookups and ignores late replies. Elsewhere
 the Palette gates dynamic topic providers by
 query relevance (debounced at 40 ms under a generation counter), and merges
 rows as they arrive. Sizes, colours and motion are in [shell.md](shell.md).

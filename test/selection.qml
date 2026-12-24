@@ -12,6 +12,9 @@ Rectangle {
     property string preview: ""
     property int previews: 0
     property int mode: 0
+    property bool panelOpen: false
+    property int reads: 0
+    PanelRefresh { active: root.panelOpen; onRequested: root.reads++ }
     property int appIndex: apps.currentIndex
     property int icons: Theme.iconRevision
     property bool rendering: Theme.peek.running

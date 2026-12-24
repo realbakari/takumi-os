@@ -311,7 +311,7 @@ Singleton {
         const n = String(words || "").trim().split(/\s+/).filter(w => w !== "").length;
         return Math.max(noticeHold, Math.min(6000, 1000 + 250 * n));
     }
-    readonly property int peekDwell:  260          // resting on a mark this long brings its word
+    readonly property int peekDwell:  160          // resting on a mark this long brings its word
     // A fade that reduced motion keeps: it explains a change and moves nothing (a menu, a reply field).
     readonly property int calmFade:   gentle(140)
     readonly property real popFrom:   0.96         // a menu grows from its trigger from this scale (never from 0)

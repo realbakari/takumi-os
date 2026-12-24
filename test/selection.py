@@ -20,7 +20,7 @@ import standins
 def stage(folder):
     for name in ("Core", "Sky"):
         (folder / name).mkdir(parents=True)
-    for name in ("Core/AppGrid.qml", "Core/ThemeGrid.qml", "Sky/SkyCanvas.qml"):
+    for name in ("Core/AppGrid.qml", "Core/ThemeGrid.qml", "Core/PanelRefresh.qml", "Sky/SkyCanvas.qml"):
         copyfile(Path("shell") / name, folder / name)
     copytree("shell/Look", folder / "Look")
     copytree("shell/Parts", folder / "Parts")
@@ -71,6 +71,20 @@ def check(folder):
         root.selectPhoto("")
         assert any(sample() != "#00ff00" for _ in range(120)), "Painting did not return"
 
+    root.setProperty("panelOpen", True)
+    QTest.qWait(75)
+    assert root.property("reads") == 1
+    root.setProperty("panelOpen", False)
+    for _ in range(8):
+        root.setProperty("panelOpen", True)
+        QTest.qWait(10)
+        root.setProperty("panelOpen", False)
+    QTest.qWait(240)
+    assert root.property("reads") == 1
+    root.setProperty("panelOpen", True)
+    QTest.qWait(240)
+    assert root.property("reads") == 2
+
     stale = root.request("old")
     current = root.request("new")
     root.finish(current, photo)
@@ -118,6 +132,15 @@ def check(folder):
     QTest.mouseMove(view, QPoint(75, 50))
     QTest.qWait(40)
     assert root.property("themeIndex") == 0
+    # Leave before the dwell timer expires and reopen the same model.
+    # The old hover must neither preview in the background nor win on return.
+    previews = root.property("previews")
+    root.setProperty("mode", 0)
+    QTest.qWait(450)
+    root.setProperty("mode", 1)
+    QTest.qWait(450)
+    assert root.property("themeIndex") == 1 and root.highlighted()
+    assert root.property("previews") == previews
     root.setProperty("mode", 2)
     QTest.qWait(250)
     QTest.mouseMove(view, QPoint(35, 40))

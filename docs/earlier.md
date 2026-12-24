@@ -178,7 +178,9 @@ picture (`shell/Sky/Horizon.qml`, placed by `shell/Look/Horizon.js`):
   part** is for one that leaves something behind ([undo.md](undo.md)).
 - **A sentence** at the top left says it: "5 hours in, 3 things ahead."
 
-Press or drag along the elapsed line to go back. The words then say the moment
+Press the summary, the clock or the line ahead to open Today. Press an app
+icon to visit the middle of its stretch, even if the icon is wider than the
+stretch. Press or drag along the elapsed line to go back. The words then say the moment
 and a small drawing shows how the windows stood. **Open it like this** runs
 `takumi earlier reopen <epoch>`; **Show this moment in Earlier** opens this
 app there. Pressing elsewhere returns to now.

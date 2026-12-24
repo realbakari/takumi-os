@@ -37,11 +37,12 @@ FocusScope {
     Keys.onReleased: event => { if (event.key === Qt.Key_Alt) altHeld = false; }
     readonly property bool aside: stopping || history
 
+    PanelRefresh { active: quick.active; onRequested: quick.read() }
     onActiveChanged: {
         stopping = false; armed = ""; history = false;
         if (active) {
             // The switches are there at once: Quick settings opens many times a day, and a rise each time reads as lag.
-            read(); Qt.callLater(() => quick.forceActiveFocus());
+            Qt.callLater(() => { if (quick.active) quick.forceActiveFocus(); });
         }
     }
     Timer { interval: 3000; repeat: true; running: quick.active; onTriggered: if (Date.now() - quick.changedAt > 1500) quick.read() }

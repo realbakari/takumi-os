@@ -32,7 +32,6 @@ PanelWindow {
     readonly property string view: open ? core.view : ""
     property alias owner: rest             // what the shell's other surfaces ask about agents and the names of apps
     onApprovingChanged: if (approving) { Qt.callLater(() => approval.focusField()); trace.play(); }
-    onViewChanged: if (open || view !== "") trace.play()
     onOpenChanged: if (open) trace.play()
     // Listening, and writing down what it heard: the keyboard is the Core's, so Esc reaches it (and a key let go,
     // when niri hands that over). Super+Esc stays niri's, so Esc puts it away once the key is let go.
@@ -234,8 +233,11 @@ PanelWindow {
               : win.view === "network" ? netDeck.implicitHeight : win.view === "cockpit" ? cockpitView.implicitHeight
               : win.view === "messages" ? messagesView.implicitHeight
               : win.open ? pane.wantedHeight : win.noticing ? notice.implicitHeight : Style.coreHeight
-        Behavior on width  { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.spring } }
-        Behavior on height { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.spring } }
+        // Lay out an open panel at its final size on the first frame. Retargeting
+        // a spring on every switch clips buttons and makes a stationary pointer
+        // cross several rows. Only the return to the capsule needs to travel.
+        Behavior on width  { enabled: !win.open; NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
+        Behavior on height { enabled: !win.open; NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
 
         // Light: an accent glow around the capsule only while something matters: it asks for your password, says
         // something, hears you, or a command works for you (held still then; the field's sweep or the ring at rest
@@ -273,7 +275,7 @@ PanelWindow {
             id: body
             anchors.fill: parent
             radius: win.open || win.approving ? Style.coreOpenRadius : Style.coreRadius
-            Behavior on radius { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove } }
+            Behavior on radius { enabled: !win.open; NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove } }
             // Change ink and its backing together, even when switching between light and dark.
             readonly property bool expanded: win.open || win.approving
             readonly property real fillAlpha: !Theme.glassAllowed ? 1
@@ -294,7 +296,7 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 opacity: !win.open && !win.noticing && !win.approving && !win.voicing && !win.catching ? 1 : 0
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: rest.opacity > 0.5 ? 70 : Style.enter } }
+                Behavior on opacity { enabled: !win.open; NumberAnimation { duration: Style.quick } }
                 onMapRequested: id => {
                     win.core.view = "spaces";
                     win.core.openOn = win.output;
@@ -352,14 +354,18 @@ PanelWindow {
                 visible: opacity > 0
                 Behavior on opacity { id: approvalFade; NumberAnimation { duration: approvalFade.targetValue > 0 ? Style.enter : Style.exit } }
             }
+            // Only the current panel can paint, take focus or receive a click.
+            // Cross-fading independent text layers left both controls live.
             Open {
                 id: pane
                 begun: win.showBegun
                 niri: win.niri; core: win.core; active: win.open && win.view === ""; output: win.output; most: Math.min(Style.coreOpenMax, win.surface)
-                anchors.fill: parent
-                opacity: active ? 1 : 0
-                visible: opacity > 0
-                Behavior on opacity { id: paneFade; NumberAnimation { duration: paneFade.targetValue > 0 ? Style.enter : Style.exit } }
+                // Keep the hidden grids at their own width while smaller panels
+                // are open, so preview textures stay at the same resolution.
+                width: Math.min(win.width - Style.gap * 2, Style.coreOpenWidth)
+                height: wantedHeight
+                visible: active
+                enabled: active
             }
             WorkspaceMap {
                 id: mapView
@@ -375,9 +381,8 @@ PanelWindow {
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
-                opacity: active ? 1 : 0
-                visible: opacity > 0
-                Behavior on opacity { id: quickFade; NumberAnimation { duration: quickFade.targetValue > 0 ? Style.enter : Style.exit } }
+                visible: active
+                enabled: active
             }
             Today {
                 id: today
@@ -386,9 +391,8 @@ PanelWindow {
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
-                opacity: active ? 1 : 0
-                visible: opacity > 0
-                Behavior on opacity { id: todayFade; NumberAnimation { duration: todayFade.targetValue > 0 ? Style.enter : Style.exit } }
+                visible: active
+                enabled: active
             }
             KeysSheet {
                 id: keysSheet
@@ -397,9 +401,8 @@ PanelWindow {
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
-                opacity: active ? 1 : 0
-                visible: opacity > 0
-                Behavior on opacity { id: keysSheetFade; NumberAnimation { duration: keysSheetFade.targetValue > 0 ? Style.enter : Style.exit } }
+                visible: active
+                enabled: active
             }
             SoundDeck {
                 id: soundDeck
@@ -408,9 +411,8 @@ PanelWindow {
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
-                opacity: active ? 1 : 0
-                visible: opacity > 0
-                Behavior on opacity { id: soundDeckFade; NumberAnimation { duration: soundDeckFade.targetValue > 0 ? Style.enter : Style.exit } }
+                visible: active
+                enabled: active
             }
             DisplayDeck {
                 id: displayDeck
@@ -419,9 +421,8 @@ PanelWindow {
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
-                opacity: active ? 1 : 0
-                visible: opacity > 0
-                Behavior on opacity { id: displayDeckFade; NumberAnimation { duration: displayDeckFade.targetValue > 0 ? Style.enter : Style.exit } }
+                visible: active
+                enabled: active
             }
             NetDeck {
                 id: netDeck
@@ -430,9 +431,8 @@ PanelWindow {
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
-                opacity: active ? 1 : 0
-                visible: opacity > 0
-                Behavior on opacity { id: netDeckFade; NumberAnimation { duration: netDeckFade.targetValue > 0 ? Style.enter : Style.exit } }
+                visible: active
+                enabled: active
             }
             Cockpit {
                 id: cockpitView
@@ -441,9 +441,8 @@ PanelWindow {
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
-                opacity: active ? 1 : 0
-                visible: opacity > 0
-                Behavior on opacity { id: cockpitViewFade; NumberAnimation { duration: cockpitViewFade.targetValue > 0 ? Style.enter : Style.exit } }
+                visible: active
+                enabled: active
             }
             Messages {
                 id: messagesView
@@ -452,9 +451,8 @@ PanelWindow {
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
-                opacity: active ? 1 : 0
-                visible: opacity > 0
-                Behavior on opacity { id: messagesViewFade; NumberAnimation { duration: messagesViewFade.targetValue > 0 ? Style.enter : Style.exit } }
+                visible: active
+                enabled: active
             }
         }
 
@@ -520,12 +518,26 @@ PanelWindow {
     // a mark means. It sits above the capsule (below it at the top), outside its input mask, so it never takes a click.
     Rectangle {
         id: peek
-        readonly property bool want: rest.peekText !== "" && win.resting && !win.withdrawn && !win.catching && !windowMenu.shown && !carryMenu.shown
+        readonly property bool want: rest.peekText !== "" && (shown || !rest.peekLeaving) && win.resting && !win.withdrawn && !win.catching && !windowMenu.shown && !carryMenu.shown
         property bool shown: false
+        // Keep the last label and position during the exit. Clearing the
+        // binding immediately flashed an empty pill at the left of the Dock.
+        property string label: ""
+        property real centerX: 0
+        Binding on label {
+            when: peek.want
+            value: rest.peekText
+            restoreMode: Binding.RestoreNone
+        }
+        Binding on centerX {
+            when: peek.want
+            value: capsule.x + rest.x + rest.peekX
+            restoreMode: Binding.RestoreNone
+        }
         onWantChanged: if (want) dwell.restart(); else { dwell.stop(); shown = false; }
         Timer { id: dwell; interval: Style.peekDwell; onTriggered: peek.shown = true }
         opacity: shown ? 1 : 0
-        visible: opacity > 0
+        visible: opacity > 0 && win.resting && !win.withdrawn
         Behavior on opacity { id: peekFade; NumberAnimation { duration: peekFade.targetValue > 0 ? Style.quick : Style.exit } }
         width: Math.min(peekLabel.implicitWidth, Style.peekWidth, win.width - Style.gap * 2 - Style.space(22)) + Style.space(22)   // a page's whole title can be a paragraph
         height: Style.peekHeight
@@ -533,10 +545,9 @@ PanelWindow {
         color: Theme.withAlpha(win.skyTone, Style.coreFill)
         border.width: Style.hairline; border.color: Theme.tint(Style.lineHair)
         Elevation { anchors.fill: parent; radius: parent.radius; level: 16; z: -1 }
-        x: Math.max(Style.gap, Math.min(win.width - width - Style.gap, capsule.x + rest.x + rest.peekX - width / 2))
+        x: Math.max(Style.gap, Math.min(win.width - width - Style.gap, centerX - width / 2))
         y: win.atTop ? capsule.y + capsule.height + Style.space(8) : capsule.y - height - Style.space(8)
-        Behavior on x { enabled: peek.shown; NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
-        Label { id: peekLabel; anchors.centerIn: parent; width: parent.width - Style.space(22); text: rest.peekText; font.pixelSize: Style.caption }
+        Label { id: peekLabel; anchors.centerIn: parent; width: parent.width - Style.space(22); text: peek.label; font.pixelSize: Style.caption }
     }
 
     // The right button on one of the strip's marks: that window's menu, above its mark (below it at the top). Anything else taking

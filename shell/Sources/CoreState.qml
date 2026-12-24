@@ -22,7 +22,11 @@ QtObject {
 
     function target() { return niri.focusedOutput || (Quickshell.screens.length ? Quickshell.screens[0].name : ""); }
     function toggle() { if (openOn) openOn = ""; else { view = ""; openOn = target(); } }
-    function show() { view = ""; openOn = target(); }
+    signal returnToSearch()
+    function show() {
+        if (openOn === target() && view === "") returnToSearch();
+        view = ""; openOn = target();
+    }
     function close() { openOn = ""; }
     function search(text) { query = text || ""; view = ""; openOn = target(); }
     // A panel starts a conversation in the Core (a command that asks, such as "Keep this?" after a screen

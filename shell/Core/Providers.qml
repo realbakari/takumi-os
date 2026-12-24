@@ -15,6 +15,9 @@ QtObject {
     required property var niri
     property string query: ""
     property bool gridOnly: false          // apps and themes read their catalogues directly
+    property bool emojiOnly: false
+    property var initialEmoji: []
+    property string emojiQuery: ""
     property var rows: []
     property var acc: []                   // this query's rows so far, before ranking
     property var plan: []
@@ -190,7 +193,7 @@ QtObject {
                 providers.menuCache = next;
                 if (win !== providers.menuWindow) return;
                 providers.menuRows = out;
-                if (providers.gridOnly) return;
+                if (providers.gridOnly || providers.emojiOnly) return;
                 // In place of the kept rows, without asking the other providers again.
                 const q = providers.query.trim(), l = providers.fold(q);
                 if (providers.menuOnly(l)) { providers.refresh(); return; }
@@ -225,12 +228,46 @@ QtObject {
     }
     property Timer planTimer: Timer { interval: 600; onTriggered: providers.fetchPlan() }
     onQueryChanged: {
+        // A reply during the debounce belongs to the previous query.
+        generation++;
         if (Rank.settingsQuery(query)) { debounce.stop(); refresh(); }
         else debounce.restart();
         plan = [];
         if (Style.intentPreview && query.trim().split(/\s+/).length >= 3) planTimer.restart(); else planTimer.stop();
     }
 
+    // Prepare the first visit off the input path once startup settles.
+    property Timer idleWarm: Timer {
+        running: true
+        interval: 1500
+        onTriggered: if (!providers.lastWarm) providers.warmForOpening()
+    }
+    // Once populated, recheck after the first frames. A passing visit
+    // should not launch four processes while the next panel is opening.
+    property Timer recheck: Timer { interval: 160; onTriggered: providers.warmForOpening() }
+    function checkCatalogues() {
+        if (cache.apps.length && cache.commands.length && cache.keys.length && cachedThemes.length)
+            recheck.restart();
+        else warmForOpening();
+    }
+    property double lastWarm: 0
+    function warmForOpening() {
+        const now = Date.now();
+        if (now >= lastWarm && now - lastWarm < 5000 && cache.commands.length && cache.keys.length && cachedThemes.length) {
+            warmCache("apps");
+            return;
+        }
+        lastWarm = now;
+        warmCache();
+    }
+    function suspend() {
+        generation++;
+        debounce.stop();
+        recheck.stop();
+        planTimer.stop();
+        planProc.running = false;
+        plan = [];
+    }
     function warmCache(only) {
         for (const prov of builtin) {
             const key = prov.cached;
@@ -252,7 +289,7 @@ QtObject {
 
     // A list that comes in while words are already typed joins the answer; nothing else is asked again.
     function arrived(prov, all) {
-        if (gridOnly) return;
+        if (gridOnly || emojiOnly || debounce.running) return;
         const q = query.trim();
         if (q === "" || q.startsWith(":") || Rank.settingsQuery(q) || menuOnly(fold(q))) return;
         acc = acc.filter(x => x.provider !== prov.kind).concat(all.filter(r => fits(r, q)));
@@ -262,6 +299,7 @@ QtObject {
     function refresh() {
         debounce.stop();   // opening with words already typed is one lookup
         generation++;
+        emojiQuery = "";
         if (gridOnly) {
             acc = []; rows = [];
             planTimer.stop();
@@ -286,11 +324,20 @@ QtObject {
             if (niri.sharing !== true) start({ kind: "Again", weight: 1.0, icon: "history", appIcons: true }, ["takumi", "palette", "again", ""], gen, keep);
             return;
         }
-        // ":" before words asks for emoji and nothing else (commands/palette/emoji).
-        if (q.startsWith(":")) {
+        // All spellings of the emoji grid have the same exclusive provider.
+        // Reuse its unfiltered page without caching what the person typed.
+        if (emojiOnly || q.startsWith(":")) {
+            const firstPage = [":", "emoji", "emojis", "symbols"].includes(l);
+            if (firstPage && initialEmoji.length) {
+                acc = initialEmoji; rows = rank(acc); emojiQuery = q.toLowerCase();
+                return;
+            }
             acc = []; rows = [];
             const prov = builtin.find(p => p.kind === "Emoji");
-            if (prov) start(prov, prov.cmd(q), gen, r => { acc = r; rows = rank(acc); });
+            if (prov) start(prov, prov.cmd(q), gen, r => {
+                if (firstPage) initialEmoji = r;
+                acc = r; rows = rank(acc); emojiQuery = q.toLowerCase();
+            });
             return;
         }
         // "menu": every command of the app you are in, in its menu's order, when it shares a menu.
@@ -400,7 +447,7 @@ QtObject {
     function rank(list) { return Rank.rank(list, query, history); }
 
     function fetchPlan() {
-        if (gridOnly || !Style.intentPreview) return;
+        if (gridOnly || emojiOnly || !Style.intentPreview) return;
         planProc.running = false;
         planProc.gen = generation;
         planProc.command = ["takumi", "intent", "--plan", query.trim()];

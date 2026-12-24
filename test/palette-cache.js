@@ -57,3 +57,51 @@ grid.fetchPlan();
 assert.equal(grid.generation, 5);
 assert.equal(stopped, 2);
 assert.equal(grid.rows.length + grid.acc.length, 0);
+
+// Rapid trips back to the Palette reuse static indexes. Apps and failed
+// reads still refresh, and explicit installs bypass the opening throttle.
+let now = 10000;
+const calls = [];
+const opening = {
+    Date: {now: () => now}, lastWarm: 0, cachedThemes: [{}],
+    cache: {apps: [{}], commands: [{}], keys: [{}]}, warmCache: key => calls.push(key || "all"),
+    recheck: {restart() { calls.push("later"); }}
+};
+load("Providers", "warmForOpening", opening);
+opening.warmForOpening();
+now += 150;
+opening.warmForOpening();
+now += 5000;
+opening.warmForOpening();
+opening.cache.keys = [];
+opening.warmForOpening();
+assert.deepEqual(calls, ["all", "apps", "all", "all"]);
+load("Providers", "checkCatalogues", opening);
+opening.checkCatalogues();
+opening.cache.keys = [{}];
+opening.checkCatalogues();
+assert.deepEqual(calls.slice(-2), ["all", "later"]);
+
+const emoji = {
+    gridOnly: false, emojiOnly: true, query: "emoji", generation: 0, initialEmoji: [],
+    fold: s => s.toLowerCase(), Rank: {settingsQuery: () => false},
+    builtin: [{kind: "Emoji", cmd: q => q}], debounce: {stop() {}},
+    planTimer: {stop() {}}, planProc: {running: true}, plan: ["old"],
+    recheck: {stop() { calls.push("cancelled"); }},
+    rank: r => r, start(prov, q, gen, done) { calls.push(q); done([{char: q}]); }
+};
+for (const fn of ["refresh", "suspend", "arrived"]) load("Providers", fn, emoji);
+calls.length = 0;
+for (const query of ["emoji", ":", "symbols", "emoji smile", ":sun", "emojis"]) {
+    emoji.query = query;
+    emoji.refresh();
+    emoji.arrived(); // a late catalogue never replaces the emoji grid
+}
+assert.deepEqual(calls, ["emoji", "emoji smile", ":sun"]);
+assert.equal(emoji.rows[0].char, "emoji");
+const gen = emoji.generation;
+emoji.suspend();
+assert.equal(emoji.generation, gen + 1);
+assert.equal(emoji.planProc.running, false);
+assert.equal(emoji.plan.length, 0);
+assert.equal(calls.at(-1), "cancelled");

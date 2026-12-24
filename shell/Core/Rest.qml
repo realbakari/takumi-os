@@ -326,6 +326,7 @@ Item {
         else if (peekFrom === item) peekLeave.restart();
     }
     Timer { id: peekLeave; interval: 120; onTriggered: rest.peekFrom = null }
+    readonly property bool peekLeaving: peekLeave.running
     readonly property string peekText: peekFrom ? (peekFrom.hint ?? "") : ""
     // What a notice keeps beside its words (Beside.qml).
     readonly property alias privacy: privacySeg

@@ -13,7 +13,7 @@ FocusScope {
     implicitWidth: Style.keysWidth
     implicitHeight: Math.min(most, column.implicitHeight + Style.space(32))
 
-    onActiveChanged: if (active) Qt.callLater(() => sheet.forceActiveFocus())
+    onActiveChanged: if (active) Qt.callLater(() => { if (sheet.active) sheet.forceActiveFocus(); })
 
     readonly property var groups: [
         {

@@ -26,7 +26,8 @@ FocusScope {
     SystemClock { id: clock; precision: SystemClock.Minutes }
     property int offset: 0                       // months away from this one
     property string selectedDayKey: ""           // YYYY-M-D when a day in the month is clicked
-    onActiveChanged: if (active) { offset = 0; selectedDayKey = ""; nowMs = Date.now(); clockFile.reload(); notices?.recall(); read(); readDays(); Qt.callLater(() => today.forceActiveFocus()); }
+    PanelRefresh { active: today.active; onRequested: { today.read(); today.readDays(); } }
+    onActiveChanged: if (active) { offset = 0; selectedDayKey = ""; nowMs = Date.now(); clockFile.reload(); notices?.recall(); Qt.callLater(() => { if (today.active) today.forceActiveFocus(); }); }
 
     function dateKey(d) { return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
     // The calendar's days in the months looked at, {key: items}, as `takumi calendar list` gives them: your events,

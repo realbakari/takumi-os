@@ -45,7 +45,7 @@ FocusScope {
         core.replyTo = null;
         const at = n ? rows.findIndex(r => !r.head && r.n === n) : -1;
         if (at >= 0) { current = at; openReply(rows[at]); list.positionViewAtIndex(at, ListView.Contain); }
-        else Qt.callLater(() => view.forceActiveFocus());
+        else Qt.callLater(() => { if (view.active) view.forceActiveFocus(); });
     }
     Timer { interval: 30000; repeat: true; running: view.active; onTriggered: view.nowMs = Date.now() }
 

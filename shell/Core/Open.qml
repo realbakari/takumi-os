@@ -66,13 +66,9 @@ Item {
     property bool cardReveal: false
     // The row you moved to keeps its place when the same query's rows update (a fresh Wi-Fi scan).
     property string pinnedId: ""
-    // The first rows after the Core opens come in one after another; later updates just appear.
-    property bool opening: false
-    Timer { id: openingDone; interval: 450; onTriggered: pane.opening = false }
-
     // Every app, for the row on the empty Palette and the grid "apps" shows: the App provider's own rows
-    // (commands/palette/index apps), read when the shell starts and again each time the Core opens, so a new
-    // app is there at once and the grid never waits on the first read.
+    // (commands/palette/index apps), read when the shell starts and rechecked when the Palette stays open, so a new
+    // app can join the grid without blocking the first frame.
     property var apps: []
     property bool appsRead: false   // the list has been read once: until then the grid says it is looking, not "0"
     function showApps(rows) {
@@ -124,12 +120,18 @@ Item {
         const has = (r, m) => String(r.keywords ?? "").split(" ").includes(m);
         return { all: shown.length, dark: shown.filter(r => has(r, "dark")).length, light: shown.filter(r => has(r, "light")).length };
     }
+    // Keep the two unfiltered grids alive after their first visit. Recreating
+    // delegates made async icons and thumbnails flash on every round trip.
+    property bool visitedThemes: false
+    property bool visitedApps: false
+    onBrowsingChanged: if (browsing) visitedApps = true
     readonly property var galleryThemes: {
-        if (!browsingThemes) return [];
+        if (!browsingThemes) return visitedThemes ? providers.cachedThemes : [];
         const base = providers.cachedThemes.length > 0 ? providers.cachedThemes
                    : providers.rows.filter(r => String(r.id ?? "").startsWith("theme:"));
         const q = galleryFilter;
         const mode = galleryMode;
+        if (q === "" && mode === "all") return base;
         return base.filter(r => {
             const kw = String(r.keywords ?? "").split(" ");
             if (mode === "dark" && !kw.includes("dark")) return false;
@@ -142,7 +144,7 @@ Item {
         const q = trimmedQuery;
         return q.startsWith(":") || q === "emoji" || q === "emojis" || q === "symbols" || q.startsWith("emoji ");
     }
-    readonly property var emojiItems: browsingEmoji ? providers.rows.filter(r => !!r.char) : []
+    readonly property var emojiItems: browsingEmoji && providers.emojiQuery === trimmedQuery ? providers.rows : []
     readonly property bool showStrip: !talk && !card && !browsing && !browsingThemes && !browsingEmoji && field.text === "" && apps.length > 0
     property int stripIndex: -1            // a tile in the row of apps is current, not a row
     // What the Palette starts runs apart from the shell: when memory runs out it can be stopped alone, before the
@@ -157,7 +159,8 @@ Item {
         pane.core.close();
     }
 
-    readonly property var shownRows: talk ? [Object.assign({}, talk.row, { subtitle: talkLine(), tone: talk.tone, risk: 0 })] : grouped(providers.rows)
+    readonly property var shownRows: talk ? [Object.assign({}, talk.row, { subtitle: talkLine(), tone: talk.tone, risk: 0 })]
+        : browsing || browsingThemes || browsingEmoji ? [] : grouped(providers.rows)
     // Rows in groups, each under its name: for a search, the best match, then every kind together, the kind
     // with the better row first; for the empty Palette, the groups the providers gave. Results stack upward at the
     // bottom, so a group's name comes after its rows in this list and shows above them; at the top they run
@@ -266,7 +269,8 @@ Item {
         id: providers
         niri: pane.niri
         query: field.text
-        gridOnly: pane.browsing || pane.browsingThemes
+        gridOnly: !pane.active || pane.browsing || pane.browsingThemes
+        emojiOnly: pane.browsingEmoji
         onAppsLoaded: rows => pane.showApps(rows)
     }
 
@@ -294,9 +298,19 @@ Item {
     // Asked for while the Palette is already open (takumi's own "core search", a row that leads to another): typed in it.
     Connections {
         target: pane.core
+        function onReturnToSearch() {
+            if (pane.active && (pane.browsing || pane.browsingThemes || pane.browsingEmoji)) {
+                field.clear();
+                providers.refresh();
+                field.forceActiveFocus();
+            }
+        }
         function onQueryChanged() {
             if (!pane.active || pane.core.query === "" || pane.talk) return;
             field.text = pane.core.query; pane.core.query = "";
+            // A requested grid is already a complete query. The typing
+            // debounce would paint an empty emoji page for one or more frames.
+            if (pane.browsingEmoji) providers.refresh();
             field.forceActiveFocus();
         }
     }
@@ -304,9 +318,8 @@ Item {
         if (active) {
             previewSafety.stop();
             Theme.peekCache = ({});
-            opening = true; openingDone.restart();
             field.text = pane.core.query; pane.core.query = "";
-            providers.warmCache();
+            providers.checkCatalogues();
             providers.readMenu(pane.niri.focusedWindow());
             providers.refresh();
             armed = ""; card = null; pinnedId = ""; altHeld = false; stripIndex = -1; themeModeFilter = "all";
@@ -315,8 +328,9 @@ Item {
             home();
             const asked = pane.core.converseRow;
             if (asked) { pane.core.converseRow = null; beginTalk(asked); }
-            Qt.callLater(() => (pane.talk ? answer : field).forceActiveFocus());
+            Qt.callLater(() => { if (pane.active) (pane.talk ? answer : field).forceActiveFocus(); });
         } else {
+            providers.suspend();
             card = null;
             reveal = false;
             if (!talker.running) { talk = null; answer.text = ""; }
@@ -324,7 +338,10 @@ Item {
             if (keepPreview) { keepPreview = false; previewSafety.restart(); } else Theme.endPreview();
         }
     }
-    onBrowsingThemesChanged: if (!browsingThemes && !keepPreview) Theme.endPreview()
+    onBrowsingThemesChanged: {
+        if (browsingThemes) visitedThemes = true;
+        else if (!keepPreview) Theme.endPreview();
+    }
     Connections { target: list; function onCurrentIndexChanged() { pane.armed = ""; pane.previewCheck(); } }
     Connections {
         target: providers
@@ -624,7 +641,6 @@ Item {
             wrap: !!pane.talk
             onHeightChanged: if (pane.talk) pane.talkRowHeight = height
             Component.onCompleted: if (pane.talk) pane.talkRowHeight = height
-            entering: pane.opening && !pane.searching
             inSight: height > 0 && !pane.talk ? Math.max(0, 1 - Math.max(list.contentY - y, y + height - list.contentY - list.height, 0) / height) : 1
             compact: !pane.searching
             current: index === list.currentIndex && pane.stripIndex < 0
@@ -714,7 +730,11 @@ Item {
         visible: pane.browsing
         anchors { left: parent.left; right: parent.right; top: browseHead.bottom; bottom: pane.fromTop ? parent.bottom : fieldBox.top; leftMargin: Style.space(10); rightMargin: Style.space(10); bottomMargin: Style.space(pane.fromTop ? 10 : 6) }
         full: true
-        apps: pane.browsing ? pane.apps : []
+        apps: pane.visitedApps ? pane.apps : []
+        onVisibleChanged: if (visible && apps.length) {
+            currentIndex = 0;
+            positionViewAtBeginning();
+        }
         onOpened: app => pane.openApp(app)
         onPointed: i => currentIndex = i
         onAppsChanged: currentIndex = apps.length ? 0 : -1
