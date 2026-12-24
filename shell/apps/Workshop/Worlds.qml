@@ -156,7 +156,7 @@ Item {
     Label {
         anchors.horizontalCenter: leadHold.horizontalCenter
         y: Math.min(view.height - height, view.leadY + view.leadR * 1.16)
-        visible: view.lead !== "" && view.places.length > 1 && !view.narrow
+        visible: view.lead !== "" && view.places.length > 1 && !view.narrow && !leadFace.agents.some(a => a.observed && a.dir === view.lead)
         text: view.nameOf(view.lead); font.pixelSize: Style.subtitle; font.weight: Font.DemiBold
         style: Text.Outline; styleColor: Theme.background
     }

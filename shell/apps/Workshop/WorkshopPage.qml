@@ -11,7 +11,8 @@ FocusScope {
     property var store: null
     property string view: worlds.blind ? "pages" : "worlds"
     property string chosen: ""
-    readonly property bool empty: store === null || (store.agents.length === 0 && Object.keys(store.records).every(s => store.records[s].length === 0))
+    readonly property bool history: { if (!store) return false; store.beat; return Object.keys(store.records).some(s => store.records[s].length); }
+    readonly property bool empty: store === null || (store.agents.length === 0 && !history)
     readonly property var people: worlds.people
     readonly property string root: view === "pages" && pages.agent ? pages.agent.at : worlds.lead
     readonly property var clearable: store ? store.outside.filter(o => o.kind === "temp" && !o.used && o.how !== "unknown") : []
@@ -32,7 +33,8 @@ FocusScope {
         if (empty) return Words.tr("No agent is at work");
         if (store.stopped) return Words.tr("Every agent is stopped until you say so");
         const on = people.filter(a => a.shown === "working" || a.shown === "failed").length, wait = people.filter(a => a.shown === "waiting").length;
-        return [wait ? Words.n(wait, "{n} waits for you", "{n} wait for you") : "", on ? Words.n(on, "{n} agent at work", "{n} agents at work") : wait ? "" : Words.tr("No agent is at work"), changed].filter(s => s !== "").join(" · ");
+        const running = people.filter(a => a.shown === "running").length;
+        return [running ? Words.tr("Agents running now") + " · " + Words.figure(running) : "", wait ? Words.n(wait, "{n} waits for you", "{n} wait for you") : "", on ? Words.n(on, "{n} agent at work", "{n} agents at work") : wait || running ? "" : Words.tr("No agent is at work"), changed].filter(s => s !== "").join(" · ");
     }
     function open(s) { chosen = s; view = "pages"; }
     function turn(dx, dy) { if (view === "worlds") worlds.turn(dx, dy); }
@@ -73,7 +75,7 @@ FocusScope {
         }
     }
     Item {
-        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: limits.visible ? limits.top : bar.top; bottomMargin: Style.stepItem }
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: limits.visible ? limits.top : bar.visible ? bar.top : parent.bottom; bottomMargin: Style.stepItem }
         Worlds {
             id: worlds
             anchors.fill: parent
@@ -102,11 +104,11 @@ FocusScope {
         all: page.height >= Sizes.limitsAll
         visible: page.store !== null && !page.store.past && page.store.limits.length > 0
         store: page.store
-        anchors { left: parent.left; right: parent.right; bottom: bar.top; leftMargin: Sizes.pad; rightMargin: Sizes.pad; bottomMargin: Style.stepItem }
+        anchors { left: parent.left; right: parent.right; bottom: bar.visible ? bar.top : parent.bottom; leftMargin: Sizes.pad; rightMargin: Sizes.pad; bottomMargin: Style.stepItem }
     }
     TimeBar {
         id: bar
-        visible: !page.empty
+        visible: page.history
         store: page.store
         only: page.view === "pages" && pages.agent ? pages.agent.s : ""
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Sizes.pad; rightMargin: Sizes.pad; bottomMargin: Style.stepTight }

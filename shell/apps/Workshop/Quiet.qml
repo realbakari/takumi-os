@@ -8,8 +8,7 @@ import "../Shared"
 Item {
     id: quiet
     property var store: null
-    readonly property var here: store ? store.kin.filter(k => k.state !== "missing") : []
-    readonly property var unheard: here.filter(k => k.state === "off")
+    readonly property var here: store ? store.launchers : []
     // A world with no land yet: no project is on it.
     Loader {
         id: rest

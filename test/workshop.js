@@ -14,6 +14,7 @@ is("one run told twice is one run, with how it ended", box.know(a, 45).runs.map(
 is("a notice does not hide the question", box.know(a, 55).ask.what, "npm install");
 is("a run still open when the turn ended never said how it went", box.know([{ t: 1, k: "run", id: "x", what: "sleep", state: "now" }, { t: 2, k: "idle" }], 3).run.state, "left");
 is("the past in its own words", [5, 12, 25, 45, 55, 65].map(t => box.state({}, box.know(a, t), true)), ["rest", "working", "working", "failed", "waiting", "rest"]);
+is("a detected process promises no task or prompt", box.state({ observed: true }, box.know([], 5), false), "running");
 is("now, by its card", [{ over: true }, { stopped: true }, { state: "waiting" }, { state: "idle" }, { state: "working" }].map(c => box.state(c, box.know(a, 25), false)), ["ended", "stopped", "waiting", "rest", "working"]);
 const r = { one: [file(100, "src/a.py"), file(110, "b.md")], two: [file(400, "src/a.py", { add: 90, del: 10 })], "": [file(410, "c.txt", { add: null, del: null })] };
 is("a file a mark, the oldest first, with everyone who changed it", box.changed(r, "/p", 500, 500).map(f => [f.rel, f.who.length, f.size]), [["b.md", 1, 5], ["src/a.py", 2, 105], ["c.txt", 0, 24]]);

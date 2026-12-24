@@ -47,7 +47,7 @@ Item {
             Behavior on scale { NumberAnimation { duration: Style.duration(Style.morph); easing.type: Easing.OutCubic } }
         }
     }
-    AgentCard { id: words; visible: false; store: pile.store; agent: pile.agent; small: true }    // it knows how to say what an agent does
+    AgentCard { id: words; visible: false; store: pile.store; agent: pile.agent; small: false }    // it knows how to say what an agent does
     Rectangle {
         visible: pile.sheets.length === 0
         width: pile.width; height: pile.sheetHigh; y: pile.height - height
@@ -55,7 +55,13 @@ Item {
         Column {
             anchors.centerIn: parent; width: parent.width - Style.stepBlock * 2; spacing: Style.stepTight
             Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: pile.agent ? pile.agent.name : ""; font.pixelSize: Style.subtitle; font.weight: Font.DemiBold }
-            Centred { width: parent.width; text: words.headline() === words.under() ? words.under() : words.headline(); font.pixelSize: Style.body; font.weight: Font.Normal; dim: Style.textDim }
+            Activity {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.min(parent.width, Style.space(260))
+                session: pile.agent?.observed && pile.sheetHigh >= Style.space(230) ? pile.agent.s : ""
+                store: pile.store
+            }
+            Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideMiddle; text: words.headline(); font.pixelSize: Style.body; font.weight: Font.Normal; dim: Style.textDim }
         }
     }
     Pressable {

@@ -11,6 +11,12 @@ Scope {
     id: store
 
     property var agents: []                  // {s, agent, name, dir, root, state, since, changed, window, plan, over, stopped, hears}
+    property var usage: ({})                 // separate from the cards so a sample never reorders them
+    function resources(agent) {
+        const u = agent && !past && !agent.over ? usage[agent.s] : null;
+        if (!u) return "";
+        return [u.cpu === null ? "" : Words.tr("Processor") + " " + Words.percent(u.cpu), size(u.memory)].filter(Boolean).join(" · ");
+    }
     property var records: ({})               // session -> its events, oldest first; "" for changes nobody is known to have made
     property var worlds: ({})                // project folder -> {name, land, files}
     property var outside: []                 // {id, s, how, kind, name, path, size, port, used…}
@@ -43,6 +49,7 @@ Scope {
         let v = null;
         try { v = JSON.parse(line); } catch (e) { return; }
         if (v.k === "agents") { agents = v.list; }
+        else if (v.k === "usage") usage = v.bySession;
         else if (v.k === "ev") { (records[v.s] ?? (records[v.s] = [])).push(...v.e); records[v.s].sort((a, b) => a.t - b.t); beat++; }
         else if (v.k === "again") { records[v.s] = []; beat++; }
         else if (v.k === "world") { worlds = Object.assign({}, worlds, { [v.root]: { name: v.name, land: v.land, files: v.files } }); }
@@ -69,6 +76,17 @@ Scope {
     function again() { if (!watch.running) watch.running = true; }
 
     // Which of the tools here say what they do.
+    // Launchers and hook support are independent. OpenCode can launch without
+    // hooks, and Gemini can report without having a Takumi launcher.
+    property var launchers: []
+    Process {
+        command: ["takumi", "agent", "open", "--list"]
+        running: true
+        stdout: StdioCollector { onStreamFinished: {
+            store.launchers = this.text.trim().split("\n").map(l => l.split("\t"))
+                .filter(p => p[2] === "yes").map(p => ({agent: p[0], name: p[1]}));
+        } }
+    }
     Process {
         id: kinRead
         command: ["takumi", "agent", "connect", "--list"]

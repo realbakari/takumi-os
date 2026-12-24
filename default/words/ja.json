@@ -419,7 +419,9 @@
     "{name} was changed by another program and cannot be read now. Make a copy to keep what is here": "New, by Claude: not yet read by a native speaker.",
     "{name} was changed elsewhere at the same time. Make a copy to keep what is here": "New, by Claude: not yet read by a native speaker.",
     "+{add} −{gone} in {folder}": "New, by Claude: not yet read by a native speaker.",
-    "Agents opened by Takumi are seen already. To see the ones you start yourself too, Takumi adds a few lines to that tool's own settings. You can take them out again.": "New, by Claude: not yet read by a native speaker.",
+    "Running agents appear automatically. Connect to see commands and file changes. This adds hooks to the agent’s settings.": "Needs native speaker review.",
+    "Connect to see commands and file changes. This adds hooks to the agent’s settings.": "Needs native speaker review.",
+    "Only process information is available for this session.": "Needs native speaker review.",
     "As it was at {time}": "New, by Claude: not yet read by a native speaker.",
     "Clear {n} temporary files": "New, by Claude: not yet read by a native speaker.",
     "Codex is connected. It asks you once to trust the line: type /hooks in Codex": "New, by Claude: not yet read by a native speaker.",
@@ -8353,7 +8355,9 @@
   "{name} was changed by another program and cannot be read now. Make a copy to keep what is here": "{name}は別のプログラムで変更され、読み取れなくなりました。ここにある内容を残すには、コピーを作成してください",
   "{name} was changed elsewhere at the same time. Make a copy to keep what is here": "{name}は同時に別の場所で変更されました。ここにある内容を残すには、コピーを作成してください",
   "+{add} −{gone} in {folder}": "{folder} で +{add} −{gone}",
-  "Agents opened by Takumi are seen already. To see the ones you start yourself too, Takumi adds a few lines to that tool's own settings. You can take them out again.": "Takumi が開いたエージェントはすでに表示されています。自分で起動したものも表示するには、Takumi がそのツールの設定に数行を追加します。あとで取り除けます。",
+  "Running agents appear automatically. Connect to see commands and file changes. This adds hooks to the agent’s settings.": "実行中のエージェントは自動的に表示されます。接続すると、エージェントの設定にフックが追加され、コマンドとファイルの変更を確認できます。",
+  "Connect to see commands and file changes. This adds hooks to the agent’s settings.": "接続すると、エージェントの設定にフックが追加され、コマンドとファイルの変更を確認できます。",
+  "Only process information is available for this session.": "このセッションではプロセスの情報のみ確認できます。",
   "As it was at {time}": "{time} の時点",
   "Clear {n} temporary files": {
     "other": "一時ファイル {n} 個を消去"

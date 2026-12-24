@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pathlib import Path
 from common import AGENTS, HOME, NAMES, RUN, SECRET, code, read, stat
 from changes import change, compare
+from discovery import Discovery
 import outside
 
 LOOK, FOLDERS, OUTSIDE = .5, 4, 4          # seconds between looks at the records, the projects, the rest
@@ -99,6 +100,7 @@ class Project:
 
 class Watch:
     def __init__(self):
+        self.discovery = Discovery()
         self.at, self.evs, self.projects, self.roots, self.told = {}, {}, {}, {}, {}
         self.temp, self.next_out, self.agents, self.wins, self.won = outside.Temporary(), 0, [], {}, 0
     def root(self, path):
@@ -119,7 +121,8 @@ class Watch:
             for f in sorted(folder.glob("*.json")) if folder.is_dir() else []:
                 s = read(f)
                 if not isinstance(s, dict) or not s.get("pid") or "session" not in s: continue
-                s["over"] = past or stat(s["pid"]) is None
+                proc = None if past else stat(s["pid"])
+                s["over"] = proc is None or ("start" in s and s["start"] != proc[2])
                 s["own"] = s["session"]
                 if past: s["session"] = f.stem
                 s["file"] = f.with_suffix(".events")
@@ -128,7 +131,11 @@ class Watch:
                 out.append(s)
         now = time.time()
         out = [s for s in out if not s["over"] or now - s["until"] < 86400]
-        return sorted(out, key=lambda s: (s["over"], s["since"], s["session"]))[-24:]
+        # Keep every live session, and fill the remaining slots with recent history.
+        out.sort(key=lambda s: (s["since"], s["session"]))
+        live = [s for s in out if not s["over"]]
+        if len(live) >= 24: return live
+        return live + [s for s in out if s["over"]][len(live) - 24:]
     @staticmethod
     def mtime(f):
         try: return f.stat().st_mtime
@@ -141,7 +148,9 @@ class Watch:
         ino, at = self.at.get(name, (st.st_ino, 0))
         if st.st_size < at: at = 0; self.evs[name] = []; say(k="again", s=name)      # its older half went
         if st.st_size == at: return []
-        with open(f, "rb") as g: g.seek(at); raw = g.read()
+        try:
+            with open(f, "rb") as g: g.seek(at); raw = g.read()
+        except OSError: return []  # moved to past/ between stat and open
         cut = raw.rfind(b"\n") + 1
         self.at[name] = (st.st_ino, at + cut)
         out = []
@@ -171,16 +180,18 @@ class Watch:
         for s in self.agents:
             new = [self.place(e, s) for e in self.tail(s)]
             if new: self.evs.setdefault(s["session"], []).extend(new); say(k="ev", s=s["session"], e=new)
-        self.folders(live)
-        for s in live: outside.baseline(s["session"])
+        observed, usage = self.discovery.sessions(self.agents)
         cards = []
-        for s in self.agents:
+        for s in self.agents + observed:
             evs = self.evs.get(s["session"], [])
             goal = next((e["goal"] for e in reversed(evs) if e["k"] == "turn"), "")
             cards.append({"s": s["session"], "agent": s["agent"], "name": s.get("name") or NAMES.get(s["agent"], s["agent"]), "dir": s["dir"], "root": self.root(s["dir"]) or s["dir"],
                           "state": s["state"], "since": s["since"], "changed": s["changed"], "window": self.window(s), "plan": s.get("plan") or [], "goal": goal,
-                          "over": s["over"], "stopped": bool(s.get("stopped")) or (RUN / "agents-stopped").exists(), "hears": any(e["k"] in ("run", "turn", "ask") for e in evs)})
+                          "over": s["over"], "observed": s.get("observed", False), "stopped": bool(s.get("stopped")) or (RUN / "agents-stopped").exists(), "hears": any(e["k"] in ("run", "turn", "ask") for e in evs)})
         self.tell("agents", k="agents", list=cards)
+        self.tell("usage", k="usage", bySession=usage)
+        self.folders(live, observed)
+        for s in live: outside.baseline(s["session"])
         if time.time() >= self.next_out:
             begun = time.time(); out = []
             if self.agents:                          # the ended ones too: what an agent left is there when it is not
@@ -201,7 +212,7 @@ class Watch:
                     b, whole = outside.size(str(d))
                 except OSError: continue
                 out.append({"id": f"temp:{d}", "s": None, "of": name.split("-")[0], "how": "left", "kind": "temp", "name": d.name, "path": str(d), "size": b, "whole": whole, "folder": True, "t": round(d.stat().st_mtime), "used": False})
-    def folders(self, live):
+    def folders(self, live, observed):
         heard = {}
         want = {}
         for s in self.agents:
@@ -220,16 +231,19 @@ class Watch:
             if not p.land or time.time() >= p.next and int(time.time()) % 60 < FOLDERS:
                 p.land = p.map(); self.tell("world:" + root, k="world", root=root, name=p.name, land=p.land, files=sum(n for _, n in p.land))
             if not here or time.time() < p.next: continue
+            # An unconnected agent in a project we already watch rules out
+            # attributing an unexplained edit to a single registered session.
+            shared = any((self.root(s["dir"]) or s["dir"]) == root for s in observed)
             for e in p.look(min(s["since"] for s in here), heard):
                 e = {**e, "root": root, "rel": os.path.relpath(e["path"], root), "id": f"seen:{e['path']}:{e['t']}"}
-                self.whose(e, here)
-    def whose(self, e, here):
+                self.whose(e, here, shared)
+    def whose(self, e, here, shared=False):
         """A change nobody said a word about. While one agent alone runs a command, that command made it; an agent that
         never says what it does, alone in the folder, most likely did; anything else may be yours."""
         by = [s for s in here if outside.running(self.evs.get(s["session"], []), e["t"])]
         mute = [s for s in here if not any(x["k"] in ("run", "turn") for x in self.evs.get(s["session"], []))]
         if len(by) == 1: who, e["guess"] = by[0]["session"], "command"
-        elif not by and len(here) == 1 and mute: who, e["guess"] = mute[0]["session"], "alone"
+        elif not shared and not by and len(here) == 1 and mute: who, e["guess"] = mute[0]["session"], "alone"
         else: who, e["guess"] = "", "unknown"
         self.evs.setdefault(who, []).append(e)
         say(k="ev", s=who, e=[e])

@@ -86,7 +86,12 @@ def named(pid, name):
     base = os.path.basename(name)
     if base in NAMES: return base
     argv = args(pid)
-    for a in argv[:1] + (argv[1:2] if argv and os.path.basename(argv[0]) in ("node", "bun", "deno") else []):
+    script = argv[1] if len(argv) > 1 and os.path.basename(argv[0]) in ("node", "nodejs", "bun", "deno") else ""
+    for prefix, agent in (("@openai/codex", "codex"), ("@anthropic-ai/claude-code", "claude"),
+                          ("@google/gemini-cli", "gemini"), ("opencode-ai", "opencode")):
+        if f"/{prefix}/" in script and os.path.basename(script) in ("cli.js", "index.js", "codex.js", "opencode"):
+            return agent
+    for a in argv[:1] + [script]:
         a = re.sub(r"\.(c|m)?js$", "", os.path.basename(a))
         if a in NAMES: return a
     return None

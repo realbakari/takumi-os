@@ -40,6 +40,7 @@ function state(agent, k, past) {
     if (!past) {
         if (agent.over) return "ended";
         if (agent.stopped) return "stopped";
+        if (agent.observed) return "running";
         if (agent.state === "waiting") return "waiting";
         if (agent.state === "idle") return "rest";
         return k.run && k.doing === "run" && k.run.state === "bad" ? "failed" : "working";
@@ -50,7 +51,7 @@ function state(agent, k, past) {
     if (k.doing === "idle") return "rest";
     return k.doing === "run" && k.run.state === "bad" ? "failed" : "working";
 }
-function kindOf(s) { return s === "working" ? "accent" : s === "waiting" ? "waiting" : s === "failed" ? "danger" : "ink"; }
+function kindOf(s) { return s === "working" || s === "running" ? "accent" : s === "waiting" ? "waiting" : s === "failed" ? "danger" : "ink"; }
 
 function folder(rel) { const i = rel.lastIndexOf("/"); return i < 0 ? "" : rel.slice(0, i); }
 function name(rel) { return rel.slice(rel.lastIndexOf("/") + 1); }

@@ -24,6 +24,84 @@ if command -v node >/dev/null; then
   n=$((n + ${js##*$'\n'}))
 fi
 
+# Process-only sessions must appear independently of any connection. An isolated
+# process table makes this work on macOS too and never reads a developer's agents.
+mkdir -p "$t/proc/self"
+py=$(XDG_RUNTIME_DIR="$t/sample-run" TAKUMI_PROC="$t/proc" python3 -I - "$repo/lib/workshop" <<'PY' 2>&1
+import sys, time, io, contextlib
+sys.path.insert(0, sys.argv[1])
+import watch
+from common import AGENTS, PROC, HOME, write
+from discovery import TICKS, PAGE
+
+def process(pid, name, *args, parent=1, start=10, ticks=0, state="S"):
+    d = PROC / str(pid)
+    d.mkdir(exist_ok=True)
+    if not (d / "cwd").exists(): (d / "cwd").symlink_to(HOME / "Work/p")
+    fields = [state, parent] + [0] * 9 + [ticks] + [0] * 7 + [start, 0, 50]
+    (d / "stat").write_text(f"{pid} ({name}) " + " ".join(map(str, fields)))
+    (d / "cmdline").write_text("\0".join([name, *args, "private-prompt"]))
+
+w = watch.Watch()
+w.won = time.time() + 60
+w.wins = {20: 32}
+n = 0
+def check(ok, what):
+    global n
+    if not ok: raise AssertionError(what)
+    n += 1
+def poll():
+    w.discovery.last = time.monotonic() - 2
+    stream = io.StringIO()
+    with contextlib.redirect_stdout(stream): w.look()
+    check("private-prompt" not in stream.getvalue(), "command line never emitted")
+    return w.told["agents"]["list"], w.told["usage"]["bySession"]
+
+process(20, "terminal")
+process(21, "opencode", parent=20)
+process(22, "opencode", "serve", "--service", parent=21)
+process(23, "bash", "codex")
+process(24, "node", "editor.js", "claude")
+process(25, "claude", state="Z")
+process(26, "node", "/tmp/node_modules/@google/gemini-cli/dist/index.js")
+cards, usage = poll()
+check(sorted(s["agent"] for s in cards) == ["gemini", "opencode"], "one card per client")
+a = next(s for s in cards if s["agent"] == "opencode")
+check(a["window"] == 32 and a["observed"] and not a["hears"], "terminal and provenance")
+check(usage[a["s"]]["memory"] == 100 * PAGE and usage[a["s"]]["cpu"] is None, "initial sample")
+check(not AGENTS.exists() and not w.projects, "no snapshots, tracking or session writes")
+process(21, "opencode", parent=20, ticks=TICKS)
+process(27, "node", "/path/codex.js")
+process(28, "codex", parent=27)
+process(29, "claude")
+cards, usage = poll()
+check(len(cards) == 4 and usage[a["s"]]["history"] == [50], "new clients and CPU delta")
+process(21, "opencode", state="Z")
+process(22, "opencode", "serve", "--service")
+process(29, "claude", start=999)
+cards, usage = poll()
+check(len(cards) == 3 and a["s"] not in usage, "ended client, orphan service")
+check(usage["live-29-999"]["cpu"] is None and "live-29-10" not in usage, "reused pid")
+now = int(time.time())
+session = dict(session="codex-p28", pid=28, agent="codex", start=10, state="waiting",
+               dir=str(HOME), since=now, changed=now)
+write(AGENTS / "codex-p28.json", session)
+for i in range(30): write(AGENTS / "past" / f"{i}.json", dict(session, pid=400+i, since=now-50+i))
+cards, usage = poll()
+check([c["s"] for c in cards if not c["over"] and c["agent"] == "codex"] == ["codex-p28"], "hook replaces discovery under a launcher")
+check(sum(c["over"] for c in cards) == 23 and "codex-p28" in usage, "history never crowds out live sessions")
+with contextlib.redirect_stdout(io.StringIO()):
+    w.whose({"t":now}, [session], shared=True)
+check(w.evs[""][-1]["guess"] == "unknown", "no false attribution in a shared project")
+for _ in range(32):
+    w.discovery.last = time.monotonic() - 2
+    _, usage = w.discovery.sessions([dict(session, over=False)])
+check(len(usage["codex-p28"]["history"]) == 30, "bounded history")
+print(n)
+PY
+) || { echo "$py"; status=1; py=0; }
+n=$((n + py))
+
 # --- What a tool says it did, read into files (lib/workshop/changes.py) ---
 py=$(python3 -I - "$repo/lib/workshop" <<'PY' 2>&1
 import sys; sys.path.insert(0, sys.argv[1])
@@ -144,7 +222,7 @@ check "back --at: before anything was kept there is nothing to go to ($rc)" '[[ 
 # It ends: what it did and left is still there to see and to clear.
 kill "$head"; wait "$head" 2>/dev/null || true; takumi agent list >/dev/null; . lib/agents.sh; agents_sum
 takumi workshop watch --once > "$t/watch"
-check "ended: its record is kept, under another name" '[[ "$(jq -r "select(.k == \"agents\") | .list[] | (.over | tostring) + \" \" + .goal" "$t/watch")" == "true Fix the total" ]]'
+check "ended: its record is kept, under another name" '[[ "$(jq -r "select(.k == \"agents\") | .list[] | select(.observed != true) | (.over | tostring) + \" \" + .goal" "$t/watch")" == "true Fix the total" ]]'
 check "ended: what it left is still its own ($(out))" '[[ "$(out)" == *"named.log sure;"* && "$(out)" == *"takumi-agent-$s "* || "$(out)" == *"own sure;"* ]]'
 
 sleep 2.1; echo later > "$TAKUMI_TEMPS/later"; takumi workshop watch --once > "$t/watch"

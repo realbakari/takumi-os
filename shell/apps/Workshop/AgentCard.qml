@@ -29,6 +29,7 @@ Pressable {
     function headline() {
         if (!k) return "";
         if (shown === "stopped") return Words.tr("Stopped");
+        if (shown === "running") return small ? Words.tr("Running") : Read.name(agent.dir) || agent.dir;
         if (waits) return k.ask ? (k.ask.tool === "Bash" ? Words.tr("Run {command}?", { command: k.ask.what }) : k.ask.what) : Words.tr("Waits for you");
         if (shown === "ended" || shown === "rest") return k.last === null ? Words.tr("Nothing yet") : Words.tr("Finished");
         if (k.doing === "run") return k.run.what;
@@ -45,6 +46,7 @@ Pressable {
     }
     function under() {
         if (!k) return "";
+        if (shown === "running") return store.resources(agent) || Words.tr("Running");
         if (waits) return Words.tr("It asks in its own window");
         const files = new Set(k.files.map(f => f.path)).size;
         if (shown === "ended" || shown === "rest") return files === 0 ? Words.tr("no files changed") : Words.n(files, "{n} file changed", "{n} files changed") + (k.run && k.run.state !== "now" ? ", " + outcome(k.run) : "");
@@ -83,7 +85,7 @@ Pressable {
             wrapMode: card.waits ? Text.Wrap : Text.NoWrap; maximumLineCount: card.waits ? 2 : 1
             font.pixelSize: card.large ? Style.body : Style.caption; font.weight: Font.Normal
             horizontalAlignment: card.small ? Text.AlignHCenter : Text.AlignLeft
-            color: card.shown === "failed" ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
+            color: card.shown === "failed" ? Theme.dangerText : Theme.tint(Style.textDim)
         }
         Label {
             visible: card.written !== ""

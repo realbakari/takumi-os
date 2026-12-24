@@ -83,6 +83,27 @@ the same, and one of them can stand in the Core ([shell.md](shell.md#readings-yo
   (`Faces.agent`): an icon named `claude` or `codex` in
   `~/.local/share/icons/hicolor/scalable/apps/` is enough.
 
+## Running agents
+
+Workshop checks your local processes on opening and about every two seconds
+afterward. It recognises Claude Code, Codex, Gemini CLI and OpenCode by their
+program or script entry point. A launcher and its helper share one card.
+A session reported by a hook takes precedence. Live sessions always take
+priority over the history of completed sessions.
+
+**Running** means the process exists. It can be waiting at an empty prompt.
+Before an agent reports activity, Workshop shows its folder, processor use,
+memory and the window it came from when known. The graph shows up to 30 recent
+samples. Processor use is measured in shares of a single core and can exceed
+100%. Memory is the sum of the resident sizes of the matching processes,
+so shared pages may count twice. The figures exclude unrelated child programs.
+
+Discovery alone keeps these readings in memory, reads no project contents
+and makes no changes to the agent. A session seen this way disappears when it
+closes. Workshop cannot see a remote process over SSH or infer prompts,
+approvals or file authorship from processor activity. **Connect** enables
+detailed reports for compatible agents.
+
 ## How it hears an agent
 
 | Agent | Opened by Takumi | Started by you |
@@ -90,14 +111,14 @@ the same, and one of them can stand in the Core ([shell.md](shell.md#readings-yo
 | Claude Code | its [hooks](https://code.claude.com/docs/en/hooks), given for that session alone | once connected: `~/.claude/settings.json` |
 | Codex | its folder, and the end of each turn | once connected: `~/.codex/hooks.json` ([hooks](https://learn.chatgpt.com/docs/hooks)); Codex asks you once to trust it, with `/hooks` |
 | Gemini CLI | Takumi does not open it | once connected: `~/.gemini/settings.json` ([hooks](https://geminicli.com/docs/hooks/reference)) |
-| OpenCode | its folder | not seen |
+| OpenCode | its folder | running process only |
 
 **Connected** means a few lines of Takumi's in that tool's own settings, each running `takumi agent hook <agent>`.
 Nothing is put there without a yes. The rest of the file stays as it is, `takumi agent disconnect` takes out only
 those lines, and when nothing else changed in between the file is byte for byte what it was. Settings that
 cannot be read are left alone.
 
-An agent that does not say what it does is read from its project's folder every few seconds: which files changed
+An agent launched through Takumi that does not say what it does is read from its project's folder every few seconds: which files changed
 and which lines, through Git. The window says so. Who changed a file is then a judgement: one agent alone at
 work in the folder is taken to be it, and with several, or none, nobody is named.
 

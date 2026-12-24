@@ -257,5 +257,7 @@ Palette to see what it does as it does it.
   there.
 - **Stop all** halts every agent until you let them go on.
 
-Agents opened by Takumi are seen already. To see the ones you start yourself, press **Connect** in the Workshop.
-Takumi adds a few lines to that tool's settings, and you can take them out again.
+Workshop automatically shows local Claude Code, Codex, Gemini CLI and OpenCode sessions, even when you
+start them in another terminal. **Running** means the program is open. You can see its folder, processor use
+and memory. For commands and file changes, choose **Connect** where available. This adds reporting hooks
+to the tool’s settings. You can remove them again.

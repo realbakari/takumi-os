@@ -14,7 +14,8 @@ shell_call() {
   shift 2
   for value; do
     [[ "$value" == \[*\] ]] && value+=" "       # no longer a list; JSON and a line of words both read the same
-    [[ "$value" == -* ]] && dash=(--)
+    # Without the separator, qs can parse a handler named show as ipc show.
+    [[ "$value" == -* || "$value" == show ]] && dash=(--)
     values+=("$value")
   done
   out=$(qs "$how" "$which" ipc --any-display call ${dash[@]+"${dash[@]}"} ${values[@]+"${values[@]}"} 2>/dev/null) || return 1

@@ -51,12 +51,17 @@ Item {
             spacing: Style.stepRegionWide
             Column {
                 width: details.each
-                Head { text: Words.tr("You asked") }
-                Label { width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 4; text: details.k && details.k.goal !== "" ? details.k.goal : Words.tr("It did not say"); font.pixelSize: Style.body * details.big; font.weight: Font.Normal }
+                Head { text: details.agent?.observed ? Words.tr("Folder") : Words.tr("You asked") }
+                Label { visible: !details.agent?.observed; width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 4; text: details.k && details.k.goal !== "" ? details.k.goal : Words.tr("It did not say"); font.pixelSize: Style.body * details.big; font.weight: Font.Normal }
                 Label { width: parent.width; topPadding: Style.stepSnug; font.pixelSize: Style.caption * details.big; font.weight: Font.Normal; dim: Style.textDim; elide: Text.ElideMiddle
                     text: details.agent ? details.agent.dir.replace(Quickshell.env("HOME"), "~") : "" }
                 Label { width: parent.width; visible: text !== ""; wrapMode: Text.Wrap; font.pixelSize: Style.caption * details.big; font.weight: Font.Normal; dim: Style.textDim
-                    text: details.agent && !details.agent.hears ? Words.tr("It does not say what it does, so this is read from its folder.") : "" }
+                    text: details.agent?.observed ? (details.deaf ? Words.tr("Connect to see commands and file changes. This adds hooks to the agent’s settings.") : Words.tr("Only process information is available for this session.")) : details.agent && !details.agent.hears ? Words.tr("It does not say what it does, so this is read from its folder.") : "" }
+                Label {
+                    width: parent.width; visible: text !== ""; topPadding: Style.stepSnug
+                    text: details.store && !details.agent?.observed ? details.store.resources(details.agent) : ""
+                    font.pixelSize: Style.caption * details.big
+                }
                 Row {
                     visible: details.agent !== null && !details.store.past
                     topPadding: Style.stepSnug; x: -Style.stepGroup

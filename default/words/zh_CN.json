@@ -408,7 +408,9 @@
     "{name} was changed by another program and cannot be read now. Make a copy to keep what is here": "New, by Claude: not yet read by a native speaker.",
     "{name} was changed elsewhere at the same time. Make a copy to keep what is here": "New, by Claude: not yet read by a native speaker.",
     "+{add} −{gone} in {folder}": "New, by Claude: not yet read by a native speaker.",
-    "Agents opened by Takumi are seen already. To see the ones you start yourself too, Takumi adds a few lines to that tool's own settings. You can take them out again.": "New, by Claude: not yet read by a native speaker.",
+    "Running agents appear automatically. Connect to see commands and file changes. This adds hooks to the agent’s settings.": "Needs native speaker review.",
+    "Connect to see commands and file changes. This adds hooks to the agent’s settings.": "Needs native speaker review.",
+    "Only process information is available for this session.": "Needs native speaker review.",
     "As it was at {time}": "New, by Claude: not yet read by a native speaker.",
     "Clear {n} temporary files": "New, by Claude: not yet read by a native speaker.",
     "Codex is connected. It asks you once to trust the line: type /hooks in Codex": "New, by Claude: not yet read by a native speaker.",
@@ -8342,7 +8344,9 @@
   "{name} was changed by another program and cannot be read now. Make a copy to keep what is here": "{name} 已被其他程序更改，现在无法读取。要保留这里的内容，请创建副本",
   "{name} was changed elsewhere at the same time. Make a copy to keep what is here": "{name} 同时在别处被更改。要保留这里的内容，请创建副本",
   "+{add} −{gone} in {folder}": "{folder} 中 +{add} −{gone}",
-  "Agents opened by Takumi are seen already. To see the ones you start yourself too, Takumi adds a few lines to that tool's own settings. You can take them out again.": "由 Takumi 打开的代理已经可以看到。要看到你自己启动的代理，Takumi 会在该工具的设置里加几行。你可以随时去掉。",
+  "Running agents appear automatically. Connect to see commands and file changes. This adds hooks to the agent’s settings.": "正在运行的智能体会自动显示。连接后可查看命令和文件更改。此操作会在智能体的设置中添加钩子。",
+  "Connect to see commands and file changes. This adds hooks to the agent’s settings.": "连接后可查看命令和文件更改。此操作会在智能体的设置中添加钩子。",
+  "Only process information is available for this session.": "此会话仅提供进程信息。",
   "As it was at {time}": "{time} 时的样子",
   "Clear {n} temporary files": {
     "other": "清除 {n} 个临时文件"

@@ -27,7 +27,16 @@ Item {
     // The mood of the place: someone waits for you, a run failed, someone works, or nobody does.
     readonly property string mood: {
         const s = agents.map(a => a.shown);
-        return s.includes("waiting") ? "waiting" : s.includes("failed") ? "danger" : s.includes("working") ? "accent" : "ink";
+        return s.includes("waiting") ? "waiting" : s.includes("failed") ? "danger" : (s.includes("working") || s.includes("running")) ? "accent" : "ink";
+    }
+    Activity {
+        z: 1
+        store: face.store
+        session: face.lead && !face.land.length && !face.files.length && face.radius >= Style.space(100)
+            ? (face.agents.find(a => a.s === face.hot) ?? face.agents[0])?.s ?? "" : ""
+        width: Math.round(face.radius * 1.38)
+        x: Math.round(face.cx - width / 2)
+        y: Math.round(face.cy - height / 2)
     }
     function spot(rel, above) { frames; return ready ? globe.place(Read.folder(rel), Read.name(rel), above ?? 0) : null; }
     function flier(i) { frames; return ready ? globe.flierPlace(i) : null; }

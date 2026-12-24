@@ -13,6 +13,7 @@ shift 5                                                   # -c takumi ipc --any-
 plain=""; got=()
 for a; do
   if [[ -z "$plain" && "$a" == -- ]]; then plain=yes; continue; fi
+  if [[ -z "$plain" && "$a" == show ]]; then exit 109; fi
   if [[ -z "$plain" && "$a" == -* && ! "$a" =~ ^-[0-9]+$ ]]; then echo "call: The following argument was not expected: $a" >&2; exit 109; fi
   if [[ "$a" == \[*\] ]]; then a=${a#\[}; a=${a%\]}; [[ -z "$a" ]] || IFS=, read -ra l <<<"$a"; [[ -z "$a" ]] || got+=("${l[@]}"); continue; fi
   got+=("$a")
@@ -32,6 +33,7 @@ say() { rc=0; out=$(shell_call -c takumi "$@") || rc=$?; got=$(cat "$t/values");
 say app two "" "[]"; check "an empty list arrives as one value ($rc $got)" '[[ $rc == 0 && "$got" == "|[] " ]]'
 say app two "~" '["ls","-l"]'; check "a list of words stays one value, and still reads as JSON ($rc $got)" '[[ $rc == 0 && "$(jq -c . <<<"${got#*|}")" == "[\"ls\",\"-l\"]" ]]'
 say app two "[done]" "-5 % since"; check "a title in brackets, a detail that starts with a dash ($rc $got)" '[[ $rc == 0 && "$got" == "[done] |-5 % since" ]]'
+say app show pages ""; check "show reaches the handler instead of becoming a subcommand" '[[ $rc == 0 && "$got" == "pages|" ]]'
 say app two a b; check "ordinary words are sent as they are, with nothing added" '[[ "$(cat "$t/line")" == "-c takumi ipc --any-display call app two a b" ]]'
 say app two a; check "too few values: it fails, and says nothing ($rc $out)" '[[ $rc == 1 && -z "$out" ]]'
 say app nope a b; check "a function that is not there: it fails" '[[ $rc == 1 && -z "$out" ]]'
