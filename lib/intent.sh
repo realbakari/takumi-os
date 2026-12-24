@@ -443,9 +443,10 @@ intent_request() {
     printf 'header = "%s"\n' "$auth" | curl -q -sS -K - -X "$method" --max-time "$intent_max_time" \
       -o "$intent_tmp/answer" -w '%{http_code}' ${data[@]+"${data[@]}"} "$@" "$url" > "$intent_tmp/status" 2>/dev/null &
     intent_child=$!
-    wait "$intent_child" || true
+    # A truncated download can have a 200 status even though curl failed.
+    if wait "$intent_child"; then intent_status=$(cat "$intent_tmp/status" 2>/dev/null || true)
+    else intent_status=000; fi
     intent_child=""
-    intent_status=$(cat "$intent_tmp/status" 2>/dev/null || true)
     [[ "$intent_status" =~ ^[0-9][0-9][0-9]$ ]] || intent_status=000
     i=$((i + 1))
     case "$intent_status" in
@@ -524,11 +525,9 @@ intent_api_start() {  # <engine> <manifest>: a new conversation; the request is 
   fi
 }
 
-intent_resumed=0   # how often this turn was sent back after a pause
-# intent_api_turn <engine> <effort>: sends the conversation, appends the answer to it, and writes
-# $intent_tmp/turn.json: {stop: ok|refusal|length, text, calls: [{id, name, input}]}. Returns 0, or the exit
-# status to use with intent_why set.
-intent_api_turn() {
+# intent_api_request <engine> <effort> [Claude output limit]: one request. Keep the body and
+# answer in files, including for large projects. Kata needs the exact reply, not chat history.
+intent_api_request() {
   local engine=$1 effort=$2 model key base fb=false extra=()
   model=$(intent_model)
   # The model on this computer needs no key: its runtime listens on the loopback only.
@@ -540,23 +539,15 @@ intent_api_turn() {
     case "$model" in claude-haiku-4*) effort="" ;; esac
     case "$model" in claude-opus-5|claude-opus-5-[56]|claude-fable-5-[12]|claude-sonnet-5-[56]) fb=true; extra=(-H "anthropic-beta: server-side-fallback-2026-07-01") ;; esac
     jq -cn --arg model "$model" --arg effort "$effort" --argjson fb "$fb" --rawfile system "$intent_tmp/system.txt" \
-      --slurpfile tools "$intent_tmp/tools.json" --slurpfile messages "$intent_tmp/messages.json" '
-      {model: $model, max_tokens: 16000,
+      --argjson limit "${3:-16000}" --slurpfile tools "$intent_tmp/tools.json" --slurpfile messages "$intent_tmp/messages.json" '
+      {model: $model, max_tokens: $limit,
        system: [{type: "text", text: $system, cache_control: {type: "ephemeral"}}],
        messages: $messages[0]}
       + (if $tools[0] == [] then {} else {tools: $tools[0], tool_choice: {type: "auto"}} end)
       + (if $effort == "" then {} else {output_config: {effort: $effort}} end)
-      + (if $fb then {fallbacks: "default"} else {} end)' > "$intent_tmp/body.json"
+      + (if $fb then {fallbacks: "default"} else {} end)' > "$intent_tmp/body.json" || return 1
     intent_request "x-api-key: $key" POST https://api.anthropic.com/v1/messages "$intent_tmp/body.json" \
       -H "content-type: application/json" -H "anthropic-version: 2026-10-21" ${extra[@]+"${extra[@]}"}
-    [[ "$intent_status" == 200 ]] || { intent_trouble "$engine"; return $?; }
-    jq -ce '{stop: (if .stop_reason == "refusal" then "refusal"
-                    elif .stop_reason == "max_tokens" or .stop_reason == "model_context_window_exceeded" then "length" else "ok" end),
-             text: ([.content[]? | select(.type == "text") | .text] | join(" ")),
-             calls: [.content[]? | select(.type == "tool_use") | {id, name, input}]}' "$intent_tmp/answer" > "$intent_tmp/turn.json" 2>/dev/null &&
-    # The whole answer goes back next time, thinking and all, exactly as it came.
-    jq -c --slurpfile a "$intent_tmp/answer" '. + [{role: "assistant", content: $a[0].content}]' "$intent_tmp/messages.json" > "$intent_tmp/messages.new" 2>/dev/null ||
-      { words -v intent_why "{who} sent something that is not an answer." who=Anthropic; return 1; }
   else
     base=$(intent_get endpoint); base=${base:-https://api.openai.com/v1}
     if [[ "$engine" == local ]]; then
@@ -567,9 +558,28 @@ intent_api_turn() {
     fi
     jq -cn --arg model "$model" --slurpfile tools "$intent_tmp/tools.json" --slurpfile messages "$intent_tmp/messages.json" \
       '{model: $model, messages: $messages[0]}
-       + (if $tools[0] == [] then {} else {tools: $tools[0], tool_choice: "auto"} end)' > "$intent_tmp/body.json"
+       + (if $tools[0] == [] then {} else {tools: $tools[0], tool_choice: "auto"} end)' > "$intent_tmp/body.json" || return 1
     intent_request "Authorization: Bearer $key" POST "${base%/}/chat/completions" "$intent_tmp/body.json" -H "content-type: application/json"
-    [[ "$intent_status" == 200 ]] || { intent_trouble "$engine"; return $?; }
+  fi
+  [[ "$intent_status" == 200 ]] || { intent_trouble "$engine"; return $?; }
+}
+
+intent_resumed=0   # how often this turn was sent back after a pause
+# intent_api_turn <engine> <effort>: sends the conversation, appends the answer to it, and writes
+# $intent_tmp/turn.json: {stop: ok|refusal|length, text, calls: [{id, name, input}]}. Returns 0, or the exit
+# status to use with intent_why set.
+intent_api_turn() {
+  local engine=$1
+  intent_api_request "$engine" "$2" || return $?
+  if [[ "$engine" == anthropic ]]; then
+    jq -ce '{stop: (if .stop_reason == "refusal" then "refusal"
+                    elif .stop_reason == "max_tokens" or .stop_reason == "model_context_window_exceeded" then "length" else "ok" end),
+             text: ([.content[]? | select(.type == "text") | .text] | join(" ")),
+             calls: [.content[]? | select(.type == "tool_use") | {id, name, input}]}' "$intent_tmp/answer" > "$intent_tmp/turn.json" 2>/dev/null &&
+    # The whole answer goes back next time, thinking and all, exactly as it came.
+    jq -c --slurpfile a "$intent_tmp/answer" '. + [{role: "assistant", content: $a[0].content}]' "$intent_tmp/messages.json" > "$intent_tmp/messages.new" 2>/dev/null ||
+      { words -v intent_why "{who} sent something that is not an answer." who=Anthropic; return 1; }
+  else
     jq -ce '.choices[0] as $c | select($c.message | type == "object")
       | {stop: (if (($c.message.refusal // "") != "") or $c.finish_reason == "content_filter" then "refusal"
                 elif $c.finish_reason == "length" then "length" else "ok" end),

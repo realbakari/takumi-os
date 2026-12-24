@@ -27,7 +27,7 @@ build() {
 package_takumi-base() {
   pkgdesc="Takumi OS router, commands, libraries, migrations, default configs and system integration"
   arch=('any')
-  depends=('bash' 'jq' 'niri' 'keyd' 'foot' 'networkmanager' 'pipewire' 'pipewire-pulse' 'wireplumber' 'btrfs-progs' 'pacman-contrib')
+  depends=('bash' 'jq' 'python' 'niri' 'keyd' 'foot' 'networkmanager' 'pipewire' 'pipewire-pulse' 'wireplumber' 'btrfs-progs' 'pacman-contrib')
   optdepends=(
     'takumi-shell: Quickshell Sky, Core, Lock and Greeter'
     'takumi-themes: 55 contrast-checked phase themes and skies'

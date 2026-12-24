@@ -35,11 +35,16 @@ Scope {
     readonly property bool building: making && maker.prompt !== ""
     property bool stopping: false
     property string refining: ""
+    property var original: null
+    property bool asProject: false
+    property var assets: []
+    readonly property bool choosing: picker.running
     signal created()
 
     function open(to) {
-        if (busy >= 0 || waiting.length || making) return;
+        if (busy >= 0 || waiting.length || making || choosing) return;
         refining = "";
+        original = null;
         file = to; shown = null; now = {}; readFailed = false; hush();
         if (to === "") lister.running = true; else read();
     }
@@ -70,7 +75,9 @@ Scope {
                 let v = null;
                 try { v = JSON.parse(this.text); } catch (e) { v = null; }
                 if (reader.of === store.file) {
-                    if (v && (!store.projectFile || v.kind === "project" && v.file === store.file)) {
+                    if (v && (!store.projectFile || v.kind === "project" && v.file === store.file
+                               && v.seen && Array.isArray(v.files) && v.files.length)) {
+                        if (store.confirmingRun && store.shown?.seen !== v.seen) store.confirmingRun = false;
                         store.shown = v; store.readFailed = false; store.look();
                     } else {
                         store.confirmingRun = false;
@@ -243,7 +250,8 @@ Scope {
         hush();
         busy = 0; saidBy = 0;
         projectTask.launch = action === "confirm";
-        projectTask.command = ["takumi", "kata", "project"].concat(projectTask.launch ? ["run", file, "--yes"] : [action, file]);
+        const options = projectTask.launch ? ["run", file, "--yes", "--seen", shown.seen] : [action, file];
+        projectTask.command = ["takumi", "kata", "project"].concat(options);
         projectTask.running = true;
     }
     Process {
@@ -256,21 +264,46 @@ Scope {
         busy = -1;
         failed = code !== 0;
         said = failed ? projectErr.text.trim() || Words.tr("That did not work") : projectTask.launch ? Words.tr("Project started") : "";
-        if (!projectTask.launch) read();
+        if (!projectTask.launch || failed) read();
     }
 
     // --- Making and changing ---
     function create(name, app) { make(["takumi", "kata", "new", name].concat(app ? ["--app"] : [])); }
     function copy() { if (shown) make(["takumi", "kata", "new", shown.name, "--from", file]); }
     function refine() {
-        if (!shown || readFailed || busy >= 0 || making || waiting.length) return;
-        const from = file;
+        if (!shown || readFailed || busy >= 0 || making || choosing || waiting.length) return;
+        const from = file, draft = shown;
         open("");
+        original = draft;
         refining = from;
     }
+    function chooseAssets() {
+        if (file || choosing || making || (refining && original?.kind !== "project")) return;
+        hush();
+        picker.running = true;
+    }
+    Process {
+        id: picker
+        command: ["takumi", "files", "choose", "--several", "--title", Words.tr("Add files…"),
+                  "--type", Words.tr("Files"), "json,csv,txt,md,png,jpg,jpeg,webp"]
+        stdout: StdioCollector { id: selectedAssets }
+        onExited: code => {
+            if (code === 1) return;
+            const picked = selectedAssets.text.split("\n").filter(path => path !== "");
+            if (code !== 0 || picked.length === 0 || picked.some(path => !path.startsWith("/"))) {
+                store.saidBy = -1;
+                store.failed = true;
+                store.said = Words.tr("Could not choose files");
+                return;
+            }
+            store.assets = [...new Set(store.assets.concat(picked))];
+            store.asProject = true;
+        }
+    }
     function build(name, description) {
-        if (file !== "" || !description.trim() || Array.from(description).length > 4000) return;
-        const options = refining ? ["--from", refining] : ["--auto"];
+        if (file !== "" || choosing || !description.trim() || Array.from(description).length > 4000) return;
+        const options = refining ? ["--from", refining] : [asProject || assets.length ? "--project" : "--auto"];
+        for (const path of assets) options.push("--asset", path);
         make(["takumi", "kata", "build", name.trim()].concat(options), description);
     }
     function stopBuild() {
@@ -320,5 +353,9 @@ Scope {
         failed = true; saidBy = file === "" ? -1 : 0;
         said = makerErr.text.trim().split("\n").pop() || Words.tr("That did not work");
     }
-    function edit() { if (file !== "") Quickshell.execDetached(["takumi", "app", "open", "editor", file]); }
+    function edit(path) {
+        if (!file || confirmingRun || readFailed) return;
+        if (path && (!projectFile || !shown?.files?.some(f => f.kind === "source" && f.path === path))) return;
+        Quickshell.execDetached(["takumi", "app", "open", "editor", path ? shown.folder + "/" + path : file]);
+    }
 }

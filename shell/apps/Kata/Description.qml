@@ -15,8 +15,8 @@ Rectangle {
     function take() { input.forceActiveFocus(); }
     readonly property int inset: Style.stepGroup + Style.stepHair
     readonly property int footInset: inset + shortcut.implicitHeight + Style.stepItem
-    implicitHeight: Math.max(Style.space(112), hintLabel.implicitHeight + inset + footInset,
-                             Math.min(Style.space(180), input.contentHeight + inset + footInset))
+    implicitHeight: Math.max(Style.space(148), hintLabel.implicitHeight + inset + footInset,
+                             Math.min(Style.space(240), input.contentHeight + inset + footInset))
     radius: Style.fieldRadius
     color: Theme.surface
     border.width: Style.hairline

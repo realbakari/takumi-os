@@ -216,7 +216,7 @@ See [routines.md](routines.md).
 ### Kata
 
 ```
-lib/kata.sh, lib/kata-build.sh, commands/kata/                                              the language and its commands
+lib/kata.sh, lib/kata-build.sh, lib/kata/project.py, commands/kata/                                              the language and its commands
 shell/apps/kata.qml, shell/apps/Kata/ /usr/share/takumi/shell/apps/      its window
 default/kata/*.kata                   /usr/share/takumi/default/kata/    the examples
 default/kata/project/                 /usr/share/takumi/default/kata/project/   the QML and JavaScript starter

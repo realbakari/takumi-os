@@ -184,7 +184,7 @@ and `faces` (the face finder): [capture.md](capture.md#capture-studio).
 
 | Group | For |
 |---|---|
-| `kata` | Plans and simple apps in plain lines, plus custom QML projects. The window uses hidden `build` and `project` commands for drafting and review. Other commands include `new`, `check`, `show`, `run`, `undo`, `list`, `words`, `keep` (what an app remembers), `pin`, `unpin`, `open` and `read` (hidden): [kata.md](kata.md). `run` and `undo` are never tools for a model |
+| `kata` | Plans and simple apps in plain lines, plus multi-file QML projects with local assets. The window uses hidden `build` and `project` commands for drafting and review. Other commands include `new`, `check`, `show`, `run`, `undo`, `list`, `words`, `keep` (what an app remembers), `pin`, `unpin`, `open` and `read` (hidden): [kata.md](kata.md). `run` and `undo` are never tools for a model |
 
 ## Move in
 

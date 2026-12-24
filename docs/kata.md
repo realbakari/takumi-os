@@ -7,12 +7,25 @@ optional name to the assistant you configured in Takumi. A remote provider
 receives this text if you chose one. **Stop** cancels a request. A failed request
 leaves the description ready to edit.
 
-The assistant can draft a plan, a simple app, or a custom project. Kata checks
-the result before saving it. Generation grants no tools to the model and runs
-no generated actions. Use **Refine** to describe a change. This also sends the
-selected source file (`.kata` or `Main.qml`). Saved lists, settings, and other
-project files stay on your computer. A revision has its own name and starts
-with its own data. Your original stays available in the library.
+Kata chooses between a plan, a simple app, and a custom project. Select
+**Multi-file project** to ask for a custom layout and separate components.
+**Add files…** selects local data, such as an offline book or a collection of
+images. This also selects project mode. Building gives the assistant no tools
+and never launches the result.
+
+Use **Refine** to describe a change. A simple draft shares its `.kata` file.
+A project shares **all its QML and JavaScript source** with your configured
+assistant, including comments. Keep secrets out of source. For local assets
+the assistant receives names, byte counts and sometimes a JSON structure
+hint with common field names and types. The values and file contents stay
+local. Describe unusual fields yourself. Selecting a file of the same name
+replaces a top-level asset in the new copy.
+
+Kata saves a separate revision. It keeps untouched source and packaged assets,
+including any large local files. Settings and private notes stored in INI
+files stay with the original. Open a file in the review to read its source
+and see which files changed. Reload after editing. If code or packaged data
+has changed since review, Kata asks you to review it again before launch.
 
 **Start from a template** works without an assistant. Choose a plan or app
 for the Kata language, or a project for a custom window.
@@ -27,7 +40,8 @@ window frame and theme. The app gets its title from `TAKUMI_PROJECT_NAME`.
 
 Review the source before pressing **Run**. A project is a separate Quickshell
 program with your account's permissions. It can access files and run commands.
-Kata checks the syntax of generated QML with Qt's formatter. This cannot
+Kata checks the syntax of generated QML and JavaScript with Qt's formatter and checks
+relative imports. This cannot
 establish what code will do, that all its dependencies exist or that the app
 will work. The permission and Undo rules for the small language below apply
 only to `.kata` files. Run only projects you trust.
@@ -41,8 +55,30 @@ cannot confirm it on your behalf.
 
 To build from a terminal, pipe a description into `takumi kata build --auto`.
 Without flags it requests a simple app or plan. Use `--project` for a QML app
-or `--from <file>` to draft a revision of an existing source file. A successful
-build prints the path. Open that path with `takumi kata open`.
+or `--from <file>` to draft a revision. For example, with a local JSON file
+containing an array of books with names and chapters of verse strings, run
+
+```sh
+entry=$(printf '%s' 'Make a reader with chapter navigation and phrase search.' |
+  takumi kata build Reader --project --asset "$HOME/Downloads/bible.json")
+printf '%s' 'Add bookmarks and a collapsible index. Keep search.' |
+  takumi kata build --from "$entry"
+```
+
+Each build prints the entry path. Open it with `takumi kata open`.
+Repeat `--asset` for more files. Kata supports JSON, CSV, plain text, Markdown,
+PNG, JPEG and WebP. Attach new data explicitly. Older projects without an
+asset list can also carry existing files named literally in `Qt.resolvedUrl`.
+Store mutable settings separately in INI files.
+
+The assistant returns a JSON object with a title and a `files` map of relative
+paths to complete text files. A revision can return just the changed files
+and optionally `remove` obsolete QML or JS files. It cannot replace packaged
+data or delete `Main.qml`. Kata also accepts a single QML entry for compatibility.
+Kata checks the whole copy before publishing it. The limits are 96 files,
+200,000 bytes per generated file, 512 KiB of source and 32 MiB of data.
+Provider context and response limits can be smaller. A failed or incomplete
+response leaves the original alone.
 
 ## The Kata language
 

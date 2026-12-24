@@ -10,10 +10,20 @@ Item {
     readonly property bool opened: !!kata && store.file !== ""
     readonly property bool project: opened && store.projectFile && kata.kind === "project"
 
+    Library {
+        anchors.fill: parent
+        store: page.store
+        visible: !!page.store && page.store.file === ""
+    }
+    ProjectView {
+        anchors.fill: parent
+        visible: page.project && !failed.visible
+        store: page.project ? page.store : null
+    }
     Scroller {
         id: scroller
         anchors.fill: parent
-        visible: !failed.visible
+        visible: page.opened && !page.project && !failed.visible
         Connections { target: page.store; function onFileChanged() { scroller.toTop(); } }
 
         Column {
@@ -21,8 +31,6 @@ Item {
             y: Style.stepRegion
             width: Math.min(Sizes.column, Math.max(0, parent.width - Style.stepBlock * 2))
             spacing: Style.stepBlock
-
-            Library { width: parent.width; store: page.store; visible: !!page.store && page.store.file === "" }
 
             Column {
                 width: parent.width
@@ -51,66 +59,12 @@ Item {
                     Accessible.name: text
                 }
             }
-            Column {
-                id: projectView
-                width: parent.width
-                spacing: Style.stepGroup
-                visible: page.project
-                enabled: page.project && page.store.busy < 0
-                readonly property bool confirming: page.project && page.store.confirmingRun
-                Label {
-                    width: parent.width
-                    text: page.kata?.generated ? Words.tr("Written by an agent") : Words.tr("Project")
-                    font.pixelSize: Style.heading
-                    font.weight: Font.DemiBold
-                }
-                Label {
-                    width: parent.width
-                    text: page.project ? page.store.file : ""
-                    dim: Style.textDim
-                    wrapMode: Text.Wrap
-                    elide: Text.ElideNone
-                }
-                Flow {
-                    width: parent.width
-                    spacing: Style.stepItem
-                    visible: !projectView.confirming
-                    Verb { most: parent.width; primary: true; text: Words.tr("Edit"); onClicked: page.store.edit() }
-                    Verb { objectName: "project-run"; most: parent.width; text: Words.tr("Run"); onClicked: page.store.projectAction("run") }
-                    Verb {
-                        objectName: "project-pin"
-                        most: parent.width
-                        text: page.kata?.pinned ? Words.tr("Unpin") : Words.tr("Pin")
-                        onClicked: page.store.projectAction(page.kata.pinned ? "unpin" : "pin")
-                    }
-                    Verb { most: parent.width; flat: true; text: Words.tr("Open project folder"); onClicked: page.store.folder() }
-                }
-                Label {
-                    width: parent.width
-                    visible: projectView.confirming
-                    text: Words.tr("Only run projects you trust. They can access your files and run commands.")
-                    color: Theme.waitingText
-                    wrapMode: Text.Wrap
-                    elide: Text.ElideNone
-                    Accessible.role: Accessible.AlertMessage
-                    Accessible.name: text
-                }
-                Flow {
-                    width: parent.width
-                    spacing: Style.stepItem
-                    visible: projectView.confirming
-                    onVisibleChanged: if (visible) cancel.forceActiveFocus()
-                    Verb { id: cancel; objectName: "project-cancel"; most: parent.width; text: Words.tr("Cancel"); onClicked: page.store.hush() }
-                    Verb { objectName: "project-confirm"; most: parent.width; text: Words.tr("Trust and run"); onClicked: page.store.projectAction("confirm") }
-                }
-                Shortcut { sequence: "Escape"; enabled: projectView.confirming; onActivated: page.store.hush() }
-            }
             Said { width: parent.width; store: page.opened && (page.kata.kind !== "plan" || !page.kata.ok) ? page.store : null; item: 0 }
             Mistakes { width: parent.width; store: page.store; visible: errors.length > 0; errors: page.kata?.errors ?? [] }
             PlanView { width: parent.width; store: page.project ? null : page.store; visible: page.opened && page.kata.kind === "plan" && page.kata.ok }
             AppView { width: parent.width; store: page.store; visible: page.opened && page.kata.kind === "app" }
             Verb {
-                objectName: "refine"
+                objectName: page.project ? "" : "refine"
                 visible: page.opened && !page.store.confirmingRun
                 enabled: page.opened && page.store.busy < 0 && !page.store.making
                 flat: true

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Describe an app or plan for the assistant to write for review
-usage: [name] [--auto|--project] [--from <file>] < description
+usage: [name] [--auto|--project] [--from <file>] [--asset <file>]… < description
 risk: 1
 undo: hand · Delete the new draft to discard it
 hidden: yes
@@ -11,15 +11,18 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do
   [[ -f "$l/kata-build.sh" ]] && { . "$l/core.sh"; . "$l/kata.sh"; . "$l/intent.sh"; . "$l/kata-build.sh"; break; }
 done
 declare -F kata_draft >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
-# See docs/kata.md. Only the name, stdin and an explicitly selected source go to the configured model.
+# See docs/kata.md. The assistant receives source and attachment metadata, never asset bodies.
 # Success prints the path to review. Never load a project, install a launcher or run a generated command.
-usage() { echo "usage: takumi kata build [name] [--auto|--project] [--from <file>] < description" >&2; exit 2; }
+usage() { echo "usage: takumi kata build [name] [--auto|--project] [--from <file>] [--asset <file>]… < description" >&2; exit 2; }
 bad() { words "The assistant could not write a valid draft. Try a simpler description." >&2; exit 5; }
-name="" project=no from="" given=no stage=""
+project_files() { python3 -I "$l/kata/project.py" "$@"; }
+name="" project=no from="" given=no stage="" parent=""
+assets=()
 while (( $# )); do
   case "$1" in
     --project) [[ $project == no ]] || usage; project=yes ;;
     --auto) [[ $project == no ]] || usage; project=auto ;;
+    --asset) [[ -n "${2:-}" ]] || usage; assets+=("$2"); shift ;;
     --from) [[ -z "$from" && -n "${2:-}" ]] || usage; from=$2; shift ;;
     -*) usage ;;
     *) [[ $given == no ]] || usage; name=$1; given=yes ;;
@@ -27,6 +30,7 @@ while (( $# )); do
   shift
 done
 [[ "${#name}" -le 60 && ! "$name" =~ [[:cntrl:]\"] ]] || usage
+if (( ${#assets[@]} )); then project=yes; fi
 umask 077
 trap '[[ -z "$stage" ]] || rm -f "$stage"; intent_end' EXIT
 trap 'exit 143' TERM INT
@@ -34,16 +38,21 @@ intent_begin
 : > "$intent_tmp/source"
 if [[ -n "$from" ]]; then
   case "$from" in
-    */Main.qml) kata_project "$from" >/dev/null || usage; project=yes ;;
-    *.kata) [[ $project != yes && -f "$from" && ! -L "$from" ]] || usage; project=no ;;
+    */Main.qml) kata_project "$from" >/dev/null || usage; project=yes; parent=$from ;;
+    *.kata)
+      [[ $project != yes && -f "$from" && ! -L "$from" ]] || usage; project=no
+      kata_source "$from" || usage
+      printf '%s' "$kata_src" > "$intent_tmp/source" ;;
     *) usage ;;
   esac
-  kata_source "$from" || usage
-  printf '%s' "$kata_src" > "$intent_tmp/source"
 fi
 # Limit bytes before decoding, then count characters in every locale, including emoji.
 if core_at_tty; then
   core_ask description "Describe an app or plan for the assistant to write for review" || exit 4
+  if [[ $project != no ]]; then
+    words "Files stay on this device. Your assistant receives their names, sizes and structure." >&2
+    words "Your assistant receives the description and project source. Data files stay on this device. You get a new copy." >&2
+  fi
   core_decide "Send the description and any selected source file to the assistant?" || exit 4
   printf '%s' "$description" > "$intent_tmp/description"
 else
@@ -69,23 +78,24 @@ if [[ -n "$name" ]]; then
 fi
 jq -cn --arg name "$name" --rawfile description "$intent_tmp/description" --rawfile source "$intent_tmp/source" \
   '{name: $name, description: $description} + (if $source == "" then {} else {source: $source} end)' > "$intent_tmp/request"
+if [[ $project != no ]]; then
+  project_files prepare "$intent_tmp" "$parent" ${assets[@]+"${assets[@]}"} || { words "Kata could not open this project" >&2; exit 5; }
+fi
 kata_build_prompt "$project" > "$intent_tmp/system.txt"
 rc=0
 kata_draft || rc=$?
 if (( rc )); then [[ -n "$intent_why" ]] || bad; printf '%s\n' "$intent_why" >&2; exit "$rc"; fi
 
-# Accept one complete source file, optionally fenced. Never treat part of prose or a tool call as code.
-jq -Rser 'gsub("\r\n"; "\n") | sub("^\\s*\n"; "") | sub("\\s+$"; "")
+# Strip only the outer fence. Keep duplicate JSON keys intact until the project parser can reject them.
+jq -Rser 'gsub("\r\n"; "\n") | sub("^\\s+"; "") | sub("\\s+$"; "")
   | if startswith("```") then capture("^```[a-zA-Z]*\n(?<body>[\\s\\S]*)\n```$").body else . end
-  | select(length > 0 and utf8bytelength <= 200000 and (test("[\\x00-\\x08\\x0b-\\x1f]") | not))' \
+  | select(length > 0 and utf8bytelength <= 2097152 and (test("[\\x00-\\x08\\x0b-\\x1f]") | not))' \
   <<< "$intent_text" > "$intent_tmp/draft" || bad
 if [[ $project == auto ]]; then
-  if grep -Eq '^import[[:space:]]+Quickshell([[:space:]]|$)' "$intent_tmp/draft"; then project=yes; else project=no; fi
+  if grep -Eq '^[[:space:]]*(\{|import[[:space:]]+Quickshell([[:space:]]|$))' "$intent_tmp/draft"; then project=yes; else project=no; fi
 fi
 if [[ $project == yes ]]; then
-  # Never use a private prompt as the window title or a public launcher name.
-  title=$(head -n 1 "$intent_tmp/draft" | jq -Rr 'sub("^// Title: "; "") as $name
-    | if . == $name then "" else ($name | gsub("[[:cntrl:]]"; "") | .[:48]) end')
+  title=$(project_files title "$intent_tmp") || bad
   [[ -n "$title" ]] || words -v title "Project"
 else
   title=$(head -n 1 "$intent_tmp/draft" | jq -Rer "$kata_jq_line"'heading | select(.rest | test("^\\s*(from agent)?\\s*$")) | .name[:60]') || bad
@@ -103,7 +113,11 @@ if [[ -z "$name" ]]; then
 fi
 
 if [[ $project == yes ]]; then
-  takumi kata project new "$name" --stdin < "$intent_tmp/draft"
+  base=$(cd "$l/.." && pwd)
+  python3 -I "$l/kata/project.py" publish "$intent_tmp" "$to" "$name" "$base" &
+  intent_child=$!
+  wait "$intent_child" || bad
+  intent_child=""
 else
   mkdir -p "$kata_dir"
   stage=$(mktemp "$kata_dir/.draft.XXXXXX")

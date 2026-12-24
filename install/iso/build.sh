@@ -120,6 +120,7 @@ rsync -a --no-owner --no-group "$src/themes/" "$t/themes/"
 # Takumi's own words in each language: the setup screen changes to the one chosen (docs/languages.md).
 mkdir -p "$t/default"; rsync -a --no-owner --no-group "$src/default/words/" "$t/default/words/"
 install -m644 "$src"/lib/*.sh "$t/lib/"
+install -Dm644 "$src/lib/kata/project.py" "$t/lib/kata/project.py"
 install -m755 "$src/bin/takumi" "$root/usr/bin/takumi"
 ln -sf takumi "$root/usr/bin/tk"
 install -d "$root/usr/lib/takumi"

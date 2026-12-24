@@ -119,9 +119,12 @@ Use `takumi kata open project:weekly-totals` to open review. Describe any file
 or network access. The person reviews and runs it themselves. A project can
 run arbitrary code and has no automatic Undo.
 
-People can also describe an idea directly in Kata. Refine shares the source
-with their configured assistant and creates a separate draft. Do not forward
-their source to a provider on your own.
+People can also describe an idea directly in Kata. Refine shares all project
+QML and JavaScript with their configured assistant and makes a separate copy.
+Local data files share names, sizes and limited structure hints. Keep app state
+in a separate INI file. Review every source file in the project and describe
+the layout and interactions that suit this task. Do not forward source to a
+provider on your own.
 
 ## Limits of a plain .kata file
 

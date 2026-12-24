@@ -243,7 +243,7 @@ reset
 touch "$FAKE/slow"
 takumi kata run "$HOME/.config/takumi/kata/trip.kata" --yes > "$t/stopped" 2>&1 & pid=$!
 for _ in $(seq 1 300); do [[ "$(cat "$FAKE/bright")" != 35 ]] || break; sleep 0.1; done
-pkill -TERM -f "commands/kata/run $HOME/" 2>/dev/null || true
+kill -TERM "$pid" 2>/dev/null || true
 rc=0; wait "$pid" || rc=$?; rm -f "$FAKE/slow"
 check "a stop puts back what was done and runs no more ($rc: $(tail -n 1 "$t/stopped"))" '(( rc == 130 )) && [[ "$(now)" == "$before" ]] && grep -q "Stopped, and everything is back as it was" "$t/stopped"'
 check "and the next one is not kept out" 'takumi kata run trip --yes >/dev/null && takumi kata undo >/dev/null && [[ "$(now)" == "$before" ]]'
@@ -500,6 +500,13 @@ rc=0; takumi kata project run daily-steps <<< no >/dev/null 2>&1 || rc=$?
 check "a refusal never starts project code" '[[ $rc == 4 && ! -f "$FAKE/started" ]]'
 rc=0; TAKUMI_AGENT=codex takumi kata project run daily-steps --yes >/dev/null 2>&1 || rc=$?
 check "an agent cannot approve a project for the user" '[[ $rc == 4 && ! -f "$FAKE/started" ]]'
+seen=$(takumi kata project show "$project" --json | jq -r .seen)
+printf '\n// Edited after reviewing the project\n' >> "$(dirname "$project")/Logic.js"
+rc=0; takumi kata project run "$project" --yes --seen "$seen" >/dev/null 2>&1 || rc=$?
+check "a change to an imported module invalidates a reviewed project" '[[ $rc == 6 && ! -f "$FAKE/started" ]]'
+seen=$(takumi kata project show "$project" --json | jq -er '.seen | select(length > 0)')
+check "reviewing it again allows the same project to open" 'takumi kata project run "$project" --yes --seen "$seen" && [[ -f "$FAKE/started" ]]'
+rm -f "$FAKE/started"
 rc=0; takumi kata project new Broken --stdin <<< "bad" >/dev/null 2>&1 || rc=$?
 check "a malformed reply never appears as a project" '[[ $rc != 0 && ! -e "$HOME/.config/takumi/kata/projects/broken" && ! -f "$FAKE/started" ]]'
 rm -f "$t/bin/qs"
@@ -744,7 +751,8 @@ case "$text" in
   Wait) exec sleep 20 ;;
   Broken) reply=invalid ;;
   Refine*) printf '%s\n' "$request" > "$FAKE/refined"; reply=$'app "My clock"\n  show time\n  show battery' ;;
-  Custom) reply=$'import QtQuick\nimport Quickshell\nShellRoot { Window { visible: true } }' ;;
+  Custom) reply=$(jq -cn '{title:"Planner",files:{"Main.qml":"import QtQuick\nimport Quickshell\nimport \"Logic.js\" as Logic\nShellRoot { Window { visible: true; title: Logic.title() } }\n","Logic.js":"function title() { return \"Today\"; }\n"}}') ;;
+  Tomorrow) printf '%s\n' "$request" > "$FAKE/planner"; reply=$(jq -cn '{title:"Planner",files:{"Logic.js":"function title() { return \"Tomorrow\"; }\n"}}') ;;
   *) reply=$'app "My clock"\n  show time' ;;
 esac
 jq -cn --arg s "$reply" '{type:"result",subtype:"success",result:$s}'
@@ -788,9 +796,21 @@ open(sys.argv[1], "w").write(s[:i] + """
                 console.log("T revision", original !== kataModel.file, kataModel.shown.items[1].of);
                 kataModel.open("");
             }],
-            [() => button("description").visible, () => ask("Custom")],
+            [() => button("description").visible, () => { button("project-mode").toggled(); ask("Custom"); }],
             [() => kataModel.shown?.kind === "project", () => {
+                original = kataModel.file;
                 console.log("T generated project", kataModel.projectFile, kataModel.confirmingRun);
+                button("project-file-" + kataModel.shown.files.findIndex(f => f.path === "Logic.js")).clicked();
+            }],
+            [() => button("project-source")?.path === "Logic.js", () => {
+                console.log("T preview", button("project-source").source.includes("Today"));
+                button("refine").clicked();
+            }],
+            [() => !!kataModel.refining && button("description").visible, () => ask("Tomorrow")],
+            [() => kataModel.shown?.kind === "project" && kataModel.file !== original, () => {
+                const files = kataModel.shown.files;
+                console.log("T project revision", files.some(f => f.path === "Main.qml" && f.change === "kept"),
+                    files.some(f => f.path === "Logic.js" && f.change === "changed" && f.text.includes("Tomorrow")), kataModel.confirmingRun);
                 Qt.quit();
             }]
         ]
@@ -807,16 +827,19 @@ T stopped Stopped Wait
 T failed Broken true
 T generated My clock agent 1
 T revision true battery
-T generated project true false" ]] && [[ $(wc -l < "$FAKE/project-runs") == 2 ]] && grep -q "show time" "$FAKE/refined"'
+T generated project true false
+T preview true
+T project revision true true false" ]] && [[ $(wc -l < "$FAKE/project-runs") == 2 ]] && grep -q "show time" "$FAKE/refined" && grep -q "Today" "$FAKE/planner"'
   check "no build UI errors" '! grep -E "ERROR|TypeError|ReferenceError|is not a type|Unable to assign" "$t/window"'
   rm -f "$HOME/.config/takumi/intent.toml" "$t/bin/claude" "$t/bin/qmlformat"
 else echo "   (Quickshell not installed; Kata's window not opened here)"; fi
 
-# Kata's assistant drafts only. No engine gets tools or data from an app. Refinement uses only the selected source.
+# Kata's assistant drafts only. It can see the source of a selected project, never the offline data.
 fake claude 'printf "%s\n" "$@" > "$FAKE/model.args"; cat > "$FAKE/request"
 if [[ -f "$FAKE/wait" ]]; then touch "$FAKE/started"; exec sleep 20; fi
+if [[ -f "$FAKE/truncated" ]]; then jq -cn --rawfile s "$FAKE/reply" '"'"'{type:"result",subtype:"success",stop_reason:"max_tokens",result:$s}'"'"'; exit; fi
 jq -ncr --rawfile s "$FAKE/reply" '"'"'{type:"result",subtype:"success",result:$s}'"'"''
-fake qmlformat 'exit 0'
+fake qmlformat '! grep -q "BrokenHelper" "$1"'
 model="$HOME/.config/takumi/intent.toml"
 printf 'engine = "claude"\n' > "$model"
 printf '%s\n' '```kata' 'app "Pocket"' '  remember tea as 0' '  text "{tea}"' '  button "One"' '    add 1 to tea' '```' > "$FAKE/reply"
@@ -839,7 +862,90 @@ automatic=$(printf 'Write a dashboard' | takumi kata build "" --auto)
 check "automatic mode can choose a project" '[[ "$automatic" == */shift-planner/Main.qml ]] && cmp -s "$automatic" "$FAKE/reply"'
 echo private > "${automatic%/*}/progress.ini"
 revised=$(printf 'Change the dashboard' | takumi kata build "" --from "$automatic")
-check "revision sends only Main.qml and keeps the original" '[[ "$automatic" != "$revised" && -f "$revised" && -f "$automatic" ]] && jq -e --rawfile old "$automatic" '"'"'keys == ["description","name","source"] and .source == $old'"'"' "$FAKE/request" >/dev/null'
+check "a raw QML reply still makes a separate revision, keeping settings private" '[[ "$automatic" != "$revised" && -f "$revised" && -f "$automatic" ]] && jq -e --rawfile old "$automatic" '"'"'.source == $old'"'"' "$FAKE/request" >/dev/null && ! grep -q private "$FAKE/request"'
+
+cp "$project" "$FAKE/reply"
+legacy=$(printf 'Keep my counter' | takumi kata build "Steps again" --from "$project")
+check "a legacy raw QML revision keeps its companion logic" 'cmp "$(dirname "$project")/Logic.js" "$(dirname "$legacy")/Logic.js" && cmp "$project" "$legacy"'
+
+# A reader in pieces. Both a source file and a local data file exceed Linux's limit on a single argument.
+# The source must reach the assistant intact. The data and the reader's notes must stay on this computer.
+projects=$HOME/.config/takumi/kata/projects
+mkdir -p "$t/offline edition"
+edition="$t/offline edition/kjv.json"
+jq -nc '[range(12000) | "local text \(.)"]' > "$edition"
+printf 'import QtQuick\nimport Quickshell\nimport "ui"\nimport "Logic.js" as Logic\nShellRoot { Window { title: Logic.title(); visible: true; Verse {} } }\n' > "$t/reader.qml"
+jq -nr '"function title() { return \"Library\"; }\n// " + ("x" * 135000)' > "$t/reader.js"
+jq -cn --rawfile qml "$t/reader.qml" --rawfile js "$t/reader.js" \
+  '{title:"Scripture",files:{"Main.qml":$qml,"Logic.js":$js,"ui/Verse.qml":"import QtQuick\nText { text: \"Verse\" }\n","Old.js":"function old() {}\n"}}' > "$FAKE/reply"
+reader=$(printf 'Make an offline Bible reader' | takumi kata build "" --auto --asset "$edition")
+book=$(dirname "$reader")
+check "description builds a project with a nested QML component, logic and local data" '[[ "$reader" == "$projects/scripture/Main.qml" && -s "$book/ui/Verse.qml" ]] && cmp "$reader" "$t/reader.qml" && cmp "$book/Logic.js" "$t/reader.js" && cmp "$book/kjv.json" "$edition"'
+offline_request() {
+  jq -e --argjson bytes "$(wc -c < "$edition")" '.assets == [{path:"kjv.json", bytes:$bytes, shape:["string"]}]' "$FAKE/request" >/dev/null &&
+    ! grep -Eq 'local text|offline edition|my bookmark|reading.ini' "$FAKE/request"
+}
+check "the model learns the asset name and size, never its contents or host path" offline_request
+printf 'my bookmark\n' > "$book/reading.ini"
+takumi kata project show "$reader" --json > "$t/preview"
+check "review shows complete sources and asset metadata, with no user state" 'jq -e --rawfile js "$t/reader.js" '"'"'
+  .generated and (.pinned | not) and any(.files[]; .path == "Logic.js" and .kind == "source" and .text == $js)
+  and any(.files[]; .path == "kjv.json" and .kind == "asset" and (has("text") | not))
+  and all(.files[]; .change == "added")'"'"' "$t/preview" >/dev/null && ! grep -Eq "my bookmark|reading.ini|local text" "$t/preview"'
+jq -cn '{title:"Scripture",files:{"ui/Verse.qml":"import QtQuick\nText { text: \"Passage\" }\n","Search.js":"function find() {}\n"},remove:["Old.js"]}' > "$FAKE/reply"
+next=$(printf 'Use passages instead of verses' | takumi kata build "" --from "$reader")
+copy=$(dirname "$next")
+check "refine sends Main.qml and each companion source but only asset metadata" 'offline_request && jq -e --rawfile qml "$reader" --rawfile js "$book/Logic.js" --rawfile view "$book/ui/Verse.qml" '"'"'.source == $qml and .files["Logic.js"] == $js and .files["ui/Verse.qml"] == $view and (.files | has("Old.js"))'"'"' "$FAKE/request" >/dev/null'
+check "a partial reply changes only the copy, carrying forward imported files and offline data" '[[ "$copy" != "$book" && -s "$copy/Search.js" && ! -e "$copy/Old.js" && ! -e "$copy/reading.ini" ]] && cmp "$reader" "$next" && cmp "$book/Logic.js" "$copy/Logic.js" && cmp "$edition" "$copy/kjv.json" && grep -q Passage "$copy/ui/Verse.qml"'
+check "the reader and its private notes survive unchanged" '[[ -s "$book/Old.js" && ! -e "$book/Search.js" ]] && grep -q Verse "$book/ui/Verse.qml" && grep -q "my bookmark" "$book/reading.ini"'
+check "review distinguishes changed, added and retained files" 'takumi kata project show "$next" --json | jq -e '"'"'
+  any(.files[]; .path == "ui/Verse.qml" and .change == "changed")
+  and any(.files[]; .path == "Search.js" and .change == "added")
+  and any(.files[]; .path == "Main.qml" and .change == "kept")
+  and any(.files[]; .path == "kjv.json" and .change == "kept")'"'"' >/dev/null'
+mkdir "$t/new"
+printf '["A different local text"]\n' > "$t/new/kjv.json"
+printf '{"title":"Scripture","files":{"Search.js":"function find() { return 1; }"}}\n' > "$FAKE/reply"
+third=$(printf 'Use a new edition' | takumi kata build "" --from "$next" --asset "$t/new/kjv.json")
+check "a replacement edition affects only the new revision" 'cmp "$t/new/kjv.json" "$(dirname "$third")/kjv.json" && cmp "$edition" "$copy/kjv.json" && ! grep -q "local text" "$FAKE/request"'
+
+# A complete first file must not leave a half-installed project when something else is wrong.
+reject_batch() {
+  local rc=0
+  printf 'Make this project' | takumi kata build Rejected --project "$@" > "$t/rejected" 2>&1 || rc=$?
+  [[ $rc == 5 && ! -e "$projects/rejected" && ! -e "$projects/Outside.js" ]]
+}
+for path in ../Outside.js ui/../../Outside.js Takumi/Outside.js project.json .hidden.js bin/run.sh; do
+  jq -cn --arg path "$path" --rawfile qml "$custom" '{title:"Rejected",files:{"Main.qml":$qml,($path):"function example() {}"}}' > "$FAKE/reply"
+  check "a reserved or invalid path rejects the batch: $path" reject_batch
+done
+printf '{"title":"Rejected","files":{"Main.qml":"import Quickshell\\nShellRoot {}","Logic.js":' > "$FAKE/reply"
+check "an interrupted JSON reply is never published" reject_batch
+printf '{"title":"Rejected","files":{"Main.qml":"import Quickshell\\nShellRoot {}","A.js":"var a=1","A.js":"var a=2"}}' > "$FAKE/reply"
+check "two writers to one path in one reply are rejected" reject_batch
+jq -cn --rawfile qml "$custom" '{title:"Rejected",files:{"Main.qml":$qml,"ui/BrokenHelper.qml":"import QtQuick\nItem { // BrokenHelper"}}' > "$FAKE/reply"
+check "every QML component must parse before publication" reject_batch
+printf '{"title":"Rejected","files":{"Main.qml":"import Quickshell\\nimport \\"Missing.js\\" as Missing\\nShellRoot {}"}}' > "$FAKE/reply"
+check "a missing local JavaScript import blocks the build" reject_batch
+printf '{"title":"Rejected","files":{"Logic.js":"function title() {}"},"remove":["Main.qml"]}' > "$FAKE/reply"
+check "a reply cannot remove the entry point or change the original" 'reject_batch --from "$reader" && cmp "$reader" "$t/reader.qml"'
+jq -cn '{files:{"kjv.json":"[]"}}' > "$FAKE/reply"
+check "only the owner can replace an offline asset" 'reject_batch --from "$reader" && cmp "$book/kjv.json" "$edition"'
+jq -cn --rawfile qml "$custom" '{files:{"Main.qml":$qml,"Logic.js":("//" + ("x"*200000))}}' > "$FAKE/reply"
+check "an oversized source rejects the entire project" reject_batch
+ln -s "$edition" "$t/alias.json"
+rm -f "$FAKE/request"
+check "a symlink is refused before sending anything to the assistant" 'reject_batch --asset "$t/alias.json" && [[ ! -e "$FAKE/request" ]]'
+printf '%s\n' '{"files":{"Main.qml":"import Quickshell\nShellRoot {\n    Verse {}\n}"},"remove":["ui/Verse.qml"]}' > "$FAKE/reply"
+check "retiring a component still used by a caller fails" 'reject_batch --from "$reader"'
+printf '%s\n' '{"PrivateReader":{"notes":"do not send"},"chapters":[["local text"]]}' > "$t/shape.json"
+jq -cn --rawfile qml "$custom" '{files:{"Main.qml":$qml}}' > "$FAKE/reply"
+printf 'Read a file' | takumi kata build Shapes --asset "$t/shape.json" >/dev/null
+check "shape hints omit personal dictionary keys and sample values" '! grep -Eq "PrivateReader|do not send|local text" "$FAKE/request" && grep -q chapters "$FAKE/request"'
+cp "$custom" "$FAKE/reply"; touch "$FAKE/truncated"
+check "Claude Code success does not override a truncated result" reject_batch
+rm -f "$FAKE/truncated"
+
 fake secret-tool 'echo examplekey'
 fake curl 'cat >/dev/null
 while [[ $# -gt 0 ]]; do
@@ -852,6 +958,14 @@ jq -cn --arg text 'app "Clock"
   show time' '{choices:[{finish_reason:"stop", message:{content:$text}}]}' > "$FAKE/http"
 api=$(printf 'The time please' | takumi kata build "" --auto)
 check "the API receives no tools and can return a simple app" '[[ "$api" == */clock.kata ]] && jq -e '"'"'has("tools") == false and has("tool_choice") == false'"'"' "$FAKE/body" >/dev/null'
+jq -cn '{title:"New Edition",files:{"New.js":"function added() {}"}}' > "$FAKE/reply"
+jq -cn --rawfile text "$FAKE/reply" '{choices:[{finish_reason:"stop",message:{content:$text}}]}' > "$FAKE/http"
+fourth=$(printf 'Add a module' | takumi kata build "" --from "$reader")
+check "the API receives complete project sources above the argument limit and no offline text" '[[ -f "$(dirname "$fourth")/New.js" ]] && ! grep -q "local text" "$FAKE/body" && jq -e --rawfile js "$t/reader.js" '"'"'(.messages[-1].content | fromjson).files["Logic.js"] == $js'"'"' "$FAKE/body" >/dev/null'
+for stop in null '"function_call"'; do
+  jq -cn --rawfile text "$custom" --argjson stop "$stop" '{choices:[{finish_reason:$stop,message:{content:$text}}]}' > "$FAKE/http"
+  check "a project needs a complete API response (finish_reason $stop)" reject_batch
+done
 printf 'engine = "anthropic"\n' > "$model"
 jq -cn --arg text 'app "Status"
   show battery' '{stop_reason:"max_tokens",content:[{type:"text",text:$text}]}' > "$FAKE/http"
@@ -860,11 +974,17 @@ check "even syntactically valid truncated output is refused" '[[ $rc == 5 && ! -
 printf 'engine = "claude"\n' > "$model"
 rm -f "$t/bin/curl" "$t/bin/secret-tool"
 touch "$FAKE/wait"
-takumi kata build Stopped <<< "Stop" > "$FAKE/result" 2>&1 & build_pid=$!
-for _ in $(seq 1 100); do [[ ! -e "$FAKE/started" ]] || break; sleep 0.05; done
-kill -TERM "$build_pid" 2>/dev/null || true
-rc=0; wait "$build_pid" || rc=$?
-check "cancelling a draft stops the assistant without saving" '[[ -e "$FAKE/started" && $rc == 143 && ! -e "$HOME/.config/takumi/kata/stopped.kata" ]]'
+cancel_build() {
+  local rc=0 build_pid
+  rm -f "$FAKE/started"
+  takumi kata build Stopped "$@" <<< "Stop" > "$FAKE/result" 2>&1 & build_pid=$!
+  for _ in $(seq 1 100); do [[ ! -e "$FAKE/started" ]] || break; sleep 0.05; done
+  kill -TERM "$build_pid" 2>/dev/null || true
+  wait "$build_pid" || rc=$?
+  [[ -e "$FAKE/started" && $rc == 143 && ! -e "$HOME/.config/takumi/kata/stopped.kata" && ! -e "$projects/stopped" ]]
+}
+check "cancelling a draft stops the assistant without saving" cancel_build
+check "cancelling a revision preserves all original files" 'cancel_build --from "$reader" && cmp "$reader" "$t/reader.qml" && cmp "$book/Logic.js" "$t/reader.js" && cmp "$edition" "$book/kjv.json"'
 rm -f "$FAKE/wait" "$model" "$t/bin/claude" "$t/bin/qmlformat"
 
 
