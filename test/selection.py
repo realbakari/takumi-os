@@ -59,6 +59,12 @@ def check(folder):
         assert color != "#ff00ff", "Sky exposed the empty surface"
         return color
 
+    assert root.probeWallpaper(photo)
+    QTest.qWait(300)
+    assert any(sample() == "#00ff00" for _ in range(120)), "Startup wallpaper did not arrive"
+    assert root.probeWallpaper("")
+    assert any(sample() != "#00ff00" for _ in range(120)), "Missing wallpaper did not fall back"
+
     for large in (False, True):
         root.setProperty("mode", 0)
         if large:

@@ -176,7 +176,7 @@ Item {
         onExited: code => {
             const p = probe.out.trim();
             if (sky.probeQueued) { probe.running = true; return; }
-            sky.committedWallpaper = p ? sky.Local.fileUrl(p) + "?r=" + Theme.revision : "";
+            sky.committedWallpaper = p ? Local.fileUrl(p) + "?r=" + Theme.revision : "";
             sky.probed = true;
             if (Theme.previewing === "") sky.beginTransition();
         }

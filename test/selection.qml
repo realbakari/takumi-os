@@ -55,10 +55,23 @@ Rectangle {
         return card && card.y >= gallery.contentY - 1
             && card.y + card.height <= gallery.contentY + gallery.height + 1;
     }
+    // Drive the startup probe through its real output and exit handlers.
+    // Theme previews take a separate path and can work with a broken probe.
+    function probeWallpaper(path) {
+        for (const process of canvas.data) {
+            if (!process.command || process.command[4] !== canvas.wallpaperPath) continue;
+            process.started();
+            if (path) process.stdout.read(path);
+            process.running = false;
+            process.exited(0);
+            return true;
+        }
+        return false;
+    }
     SkyCanvas {
+        id: canvas
         anchors.fill: parent
         visible: root.mode === 0
-        Component.onCompleted: { probed = true; beginTransition(); }
     }
     ThemeGrid {
         id: gallery
