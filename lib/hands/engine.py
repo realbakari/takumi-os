@@ -1110,6 +1110,8 @@ class Engine:
         """A step shown, not done: a ring where to press and why, then Hands waits for the person's press."""
         i = act.get("input") or {}
         why = str(i.get("why", "")).strip()
+        if not why:
+            return self.result(act, "Explain the step before showing the target.", error=True)
         p = self.part(str(i.get("part", ""))) if i.get("part") else None
         if p and p.get("local_only"):
             if i.get("x") is None or i.get("y") is None:
@@ -1128,17 +1130,16 @@ class Engine:
         if p:
             ring["rx"] = max(16, round(p.get("w", 0) / 2) + 8)
             ring["ry"] = max(16, round(p.get("h", 0) / 2) + 8)
-        if why:
-            self.show_words(why, ring=ring)
-        else:
-            self.draw(ring)
+        # A press may land as soon as the ring appears, before any
+        # supporting annotations have finished drawing.
+        self.since_ms = now_ms()
+        self.show_words(why, ring=ring)
         return self.result(act, "Shown; the person has not pressed it yet.", teach=True)
 
     def wait_for_press(self) -> tuple[list, bool]:
         """Wait for a press, new instructions or Next. Only a real press reports a click."""
         self.set_state("waiting", self.step, teaching=True)
         said, advance = [], False
-        self.since_ms = now_ms()
         self.pending_touch = []
         pressed = 0.0
         while not self.stopping:
@@ -1162,6 +1163,7 @@ class Engine:
             time.sleep(0.1)
         with self.lock:
             self.items.pop("t", None)
+            self.items.pop("w", None)
             self.write_draw()
         self.since_ms = now_ms()
         if not self.stopping:
@@ -1351,7 +1353,10 @@ class Engine:
                             else self.say("{who} answered with an error.", who=who))
 
     def do_acts(self, turn) -> tuple[list, list, bool]:
-        results, said, asked, abort, taught = [], [], False, "", []
+        results, said, asked, abort, taught = [], [], False, "", None
+        # Inspect the whole turn first. A proposed press can come before
+        # the instruction that tells the person to press it themselves.
+        guide = next((i for i, a in enumerate(turn.acts) if a.get("kind") == "teach"), None)
         group_no = set()
         for i, act in enumerate(turn.acts):
             if turn.hook:
@@ -1362,13 +1367,18 @@ class Engine:
                 elif self.locked():
                     self.stop("locked")
                     abort = "Not done: the screen locked."
-            if not abort:
+            if not abort and guide is not None and i != guide:
+                annotation = act.get("kind") == "draw" and act.get("name") in ("arrow", "label", "list", "tick", "sketch")
+                if not annotation:
+                    results.append(self.result(act, "Not done: show just one step and let the person act.", error=True))
+                    continue
+            if not abort and not taught:
                 # A new instruction while an act ran is read before the next one.
                 new = self.heard(self.read_inbox())
                 if new:
                     said += new
                     abort = "Not done: the person said something new first. Read it, then plan again from the new screenshot and parts."
-            if not abort and self.touched():
+            if not abort and not taught and self.touched():
                 resumed = self.pause()
                 said += resumed
                 abort = "Not done: Hands was stopped." if self.stopping else \
@@ -1404,7 +1414,7 @@ class Engine:
             if r.get("asked"):
                 asked = True
             if r.get("teach"):
-                taught.append(r)
+                taught = r
             if r.get("refused"):
                 abort = "Not done: an earlier step was refused."
             elif r.get("stale"):
@@ -1413,12 +1423,11 @@ class Engine:
                 abort = "Not done: the person said no to an earlier step."
             elif r.get("error") and act.get("kind") == "computer":
                 abort = "Not executed: an earlier computer action in this turn failed."
-        if taught and not said and not self.stopping:
+        if taught and not self.stopping:
             said, advance = self.wait_for_press()
-            for r in taught:
-                r["text"] = ("The person said something instead of pressing; read it." if said else
-                             "The person asked for the next step. Check the new screen before continuing." if advance else
-                             "The person pressed something; the new screenshot shows what it did. Show the next step, or say it is done.")
+            taught["text"] = ("The person said something instead of pressing; read it." if said else
+                              "The person asked for the next step. Check the new screen before continuing." if advance else
+                              "The person pressed something; the new screenshot shows what it did. Show the next step, or say it is done.")
         return results, said, asked
 
     def conf_speed_changed(self) -> bool:

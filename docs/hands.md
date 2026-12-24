@@ -252,7 +252,11 @@ steps aside for the Core's input and approval surfaces.
 engine publishes the ring (id `t`) and its explanation together, presses nothing, and
 waits in mode `waiting` with `teaching` set for Next step, a new instruction
 or a reported press (a `touched` line other than motion, then 0.8 s of quiet).
-Pointer movement alone does not confirm a step.
+Pointer movement alone does not confirm a step. If a plan combines teaching
+with other actions, Hands shows only the first teaching step and supporting
+annotations. It skips input, app commands and additional steps anywhere in
+that plan. The explanation and ring clear together before the next screen
+check.
 
 **The loop.** Instructions arrive from the inbox while the engine works; each
 round it sends the engine the conversation so far, any new instruction, and

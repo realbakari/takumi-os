@@ -283,6 +283,8 @@ for x, why in [(10, "First"), (80, "Second")]:
     teacher.do_teach({"id": "step", "input": {"x": x, "y": 20, "why": why}})
 assert [(f["t"]["x"], f["w"]["text"]) for f in frames] == [(10, "First"), (80, "Second")]
 assert all(f["t"]["output"] == f["w"]["output"] == "display" for f in frames)
+assert teacher.do_teach({"id": "step", "input": {"x": 20, "y": 30, "why": " "}})["error"]
+assert len(frames) == 2
 PY
 begin '{"acts": [{"kind": "teach", "name": "teach", "input": {"part": "p2", "why": "Bold is here, in the toolbar"}}, {"kind": "draw", "name": "sketch", "input": {"strokes": [[[10, 10], [20, 30], [40, 10]]], "boxes": [{"x": 100, "y": 50, "w": 60, "h": 40}]}}]}
 {"text": "Done."}'
@@ -295,6 +297,25 @@ check "the person presses: it looks again for the next step" 'said_done && sent 
 check "the ring is cleared once pressed" '! jq -e ".items[] | select(.id == \"t\")" "$run/draw.json" >/dev/null'
 check "the instruction is marked as said holding the talk key" 'sent "select(.begin) | .begin" | grep -q "^(said, holding the talk key) show me how"'
 check "every round carries the time, and the time since the last" 'sent "select(.begin) | .seen" | grep -q "^Time: [0-9][0-9]:[0-9][0-9]:[0-9][0-9], " && sent "select(.results) | .seen" | grep -q "s since the last round"'
+end
+
+# Actions on either side of a teaching request must not reach an app. A
+# second target and a clear must not replace the step while the person reads.
+cp "$FAKE/ran" "$FAKE/before-teaching"
+begin '{"acts":[
+  {"kind":"computer","name":"move","input":{"x":100,"y":100}},
+  {"kind":"teach","name":"teach","input":{"part":"p2","why":"Find Bold"}},
+  {"kind":"part","name":"press","input":{"part":"p2"}},
+  {"kind":"teach","name":"teach","input":{"part":"p3","why":"Wrong step"}},
+  {"kind":"draw","name":"clear","input":{}},
+  {"kind":"takumi","name":"theme_set","input":{"args":["ember"]}}]}
+{"delay":1,"text":"Done."}'
+takumi hands tell "Show me the toolbar" >/dev/null
+check "teach keeps just the first target" 'wait_for 5 "jq -e .teaching \"$run/state.json\" >/dev/null" && grep -q "Find Bold" "$run/draw.json" && ! grep -q "Wrong step" "$run/draw.json"'
+check "teach does not inject input or run a command" '[[ ! -s "$t/acts.jsonl" ]] && cmp -s "$FAKE/ran" "$FAKE/before-teaching"'
+takumi hands tell "go on" >/dev/null
+check "Next clears the ring and explanation before replanning" 'wait_for 5 "grep -q results \"$t/model.jsonl.sent\"" && ! grep -q "Find Bold" "$run/draw.json" && ! jq -e ".items[] | select(.id == \"t\")" "$run/draw.json" >/dev/null'
+check "every skipped action gets its own error" 'said_done && [[ "$(sent "select(.results) | [.results[].error] | @csv")" == true,false,true,true,true,true ]]'
 end
 
 # --- 7. A secret field is never typed into: the person is asked to type it.

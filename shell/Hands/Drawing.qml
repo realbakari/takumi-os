@@ -32,6 +32,10 @@ Item {
     function sync() {
         const next = {};
         for (const it of (items || [])) if (it && kinds.includes(String(it.kind))) next[String(it.id)] = it;
+        // Keep the guide's geometry with its words until both finish
+        // fading. The live item list no longer has a target during exit.
+        if (next.w?.kind === "words" && next.t?.kind === "ring")
+            next.w = Object.assign({}, next.w, { guide: next.t });
         const kept = Object.assign({}, byId);
         const now = Date.now();
         for (let i = shown.count - 1; i >= 0; i--) {
@@ -164,13 +168,16 @@ Item {
         Arrives {
             id: w
             readonly property bool byCore: Number(d.x ?? 0) === 0 && Number(d.y ?? 0) === 0
-            readonly property var target: byCore && d.id === "w" ? drawing.items.find(i => i.id === "t" && i.kind === "ring") : null
+            readonly property var target: byCore ? d.guide : null
             readonly property real reach: target ? Math.max(Style.space(10), Number(target.ry ?? target.r) || 28) + Style.stepItem : 0
             readonly property real above: target ? target.y - reach - drawing.topEdge : 0
             readonly property real below: target ? drawing.bottomEdge - target.y - reach : 0
             readonly property bool over: target ? above > below : byCore && !drawing.coreAtTop
             readonly property real room: target ? Math.max(above, below) : drawing.usableHeight
-            readonly property int size: Style.space(drawing.clamp(Number(d.size ?? 18) || 18, 12, 48))
+            readonly property int requestedSize: Style.space(drawing.clamp(Number(d.size ?? 18) || 18, 12, 48))
+            // Preserve the user's scaled body size in short viewports
+            // where three lines of display type would hide the instruction.
+            readonly property int size: target && room < Style.space(96) ? Math.min(requestedSize, Style.body) : requestedSize
             readonly property real anchorX: target ? target.x : byCore ? drawing.width / 2 : Number(d.x ?? 0)
             readonly property real anchorY: target ? target.y + (over ? -reach : reach)
                 : byCore ? (over ? drawing.bottomEdge : drawing.topEdge) : Number(d.y ?? 0)

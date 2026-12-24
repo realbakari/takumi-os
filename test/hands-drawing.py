@@ -63,6 +63,18 @@ Drawing {
         bounds = show([dict(id="w", kind="words", text=hint),
                        dict(id="t", kind="ring", x=x, y=y, r=28)], top)[hint]
         assert bounds.bottom() < y - 28 if top else bounds.top() > y + 28
+
+    # A guide that is removed from the live data must stay attached to
+    # its last target until it fades out, even with a short viewport.
+    show([dict(id="w", kind="words", text="Select Bold to emphasize the highlighted words."),
+          dict(id="t", kind="ring", x=170, y=100, rx=69, ry=27)])
+    guide = next(item for item in descendants(drawing) if item.property("byCore"))
+    assert guide.property("size") < guide.property("requestedSize")
+    before = (guide.x(), guide.y(), guide.width(), guide.height())
+    drawing.frame("[]", False)
+    assert guide.opacity() > 0
+    assert before == (guide.x(), guide.y(), guide.width(), guide.height())
+
     name = "file_without_breaks_" * 6
     assert name in show([dict(id="label", kind="label", text=name, x=4, y=4)])
     steps = [dict(text=f"Step {i}", done=i < 10) for i in range(12)]
