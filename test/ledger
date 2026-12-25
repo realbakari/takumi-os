@@ -69,7 +69,7 @@ check "how each is put back, by whose it is; what was put back is not offered" '
 check "only what went wrong" '[[ "$(led --only problems --json | jq -r "map(.what) | join(\"|\")")" == "ran: npm run build|takumi wifi forget Cafe|takumi power off|takumi switch wifi on" ]]'
 check "one agent, by its name or its id; one folder; words in any order" '[[ "$(led --agent "Gemini CLI" --json | jq length)" == 1 && "$(led --agent gemini --json | jq length)" == 1 && "$(led --in "$HOME/Work/api" --json | who)" == gemini && "$(led --find "head show" --json | jq length)" == 8 && "$(led --find nowhere)" == "Nothing here fits that" ]]'
 check "files, commands, what was asked" '[[ "$(led --only files --json | jq length)" == 3 && "$(led --only asked --json | jq length)" == 3 && "$(led --only commands --json | jq "map(.kind) | unique | join(\" \")")" == "\"takumi tool\"" ]]'
-check "a pipe gets a line a thing, no colours, nothing that steers a terminal" '[[ "$(led | wc -l | tr -d " ")" == "$(led --json | jq length)" ]] && ! led all | grep -q $'"'\\\\033'"
+check "a pipe gets a line a thing, no colours, nothing that steers a terminal" '[[ "$(led | wc -l | tr -d " ")" == "$(led --json | jq length)" ]] && ! grep -qF $'"'\\033'"' <<< "$(led all)"'
 check "a wrong word or day: the usage, and 2" 'rc=0; led --nope >/dev/null 2>&1 || rc=$?; [[ $rc == 2 ]] && rc=0 && { led 2026-13-45 >/dev/null 2>&1 || rc=$?; [[ $rc == 2 ]]; }'
 
 # --- At a terminal, as wide as it is said to be.
@@ -93,7 +93,7 @@ check "page: a fold never hides what went wrong" 'grep -q "ran .*npm run build  
 check "page: a file changed over and over is one line, with --full" 'page 100 --full --agent claude | bare | grep -q "changed .*src/index.tsx  ×3"'
 check "page: what you refused was wanted, not run" 'grep -q "wanted to  takumi wifi forget Cafe  you said no" <<< "$out"'
 check "page: the end says it all in a line, and what can be put back" 'grep -q "^Today  5 agents · 2 requests" <<< "$out" && grep -q "^3 changes can be put back" <<< "$out"'
-check "page: an agent cannot colour your terminal" '! grep -q $'"'\\\\033\\\\[31mred'"' "$t/raw" && grep -q "Gemini CLI" "$t/raw"'
+check "page: an agent cannot colour your terminal" '! grep -qF $'"'\\033[31mred'"' "$t/raw" && grep -q "Gemini CLI" "$t/raw"'
 for c in 40 56 100 200; do for how in --full --time; do check "page: no line wider than $c, $how" '[[ -z "$(page $c $how | bare | python3 -c "import sys; [print(l) for l in sys.stdin if len(l.rstrip(chr(10))) > min($c, 110)]")" ]]'; done; done
 check "page: in German" '[[ "$(TAKUMI_LANGUAGE=de page 100 | bare)" == *"$(jq -r ".[\"At work now\"]" default/words/de.json)"* ]]'
 
@@ -104,9 +104,11 @@ printf '{"on":true,"mode":"working","words":"Opening Mail"}\n' > "$t/run/takumi/
 at_work() { led now --json | jq -r --arg p "$live" 'map(select((.pid | tostring) == $p) | [.agent, .state, .doing] | join("/")) | join("|")'; }
 check "now: a coding agent that waits for you comes first, and Hands is one of them ($(at_work))" '[[ "$(at_work)" == "codex/waiting/rm -rf build|hands/working/Opening Mail" ]]'
 if [[ -d /proc/self ]]; then
-  mkdir -p "$t/b"; cp "$(command -v sleep)" "$t/b/opencode"; (cd "$w" && exec "$t/b/opencode" 60) & quiet=$!; sleep 0.3
+  # A copy of bash, not of sleep: where coreutils is one program, a copy under another name refuses to run.
+  mkdir -p "$t/b"; cp "$(command -v bash)" "$t/b/opencode"; mkfifo "$t/b/wait"
+  (cd "$w" && exec "$t/b/opencode" -c 'read -r -t 60 <> "$1"' opencode "$t/b/wait") & quiet=$!; sleep 0.3
   check "now: one that nobody told Takumi of is found, and said to say nothing" '[[ "$(led now --json | jq -r --argjson p "$quiet" ".[] | select(.pid == \$p) | .agent + .state + .dir")" == "opencodesilent$w" ]]'
-  kill "$quiet"; wait "$quiet" 2>/dev/null || true
+  kill "$quiet" 2>/dev/null || true; wait "$quiet" 2>/dev/null || true
 fi
 echo 99999999 > "$t/run/takumi/hands/pid"
 check "now: a Hands that ended is not at work" '[[ "$(at_work)" == "codex/waiting/rm -rf build" ]]'

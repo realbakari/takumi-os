@@ -43,7 +43,7 @@ fi
 [[ "$want" == "$old" ]] && { if [[ $want == auto ]]; then core_done "The computer already chooses the band"; else core_done "$(words "{name} is already kept to {band} GHz" name="$name" band="$want")"; fi; exit 0; }
 [[ $want == auto ]] || has "$want" || core_fail 4 "$(words "{name} is not heard on {band} GHz here" name="$name" band="$want")"
 
-case "$want" in 5) set=a ;; 2.4) set=bg ;; 6) set=6GHz ;; auto) set="" ;; esac
+case "$want" in 5) set=a ;; 2.4) set="bg" ;; 6) set=6GHz ;; auto) set="" ;; esac
 back() { nmcli connection modify uuid "$uuid" 802-11-wireless.band "$kept" >/dev/null 2>&1; nmcli --wait 30 connection up uuid "$uuid" >/dev/null 2>&1; }
 undo_note wifi band "$old"
 nmcli connection modify uuid "$uuid" 802-11-wireless.band "$set" >/dev/null 2>&1 || core_fail 1 "NetworkManager did not take that"
