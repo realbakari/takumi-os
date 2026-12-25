@@ -347,6 +347,7 @@ check "what it finds is there at the next step" 'jq -e "any(.tools[]; .function.
 # Stop in the middle of a step: the step and all it started end, and what ran is written down.
 fake_command slow/count $'summary: Count slowly\nusage: [name]\nrisk: 1\nundo: slow back' 'for i in $(seq 1 60); do echo "$i $*" >> "$FAKE/slow"; sleep 0.1; done'
 : > "$FAKE/slow"
+# shellcheck disable=SC2088  # the assistant hands the path over as it was typed
 TAKUMI_CORE=1 "$repo/commands/intent/run" --pressed slow count "~/x" > "$FAKE/slow.said" < /dev/null & sp=$!
 for _ in $(seq 1 100); do [[ $(wc -l < "$FAKE/slow") -lt 3 ]] || break; sleep 0.1; done
 SECONDS=0; kill -TERM "$sp"; wait "$sp" || true; took=$SECONDS; n=$(wc -l < "$FAKE/slow"); sleep 0.5

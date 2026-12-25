@@ -218,14 +218,14 @@ exit 0
 FAKE
 : > "$FAKE/notices"
 TAKUMI_AGENT_SESSION=s1 TAKUMI_NOW=1010 takumi agent report waiting </dev/null
-check "report: waiting is written and the Core says so, a press going to its window" '[[ "$(jq -r .state "$agents/s1.json")" == waiting && "$(jq -r .changed "$agents/s1.json")" == 1010 ]] && grep -qx -- "--open|window:7|term|Claude Code waits for you|in ~/Work/site · press to go to it|-1|8|" "$FAKE/notices"'
+check "report: waiting is written and the Core says so, a press going to its window" '[[ "$(jq -r .state "$agents/s1.json")" == waiting && "$(jq -r .changed "$agents/s1.json")" == 1010 ]] && grep -qx -- "--open|agent:$live:7|term|Claude Code waits for you|in ~/Work/site · press to go to it|-1|8|" "$FAKE/notices"'
 check "report: a session that ended is dropped" '[[ ! -e "$agents/s0.json" && "$(jq length "$XDG_RUNTIME_DIR/takumi/agents.json")" == 1 ]]'
 TAKUMI_AGENT_SESSION=s1 TAKUMI_NOW=1020 takumi agent report working </dev/null
 : > "$FAKE/notices"; TAKUMI_AGENT_SESSION=s1 TAKUMI_NOW=1050 takumi agent report idle </dev/null
 check "report: a short turn says nothing" '[[ ! -s "$FAKE/notices" && "$(jq -r .state "$agents/s1.json")" == idle ]]'
 TAKUMI_AGENT_SESSION=s1 TAKUMI_NOW=1100 takumi agent report working </dev/null
 TAKUMI_AGENT_SESSION=s1 TAKUMI_NOW=1400 takumi agent report idle </dev/null
-check "report: a long one says it finished, and how long it took" 'grep -qx -- "--open|window:7|term|Claude Code finished|5 min in ~/Work/site · press to go to it|-1|8|" "$FAKE/notices"'
+check "report: a long one says it finished, and how long it took" 'grep -qx -- "--open|agent:$live:7|term|Claude Code finished|5 min in ~/Work/site · press to go to it|-1|8|" "$FAKE/notices"'
 TAKUMI_AGENT_SESSION=s1 TAKUMI_NOW=1500 takumi agent report working </dev/null
 : > "$FAKE/notices"; TAKUMI_AGENT_SESSION=s1 TAKUMI_NOW=1600 FOCUSED=7 takumi agent report waiting </dev/null
 check "report: nothing said when you are in its window" '[[ ! -s "$FAKE/notices" ]]'
