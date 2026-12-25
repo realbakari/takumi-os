@@ -21,13 +21,12 @@ case "${1:-}" in
 esac
 [[ "$layout" =~ ^[a-z]{2,8}$ && "$variant" =~ ^[A-Za-z0-9_-]*$ ]] || { echo "not a keyboard layout: $layout $variant" >&2; exit 2; }
 printf '%s %s\n' "$layout" "$variant" > "$run/keyboard"
-xl=$layout xv=$variant xo=""
-setup_latin "$layout" || { xl="us,$layout"; xv=",$variant"; xo="grp:alts_toggle"; }
+setup_xkb "$layout" "$variant"
 {
   echo "// Takumi setup: written by takumi setup keyboard; niri reads it again whenever it changes."
   echo "input {"
   echo "    keyboard {"
-  printf '        xkb { layout "%s"; variant "%s"; options "%s"; }\n' "$xl" "$xv" "$xo"
+  printf '        xkb { layout "%s"; variant "%s"; options "%s"; }\n' "$SETUP_LAYOUTS" "$SETUP_VARIANTS" "$SETUP_OPTIONS"
   echo "        numlock"
   echo "    }"
   echo "    touchpad { tap; natural-scroll; }"

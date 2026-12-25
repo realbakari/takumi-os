@@ -11,7 +11,7 @@ pkgdesc="Takumi OS — Atomic Rooms, The Strip, The Core, Harmony, Phase Themes 
 arch=('x86_64' 'aarch64')   # takumi-shell holds the terminal's engine; the others are arch=('any')
 url="https://github.com/takumi-os/takumi"
 license=('MIT')
-makedepends=('bash' 'jq' 'qt6-base' 'qt6-declarative')   # qt6: the terminal's engine (native/terminal)
+makedepends=('bash' 'jq' 'qt6-base' 'qt6-declarative' 'wayland')   # qt6, wayland: the terminal's engine (native/terminal)
 
 _root="${TAKUMI_SRC:-$startdir/..}"
 

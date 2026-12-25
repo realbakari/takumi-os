@@ -162,6 +162,8 @@ display_lid_closed() {
   return 1
 }
 display_builtin_marker="$display_run/builtin-off"   # "<guard pid> <port>" while the built-in screen is off by hand
+display_builtin_kept="$HOME/.local/state/takumi/builtin-off"   # the monitors it stays off with, one "make model serial" a line
+display_builtin_wanted="$display_run/builtin-wanted"           # there once the lid was opened: on until the next login
 
 # display_pick <name>: that screen's line from display_screens on stdin.
 display_pick() { awk -F '\t' -v n="$1" '$1 == n'; }

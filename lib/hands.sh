@@ -219,9 +219,19 @@ hands_listen_stop() {
 
 # hands_engine_run: the engine in the foreground, and what it leaves set right however it ends (asked, idle, the
 # lock, a crash): niri's Esc bind emptied, the state off, nothing drawn. A newer engine already on is left alone.
+# One that ended without being asked to says so: a row that is simply gone leaves you guessing.
 hands_engine_run() {
+  local rc=0 why=""
   trap 'hands_on || hands_clear' EXIT
-  python3 "$hands_engine_py" </dev/null >/dev/null
+  python3 "$hands_engine_py" </dev/null >/dev/null || rc=$?
+  hands_on && return "$rc"
+  why=$(cat "$hands_run/ended" 2>/dev/null || true)
+  if (( rc == 0 )); then
+    [[ "$why" != idle ]] || takumi notice pointer "Hands went to rest" "nothing was asked of it for ten minutes" -1 6 >/dev/null 2>&1 || true
+  elif (( rc != 3 )) && [[ "$why" != asked ]]; then
+    takumi notice warn "Hands closed unexpectedly" "press Super+Alt+Space to start it again" -1 10 >/dev/null 2>&1 || true
+  fi
+  return "$rc"
 }
 
 # hands_start: the engine in the background, its own session, its errors in $hands_state/engine.log (never a key,
@@ -236,7 +246,7 @@ hands_start() {
   local i
   command -v python3 >/dev/null || return 1
   ( umask 077; mkdir -p "$hands_run" "$hands_state" )
-  rm -f "$hands_run/answer" "$hands_run/ask.json" "$hands_run/pid"
+  rm -f "$hands_run/answer" "$hands_run/ask.json" "$hands_run/pid" "$hands_run/ended"
   # Replace the file. An old writer with its descriptor open cannot reach the next session.
   : > "$hands_run/inbox.$$"; mv "$hands_run/inbox.$$" "$hands_run/inbox"
   local run=(bash -c '. "$0"; hands_engine_run' "$__hands_lib/hands.sh")
@@ -246,12 +256,14 @@ hands_start() {
     nohup "${run[@]}" </dev/null >/dev/null 2>"$hands_state/engine.log" &
   fi
   # The engine claims its PID before it publishes state. The panel needs both. A busy or a small computer takes a few
-  # seconds over what a fast one does at once: it is waited for as long as it lives, fifteen seconds at most.
-  for (( i = 0; i < 150; i++ )); do
+  # seconds over what a fast one does at once: it is waited for as long as it lives, forty seconds at most (reading the
+  # key alone may take thirty, while the keyring is being unlocked). One that is not on by then is not left to come later.
+  for (( i = 0; i < 400; i++ )); do
     hands_published && { hands_binds on; hands_listen_start; return 0; }
     kill -0 $! 2>/dev/null || return 1
     sleep 0.1
   done
+  kill -TERM "$(hands_pid || echo $!)" 2>/dev/null || true
   return 1
 }
 
@@ -279,6 +291,7 @@ hands_stop() {
     kill -0 "$p" 2>/dev/null || { hands_clear; return 0; }
     sleep 0.1
   done
+  hands_write "$hands_run/ended" asked
   kill -KILL "$p" 2>/dev/null || true
   hands_clear
 }

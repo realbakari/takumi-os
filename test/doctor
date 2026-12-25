@@ -43,6 +43,47 @@ check "each check is a note" 'grep -q "^note Online$" <<< "$out" && grep -q "^no
 check "the battery's health is told" 'grep -q "^note The battery holds 80% of what it did when new$" <<< "$out"'
 check "the report is kept" 'grep -q "^ok    Online$" "$HOME/.local/state/takumi/doctor.txt"'
 
+# A failing USB drive: named to you, never in the report a model may read.
+fake udisksctl 'cat "$FAKE/udisks" 2>/dev/null || true'
+cat > "$FAKE/udisks" <<'DUMP'
+/org/freedesktop/UDisks2/drives/T:
+  org.freedesktop.UDisks2.Drive:
+    CanPowerOff:                true
+    ConnectionBus:              usb
+    Media:                      thumb
+    Model:                      USB DRV
+    Size:                       7744000000
+    Vendor:                     TOSHIBA
+
+/org/freedesktop/UDisks2/block_devices/sda:
+  org.freedesktop.UDisks2.Block:
+    CryptoBackingDevice:        '/'
+    Device:                     /dev/sda
+    Drive:                      '/org/freedesktop/UDisks2/drives/T'
+    HintAuto:                   true
+    HintIgnore:                 false
+    HintSystem:                 false
+    IdLabel:                    KEYS
+    IdType:                     vfat
+    IdUsage:                    filesystem
+    Size:                       7740000000
+  org.freedesktop.UDisks2.Filesystem:
+    MountPoints:                /run/media/x/KEYS
+DUMP
+echo 'critical medium error, dev sda, sector 9 op 0x0:(READ) flags 0x0 phys_seg 1 prio class 2' > "$FAKE/journal"; out=$(run)
+check "a failing drive needs you, by its name" 'grep -q "^note Toshiba 8 GB is failing: copy what matters off it now$" <<< "$out"'
+check "and without it for a model" '[[ "$(found drive:sda ".state + \" \" + .evidence.is + \" \" + .sentence")" == "needs failing … is failing: copy what matters off it now" ]]'
+rm -f "$FAKE/udisks"; reset; out=$(run)
+check "taken out, it is not told any more" '! grep -q "failing" <<< "$out"'
+
+# The start screen's keyboard types no Latin letters: said, and US English put in front with takumi keys layout.
+reset; mkdir -p "$t/commands/keys"; printf '#!/bin/sh\nread -r a; echo "keys $* $a" >> "$FAKE/calls"; printf "XKBLAYOUT=us,ru\\n" > "$TAKUMI_ETC/vconsole.conf"; echo "done x"\n' > "$t/commands/keys/layout"; chmod +x "$t/commands/keys/layout"
+echo 'XKBLAYOUT=ru' > "$TAKUMI_ETC/vconsole.conf"; out=$(run)
+check "a keyboard no password can be typed with needs you ($(last))" '[[ "$(last)" == "done 1 needs you: Your password cannot be typed when the computer starts or on the Lock: the keyboard there has no Latin letters" ]]'
+out=$(run fix)
+check "fix puts US English in front, said once, and looks again ($(last))" 'grep -q "^keys add us yes$" "$FAKE/calls" && [[ "$(last)" == "done Fixed 1; the rest is fine" && $(grep -c "^done" <<< "$out") == 1 ]]'
+rm -f "$TAKUMI_ETC/vconsole.conf"
+
 reset; echo disabled > "$FAKE/radio"; echo none > "$FAKE/conn"; out=$(run)
 check "looking switches nothing on, and says what can" '[[ "$(cat "$FAKE/radio")" == disabled && "$(last)" == "done 1 needs you: Wi-Fi is off" ]] && grep -q "takumi doctor fix" <<< "$out"'
 check "the Palette offers the mending while there is some" 'takumi palette doctor fix | jq -e "select(.id == \"doctor:fix\") | .risk == 1 and .run == [\"takumi\",\"doctor\",\"fix\"]" >/dev/null'

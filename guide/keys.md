@@ -53,7 +53,7 @@ On a Mac keyboard, Page Up and Page Down are `Fn+↑` and `Fn+↓`.
 | `Super+1` to `9` | Go to a workspace |
 | `Super+0` | Back to the workspace you were on before |
 | `Super+Ctrl+1` to `9` | Move the window to a workspace |
-| `Super+Tab` | The last window; hold `Super` and press again to choose |
+| `Super+Tab` | The last window; hold `Super` to see them all, `Tab` to move, let go to go there |
 | `Super` and the key above `Tab` | The same app's other windows |
 | `Super+O` | See everything |
 | `Super+Shift+O` | Find a window by typing |

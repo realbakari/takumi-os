@@ -243,6 +243,21 @@ when the first keyboard changes (`localectl set-keymap --no-convert`), and
 then through `sudo`, together with the initramfs. What those print goes to
 `~/.local/state/takumi/keyboard.log`.
 
+**The first keyboard types the password**: at the disk's prompt, on the login
+screen and on the Lock. So a keyboard without Latin letters is never first:
+adding or removing one keeps or puts US English in front, with Left Alt +
+Right Alt between them, and US English cannot be removed while the others
+have no Latin letters. A computer set up before this was so has a row in
+`takumi doctor` ([doctor.md](doctor.md)), and until that is mended niri reads
+the pair from `~/.config/niri/takumi/keyboard.kdl`, which a migration writes
+and `takumi keys layout` removes.
+
+**Accent keys** (´ then e) are joined by libxkbcommon's
+[compose table](https://xkbcommon.org/doc/current/group__compose.html) for the
+language. Swahili has none, so the login screen, Setup and the session name
+English's in `XCOMPOSEFILE` (`keys_compose` in `lib/keys.sh`); a `~/.XCompose`
+of yours is left alone.
+
 ### Not yet
 
 - A key for the next keyboard: the keyboard mark, the "Switch to" row and

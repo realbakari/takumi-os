@@ -12,7 +12,7 @@ set -euo pipefail
 # Only you decide what is not worth telling: hidden from the manifest, so no model is offered it, and refused to an agent
 # or a routine that runs it all the same. It comes back by itself when it changes: worse, another file, one error more.
 # Too little space is never hidden. Exit status: 0 · 1 a library is missing · 2 usage · 3 no such finding, or not yours to hide.
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/doctor.sh" ]] && { for f in core power rooms wifi hardware security doctor; do . "$l/$f.sh"; done; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/doctor.sh" ]] && { for f in core power rooms setup wifi hardware security doctor; do . "$l/$f.sh"; done; break; }; done
 declare -F doctor_look >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 command -v jq >/dev/null || { echo "takumi doctor needs jq" >&2; exit 1; }
 id=${1:-}

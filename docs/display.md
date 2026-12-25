@@ -22,7 +22,9 @@ Screens, text size and the night light live in the Core. Type "display"
   the laptop's own screen off, for a laptop on a stand with its lid open;
   "Use the laptop screen again" turns it back on. Unplugging the monitor
   turns the laptop screen on by itself, with a notice, so you are never left
-  with no screen.
+  with no screen. The choice is kept for that monitor: plug it in again, or
+  log in with it, and the laptop screen goes off. Closing and opening the lid
+  always gives it back, should the monitor show nothing.
 - "Text bigger (15)" and "Text smaller (11)": just the text, in the Core and
   in your apps. The sizes are 11, 13, 15, 17 and 20; 13 is where you start.
 - "Night light on", "Night light off", and "Night light from 17:30 to 05:30",
@@ -106,8 +108,14 @@ the monitor must not start with no screen. Kept off, a guard (`takumi display
 builtin --guard`, its pid and the port in `$XDG_RUNTIME_DIR/builtin-off`)
 looks every two seconds: when the last other screen is gone it turns the
 laptop screen on and says so, and when a config reload turned it back on
-(niri forgets `niri msg output` changes then) it turns it off again. Logging
-out ends the guard, so the next session starts with the laptop screen on.
+(niri forgets `niri msg output` changes then) it turns it off again. Which
+monitors were on when you kept it is in `~/.local/state/takumi/builtin-off`
+(make, model and serial). As the shell starts and 1.5 s after the screens
+change, `takumi display fit` runs `takumi display builtin --again`: with one of
+those monitors lit it turns the laptop screen off and says how to get it back.
+Opening the lid turns the laptop screen on until the next login
+(`$XDG_RUNTIME_DIR/builtin-wanted`), also when the lid was shut as you logged
+in. "Use the laptop screen again", kept, forgets the monitors.
 "Use the laptop screen again" is not offered while the lid is closed.
 
 Above and below place the second screen with its left edge on the first's
@@ -257,10 +265,6 @@ screens change; a screen that already has its widths is left alone, so it
 writes once per monitor. `display_layout` in `lib/display.sh` holds the
 thresholds, and every later keep (`scale`, `arrange`, …) writes the widths again
 for the width the screen has then.
-
-## Not yet
-
-- Keeping the laptop screen off from one login to the next.
 
 ## Testing
 

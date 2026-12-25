@@ -50,7 +50,7 @@ case "$1" in
   dump) render ;;
   monitor)   # $FAKE/monitor: "add|<block line>" changes the disks, "say|<line>" is what udisks prints
     while IFS= read -r m; do
-      case "$m" in add\|*) printf '%s\n' "${m#add|}" >> "$FAKE/blocks" ;; say\|*) printf '%s\n' "${m#say|}" ;; esac
+      case "$m" in add\|*) printf '%s\n' "${m#add|}" >> "$FAKE/blocks" ;; say\|*) printf '%s\n' "${m#say|}" ;; nap\|*) sleep "${m#nap|}" ;; esac
     done < "$FAKE/monitor" ;;
   mount)
     dev=$3
@@ -238,6 +238,33 @@ check "a locked one: how to unlock it" 'grep -q "^lock|.* is locked|type its nam
 reset; printf '%s\n' "say|10:00:01.000: Added /org/freedesktop/UDisks2/block_devices/sde" > "$FAKE/monitor"
 commands/drive/watch >/dev/null 2>&1 || true
 check "a blank one: it can be erased for use" '[[ "$(cat "$FAKE/notices")" == "usb|Kingston 16 GB has nothing Takumi can read|type format in the Core to erase it for use|-1|10|" ]]'
+
+# What the kernel says of a drive, in its own words.
+export KLOG=$t/klog
+cat > "$t/bin/journalctl" <<'FAKE'
+#!/usr/bin/env bash
+case " $* " in *" -f "*) f=$KLOG.new ;; *) f=$KLOG ;; esac
+cat "$f" 2>/dev/null || true
+FAKE
+chmod +x "$t/bin/journalctl"
+medium='critical medium error, dev sdb, sector 3820576 op 0x0:(READ) flags 0x880700 phys_seg 32 prio class 2'
+watch() { rm -f "$XDG_RUNTIME_DIR/takumi-drives-ailing"; more; }
+more() { printf '%s\n' "say|Monitoring" "nap|1" > "$FAKE/monitor"; commands/drive/watch >/dev/null 2>&1 || true; }
+ailing() { grep -E "failing|damaged" "$FAKE/notices" || true; }
+reset; rm -f "$KLOG" "$KLOG.new"; printf '%s\n' "$medium" "$medium" 'FAT-fs (sdb1): error, corrupted directory (invalid entries)' 'FAT-fs (sdb1): Filesystem has been set read-only' > "$KLOG.new"; watch
+check "a drive that cannot read itself: said once, and a press opens it" '[[ "$(ailing)" == "--open|$FAKE/media/SANDISK|warn|SanDisk 64 GB is failing|copy what matters off it now: some of it cannot be read|-1|15|" ]]'
+mv "$KLOG.new" "$KLOG"; more
+check "and not again when the watch starts anew" '[[ "$(ailing | wc -l)" -eq 1 ]]'
+reset; watch
+check "said at login when it happened before" '[[ "$(ailing | wc -l)" -eq 1 ]]'
+reset; echo 'sd 2:0:0:0: [sdb] Attached SCSI removable disk' >> "$KLOG"; watch
+check "another drive under the same name is not blamed for the old one" '[[ -z "$(ailing)" ]]'
+reset; echo 'FAT-fs (sdb1): Filesystem has been set read-only' > "$KLOG"; watch
+check "damaged folders alone: said as that" 'ailing | grep -q "SanDisk 64 GB has damaged folders|nothing more is saved to it: copy off what you need|"'
+reset; printf '%s\n' "${medium/sdb/nvme0n1}" "${medium/sdb/sdz}" "${medium/sdb/sr0}" 'I/O error, dev sdb, sector 0 op 0x3:(DISCARD) flags 0x800 phys_seg 1 prio class 2' \
+  'FAT-fs (sdb1): Volume was not properly unmounted. Some data may be corrupt. Please run fsck.' > "$KLOG"; watch
+check "not the disk inside, one that is gone, a disc, what a drive cannot do, or one not ejected last time" '[[ -z "$(ailing)" ]]'
+rm -f "$KLOG" "$KLOG.new"
 
 # --- Writing a disk image, against fake sudo, dd, xz, lsblk and findmnt ---
 mkdir -p "$t/img" "$t/stubs"

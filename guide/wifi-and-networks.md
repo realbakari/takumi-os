@@ -32,7 +32,13 @@ it as you type. Enter joins. When it works, the capsule says "Connected to
 Corner Café", and the network joins by itself from then on.
 
 To turn Wi-Fi off, press its switch in Quick settings, or type `wifi off`
-and choose **Turn Wi-Fi off**. Making a hotspot is not there yet.
+and choose **Turn Wi-Fi off**.
+
+If Wi-Fi is slow close to the router, type `wifi band` and choose **Keep Wi-Fi
+to 5 GHz**. It is faster but reaches less far; 2.4 GHz is the other way round.
+If the network does not answer there, the computer goes back by itself.
+
+To share this computer's own connection, type `hotspot`.
 
 ## When the password is wrong
 

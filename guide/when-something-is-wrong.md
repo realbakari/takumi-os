@@ -75,6 +75,11 @@ The capsule says the app "quit unexpectedly" with two buttons. **See why**
 shows what stopped and when. **Copy details** copies the report, to send to
 whoever makes the app.
 
+With Claude Code, Codex or OpenCode on the computer there is a third, **Ask an
+agent**: it looks for the cause and tells you what to do in plain words. It asks
+you first, and it changes nothing until you agree. Later, type `why an app quit`
+in the Palette.
+
 If the capsule says instead that an app "was closed to free memory", the
 computer ran out of memory and closed it so the rest could keep going.
 Closing a few apps or browser tabs helps. Several apps closed at once are

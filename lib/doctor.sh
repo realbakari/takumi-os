@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # What takumi doctor looks at (docs/doctor.md). Sourced by commands/doctor/{main,fix,explain,ignore} after core.sh,
-# power.sh, rooms.sh and wifi.sh; runs on bash 3.2 with jq. Every check here only looks. What mends is doctor_mend,
+# power.sh, rooms.sh, setup.sh and wifi.sh; runs on bash 3.2 with jq. Every check here only looks. What mends is doctor_mend,
 # and only takumi doctor fix calls it.
 #
 # A check says what it found with doc_say, one finding each:
@@ -54,6 +54,16 @@ doc_internet() {
     # NetworkManager is not running, or was told not to look.
     *) doc_say internet unsure "The internet connection could not be checked" ;;
   esac
+}
+
+# The start screen and the Lock type with the first of the system's keyboards. Setup used to write one without Latin
+# letters there by itself (Russian, Greek, Arabic...), and a password in Latin letters could not be typed.
+doc_keyboard() {
+  declare -F setup_latin >/dev/null || return 0
+  local l; l=$(sed -n 's/^XKBLAYOUT=//p' "${TAKUMI_ETC:-/etc}/vconsole.conf" 2>/dev/null | tr -d '"' | tail -n 1 || true)
+  [[ -n "$l" ]] || return 0
+  if setup_latin "${l%%,*}"; then doc_say keyboard ok "Your password can be typed when the computer starts and on the Lock"
+  else doc_say keyboard needs "Your password cannot be typed when the computer starts or on the Lock: the keyboard there has no Latin letters" keyboard "$l" "first=no-latin-letters"; fi
 }
 
 doc_sound() {
@@ -113,6 +123,23 @@ doc_disk_errors() {
   sum=$(cat "${TAKUMI_BTRFS_SYS:-/sys/fs/btrfs}"/*/devinfo/*/error_stats 2>/dev/null | awk '{ n += $2 } END { print n + 0 }')
   if [[ "$sum" != 0 ]]; then doc_say disk-errors needs "The disk made mistakes reading or saving: back up your files now" "" "$sum" "errors=$sum"
   else doc_say disk-errors ok "The disk reports no errors"; fi
+}
+
+# A USB drive or card, plugged in now, that the kernel had trouble with since the start.
+doc_drives() {
+  local kind dev v said names=$'\n'
+  command -v journalctl >/dev/null && command -v udisksctl >/dev/null || return 0
+  declare -F drive_ailing >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/drive.sh"
+  while read -r kind dev; do
+    [[ -n "$kind" ]] || continue
+    v=$(drive_ails "$kind" "$dev"); [[ -n "$v" ]] || continue
+    drive_read "$v"
+    [[ "$names" != *$'\n'"$d_whole"$'\n'* ]] || continue
+    names+="$d_whole"$'\n'
+    if [[ $kind == failing ]]; then words -v said "{name} is failing: copy what matters off it now" name="$d_dname"; doc_private=$d_dname
+    else words -v said "{name} has damaged folders, so nothing more is saved to it" name="$d_name"; doc_private=$d_name; fi
+    doc_say "drive:${d_whole##*/}" needs "$said" "" "$kind" "is=$kind"
+  done <<< "$(drive_ailing | LC_ALL=C sort)"   # failing before readonly: one line a drive, the worse of the two
 }
 
 doc_updates() {
@@ -313,7 +340,7 @@ doc_lib() {  # <area> <function>
 
 doctor_look() {
   doc_reset
-  doc_internet; doc_sound; doc_storage; doc_disk_errors; doc_updates; doc_kernel; doc_services; doc_phone; doc_clock
+  doc_internet; doc_keyboard; doc_sound; doc_storage; doc_disk_errors; doc_drives; doc_updates; doc_kernel; doc_services; doc_phone; doc_clock
   doc_battery; doc_memory; doc_settings_files; doc_desktop; doc_backups
   if declare -F hw_doctor >/dev/null; then doc_lib hardware hw_doctor; fi
   if declare -F security_doctor >/dev/null; then doc_lib secure-boot security_doctor; fi
@@ -332,7 +359,7 @@ doctor_counts() {
       know) doc_know=$(( doc_know + 1 )); [[ -n "$doc_first_know" ]] || doc_first_know=${doc_text[$i]} ;;
       needs)
         doc_needs=$(( doc_needs + 1 )); [[ -z "${doc_fix[$i]}" ]] || doc_fixable=$(( doc_fixable + 1 ))
-        case "${doc_id[$i]}" in disk-errors) r=1 ;; storage) r=2 ;; backups) r=3 ;; restart) r=4 ;; internet) r=5 ;; service:*) r=6 ;; sound | memory) r=7 ;; settings-files | battery:*) r=9 ;; *) r=8 ;; esac
+        case "${doc_id[$i]}" in disk-errors) r=1 ;; storage | keyboard | drive:*) r=2 ;; backups) r=3 ;; restart) r=4 ;; internet) r=5 ;; service:*) r=6 ;; sound | memory) r=7 ;; settings-files | battery:*) r=9 ;; *) r=8 ;; esac
         if (( r < best )); then best=$r; doc_first=${doc_text[$i]}; fi ;;
     esac
   done
@@ -407,6 +434,8 @@ doctor_mend() {
   case "$1" in
     wifi) nmcli radio wifi on >/dev/null 2>&1 || true; sleep "${TAKUMI_DOCTOR_WAIT:-4}"
       wifi_on || return 1; core_note "Wi-Fi was off; it is on again" ;;
+    keyboard) printf 'yes\n' | takumi keys layout add us >/dev/null 2>&1 || return 1     # you asked for the fix; it asks for your password
+      core_note "US English types your password now; Left Alt and Right Alt together switch to your own keyboard" ;;
     sound) systemctl --user restart wireplumber pipewire pipewire-pulse >/dev/null 2>&1 || true; sleep "${TAKUMI_DOCTOR_WAIT:-2}"
       wpctl inspect @DEFAULT_AUDIO_SINK@ >/dev/null 2>&1 || return 1; core_note "Sound had stopped; it is running again" ;;
     space) before=$(doc_disk); core_sudo "Making room on the disk needs your password" pacman -Sc --noconfirm >/dev/null 2>&1 || return 1

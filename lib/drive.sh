@@ -168,6 +168,41 @@ drive_why() {
   esac
 }
 
+# drive_trouble: the kernel's log (journalctl -k -o cat, on stdin) as what is wrong with a disk, one line as it is read:
+#   failing <disk>      it could not read or write a place on itself: /dev/sda
+#   readonly <volume>   Linux found its folders damaged and lets nothing more be written there: /dev/sda1
+#   new <disk>          another drive has that name from here on: what was said of it before is about the old one
+# A drive pulled out while in use gives errors too: whoever is told looks whether it is still there (drive_ails). What a
+# drive refuses because it cannot do it (a discard) is no fault, and a scratched disc in a DVD drive is not listed.
+drive_trouble() {
+  LC_ALL=C awk '
+    function whole(d) { if (d ~ /^(nvme|mmcblk)/) sub(/p[0-9]+$/, "", d); else sub(/[0-9]+$/, "", d); return d }
+    function told(l) { print l; fflush() }
+    /(critical medium|I\/O) error, dev (sd|nvme|mmcblk)[a-z0-9]+, sector [0-9]+ op 0x[01]:\((READ|WRITE)\)/ {
+      sub(/.* error, dev /, ""); sub(/,.*/, ""); told("failing /dev/" whole($0)); next }
+    /^(FAT|exFAT|EXT4|F2FS|XFS)-fs \([a-z0-9-]+\): .*(set read-only|[Rr]emounting filesystem read-only)/ || /^BTRFS.*\(device [a-z0-9-]+.*\).*forced readonly/ {
+      sub(/^[^(]*\((device )?/, ""); sub(/[ )].*/, ""); told("readonly /dev/" $0); next }
+    /^sd [0-9:]+: \[sd[a-z]+\] .*Attached SCSI/ { sub(/^[^[]*\[/, ""); sub(/\].*/, ""); told("new /dev/" $0); next }
+    /^ *mmcblk[0-9]+: mmc[0-9]+:/ { sub(/^ */, ""); sub(/:.*/, ""); told("new /dev/" $0); next }'
+}
+# drive_ails <failing or readonly> <device>: the volume of a USB drive or card, still plugged in, that it is about, as
+# drive_volumes writes it (the open one first); nothing when it is another disk, or gone.
+drive_ails() {
+  drive_volumes | awk -F "$drive_sep" -v k="$1" -v d="$2" '
+    $12 != "yes" || (k == "failing" ? $10 : $1) != d { next }
+    $6 == "open" { best = $0; exit }
+    best == "" { best = $0 }
+    END { if (best != "") print best }'
+}
+# drive_ailing: what the kernel said since this start of the drives plugged in now: "failing|readonly <device>" lines.
+drive_ailing() {
+  command -v journalctl >/dev/null || return 0
+  { journalctl -k -b --no-pager -o cat 2>/dev/null || true; } | drive_trouble | awk '
+    $1 == "new" { for (k in kept) { split(k, p, " "); if (index(p[2], $2) == 1) delete kept[k] } next }
+    { kept[$0] = NR }
+    END { for (k in kept) print kept[k], k }' | sort -n | cut -d " " -f 2-
+}
+
 # drive_forget <device>: off the watch's list of open volumes, so taking it out says nothing.
 drive_forget() {
   [[ -f "$drive_open_list" ]] || return 0

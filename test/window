@@ -350,13 +350,41 @@ check "close-all: asks every open window to close and goes to workspace 1 ($res)
 switch_home="$t/switch-home"
 switch_file="$switch_home/.config/niri/takumi/defaults.kdl"
 mkdir -p "$(dirname "$switch_file")"
-stock=config/niri/takumi/defaults.kdl
+stock=$t/stock.kdl   # as defaults.kdl was then, with niri's own switcher
+cat > "$stock" <<'KDL'
+layout {
+    gaps 12
+}
+recent-windows {
+    // Keep a tap invisible. A hold shows a compact row of live previews.
+    open-delay-ms 120
+    highlight {
+        padding 10
+        corner-radius 14
+    }
+    previews {
+        max-height 180
+        max-scale 0.24
+    }
+    binds {
+        Mod+Tab         { next-window; }
+        Mod+Shift+Tab   { previous-window; }
+        Mod+grave       { next-window filter="app-id"; }
+        Mod+Shift+grave { previous-window filter="app-id"; }
+        Alt+Tab         { next-window; }
+        Alt+Shift+Tab   { previous-window; }
+        Alt+grave       { next-window filter="app-id"; }
+        Alt+Shift+grave { previous-window filter="app-id"; }
+    }
+}
+KDL
 upgrade_switcher() { HOME="$switch_home" bash migrations/20261214010000-compact-switcher.sh; }
 sed '/^    \/\/ Keep a tap invisible/,/^    binds {/ { /^    binds {/!d; }' "$stock" > "$switch_file"
 check "compact previews install once and preserve the eight bindings" '! cmp -s "$switch_file" "$stock" && upgrade_switcher && upgrade_switcher && cmp -s "$switch_file" "$stock"'
 sed 's/max-height 180/max-height 222/' "$stock" > "$switch_file"
 check "personal switcher sizes stay personal" 'upgrade_switcher && grep -q "max-height 222" "$switch_file"'
 
+stock=config/niri/takumi/defaults.kdl
 upgrade_motion() { HOME="$switch_home" bash migrations/20261224150000-window-motion.sh; }
 awk '
   /Click to focus/ { print "    focus-follows-mouse max-scroll-amount=\"0%\"\n    warp-mouse-to-focus"; next }

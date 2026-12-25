@@ -38,6 +38,7 @@ import json
 import os
 import re
 import secrets
+import socket
 import threading
 import time
 import urllib.error
@@ -306,9 +307,35 @@ def _read(r, feed, dropped):
     return b""
 
 
+def _hang_up(conn, dropped, over) -> None:
+    """Ends a request nobody waits for any more. The answer's first byte can be half a minute away, and the thread that
+    reads it sleeps in the kernel until then: only closing the line under it wakes it."""
+    while not over.wait(0.05):
+        if dropped():
+            try:
+                socket.socket.shutdown(conn.sock, socket.SHUT_RDWR)     # the plain socket's own: TLS says no goodbye
+                return
+            except (OSError, TypeError, AttributeError):                # not connected yet, or closed already
+                pass
+
+
 def http_post(url: str, headers: dict, body: bytes, feed=None, dropped=None, timeout: float = 180):
-    """One POST; (status, body). 0 when nothing answered, or nobody waits for it any more (dropped). The connection stays
-    open for the next: a new one costs two trips there and back before a word is said, half a second from far away."""
+    """One POST; (status, body). 0 when nothing answered, or nobody waits for it any more (dropped), which ends it at once.
+    The connection stays open for the next: a new one costs two trips there and back before a word is said, half a
+    second from far away."""
+    over = threading.Event()
+
+    def watched(conn):
+        if dropped:
+            threading.Thread(target=_hang_up, args=(conn, dropped, over), daemon=True).start()
+        return conn
+    try:
+        return _http_post(url, headers, body, feed, dropped, timeout, watched)
+    finally:
+        over.set()
+
+
+def _http_post(url, headers, body, feed, dropped, timeout, watched):
     u = urllib.parse.urlsplit(url)
     host = u.hostname or ""
     if urllib.request.getproxies().get(u.scheme) and not urllib.request.proxy_bypass(host):
@@ -327,14 +354,16 @@ def http_post(url: str, headers: dict, body: bytes, feed=None, dropped=None, tim
     r = None
     if conn is not None:                # it may have been closed at the other end since: then a new one
         try:
-            conn.request("POST", path, body, headers)
+            watched(conn).request("POST", path, body, headers)
             r = conn.getresponse()
-        except (OSError, http.client.HTTPException):
+        except (OSError, http.client.HTTPException, ValueError):
             conn.close()
+            if dropped and dropped():
+                return 0, b""
     try:
         if r is None:
             conn = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(host, u.port, timeout=timeout)
-            conn.request("POST", path, body, headers)
+            watched(conn).request("POST", path, body, headers)
             r = conn.getresponse()
         out = _read(r, feed if r.status == 200 else None, dropped)
     except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError):   # cut off, or not an answer
@@ -993,6 +1022,7 @@ class Scripted:
             on.note(note)
         if line.get("early") and first:
             on.act({"id": "t%d.0" % self.n, "input": {}, **first})
+        time.sleep(float(line.get("deaf") or 0))        # cannot be broken off, as a service that has not answered yet
         end = time.monotonic() + float(line.get("delay") or 0)
         while time.monotonic() < end and self.asked == mine:
             time.sleep(0.02)

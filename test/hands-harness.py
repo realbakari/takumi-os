@@ -287,6 +287,47 @@ def check_engine():
     assert results == ["no"]
 
 
+def check_stays():
+    """What goes wrong inside Hands is said, and leaves it on: a fault of its own, a key that is refused or cannot be read."""
+    folder = Path(engine.run_dir())
+    state = lambda: json.loads((folder / "state.json").read_text())
+    made = []
+
+    class Asked:
+        def __init__(self, turn): self.turn_ = turn
+        def begin(self, text, look): pass
+        def turn(self, on=None): return self.turn_()
+        def cancel(self): pass
+
+    def make(_):
+        made.append(1)
+        return [None, Asked(lambda: engine.models.Turn(stop="error", status=401)), Asked(lambda: engine.models.Turn(text="Here."))][min(len(made), 3) - 1]
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "inbox").write_text("")
+    root = engine.Engine(None, None, SimpleNamespace(Hands=lambda **kwargs: SimpleNamespace(close=lambda: None)), "anthropic", idle=30, make=make)
+    root.locked, root.load_manifest, root.glance = lambda: False, lambda: None, lambda: None
+    root.look_now = lambda: {"text": "", "picture": None}
+    root.say.read = lambda: {}
+    t = threading.Thread(target=root.run, daemon=True)
+    t.start()
+    wait_for(lambda: made == [1] and root.ready.is_set())
+    assert t.is_alive() and state()["on"]
+    with (folder / "inbox").open("a") as f: f.write("typed\tfirst\n")
+    wait_for(lambda: "did not accept the key" in state()["words"] and state()["mode"] == "listening")
+    assert state()["on"] and state()["wrong"] and len(made) == 2
+    with (folder / "inbox").open("a") as f: f.write("typed\tsecond\n")
+    wait_for(lambda: state()["words"] == "Here." and state()["mode"] == "listening")
+    assert not state()["wrong"] and len(made) == 3
+    root.look_now = lambda: 1 / 0
+    with (folder / "inbox").open("a") as f: f.write("typed\tthird\n")
+    wait_for(lambda: "Something went wrong in Hands" in state()["words"] and state()["mode"] == "listening")
+    assert t.is_alive() and state()["on"] and state()["wrong"]
+    assert "ZeroDivisionError" in Path(root.rec.path).read_text()
+    root.stop("idle")
+    t.join(5)
+    assert not t.is_alive() and (folder / "ended").read_text() == "idle\n" and not state()["on"]
+
+
 def check_plans():
     valid = {"name": "part_press", "input": {"part": "p1"}}
     for bad in ({"name": "shell", "input": {"cmd": "pwd"}},
@@ -315,4 +356,5 @@ with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, HOME=tmp, XDG_
     check_cli("claude", Path(tmp))
     check_cli("codex", Path(tmp))
     check_engine()
+    check_stays()
 print("   Hands harnesses, plan validation, cancellation, teaching and session checks passed")

@@ -66,6 +66,14 @@ Firefox has no app mode: when it is your only browser, Takumi offers to get
 Chromium from Flathub, just for you. From a terminal, `takumi app web` and an
 address makes a web app from any other site.
 
+## When browser tabs slow the computer down
+
+Type `rest tabs` and press Enter on **Rest browser tabs you are not using**. In
+Chromium, Chrome and Brave, a tab you have not looked at for a while gives its
+memory back, and loads again when you return to it. On a computer with less
+than 6 GB of memory this happens sooner. It asks for your password. `takumi app
+tabs off` leaves it to the browser again. Firefox is not changed.
+
 ## Remove an app
 
 Type `remove`, `uninstall` or `delete` with the app's name: "remove spotify".

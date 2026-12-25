@@ -49,6 +49,7 @@ told to look again. Every act is a line in the session's record (record.py), whi
 from __future__ import annotations
 
 import collections
+import contextlib
 import fcntl
 import json
 import os
@@ -87,6 +88,7 @@ WAY = (0.33, 0.17)           # and the time the line takes to get there (shell/H
 LIGHT = {"scroll": 0.35, "move": 0.3}      # what changes nothing needs less
 FOLLOWS = 3                  # times the line comes in again at a part that moved while it was shown
 SHOW_AGAIN = 8.0             # seconds after which a step nobody has done is pointed out once more
+LETS_GO = 15.0               # seconds a dropped answer may take to end before another way of asking is made
 LEFT = 2.0                   # seconds the line stays, still and grey, when the person takes the computer
 if os.environ.get("TAKUMI_HANDS_SHOWN"):                   # for tests
     SHOWN, WAY = dict.fromkeys(SHOWN, (float(os.environ["TAKUMI_HANDS_SHOWN"]), float(os.environ["TAKUMI_HANDS_SHOWN"]) / 2)), (0, 0)
@@ -186,7 +188,8 @@ class Engine:
         self.adapter = adapter
         self.make = make
         self.ready = threading.Event()
-        self.broken = None
+        self.unready = ""           # why nothing can be asked yet, in words: tried again with the next instruction
+        self.dropped = None         # the thread of an answer that is not wanted any more, while it still ends
         self.see = see
         self.say = Words()
         self.engine_name = engine_name
@@ -210,6 +213,7 @@ class Engine:
         self.how = "typed"
         self.parts_asked: list = []
         self.at = 0
+        self.wrong = False          # what it said last is something you have to know: it stays on show
         self.log: list = []
         self.seen = {"n": 0, "at": 0, "of": "", "to": ""}
         self.tally = {"n": 0, "back": 0, "final": 0}
@@ -274,7 +278,7 @@ class Engine:
                  "parts": self.parts_asked, "at": self.at, "asked": self.asked, "how": self.how, "words": self.words,
                  "app": self.app(), "app_id": (self.look.get("focused") or {}).get("app_id", ""), "output": self.output,
                  "engine": self.engine_name, "model": self.model, "since": self.started, "session": str(os.getpid()),
-                 "teaching": teaching, "looks": self.looks, "coming": self.coming, "sees": self.sees, "seen": self.seen, "tally": self.tally, "did": self.log[-LOG:]},
+                 "teaching": teaching, "wrong": self.wrong, "looks": self.looks, "coming": self.coming, "sees": self.sees, "seen": self.seen, "tally": self.tally, "did": self.log[-LOG:]},
                 ensure_ascii=False))
 
     def speak(self, text: str) -> None:
@@ -472,6 +476,7 @@ class Engine:
                 pass
         self.set_state("stopping", "", on=False)
         self.rec.write(end=self.stop_why or "stopped")
+        write_atomic(self.path("ended"), (self.stop_why or "stopped") + "\n")      # for hands_engine_run, which says it
         try:
             with open(self.path("pid"), encoding="ascii") as f:
                 mine = f.read().strip() == str(os.getpid())
@@ -1825,14 +1830,13 @@ class Engine:
                 self.show.rest()
             if hasattr(self.adapter, "cancel"):
                 self.adapter.cancel()
-                t.join(1)
-                if t.is_alive() and not self.stopping:
-                    self.stop("engine")
+                self.dropped = t                # it ends by itself; begin() waits for that, the person never does
             raise
         finally:
             self.looked_enough()
         turn = box.get("turn")
         if turn is None:
+            self.wrong = True
             self.speak(self.say("The engine stopped answering. Say it again to try once more."))
             return None
         if turn.stop == "error":
@@ -1846,10 +1850,24 @@ class Engine:
             return None
         return turn
 
+    def begin(self, text: str) -> None:
+        """New words for the engine, with the screen as it is now. An answer that was dropped has ended first: its thread
+        still tidies up after itself. One that will not end is left behind, with an engine of its own for what follows."""
+        t, self.dropped = self.dropped, None
+        end = time.monotonic() + LETS_GO
+        while t is not None and t.is_alive() and not self.stopping:
+            if time.monotonic() > end:
+                self.renew()
+                break
+            t.join(0.05)
+        if self.adapter is not None and not self.stopping:
+            self.adapter.begin(text, self.look_now())
+
     def who(self) -> str:
         return {"anthropic": "Claude", "claude": "Claude Code", "codex": "Codex"}.get(self.engine_name, "OpenAI")
 
     def trouble(self, turn) -> None:
+        self.wrong = True
         if self.engine_name in ("claude", "codex"):
             self.speak(self.say(turn.message, who=self.who()))
             return
@@ -1859,10 +1877,9 @@ class Engine:
             self.speak(self.say("Could not reach {who}. Check the internet connection.", who=who))
         elif s in (401, 403):
             self.speak(self.say("{who} did not accept the key. Run takumi hands setup {engine}.", who=who, engine=self.engine_name or "anthropic"))
-            self.stop("key")
+            self.unready = "key"        # read again with the next instruction: by then it may be another
         elif s == 404:
             self.speak(self.say("{who} has no model {model} for this key.", who=who, model=self.model))
-            self.stop("model")
         elif s == 429:
             self.speak(self.say("{who} says too many requests for now, or the account is out of credit. Try again in a minute.", who=who))
         elif s >= 500:
@@ -2010,6 +2027,7 @@ class Engine:
         self.log = []
         self.task, self.words, self.coming = "", "", ""
         self.worked_in = None
+        self.wrong = False
         self.looked.clear()
         self.ask_anew(text.split("\n")[-1])
         self.set_state("working", self.say("Looking…"), phase="look")
@@ -2017,9 +2035,14 @@ class Engine:
             if self.stopping or self.locked():
                 self.stop("locked")
                 return
-        if self.stopping or self.broken:
+        able = self.renew() if self.unready else self.adapter is not None
+        if self.stopping:
             return
-        self.adapter.begin(text, self.look_now())
+        if not able:
+            self.wrong = True
+            self.speak(self.unready or self.say("Hands could not get ready. Say it again to try once more."))
+            return
+        self.begin(text)
         fine = True
         for _ in range(MAX_ROUNDS):
             self.set_state("working", "", phase="think")
@@ -2034,7 +2057,7 @@ class Engine:
                 if new:
                     self.ask_anew(new[-1])
                 self.set_state("working", self.say("Looking…"), phase="look")
-                self.adapter.begin("\n".join(new) or GIVEN_BACK, self.look_now())
+                self.begin("\n".join(new) or GIVEN_BACK)
                 continue
             except Stopped:
                 return
@@ -2061,25 +2084,54 @@ class Engine:
         self.speak(self.say("I stopped to check with you. Say go on and I carry on."))
 
     def prepare(self) -> None:
-        """What the first answer needs: Takumi's words, its commands, the engine's key. Read while the person speaks."""
+        """What the first answer needs: Takumi's words, its commands, the engine's key. Read while the person speaks, and
+        again with the next instruction when something of it could not be had: Hands stays on meanwhile, and says so."""
+        old, self.unready = self.adapter if self.make else None, ""
         try:
+            if old is not None:
+                self.adapter = None
+                if hasattr(old, "close"):
+                    old.close()
             self.say.read()
             self.load_manifest()
             if self.adapter is None and self.make:
                 self.adapter = self.make(self.manifest_path)
                 if self.adapter is None:
-                    self.speak(self.say("Hands could not read its key."))
-                    self.stop("key")
+                    self.unready = self.say("Hands could not read its key.")
                     return
             if hasattr(self.adapter, "set_commands"):
                 self.adapter.set_commands(self.manifest)
             with self.lock:                     # nothing is started any more once Hands is on its way out
                 if hasattr(self.adapter, "ready") and not self.stopping:
                     self.adapter.ready()
-        except Exception as e:
-            self.broken = e
+        except Exception:
+            traceback.print_exc()
+            self.unready = self.say("Hands could not get ready. Say it again to try once more.")
         finally:
             self.ready.set()
+
+    def falter(self) -> None:
+        """Hands itself went wrong in the middle of something: nothing more of it is done, and the person is told."""
+        if self.dropped is None and hasattr(self.adapter, "cancel"):
+            with contextlib.suppress(Exception):
+                self.adapter.cancel()
+        with contextlib.suppress(Exception):
+            self.show.rest()
+        self.wrong = True
+        self.rec.write(fault=type(sys.exc_info()[1]).__name__)
+        self.speak(self.say("Something went wrong in Hands, so it stopped there. Look at what was done, then say it again."))
+
+    def renew(self) -> bool:
+        """Gets ready once more, in a thread, so that a stop is heard meanwhile. -> whether anything can be asked now"""
+        if self.make:
+            self.ready.clear()
+            threading.Thread(target=self.prepare, daemon=True).start()
+        while not self.ready.wait(0.05):
+            if self.locked():
+                self.stop("locked")
+            if self.stopping:
+                return False
+        return not self.unready and self.adapter is not None
 
     def follow(self) -> None:
         """What is drawn over a window goes with it, whatever else Hands is doing."""
@@ -2112,8 +2164,6 @@ class Engine:
         threading.Thread(target=self.prepare, daemon=True).start()
         try:
             while not self.stopping:
-                if self.broken:
-                    raise self.broken
                 if self.locked():
                     self.stop("locked")
                     break
@@ -2124,7 +2174,13 @@ class Engine:
                         break
                     time.sleep(0.1)
                     continue
-                self.work("\n".join(lines))
+                try:
+                    self.work("\n".join(lines))
+                except Stopped:
+                    pass
+                except Exception:           # a fault of Hands' own ends what it was doing, never Hands
+                    traceback.print_exc()
+                    self.falter()
                 self.last_heard = time.time()
                 if not self.stopping:
                     self.set_state("listening", self.step if self.words else "")

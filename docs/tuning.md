@@ -112,3 +112,15 @@ in `etc/systemd/user.conf.d/10-takumi.conf`). systemd's own default would end
 that app too. The pressure rule (60% for 20 seconds) still stops a whole app,
 for a slowdown that is not one program running away.
 
+## Browser tabs that rest
+
+On a small computer the browser is most of the memory. `takumi app tabs on`
+("Rest browser tabs you are not using") writes `takumi-memory.json` into the
+managed policies of Chromium, Chrome and Brave, whichever are here, with the
+browsers' own
+[`HighEfficiencyModeEnabled`](https://chromeenterprise.google/policies/#HighEfficiencyModeEnabled)
+and
+[`MemorySaverModeSavings`](https://chromeenterprise.google/policies/#MemorySaverModeSavings):
+2, the soonest, with less than 6 GB of memory, else 1. It is your choice and
+off until you make it, since a tab that rested loads again when you come back.
+`off` removes the file. Firefox is left alone.

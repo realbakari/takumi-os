@@ -15,6 +15,8 @@ declare -F display_layout >/dev/null || { echo "takumi: the Takumi libraries are
 # layout, or needs none, changes nothing. --check only says whether it would write.
 # Exit status: 0 written, or (--check) it would write · 4 nothing to do · 1 niri did not answer.
 command -v niri >/dev/null || exit 4
+# The laptop screen you keep off with this monitor (takumi display builtin off) goes off first.
+[[ "${1:-}" == --check ]] || "$(dirname "$(readlink -f "$0")")/builtin" --again >/dev/null 2>&1 || true
 screens=$(display_screens 2>/dev/null) || exit 1
 keys=$(display_keys 2>/dev/null) || exit 1
 want=0

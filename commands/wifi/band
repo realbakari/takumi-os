@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Keep the Wi-Fi you are on to one band, 2.4, 5 or 6 GHz, or let the computer choose again
+usage: [2.4|5|6|auto]
+example: takumi wifi band
+example: takumi wifi band 5
+example: takumi wifi band auto
+risk: 1
+undo: said
+says: first
+converse: yes
+title: Wi-Fi band
+words: wifi wi-fi band 2.4 5 6 ghz slow faster further range frequency
+glyph: wifi
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/wifi.sh" ]] && { . "$l/core.sh"; . "$l/wifi.sh"; . "$l/undo.sh"; break; }; done
+declare -F wifi_bands >/dev/null && declare -F core_done >/dev/null && declare -F undo_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# A router that sends one name on several bands lets the computer pick, and it sometimes sits on the slow one. This
+# keeps the saved network to one (802-11-wireless.band, https://networkmanager.dev/docs/api/latest/nm-settings-nmcli.html),
+# and joins it again there, which takes a few seconds. Only a band the network is heard on now is taken, and when it
+# does not connect there, the setting goes back and so does the connection. Only this network is changed. Without a word it says which band is in
+# use and which there are. Exit status: 0 done · 1 not on Wi-Fi, or it did not answer there and went back · 2 usage ·
+# 4 the network is not on that band here.
+want=${1:-}
+case "$want" in ""|auto|2.4|5|6) ;; *) core_fail 2 "usage: takumi wifi band [2.4|5|6|auto]" ;; esac
+command -v nmcli >/dev/null && wifi_present && wifi_on || core_fail 1 "Wi-Fi is off, or not on this computer"
+name=$(wifi_current); [[ -n "$name" ]] || core_fail 1 "This computer is not on Wi-Fi"
+uuid=$(LC_ALL=C nmcli -t -f UUID,TYPE connection show --active 2>/dev/null | sed -n 's/:802-11-wireless$//p' | head -n 1)
+[[ -n "$uuid" ]] || core_fail 1 "This computer is not on Wi-Fi"
+heard=$(wifi_bands "$name")                    # "<1 when in use> <band>" a line
+has() { grep -qxE "[01] ${1/./\\.}" <<< "$heard"; }
+kept=$(LC_ALL=C nmcli -g 802-11-wireless.band connection show uuid "$uuid" 2>/dev/null || true)
+case "$kept" in a) old=5 ;; bg) old=2.4 ;; 6GHz) old=6 ;; *) old=auto ;; esac
+
+if [[ -z "$want" ]]; then
+  now=$(sed -n 's/^1 //p' <<< "$heard" | head -n 1); all=$(cut -d' ' -f2 <<< "$heard" | sort -un | tr '\n' ' ' | sed 's/ $//; s/ / · /g')
+  if [[ $old == auto ]]; then core_done "$(words "{name} is on {band} GHz. Heard here: {all} GHz" name="$name" band="${now:-?}" all="$all")"
+  else core_done "$(words "{name} is kept to {band} GHz. Heard here: {all} GHz" name="$name" band="$old" all="$all")"; fi
+  exit 0
+fi
+[[ "$want" == "$old" ]] && { if [[ $want == auto ]]; then core_done "The computer already chooses the band"; else core_done "$(words "{name} is already kept to {band} GHz" name="$name" band="$want")"; fi; exit 0; }
+[[ $want == auto ]] || has "$want" || core_fail 4 "$(words "{name} is not heard on {band} GHz here" name="$name" band="$want")"
+
+case "$want" in 5) set=a ;; 2.4) set="bg" ;; 6) set=6GHz ;; auto) set="" ;; esac
+back() { nmcli connection modify uuid "$uuid" 802-11-wireless.band "$kept" >/dev/null 2>&1; nmcli --wait 30 connection up uuid "$uuid" >/dev/null 2>&1; }
+undo_note wifi band "$old"
+nmcli connection modify uuid "$uuid" 802-11-wireless.band "$set" >/dev/null 2>&1 || core_fail 1 "NetworkManager did not take that"
+trap 'back || true' EXIT; trap 'exit 1' INT TERM HUP      # stopped before it is connected: as it was
+core_note "$(words "Joining {name} again…" name="$name")"
+if ! nmcli --wait 30 connection up uuid "$uuid" >/dev/null 2>&1; then
+  trap - EXIT
+  if back; then core_fail 1 "$(words "{name} did not answer on that band, so it is back as it was" name="$name")"
+  else core_fail 1 "$(words "{name} did not answer on that band. The setting is back as it was: join it again" name="$name")"; fi
+fi
+trap - EXIT
+if [[ $want == auto ]]; then core_done "$(words "The computer chooses the band of {name} again" name="$name")"
+else core_done "$(words "{name} is kept to {band} GHz" name="$name" band="$want")"; fi

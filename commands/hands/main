@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Start Hands, or stop it when it is on; with words, tell it what to do
+summary: Start Hands, bring it back when it is on, or stop what it is doing; with words, tell it what to do
 usage: [words…]
 example: takumi hands
 risk: 0
@@ -12,5 +12,11 @@ declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo 
 here=$(dirname "$(readlink -f "$0")")
 # What Super+Alt+Space runs (docs/hands.md). Words after it are an instruction, as takumi hands tell gives one.
 if (( $# )); then exec "$here/tell" "$@"; fi
-if hands_on; then exec "$here/stop"; fi
+# While it is doing something, the key is the way to stop it. While it only waits, its row may have gone from the Core
+# and the key brings it back: then it must never end what you were reaching for.
+if hands_on; then
+  mode=$(jq -r '.mode // ""' "$hands_run/state.json" 2>/dev/null || true)
+  if [[ "$mode" == listening ]]; then exec "$here/start" --panel; fi
+  exec "$here/stop"
+fi
 exec "$here/start" --panel

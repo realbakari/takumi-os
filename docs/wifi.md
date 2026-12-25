@@ -192,6 +192,17 @@ Mains, USB (including programmable USB Power Delivery) and wireless
 chargers count. A peripheral's battery or charger is ignored.
 `iw` is in the base packages.
 
+## One band
+
+A router often sends one name on 2.4, 5 and 6 GHz, and the computer picks. When
+it sits on the slow one, type `wifi band`: a row for each band the network is
+heard on, and one to let the computer choose again. `takumi wifi band 5` sets
+[`802-11-wireless.band`](https://networkmanager.dev/docs/api/latest/nm-settings-nmcli.html)
+on that saved network alone and joins it again there, which takes a few
+seconds. A band the network is not heard on is refused before anything
+changes, and when it does not answer there within 30 seconds the setting and
+the connection go back. Undo puts it back too.
+
 ## The country's rules
 
 Which channels a Wi-Fi card may use, and how strongly it may send, depends on
@@ -248,6 +259,7 @@ takumi wifi share [name] [--card]      the password and a code a phone can scan
 takumi wifi hotspot [on|off] [--card]  a network of this computer's own; none: whether it is on
 takumi dns [network|cloudflare|quad9|adguard|google]   who looks up names, on every network
 takumi wifi signin [--auto]            open a hotel or café sign-in page
+takumi wifi band [2.4|5|6|auto]        keep the network you are on to one band; none: which is in use
 takumi wifi country                    the country whose Wi-Fi rules are in use, and why
 takumi switch wifi [on|off]            the radio; alone, the other of the two
 ```

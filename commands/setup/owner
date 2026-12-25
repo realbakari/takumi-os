@@ -137,9 +137,9 @@ disk_write "$etc/hostname" "$host"                                              
 if command -v hostnamectl >/dev/null; then hostnamectl hostname "$host" || true; fi   # the running name, before the desktop starts
 disk_write "$etc/hosts" "$(printf '127.0.0.1 localhost\n::1 localhost\n127.0.1.1 %s.localdomain %s' "$host" "$host")"   # /etc/hosts
 ln -sf "/usr/share/zoneinfo/$zone" "$etc/localtime"                                # /etc/localtime
-before=$(sed -n 's/^KEYMAP=//p' "$etc/vconsole.conf" 2>/dev/null || true)
-keymap=$(setup_console_keymap "$layout" "$variant")
-disk_write "$etc/vconsole.conf" "$(printf 'KEYMAP=%s\nXKBLAYOUT=%s\nXKBMODEL=pc105\nXKBVARIANT=%s' "$keymap" "$layout" "$variant")"   # /etc/vconsole.conf
+before=$(cat "$etc/vconsole.conf" 2>/dev/null || true)
+keyboard=$(setup_vconsole "$layout" "$variant")
+disk_write "$etc/vconsole.conf" "$keyboard"                                       # /etc/vconsole.conf
 gen=$etc/locale.gen
 grep -q "^#\{0,1\}[[:space:]]*$locale UTF-8" "$gen" 2>/dev/null || echo "#$locale UTF-8" >> "$gen"
 sed -i "s/^#[[:space:]]*\($locale UTF-8\)/\1/" "$gen"                               # /etc/locale.gen
@@ -151,7 +151,7 @@ code=""
 if rooms_encrypted; then
   dev=$(disk_luks_device)
   [[ -n "$dev" ]] || fail "The encrypted disk cannot be found"
-  if [[ "$keymap" != "$before" ]]; then
+  if [[ "$keyboard" != "$before" ]]; then
     step "Teaching the disk's password prompt your keyboard"
     mkinitcpio -P                                                                  # /boot/initramfs-*.img
     if [[ -n "$(rooms_current)" ]]; then takumi room kernel-sync; fi               # this room's kernel and entry on the ESP

@@ -16,7 +16,7 @@ declare -F agents_write >/dev/null || { echo "takumi: the Takumi libraries are m
 # word (Codex's turn, Claude's hook input on stdin) is not read: only that it happened. Always exits 0, so an
 # agent is never held up by Takumi.
 #
-# tool (Claude Code's PostToolUse hook, its input on stdin): a shell command it ran or a file it wrote or edited
+# tool (an agent's hook after a tool, its input on stdin): a shell command it ran or a file it wrote or edited
 # goes into the ledger (lib/agents.sh); what it only read does not. Its own list of steps goes with the session. A turn's start (working) and end (idle)
 # snapshot the folder it works in, so takumi agent back can turn it back.
 state=${1:-}
@@ -25,11 +25,25 @@ session=${TAKUMI_AGENT_SESSION:-}
 [[ -n "$session" && -f "$agents_dir/$session.json" ]] || exit 0
 if [[ "$state" == tool ]]; then
   input=$(head -c 65536 2>/dev/null || true)
-  what=$(jq -r '(.tool_name // "") as $t | (.tool_input // {}) as $i
-    | if $t == "Bash" then "ran: " + ($i.command // "")
-      elif ($t | test("^(Write|Edit|MultiEdit|NotebookEdit)$")) then ($t | ascii_downcase) + ": " + ($i.file_path // $i.notebook_path // "")
+  # Each agent has its own names for the same tools (lib/workshop/record.py). A key or a password in a command is not kept.
+  what=$(jq -r 'def hide: gsub("(?<a>(api[_-]?key|token|secret|passw(or)?d|passphrase|credential)[A-Za-z0-9_-]*[\"\u0027]?\\s*[:=]\\s*[\"\u0027]?)[^\\s\"\u0027,;)]{4,}"; "\(.a)…"; "i")
+      | gsub("(?<a>--?(token|password|secret|api-key)[= ])\\S+"; "\(.a)…"; "i") | gsub("(?<a>Bearer\\s+)[A-Za-z0-9_.~+/=-]{8,}"; "\(.a)…"; "i")
+      | gsub("(?<a>[a-z]+://[^\\s/:@]+:)[^\\s/@]+@"; "\(.a)…@"; "i") | gsub("\\b(sk|pk|rk|ghp|gho|ghs|github_pat|glpat|xox[abps])[-_][A-Za-z0-9_-]{12,}"; "…");
+    (.tool_name // "") as $t | (.tool_input // {}) as $i
+    | if ($t | test("^(Bash|bash|shell|run_shell_command|exec_command)$")) then "ran: " + ($i.command // "" | if type == "array" then join(" ") else tostring end | gsub("\\s+"; " ") | hide)
+      elif $t == "apply_patch" then ($i.command // $i.patch // "" | tostring | scan("(?m)^\\*\\*\\* (Add|Update|Delete) File: (.+)$") | ({Add: "write", Update: "edit", Delete: "delete"}[.[0]]) + ": " + .[1])
+      elif ($t | test("^(Write|Edit|MultiEdit|NotebookEdit|write|edit|write_file|replace)$")) then ($t | ascii_downcase | {write_file: "write", replace: "edit"}[.] // .) + ": " + ($i.file_path // $i.notebook_path // $i.filePath // $i.path // "")
       else empty end' <<< "$input" 2>/dev/null || true)
-  [[ -z "$what" ]] || agents_note "$(jq -r .agent "$agents_dir/$session.json")" "$(jq -r '.cwd // empty' <<< "$input" 2>/dev/null || pwd)" tool "$what" ""
+  went=$(jq -r 'if .hook_event_name == "PostToolUseFailure" or ((.tool_response | type) == "object" and (.tool_response.error // "") != "") or ((.tool_response // "" | tostring) | startswith("Exit code ")) then "did not work" else "" end' <<< "$input" 2>/dev/null || true)
+  if [[ -n "$what" ]]; then
+    who=$(jq -r .agent "$agents_dir/$session.json") in=$(jq -r '.cwd // empty' <<< "$input" 2>/dev/null || pwd)
+    while IFS= read -r one; do
+      # A path in a patch counts from the folder the agent works in.
+      if [[ "$one" =~ ^(write|edit|delete):\ [^/] ]]; then one="${one%%: *}: $in/${one#*: }"; fi
+      agents_note "$who" "$in" tool "$one" "$went"
+    done <<< "$what"
+    what=${what%%$'\n'*}
+  fi
   # The session's own steps and what it did last, for the desktop by what you are doing (shell/Core/Work.qml).
   what=$(agents_clean "$what")
   step() {

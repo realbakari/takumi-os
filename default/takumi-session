@@ -6,6 +6,9 @@ export TAKUMI_WHO=takumi   # what it sets at login is not a change of yours (lib
 # What niri gives the apps it starts, for the shell and the apps it opens too. XMODIFIERS and QT_IM_MODULES lead
 # X11 and Qt apps to an input method (takumi keys input, docs/harmony-keys.md).
 systemctl --user import-environment WAYLAND_DISPLAY NIRI_SOCKET XDG_CURRENT_DESKTOP XDG_SESSION_TYPE SUDO_ASKPASS TAKUMI_DRAWING XMODIFIERS QT_IM_MODULES 2>/dev/null || true
+# Accent keys in a language without a table of its own (lib/keys.sh, keys_compose), and not from the last session.
+if [[ -n "${XCOMPOSEFILE:-}" ]]; then systemctl --user import-environment XCOMPOSEFILE 2>/dev/null || true
+else systemctl --user unset-environment XCOMPOSEFILE 2>/dev/null || true; fi
 # The language and formats as /etc/locale.conf says them now (takumi language, docs/languages.md): a login soon
 # after a change can find the last session's service manager still running with the old ones.
 if [[ -r /etc/locale.conf ]]; then

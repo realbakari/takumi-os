@@ -46,6 +46,7 @@ Sources/Notices.qml   the notification server: apps' messages, written to notice
 Sources/Readings.qml  the readings you keep in the Core at rest, asked at the turn of the minute while there are any
 Sources/Carried.qml   the files the Core carries for you, and what happens when they are dropped (files.md)
 Sources/Devices.qml   Bluetooth devices, said as they connect and when one runs low (bluetooth.md)
+Sources/Switching.qml switching windows with Super+Tab: which are gone through and when the key is let go; Core/Switcher.qml draws it (docs/the-strip.md)
 Sources/Companion.qml talking to Takumi: the held key, the Core's ear, the words handed to Intent, the answer said aloud (docs/voice.md)
 Sources/Approvals.qml the questions the Core asks (docs/approvals.md); AgentAct.js beside it says an agent's act, and Look/Undo.js whether it can be put back, checked by test/approvals and test/undo
 Parts/                Label, Icon, SignalIcon, Emblem, AppIcon (every app's icon, on Takumi's plate), Pressable, Switch (the one on/off), Arrival, Trace (the light along the Core's top edge as it opens),

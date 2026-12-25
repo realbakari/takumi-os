@@ -110,6 +110,11 @@ QtObject {
                     if (niri.focusedWindowId === id) niri.focusedWindowId = -1;
                 }
                 else if (ev.WindowFocusChanged) niri.focusedWindowId = ev.WindowFocusChanged.id ?? -1;
+                // When each was last in use, once you have stayed a moment: the order Super+Tab goes through (Look/Recent.js).
+                else if (ev.WindowFocusTimestampChanged) {
+                    const e = ev.WindowFocusTimestampChanged;
+                    niri.windows = niri.windows.map(w => w.id === e.id ? Object.assign({}, w, { focus_timestamp: e.focus_timestamp }) : w);
+                }
                 else if (ev.WindowLayoutsChanged) {
                     const changes = new Map(ev.WindowLayoutsChanged.changes);
                     niri.windows = niri.windows.map(w => changes.has(w.id) ? Object.assign({}, w, { layout: changes.get(w.id) }) : w);

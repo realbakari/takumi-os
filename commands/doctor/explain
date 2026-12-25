@@ -8,7 +8,7 @@ ABOUT
 set -euo pipefail
 # Reads the last check (takumi doctor); without an id, lists its findings and their ids. Exit status: 0 · 1 a library or
 # jq is missing · 3 no such finding.
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/doctor.sh" ]] && { for f in core power rooms wifi hardware security doctor; do . "$l/$f.sh"; done; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/doctor.sh" ]] && { for f in core power rooms setup wifi hardware security doctor; do . "$l/$f.sh"; done; break; }; done
 declare -F doctor_look >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 command -v jq >/dev/null || { echo "takumi doctor needs jq" >&2; exit 1; }
 kept="$doctor_state/doctor.json"
@@ -33,6 +33,10 @@ case "$1" in
     [[ "$u" == *@* ]] || words "Why, with its last lines: {command}" command="takumi system service $u --$s"
     [[ "$u" == *@* ]] || words "To start it again: {command}" command="takumi system restart $u --$s" ;;
   desktop) words "Nothing to do now: an update of the desktop's engine puts it right. If the desktop closes, it starts again by itself." ;;
+  drive:*)
+    if [[ "$(get .evidence.is)" == failing ]]; then
+      words "It could not read some of what is on it. That does not get better by itself: copy off what matters, then stop using it."
+    else words "This can come from taking it out while it was open. Copy off what you need, then erase it: {command}" command="takumi drive format"; fi ;;
   disk-errors) words "Back up first: {command}" command="takumi backup" ;;
 esac
 [[ "$(get .fix)" != true ]] || words "Takumi can try to mend it: {command}" command="takumi doctor fix"

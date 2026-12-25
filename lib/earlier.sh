@@ -467,7 +467,7 @@ earlier_changed() {
       $4 == "undone" && $6 == "put back" { gone[$7] = 1 }
       $1 >= a && $1 < b && $4 == "takumi" && $7 != "" && $7 != "nothing" { line[++n] = $1 "\t" $2 "\t" $5 "\t" $7 "\t" $8; key[n] = $1 "|" $5 }
       END { for (i = 1; i <= n; i++) print line[i] "\t" ((key[i] in gone) ? "gone" : "") }' "$earlier_agents" |
-      jq -Rc 'split("\t") | {t: (.[0] | tonumber), who: ({claude: "Claude Code", codex: "Codex", opencode: "OpenCode"}[.[1]] // .[1]), ran: .[2], undo: .[3], stays: (.[4] // ""), gone: (.[5] == "gone")}
+      jq -Rc 'split("\t") | {t: (.[0] | tonumber), who: ({claude: "Claude Code", codex: "Codex", opencode: "OpenCode", gemini: "Gemini CLI"}[.[1]] // .[1]), ran: .[2], undo: .[3], stays: (.[4] // ""), gone: (.[5] == "gone")}
         | {t, kind: "agent", glyph: "command", title: (.who + " ran takumi " + (.ran | ltrimstr("takumi "))),
            detail: (if .gone then "Put back" elif .undo == "never" then "Cannot be taken back" + (if .stays != "" then ": " + .stays else "" end)
                     elif .undo == "hand" then "Undo cannot put it back" + (if .stays != "" then ": " + .stays else "" end)

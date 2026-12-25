@@ -131,6 +131,26 @@ takumi hands tell "make it italic instead" >/dev/null
 check "a word while it thinks: that answer is dropped and the new words asked at once" 'said_done 3 && ! acts | grep -q "\"part\"" && [[ "$(sent "select(.begin) | .begin" | tail -n 1)" == "(typed) make it italic instead" ]] && grep -q cancelled "$t/model.jsonl.sent"'
 check "the Core shows the newest words" '[[ "$(jq -r .asked "$run/state.json")" == "make it italic instead" ]]'
 end
+# An engine that cannot be broken off at once: Hands stays on, lets go in time, and asks anew only once that has ended.
+begin '{"deaf": 3, "acts": [{"kind": "part", "name": "press", "input": {"part": "p2"}}]}
+{"text": "Done."}'
+takumi hands tell "make it bold" >/dev/null
+wait_for 5 'grep -qs begin "$t/model.jsonl.sent"' || true; sleep 0.3
+touch_it
+check "a touch while an engine is deaf to it: paused, and still on when it is over" 'wait_for 2 "mode_is paused" && sleep 1.5 && mode_is paused && [[ -f "$run/pid" ]] && kill -0 "$(cat "$run/pid")"'
+takumi hands go >/dev/null
+check "given back, it goes on, and the dropped answer is not done" 'said_done 6 && ! acts | grep -q "\"part\""'
+takumi hands >/dev/null
+check "its key while it only waits brings it back and never ends it" '[[ -f "$run/pid" ]] && kill -0 "$(cat "$run/pid")"'
+: > "$FAKE/notices"
+kill -SEGV "$(cat "$run/pid")"
+check "gone without being asked: said, with the way back" 'wait_for 5 "grep -q \"warn Hands closed unexpectedly press Super+Alt+Space\" \"$FAKE/notices\""'
+begin "$slow"
+: > "$FAKE/notices"
+takumi hands tell "make it bold" >/dev/null
+wait_for 5 'mode_is working' || true
+takumi hands >/dev/null
+check "its key while it works stops it, and that needs no notice" 'wait_for 5 "! [[ -f \"$run/pid\" ]]" && sleep 0.5 && ! [[ -s "$FAKE/notices" ]]'
 begin "$slow"
 takumi hands tell "make it bold" >/dev/null
 wait_for 5 'grep -qs begin "$t/model.jsonl.sent"' || true; sleep 0.3

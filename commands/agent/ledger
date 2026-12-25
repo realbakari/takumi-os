@@ -1,44 +1,28 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: What coding agents did here: commands they ran, files they wrote, Takumi commands they asked for, and your answers
-usage: [today|all] [--agent <claude|codex|opencode>] [--json]
-example: takumi agent ledger
+summary: What every agent did here: coding agents, Ask, Hands and your routines, and who is at work now
+usage: [now|today|yesterday|week|all|<YYYY-MM-DD>] [--agent <name>] [--in <folder>] [--find <words>] [--only <commands|files|takumi|asked|problems|undo>] [--full] [--time] [--follow] [--json]
+example: takumi agent ledger week --only problems
 risk: 0
 title: What agents did
-words: agent ledger log history audit record claude codex opencode actions what did it do commands files
+words: agent ledger log history audit record claude codex opencode gemini hands ask routines actions what did it do commands files now running follow live
 glyph: history
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/clock.sh"; break; }; done
-declare -F agents_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
-# The ledger is ~/.local/state/takumi/agents/ledger.tsv (lib/agents.sh): one line an event, written by the agent's
-# hooks (Claude Code's own shell commands and files written; each turn's snapshot) and by takumi mcp serve (each
-# Takumi command an agent asked for, and what you answered). Today's, unless you say all. It never leaves this
-# computer. A Codex or OpenCode session records its turns and its Takumi commands, not its own tools: neither
-# says what each tool did. Exit status: 0 · 2 usage.
-when=today who="" json=""
-while (( $# )); do
-  case "$1" in
-    today | all) when=$1 ;;
-    --agent) who=${2:-}; shift ;;
-    --json) json=yes ;;
-    *) echo "usage: takumi agent ledger [today|all] [--agent <claude|codex|opencode>] [--json]" >&2; exit 2 ;;
-  esac
-  shift
-done
-from=0
-if [[ $when == today ]]; then
-  from=$(date -d "today 00:00" +%s 2>/dev/null || date -j -f "%Y-%m-%d %H:%M:%S" "$(date +%Y-%m-%d) 00:00:00" +%s 2>/dev/null || echo 0)
-fi
-rows=$( [[ -f "$agents_ledger" ]] && awk -F '\t' -v f="$from" -v w="$who" '$1 >= f && (w == "" || $2 == w)' "$agents_ledger" || true)
-if [[ -n "$json" ]]; then
-  jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {time: (.[0] | tonumber), agent: .[1], dir: .[2], kind: .[3], what: .[4], outcome: .[5], undo: (.[6] // ""), stays: (.[7] // "")})' <<< "$rows"
-  exit 0
-fi
-[[ -n "$rows" ]] || { if [[ $when == today ]]; then echo "No agent has done anything here today"; else echo "No agent has done anything here yet"; fi; exit 0; }
-clock_fmt=$(clock_format)
-while IFS=$'\x1f' read -r t a d k w o u s; do
-  case "$u" in never) u="  · cannot be taken back" ;; hand) u="  · undo cannot put it back" ;; "" | nothing) u="" s="" ;; *) u="  · takumi agent undo puts it back${s:+ in part}" ;; esac
-  [[ $k == takumi && -n "$s" ]] && u+=": $s"
-  printf '%s  %-11s %s%s%s\n' "$(clock_col "$t")" "$(agents_label "$a")" "$w" "${o:+  · $o}" "$u"
-done <<< "$(tr '\t' '\037' <<< "$rows")"
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/workshop/ledger.py" ]] && { . "$l/words.sh"; . "$l/clock.sh"; break; }; done
+[[ -f "$l/workshop/ledger.py" ]] || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Everything is read by lib/workshop/ledger.py, from what each agent keeps on this computer: the coding agents' ledger
+# (lib/agents.sh), Ask's and the routines' transcript, and Hands' sessions. Today's, unless you name other days.
+#   now              only who is at work, also an agent that tells Takumi nothing
+#   --agent          claude, codex, opencode, gemini, ask, hands, routine or takumi (what you did to them)
+#   --only           commands they ran, files they changed, takumi's own commands, what was asked of them, problems (what
+#                    failed or was refused), or undo: what can be put back, with the line that does it
+#   --full           every line, and how each can be put back · --time a plain list by the clock · --follow as it happens
+# At a terminal it is grouped by who and where; in a pipe it is a line a thing; --json is a list of objects. A key or a
+# password in a command is left out. Exit status: 0 · 2 usage.
+command -v python3 >/dev/null || { echo "takumi agent ledger needs python" >&2; exit 1; }
+usage=$(sed -n 's/^usage: /usage: takumi agent ledger /p' "$0")
+TAKUMI_LANGUAGE_NOW=$(words_language) TAKUMI_CLOCK=$(clock_format)
+TAKUMI_CATALOGUE=""; [[ -z "$TAKUMI_LANGUAGE_NOW" ]] || TAKUMI_CATALOGUE="$(__words_dir)/$TAKUMI_LANGUAGE_NOW.json"
+export TAKUMI_LANGUAGE_NOW TAKUMI_CLOCK TAKUMI_CATALOGUE TAKUMI_USAGE="$usage"
+exec python3 -I "$l/workshop/ledger.py" "$@"

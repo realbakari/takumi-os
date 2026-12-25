@@ -15,6 +15,8 @@ ABOUT
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 for l in /usr/share/takumi/lib/setup.sh "$here/../../lib/setup.sh"; do [[ -f "$l" ]] && { . "$l"; break; }; done
+for l in /usr/share/takumi/lib/keys.sh "$here/../../lib/keys.sh"; do [[ -f "$l" ]] && { . "$l"; break; }; done
+if declare -F keys_compose >/dev/null; then keys_compose; fi     # accent keys in every language
 owner=no
 case "${1:-}" in --owner) owner=yes ;; "") ;; *) echo "usage: takumi setup start [--owner]" >&2; exit 2 ;; esac
 run=$(setup_run); mkdir -p "$run"

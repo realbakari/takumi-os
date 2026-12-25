@@ -15,7 +15,7 @@ Undo where one exists, and nothing it saw or heard is kept.
 
 | Way | Does |
 |---|---|
-| `Super+Alt+Space` | starts Hands; pressed again, stops it |
+| `Super+Alt+Space` | starts Hands; while it works, stops it; while it only waits, brings its row back |
 | "Lend a hand" in the Palette | starts it |
 | **Stop**, last in its row in the Core | stops it at once; it is in the same place in every state |
 | `Esc` twice, quickly | stops it at once; one `Esc` still reaches the app |
@@ -56,7 +56,9 @@ how far it is ("2 of 3"), the time and **Stop**. A press on your words makes a
 field of them: type a correction and press Enter. Above the row stands what
 does not fit on it: a question, answers to choose from, and, once all is done,
 each act you may want back with its **Undo** and each that is final. The row
-goes ten seconds after the end, unless the pointer is on it. On and doing
+goes ten seconds after the end (later when there is more to read), unless the
+pointer is on it. What waits for you stays until you answer or press **Close**:
+a question Hands asked back, or why it could not go on. On and doing
 nothing, Hands is a small mark just inside the privacy mark, which stays
 outermost.
 
@@ -229,7 +231,7 @@ is not offered to an organization that keeps no data: choose
 
 | Command | Does |
 |---|---|
-| `takumi hands` | starts Hands, or stops it when it is on |
+| `takumi hands` | starts Hands; when it is on, stops what it is doing, or brings its row back when it is doing nothing |
 | `takumi hands start [--panel]` / `stop` | starts or stops it. The shortcut and Palette pass `--panel` to open the field. |
 | `takumi hands tell <words>` | starts Hands if needed for typed instructions. Use `--session <id>` to require a specific live session, `--from typed\|voice-held\|voice-free` to name the source and `--` before literal instructions. A late speech result cannot restart Hands. |
 | `takumi hands go` / `pause` | goes on after a pause, or to the next step it teaches; has it wait |

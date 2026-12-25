@@ -68,6 +68,23 @@ setup_console_keymap() {
   printf '%s' "${k:-us}"
 }
 
+# setup_xkb <layout> [variant]: how it is given to XKB, into SETUP_LAYOUTS, SETUP_VARIANTS and SETUP_OPTIONS: by itself,
+# or after US English when it types no Latin letters. Setup's screen, the disk's prompt, the login screen, the
+# desktop and the Lock all type with this, so a password typed on one can be typed on the next.
+setup_xkb() {
+  SETUP_LAYOUTS=$1 SETUP_VARIANTS=${2:-} SETUP_OPTIONS=""
+  setup_latin "$1" || { SETUP_LAYOUTS="us,$1"; SETUP_VARIANTS=",${2:-}"; SETUP_OPTIONS="grp:alts_toggle"; }
+}
+
+# setup_vconsole <layout> [variant]: /etc/vconsole.conf, the one file that holds the keyboard. plymouth's prompt for
+# the disk's password reads the XKB lines (its copy is in the initramfs), and so do the login screen and, through
+# systemd-localed, niri and the Lock; KEYMAP is the text console's.
+setup_vconsole() {
+  setup_xkb "$@"
+  printf 'KEYMAP=%s\nXKBLAYOUT=%s\nXKBMODEL=pc105\nXKBVARIANT=%s\n' "$(setup_console_keymap "$@")" "$SETUP_LAYOUTS" "$SETUP_VARIANTS"
+  [[ -z "$SETUP_OPTIONS" ]] || printf 'XKBOPTIONS=%s\n' "$SETUP_OPTIONS"
+}
+
 # Follow every backing device of a mapped image, including partitions.
 # An optical disc is safe to identify too. An unresolved live source is not.
 setup_media_disks() {

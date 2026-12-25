@@ -35,11 +35,11 @@ ShellRoot {
         id: idleBlank
         interval: 300000
         running: root.stopping === "" && !root.busy && !root.blanked
-        onTriggered: root.blanked = true
+        onTriggered: { root.blanked = true; face.focusLine(); }     // the line hears the key that lights it again
     }
     function stop(how) {
         if (stopping !== "" || busy) return;
-        blanked = false;
+        if (blanked) { wake(); return; }      // on a dark screen nothing is pressed: it only comes back
         stopping = how; stopNote = "";
         arrival.saying = how === "restart" ? Words.tr("Restarting") : Words.tr("Shutting down");
         arrival.leave();
@@ -72,6 +72,8 @@ ShellRoot {
         asking = false; prompted = false;
         again.restart();
     }
+    // The screen the pointer or a finger went to last, by name; empty before that (win.pane).
+    property string lookedAt: ""
 
     // asking: a session was asked for and greetd has not answered yet, so another must not be asked for.
     property bool asking: false
@@ -119,14 +121,44 @@ ShellRoot {
         }
     }
 
-    // cage shows one window, full screen. The first login screen since the computer started opens on the
+    // cage shows one window over all the screens together, so each screen's part of it is laid out here: the sky on every
+    // one, and the face on one, whole. That is the built-in screen while its lid is open (takumi greeter says when it is
+    // shut), else the largest; moving the pointer or a finger to another screen brings the face there. The first login screen since the computer started opens on the
     // boot splash's picture (Parts/Arrival.qml; takumi greeter says which one this is).
     FloatingWindow {
         id: win
         color: Theme.background
         // The sky is painted behind the splash picture once that is on screen, so the first picture
         // comes as soon as the window does.
-        SkyCanvas { id: sky; anchors.fill: parent; visible: arrival.ready; measured: true; alive: true }
+        readonly property var panes: {
+            // Qt keeps a screen's place in the screen's own pixels, and its size and this window's in ours.
+            const all = Quickshell.screens.map(s => ({ name: s.name, x: s.x / s.devicePixelRatio, y: s.y / s.devicePixelRatio, w: s.width, h: s.height, density: s.physicalPixelDensity }));
+            return all.length > 1 ? all : [{ name: all[0]?.name ?? "", x: 0, y: 0, w: win.width, h: win.height, density: all[0]?.density ?? 0 }];
+        }
+        readonly property int pane: {
+            const seen = panes.findIndex(p => p.name === root.lookedAt);
+            if (seen >= 0) return seen;
+            const own = panes.findIndex(p => /^(eDP|LVDS|DSI)/.test(p.name));
+            if (own >= 0 && Quickshell.env("TAKUMI_LID") !== "closed") return own;
+            const size = i => i === own ? 0 : panes[i].w * panes[i].h;
+            return panes.reduce((best, p, i) => size(i) > size(best) ? i : best, 0);
+        }
+        function lookAt(at) {
+            const p = panes.find(p => at.x >= p.x && at.x < p.x + p.w && at.y >= p.y && at.y < p.y + p.h);
+            if (p && arrival.done) root.lookedAt = p.name;
+        }
+        Repeater {
+            id: skies
+            model: win.panes.length
+            delegate: SkyCanvas {
+                required property int index
+                readonly property var at: win.panes[index] ?? win.panes[0]
+                x: at.x; y: at.y; width: at.w; height: at.h
+                screen: Qt.size(at.w, at.h)
+                visible: arrival.ready; measured: true; alive: index === win.pane
+            }
+        }
+        readonly property var sky: skies.count > pane ? skies.itemAt(pane) : null
         Process {
             id: stopper
             command: ["systemctl", root.stopping === "restart" ? "reboot" : "poweroff"]
@@ -137,72 +169,101 @@ ShellRoot {
                 arrival.stay();
             }
         }
-        LockFace {
-            id: face
-            user: root.user
-            name: root.realName
-            busy: root.busy
-            failed: root.failed
-            failText: root.failText
-            hint: Words.tr("Password")
-            note: root.stopNote
-            horizon: sky.groundY
-            ridgeTop: sky.ridgeTop
-            sky: sky
-            lineShown: arrival.landed
-            reveal: arrival.reveal
-            onSubmitted: s => root.submit(s)
-            asleep: root.blanked
-            onKeyActivity: root.wake()
-            // logind lets the person at the screen stop the computer without a password.
-            canStop: true
-            onStopRequested: how => root.stop(how)
-        }
-        HoverHandler { onPointChanged: root.wake() }
-        // More than one person on this computer: each by name at the bottom right, the one asked for chosen.
-        Row {
-            visible: root.accounts.length > 1 && !root.blanked && root.stopping === ""
-            opacity: arrival.reveal
-            anchors { right: parent.right; bottom: parent.bottom; rightMargin: Style.lockEdge * scale; bottomMargin: Style.lockEdge * scale }
-            scale: Math.max(1, face.fit)      // as large as the face's own buttons
-            transformOrigin: Item.BottomRight
-            spacing: Style.space(8)
-            Repeater {
-                model: root.accounts
-                delegate: Pressable {
-                    id: who
-                    required property var modelData
-                    readonly property bool chosen: modelData.user === root.user
-                    width: whoName.implicitWidth + Style.space(26); height: Style.space(34)
-                    radius: Style.buttonRadius
-                    raised: true
-                    selected: chosen
-                    enabled: !root.busy
-                    accessibleName: Words.tr("Log in as {name}", { name: modelData.name })
-                    readonly property color glass: Theme.withAlpha(Theme.surface, pressed ? 0.9 : hovered || chosen ? 0.75 : Style.lockGlass)
-                    color: chosen ? Qt.tint(glass, Theme.accentTint(Style.fillSelected)) : glass
-                    onClicked: { root.wake(); root.pick(modelData.user); }
-                    Label {
-                        id: whoName
-                        renderType: face.letters
-                        anchors.centerIn: parent
-                        text: who.modelData.name
-                        font.pixelSize: Style.caption
-                        dim: who.chosen ? 1 : 0.85
-                        elide: Text.ElideNone
+        Item {
+            id: stage
+            readonly property var at: win.panes[win.pane]
+            x: at.x; y: at.y; width: at.w; height: at.h
+            LockFace {
+                id: face
+                user: root.user
+                name: root.realName
+                busy: root.busy
+                failed: root.failed
+                failText: root.failText
+                hint: Words.tr("Password")
+                note: root.stopNote
+                horizon: win.sky ? win.sky.groundY : -1
+                ridgeTop: win.sky ? win.sky.ridgeTop : -1
+                sky: win.sky
+                lineShown: arrival.landed
+                reveal: arrival.reveal
+                onSubmitted: s => root.submit(s)
+                asleep: root.blanked
+                onKeyActivity: root.wake()
+                // logind lets the person at the screen stop the computer without a password.
+                canStop: true
+                onStopRequested: how => root.stop(how)
+            }
+            // More than one person on this computer: each by name at the bottom right, the one asked for chosen.
+            Row {
+                Keys.onPressed: event => face.strayKey(event)
+                visible: root.accounts.length > 1 && !root.blanked && root.stopping === ""
+                opacity: arrival.reveal
+                anchors { right: parent.right; bottom: parent.bottom; rightMargin: Style.lockEdge * scale; bottomMargin: Style.lockEdge * scale }
+                scale: Math.max(1, face.fit)      // as large as the face's own buttons
+                transformOrigin: Item.BottomRight
+                spacing: Style.space(8)
+                Repeater {
+                    model: root.accounts
+                    delegate: Pressable {
+                        id: who
+                        required property var modelData
+                        readonly property bool chosen: modelData.user === root.user
+                        width: whoName.implicitWidth + Style.space(26); height: Style.space(34)
+                        radius: Style.buttonRadius
+                        raised: true
+                        selected: chosen
+                        enabled: !root.busy
+                        keyboard: true
+                        accessibleName: Words.tr("Log in as {name}", { name: modelData.name })
+                        readonly property color glass: Theme.withAlpha(Theme.surface, pressed ? 0.9 : hovered || chosen ? 0.75 : Style.lockGlass)
+                        color: chosen ? Qt.tint(glass, Theme.accentTint(Style.fillSelected)) : glass
+                        onClicked: { if (root.blanked) { root.wake(); return; } root.pick(modelData.user); face.focusLine(); }
+                        Label {
+                            id: whoName
+                            renderType: face.letters
+                            anchors.centerIn: parent
+                            text: who.modelData.name
+                            font.pixelSize: Style.caption
+                            dim: who.chosen ? 1 : 0.85
+                            elide: Text.ElideNone
+                        }
                     }
                 }
             }
+            Arrival {
+                id: arrival
+                anchors.fill: parent
+                target: face.line
+                screenHeight: stage.height; density: stage.at.density
+                fromBoot: Quickshell.env("TAKUMI_GREETER_FROM_BOOT") === "1"
+                ready: win.backingWindowVisible
+                backdropReady: win.sky ? win.sky.drawn : false
+                onDeparted: stopper.running = true
+            }
         }
-        Arrival {
-            id: arrival
-            anchors.fill: parent
-            target: face.line
-            fromBoot: Quickshell.env("TAKUMI_GREETER_FROM_BOOT") === "1"
-            ready: win.backingWindowVisible
-            backdropReady: sky.drawn
-            onDeparted: stopper.running = true
+        // The other screens are dark while the splash's picture is on the face's.
+        Repeater {
+            model: win.panes.length > 1 ? win.panes.length : 0
+            delegate: Rectangle {
+                required property int index
+                readonly property var at: win.panes[index] ?? win.panes[0]
+                visible: index !== win.pane && !arrival.done
+                x: at.x; y: at.y; width: at.w; height: at.h
+                color: Style.bootNight; opacity: arrival.dark
+            }
         }
+        // Moving counts, lying still does not: cage says where a resting pointer is again and again.
+        HoverHandler {
+            property var last: null
+            onPointChanged: {
+                const p = point.position;
+                if (last && Math.abs(p.x - last.x) + Math.abs(p.y - last.y) < 1) return;
+                if (last) { root.wake(); win.lookAt(p); }
+                last = Qt.point(p.x, p.y);
+            }
+        }
+        PointHandler { acceptedDevices: PointerDevice.TouchScreen; onActiveChanged: if (active) { root.wake(); win.lookAt(point.position); } }
         // True black after five idle minutes so a laptop left at login does not burn an OLED panel.
         // Any key or pointer movement lifts it; a click while dark wakes without pressing Restart or Shut down.
         Rectangle {

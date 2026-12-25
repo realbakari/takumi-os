@@ -39,7 +39,9 @@ charger, a BitLocker key), red only a mistake to fix or a disk being erased.
    the chosen one goes on. A keyboard that types no Latin letters (Russian,
    Greek, …) comes second, after US English, with Left Alt + Right Alt
    between them, as on the login screen: a password is typed in Latin
-   letters.
+   letters. `lib/setup.sh` (`setup_xkb`, `setup_vconsole`) writes that same pair to
+   `/etc/vconsole.conf` for everyone who reads it: the disk's prompt, the
+   login screen, the desktop and the Lock.
 3. **Where are you?** A city, for the clock. The list starts on the
    language's or the firmware's country. The time there shows under the
    list, and the sky turns to that time of day. With a network, **Find it

@@ -1,5 +1,6 @@
 // The terminal's view with a real shell behind it, and fingers and a pointer on it, in a window nobody sees.
 // Built and run by test/terminal where Qt's qmake is installed (the test VM, a Takumi computer).
+#include "../src/held.h"
 #include "../src/session.h"
 #include "../src/view.h"
 
@@ -144,5 +145,8 @@ int main(int argc, char **argv) {
         check(until([&] { return ::kill(pid_t(pid), 0) != 0 && errno == ESRCH; }), "and is gone, no zombie left");
     }
     QTextStream(stdout) << "   " << checks << " view checks\n";
+    check(HeldKeys::modifier({15, 125}) && HeldKeys::modifier({100}) && !HeldKeys::modifier({15, 42, 29}) && !HeldKeys::modifier({}), "Super and Alt, either side, count as held; Tab, Shift and Ctrl do not");
+    HeldKeys held;
+    check(!held.listen() && !held.listening(), "with no Wayland there is nothing to listen to, and nothing breaks");
     return failures ? 1 : 0;
 }

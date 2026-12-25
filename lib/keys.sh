@@ -4,8 +4,8 @@
 # bash 3.2, as the tests do on macOS with fake tools. See docs/harmony-keys.md, "Layouts and input methods".
 #
 # The keyboards are the system's, kept by systemd-localed: niri follows its layout list the moment it changes,
-# the login screen reads the same from /etc/vconsole.conf, and the disk's password prompt types with the
-# console keymap (KEYMAP) built into the initramfs. A list is "us,de" with variants ",nodeadkeys".
+# the login screen reads the same from /etc/vconsole.conf, and the disk's password prompt from the copy of that
+# file built into the initramfs. A list is "us,de" with variants ",nodeadkeys".
 
 # keys_load: the system's keyboard settings into KEYS_LAYOUTS, KEYS_MODEL, KEYS_VARIANTS, KEYS_OPTIONS and
 # KEYS_KEYMAP. Returns 1 when systemd-localed does not answer.
@@ -79,6 +79,15 @@ keys_password() {
   setup_latin "${first%%$'\t'*}" && { printf '%s' "$first"; return 0; }
   while IFS=$'\t' read -r l v; do [[ "$l" == us ]] && { printf 'us\t%s' "$v"; return 0; }; done <<< "$1"
   printf 'us\t'
+}
+
+# keys_latin_first <pairs>: the same list, with US English in front when the first types no Latin letters: the start
+# screen and the Lock type with the first one, and a password is in Latin letters.
+keys_latin_first() {
+  local first us; first=$(head -n 1 <<< "$1")
+  setup_latin "${first%%$'\t'*}" && { printf '%s\n' "$1"; return 0; }
+  us=$(keys_password "$1")
+  printf '%s\n' "$us"; grep -vxF -- "$us" <<< "$1" || true
 }
 
 # keys_find <words>: the keyboards whose name has every word (or whose code is one), as JSON lines, layouts
@@ -338,4 +347,14 @@ keys_swap_with() {
       { print } $0 == "[main]" && !done { block(); done = 1 }
       END { if (!done) { print ""; print "[main]"; block() } }' <<< "$text"
   fi
+}
+
+# Accent keys (´ then e, ~ then a) are joined by the table libxkbcommon finds for the language, and a few languages
+# have none (Swahili): there no accent key works in anything, a password with é included. English's table, which has
+# every accent, is named for them. https://xkbcommon.org/doc/current/group__compose.html says what it reads.
+keys_compose() {
+  local l=${LC_ALL:-${LC_CTYPE:-${LANG:-C}}} dir=${TAKUMI_X11_LOCALE:-/usr/share/X11/locale}
+  [[ -z "${XCOMPOSEFILE:-}" && ! -e "${HOME:-/}/.XCompose" && -r "$dir/compose.dir" ]] || return 0
+  awk -v l="$l" 'function plain(s) { s = tolower(s); sub(/utf8$/, "utf-8", s); return s } plain($2) == plain(l) { f = 1 } END { exit !f }' "$dir/compose.dir" ||
+    export XCOMPOSEFILE=$dir/en_US.UTF-8/Compose
 }

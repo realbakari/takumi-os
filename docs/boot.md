@@ -26,7 +26,10 @@ From the power button to the login screen, and from Shut Down to off.
    on the splash's picture; the mark goes out, the sky comes up, and the line
    travels down to its place on the login screen, where it is the line you
    type your password on. The time, the date and your name follow. After a
-   logout the login screen only fades in.
+   logout the login screen only fades in. With more than one screen each has
+   the sky, and the face is on one of them, whole: the built-in one, or with
+   its lid shut the largest other; moving the pointer to another screen
+   brings the face there (`panes` and `pane` in `shell/greeter.qml`).
 5. Shutting down and restarting show the splash with the word for it on
    the line ("Restarting", "Shutting down"), and never wait long on a
    service that will not stop. From the login screen, Restart and Shut down

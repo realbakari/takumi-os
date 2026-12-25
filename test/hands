@@ -146,7 +146,8 @@ if [[ -r /proc/uptime ]]; then   # where a press's time can be read: slow starts
   takumi hands stop >/dev/null
 fi
 check "takumi hands toggles it back on" '[[ "$(TAKUMI_CORE=0 takumi hands)" == "Hands is on. Say or type what you want." ]]'
-check "and off" '[[ "$(TAKUMI_CORE=0 takumi hands)" == "Hands stopped." ]]'
+check "and while it only waits, brings it back instead of ending it" '[[ "$(TAKUMI_CORE=0 takumi hands)" == "Hands is already on." && -f "$run/pid" ]]'
+takumi hands stop >/dev/null
 
 # --- 6. A new instruction while an act runs is read before the next one.
 begin '{"acts": [{"kind": "part", "name": "press", "input": {"part": "p2"}}, {"kind": "part", "name": "fill", "input": {"part": "p3", "text": "Tea"}}], "events": [{"after": 0, "inbox": "no, leave the subject"}]}
