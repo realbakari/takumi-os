@@ -173,7 +173,9 @@ moment before the computer goes. If the computer refuses (another account
 is still using it, or a program is holding it on), the picture lifts and the
 Core says "This computer could not restart" and why.
 
-The login screen has Restart and Shut down at the bottom left too.
+The login screen has Restart and Shut down at the bottom left too. With the
+keys (Tab, then Enter) they ask for a second Enter, so a slip while typing
+your password never restarts the computer.
 
 From a terminal: `takumi power off`, `restart`, `sleep` or `logout`.
 

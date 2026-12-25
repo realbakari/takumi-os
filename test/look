@@ -264,6 +264,20 @@ check "no password: Chromium keeps its colours, 3" '[[ "$said" == *"Chromium kee
 said=$(talk '' takumi theme browsers off)
 check "off: Takumi's lines and files go, yours stay" '[[ "$said" == *"done The browsers have their own colours again, Firefox from its next start"* && ! -e "$p2/chrome/takumi.css" && ! -e "$TAKUMI_ETC/chromium/policies/managed/takumi-theme.json" && ! -e "$HOME/.config/takumi/browsers" ]] && ! grep -q Takumi "$p2/user.js" "$p2/chrome/userChrome.css" && grep -qx "#urlbar { font-size: 14px; }" "$p2/chrome/userChrome.css" && [[ ! -e "$p1/user.js" ]]'
 goes_back theme browsers on   # test/goes-back.sh
+# Tabs that rest: a policy file of its own beside the colours, by how much memory there is.
+resting="$TAKUMI_ETC/chromium/policies/managed/takumi-memory.json"
+printf 'MemTotal: 3880000 kB\n' > "$t/meminfo"; export TAKUMI_MEMINFO=$t/meminfo
+touch "$FAKE/refuse"; said=$(talk '' takumi app tabs on); rm -f "$FAKE/refuse"
+check "tabs that rest: no password, nothing changed, 3" '[[ "$said" == *"Nothing changed: no password"*"rc=3" && ! -e "$resting" ]]'
+said=$(talk '' takumi app tabs on)
+check "tabs that rest: on 4 GB, soonest ($said)" '[[ "$said" == *"rc=0" && "$(cat "$resting")" == "{\"HighEfficiencyModeEnabled\": true, \"MemorySaverModeSavings\": 2}" && "$(takumi app tabs status)" == on ]]'
+: > "$FAKE/calls"; said=$(talk '' takumi app tabs on)
+check "tabs that rest: said again, no password asked" '[[ "$said" == *"already rest"*"rc=0" ]] && ! grep -q "^sudo" "$FAKE/calls"'
+said=$(talk '' takumi app tabs off)
+check "tabs that rest, off: the file goes" '[[ "$said" == *"rc=0" && ! -e "$resting" && "$(takumi app tabs status)" == off ]]'
+printf 'MemTotal: 16000000 kB\n' > "$t/meminfo"; talk '' takumi app tabs on >/dev/null
+check "tabs that rest: on 16 GB, after a middling while" 'grep -q "Savings\": 1}" "$resting"'
+talk '' takumi app tabs off >/dev/null; goes_back app tabs on; unset TAKUMI_MEMINFO
 rm -f "$BIN/chromium" "$BIN/firefox"; rm -rf "$HOME/.mozilla"
 none() { local c; for c in "$@"; do command -v "$c" >/dev/null && return 1; done; return 0; }
 if none firefox chromium google-chrome-stable brave brave-browser; then   # none on this computer either
@@ -585,7 +599,7 @@ endless=$(grep -rl "Animation.Infinite" shell --include="*.qml" | LC_ALL=C sort 
 check "only what is happening moves without end ($endless)" '[[ "$endless" == "shell/Core/HandsFace.qml shell/Core/Open.qml shell/Core/Rest.qml shell/Parts/Arrival.qml shell/Parts/LockFace.qml shell/Parts/Shimmer.qml shell/Sky/SkyCanvas.qml shell/apps/Ask/Ring.qml " ]]'
 check "the emblem at rest is still, and the bar moves only while someone dictates, works or connects" '! grep -q "breathing" shell/Parts/Face.qml shell/Core/Rest.qml && [[ "$(grep -c "Animation.Infinite" shell/Core/Rest.qml)" -eq 3 && "$(grep -Eo "running: rest.speaking === \"(dictating|working|vpn)\" && Style.continuousMotion" shell/Core/Rest.qml | sort -u | wc -l | tr -d " ")" -eq 3 ]]'
 check "music and a recording, which go on for hours, move in steps" 'grep -A8 "id: bars" shell/Core/Rest.qml | grep -q "Four steps\|readonly property var steps" && grep -A12 "id: bars" shell/Core/Rest.qml | grep -q "interval: 250" && grep -q "opacity: Style.continuousMotion && recTime.secs % 2" shell/Core/Rest.qml'
-check "the stars twinkle only where the sky is looked at and does not stay" 'grep -q "readonly property bool still: !alive ||" shell/Sky/SkyCanvas.qml && [[ "$(grep -rlE "SkyCanvas .*alive: (true|win.visible)" shell --include="*.qml" | LC_ALL=C sort | tr "\n" " ")" == "shell/Lock/Lock.qml shell/Sky/Screensaver.qml shell/greeter.qml " ]]'
+check "the stars twinkle only where the sky is looked at and does not stay" 'grep -q "readonly property bool still: !alive ||" shell/Sky/SkyCanvas.qml && [[ "$(grep -rlE "SkyCanvas .*alive: (true|win.visible)" shell --include="*.qml" | LC_ALL=C sort | tr "\n" " ")" == "shell/Lock/Lock.qml shell/Sky/Screensaver.qml " ]] && grep -q "measured: true; alive: index === win.pane" shell/greeter.qml'
 check "no comment promises a solar azimuth the code does not have" '! grep -rqi "azimuth" shell/'
 
 # What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).

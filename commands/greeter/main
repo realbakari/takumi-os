@@ -69,6 +69,8 @@ greeter_scale() {
   done
   printf '%s' "${pick:-1}"
 }
+# With the lid shut over a connected monitor, the login screen's face goes to the monitor (shell/greeter.qml).
+grep -qsw closed /proc/acpi/button/lid/*/state && export TAKUMI_LID=closed
 # In a VM takumi vm display makes a dense screen readable instead (docs/vm.md).
 if [[ ! -f /etc/takumi/vm ]]; then s=$(greeter_scale); [[ "$s" == 1 ]] || export QT_SCALE_FACTOR=$s; fi
 # The greeter user's home is /, so its caches (compiled QML, shaders) live here, made by install/steps/40-session.sh;
@@ -85,6 +87,8 @@ if [[ -r /etc/locale.conf ]]; then
     case "$k" in LANG|LC_MESSAGES|LANGUAGE) [[ -n "$v" ]] && export "$k=$v" ;; esac
   done < /etc/locale.conf
 fi
+for l in /usr/share/takumi/lib/keys.sh "$(dirname "$(readlink -f "$0")")/../../lib/keys.sh"; do [[ -f "$l" ]] && { . "$l"; break; }; done
+if declare -F keys_compose >/dev/null; then keys_compose; fi     # accent keys in every language
 if [[ -f /etc/takumi/vm ]]; then
   exec systemd-cat -t takumi-greeter -- cage -s -d -- sh -c 'takumi vm display --once; takumi vm display & exec qs -p /usr/share/takumi/shell/greeter.qml'
 fi

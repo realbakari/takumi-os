@@ -99,7 +99,7 @@ check "the chip's own rule goes into the initramfs once, and only where systemd 
   '[[ "$(bash -c "FILES=(/a); . etc/mkinitcpio.conf.d/takumi-tpm.conf; . etc/mkinitcpio.conf.d/takumi-tpm.conf; echo \${#FILES[@]}")" == "$([[ -f /usr/lib/udev/rules.d/60-tpm2-id.rules ]] && echo 2 || echo 1)" ]]'
 check "plymouth sits after systemd or udev in the initramfs" 'grep -q "systemd || \"\$_takumi_hook\" == udev" etc/mkinitcpio.conf.d/takumi-plymouth.conf'
 check "the login screen keeps its caches and its messages off the console" 'grep -q "XDG_CACHE_HOME=/var/cache/takumi/greeter" commands/greeter/main && grep -q "systemd-cat -t takumi-greeter" commands/greeter/main && grep -q "/var/cache/takumi/greeter" install/steps/40-session.sh'
-check "the login screen dims to true black when left idle and wakes on key or pointer" 'grep -q "id: idleBlank" shell/greeter.qml && grep -q "onKeyActivity: root.wake()" shell/greeter.qml && grep -q "HoverHandler { onPointChanged: root.wake() }" shell/greeter.qml'
+check "the login screen dims to true black when left idle and wakes on key or pointer" 'grep -q "id: idleBlank" shell/greeter.qml && grep -q "onKeyActivity: root.wake()" shell/greeter.qml && grep -q "if (last) { root.wake(); win.lookAt(p); }" shell/greeter.qml && grep -q "PointHandler { acceptedDevices: PointerDevice.TouchScreen; onActiveChanged: if (active) { root.wake();" shell/greeter.qml'
 
 # With Secure Boot each room starts as one signed image (docs/security.md): the quiet options and the splash's
 # night go inside it, from the room's own /etc/kernel/cmdline, and its entry carries no options a boot menu could

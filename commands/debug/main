@@ -50,6 +50,22 @@ scrub() {
 }
 
 # The kernel's log, without the lines that are not about the computer: the firewall's and the audit trail's.
+# How Hands' last sessions went and why each ended: never what was said, done or seen in them.
+hands_sessions() {
+  local f any=no log="$HOME/.local/state/takumi/hands/engine.log"
+  command -v jq >/dev/null || { echo "jq is missing"; return 0; }
+  while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
+    any=yes
+    jq -Rrn '[inputs | fromjson? | select(type == "object" and (.t | type) == "number")] as $l | select($l | length > 0)
+      | ($l | map(select(.end)) | last) as $end
+      | "\($l[0].t | strflocaltime("%d %b %H:%M:%S"))  \($l | map(.start // empty) | first // "?")  \($l[-1].t - $l[0].t | floor) s  \($l | map(select(.said)) | length) asked  \($l | map(select(.act)) | length) acts  "
+        + ($l | map("fault: \(.fault // empty)  ") | join("")) + "ended: \($end.end // "without a word: it crashed, was closed, or is still on")"' "$f" 2>/dev/null || true
+  done < <(find "$HOME/.local/state/takumi/hands" -maxdepth 1 -name '*.jsonl' 2>/dev/null | LC_ALL=C sort | tail -n 8)
+  [[ $any == yes ]] || echo none
+  # A Python trace names Takumi's own lines and the fault; the last line of one may quote what it stumbled on, so only its kind stays.
+  [[ ! -s "$log" ]] || sed -nE 's/^( *File ".*)/\1/p; s/^([A-Za-z_.]+(Error|Exception|Expired|Interrupt)).*/\1/p' "$log" | tail -n 12
+}
 klog() { journalctl -k --no-pager -o short-monotonic "$@" 2>/dev/null | grep -vE '\[UFW [A-Z ]+\]|audit: type=|audit\([0-9.:]+\)' || true; }
 # Every graphics port, what niri makes of each monitor, and what niri said as it switched them on: a monitor that
 # stays blank is not seen, is seen and dark, or is sent a picture it does not show. Never a serial number.
@@ -175,6 +191,7 @@ fold() {
   echo; echo "## memory"; memory
   echo; echo "## what drawing the desktop has cost"; drawing
   echo; echo "## last crash or closed to free memory"; takumi debug crash 2>&1 || true
+  echo; echo "## hands, its last sessions"; hands_sessions
   echo; echo "## doctor"
   # The last check, not a new one, so the report shows what you were told: and whether things may have changed since.
   if [[ -n "$(find "$state/doctor.txt" -mmin -1440 2>/dev/null)" ]]; then

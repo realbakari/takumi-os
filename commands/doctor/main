@@ -12,7 +12,7 @@ set -euo pipefail
 # takumi doctor fix mends what is safe, takumi doctor explain says more about one finding (docs/doctor.md). --json
 # prints the findings for a program, or a model: nothing private is in them. Exit status: 0 it looked, whatever it
 # found · 1 a library or jq is missing · 2 usage.
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/doctor.sh" ]] && { for f in core power rooms wifi hardware security doctor; do . "$l/$f.sh"; done; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/doctor.sh" ]] && { for f in core power rooms setup wifi hardware security doctor; do . "$l/$f.sh"; done; break; }; done
 declare -F doctor_look >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 command -v jq >/dev/null || { echo "takumi doctor needs jq" >&2; exit 1; }
 [[ $# == 0 || ( $# == 1 && "$1" == --json ) ]] || { echo "usage: takumi doctor [--json] (takumi doctor fix mends what is safe)" >&2; exit 2; }

@@ -444,6 +444,16 @@ printf '%s\n' "$lans" | HOME=$L/home TAKUMI_SETUP_ETC=$L/etc takumi setup look &
   && ok || bad "the answers so far are not kept: $(cat "$L/home/.local/state/takumi/setup/answers.json" 2>&1)"
 [[ "$(readlink "$L/etc/localtime")" == "$t/zoneinfo/Europe/Paris" && "$(cat "$L/etc/locale.conf")" == LANG=fr_FR.UTF-8 ]] && ok || bad "the disc does not keep the place's time or speak the language"
 [[ "$(cat "$L/etc/vconsole.conf")" == $'KEYMAP=fr\nXKBLAYOUT=fr\nXKBMODEL=pc105\nXKBVARIANT=azerty' ]] && ok || bad "the desktop would not type with the keyboard: $(cat "$L/etc/vconsole.conf")"
+# A keyboard without Latin letters is written after US English, by install, owner and look alike: the disk's prompt,
+# the desktop and the Lock then type what Setup's own field took. A Latin one is written alone.
+vc() { ( . lib/setup.sh; setup_vconsole "$@" ) | tr '\n' '|'; }
+for l in ru gr ara il ua; do
+  [[ "$(vc "$l")" == "KEYMAP=us|XKBLAYOUT=us,$l|XKBMODEL=pc105|XKBVARIANT=,|XKBOPTIONS=grp:alts_toggle|" ]] && ok || bad "vconsole.conf for $l: $(vc "$l")"
+done
+[[ "$(vc ru phonetic)" == *"|XKBVARIANT=,phonetic|"* ]] && ok || bad "the variant is not the second keyboard's: $(vc ru phonetic)"
+[[ "$(vc us colemak)" == "KEYMAP="*"|XKBLAYOUT=us|XKBMODEL=pc105|XKBVARIANT=colemak|" && "$(vc at)" == *"|XKBLAYOUT=at|"* ]] && ok || bad "a Latin keyboard: $(vc us colemak) $(vc at)"
+[[ "$(grep -l 'setup_vconsole "$layout" "$variant"' commands/setup/{install,owner,look} | wc -l | tr -d ' ')" == 3 ]] && ! grep -q 'XKBLAYOUT=%s' commands/setup/* && ok || bad "a keyboard is written another way"
+grep -q '"$keyboard" != "$before"' commands/setup/owner && ok || bad "the disk's prompt follows only the console keymap"
 grep -qx 'fr_FR.UTF-8 UTF-8' "$L/etc/locale.gen" && grep -q '^locale-gen' "$CALLS" && ok || bad "the language is not made"
 [[ "$(grep -v '^#' "$L/etc/sudoers.d/takumi-live-look")" == 'live ALL=(ALL) NOPASSWD: ALL' && "$(ls -l "$L/etc/sudoers.d/takumi-live-look" | cut -c1-10)" == '-r--r-----' ]] \
   && grep -q '^visudo -cqf ' "$CALLS" && ok || bad "the desktop's sudo would ask for a password nobody has"

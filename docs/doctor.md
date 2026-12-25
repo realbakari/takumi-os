@@ -23,9 +23,11 @@ as fine: "Nothing wrong was found, but 1 check could not run".
 | Check (its id) | Needs you | Worth knowing | `fix` tries |
 |---|---|---|---|
 | Internet (`internet`) | Wi-Fi off, a sign-in page, a network that does not answer, no network | | switches Wi-Fi on |
+| The keyboard for your password (`keyboard`) | the first keyboard has no Latin letters, so the password cannot be typed at the start or on the Lock | | puts US English in front (password) |
 | Sound (`sound`) | no output, no sound card | muted | restarts the sound service |
 | Space (`storage`) | under 8 GB on the emptier of the system's disk and your home's: an update needs that much | filled by 2 GB and 3% of the disk or more in about a week (`storage-week`) | removes old downloaded packages (password) |
 | The disk itself (`disk-errors`) | Btrfs counted errors | | |
+| A USB drive or card plugged in (`drive:<disk>`) | The kernel could not read a place on it since the start, or found its folders damaged | | |
 | Updates (`updates`) | more than 30 days ago | | |
 | A restart (`restart`) | the running kernel's modules are gone | | |
 | Services (`service:<system or user>:<name>`) | each one that failed, and each that restarted ten times or more and has not held for ten minutes since | | |

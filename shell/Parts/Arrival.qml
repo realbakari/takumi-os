@@ -21,15 +21,18 @@ Item {
     property bool done: false
     property bool leaving: false
     property string saying: ""              // on the line while leaving: "Restarting", "Shutting down"
+    readonly property alias dark: night.opacity     // for the screens beside this one (greeter.qml)
     signal departed()
     visible: !done
 
     // The sizes and places plymouth draws at (default/plymouth/takumi/takumi.script): the line 62% down, all else
     // measured from it, in units of u: 1 on a laptop's panel, 1.5 from 1000 lines, 2 from 1400. On a screen at least
     // 1200 pixels tall and denser than 192 dpi plymouth doubles everything itself and counts half the lines.
+    property real screenHeight: Screen.height           // of the screen it is on, when the window spans several (greeter.qml)
+    property real density: Screen.pixelDensity
     readonly property real dpr: Screen.devicePixelRatio
-    readonly property int bootScale: Screen.height * dpr >= 1200 && Screen.pixelDensity * 25.4 * dpr > 192 ? 2 : 1
-    readonly property real lines: Screen.height * dpr / bootScale
+    readonly property int bootScale: screenHeight * dpr >= 1200 && density * 25.4 * dpr > 192 ? 2 : 1
+    readonly property real lines: screenHeight * dpr / bootScale
     readonly property string bootSize: lines >= 1400 ? "2" : lines >= 1000 ? "15" : "1"
     readonly property real step: bootSize === "2" ? 2 : bootSize === "15" ? 1.5 : 1
     readonly property real px: bootScale / dpr          // one of plymouth's pixels here

@@ -126,7 +126,9 @@ to the app, and the app never comes forward. On the notice itself, such an
 app's message shows **Reply** first, which opens Everything today on it with
 the line open. A one-time code gets **Copy code** for ten minutes; the code is
 never drawn in the list (it reads as dots, as in the history file), only
-copied. What you did shows under the message: "Replied", "Mark as read",
+copied. A message that arrives while you type moves the list, not your line or
+your words; if the app takes back the message you are answering, the words
+stay there to copy. What you did shows under the message: "Replied", "Mark as read",
 "Code copied". A press on a message does what a press on its notice did: the
 app comes forward at it, or its window when it gave no action; for one the
 app no longer holds and with no window open, the app opens. The same words
@@ -139,7 +141,7 @@ in the list, "3 times · 14:02" beside it, as on the notice.
 | `←` `→`, Tab | its buttons |
 | Enter | the button chosen, or what a press on the message does |
 | `Ctrl+C` | copies its code |
-| Esc | closes the reply line, then goes back to Today |
+| Esc | closes the reply line (what you wrote waits for the next Reply), then goes back to Today |
 
 ## Over a full-screen window, and while sharing
 
@@ -201,6 +203,8 @@ takumi debug crash [pid|latest]    why an app quit: a card in the Core, the whol
 takumi debug crash [pid] --copy    the report on the clipboard
 takumi debug crash --follow        what takumi-crash.service runs: a notice for each crash of yours,
                                    and one for the apps the memory closed
+takumi debug explain [pid|latest] [--agent <claude|codex|opencode>] [--show]
+                                   the record handed to your coding agent, after a yes
 takumi debug                       a debug report in one file, for whoever is helping
 takumi debug share                 the report as a secret gist on your GitHub, after a yes
 takumi switch dnd [on|off]         hold messages, or show them again; alone, the other of the two
@@ -223,6 +227,15 @@ back. Nothing leaves without a yes: in the Core it asks, at a terminal only a
 typed yes counts, not Enter alone. The last line is the link, copied. Exit
 status: 0 shared · 1 the report or the upload failed · 3 not shared (no, or
 not signed in to GitHub).
+
+`takumi debug explain` ("Ask a coding agent why an app quit", and **Ask an
+agent** on the notice when one is on this computer) hands that record to Claude
+Code, Codex or OpenCode in a terminal, and asks it to find out why and to say
+what to do in plain words, changing nothing before you agree. The line that says how the
+app was started is left out, because it can hold a file's name or a password,
+and your home folder is written `~`. `--show` prints what would go. It asks
+before it sends. Exit status: 0 opened or shown · 2 usage · 3 not sent, or no
+record for that pid · 4 no coding agent, or no crash records here.
 
 Without a pid, `takumi debug crash` shows the latest of the last crash and the
 last time apps were closed to free memory.

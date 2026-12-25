@@ -46,6 +46,16 @@ A drive taken out while it was still open gets a word: **SanDisk 64 GB was
 taken out while open · eject it first next time, so nothing is lost**. One
 closed in Files first, or ejected, gets none.
 
+## A drive that is failing
+
+When a USB drive or a card can no longer read a place on itself, the Core says
+so once: **Toshiba 8 GB is failing · copy what matters off it now: some of it
+cannot be read**. When only its folders are damaged and Linux has stopped
+writing to it, it says **STICK has damaged folders · nothing more is saved to
+it: copy off what you need**. A press opens the drive. `takumi doctor` says the
+same for as long as the drive is plugged in. Nothing is repaired by itself: a
+repair writes to the drive and can lose more.
+
 ## Erasing
 
 `takumi drive format` is a conversation that names the drive, its size and
@@ -178,6 +188,13 @@ what is open in `$XDG_RUNTIME_DIR/takumi-drives-open`, following udisks' own
 mount changes, which is how it knows a drive went while still open. When udisks
 restarts, the monitor ends and systemd starts the watch again.
 
+The same watch follows the kernel's log (`journalctl -k -f`), the only place
+where a failing drive is told: `critical medium error` and `I/O error` for a
+read or a write, and a file system that was set read-only. A second later it
+looks whether the drive is still there, as one pulled out gives errors too. The
+disk inside is never told this way (`disk-errors` of the doctor is about that
+one), and a drive that was only "not properly unmounted" is not reported.
+
 Opening an encrypted drive (LUKS, or BitLocker from Windows where udisks can
 read it) asks for its password in the Core and hands it to `udisksctl unlock
 --key-file` through a pipe, never as an argument; a wrong one is asked again.
@@ -249,7 +266,7 @@ names people read (brands, sizes on the box, cards without a brand, parts by
 their label), the internal disk never listed, opening and unlocking with the
 password only on a pipe, ejecting, erasing after two yeses with the exact
 D-Bus calls, and the watch: opening at login and when plugged in, the notice
-that opens the folder, and the word when a drive is taken out while open. With fake `sudo`, `dd`,
+that opens the folder, the word when a drive is taken out while open, and a failing or damaged drive said once, never one that is gone or the disk inside. With fake `sudo`, `dd`,
 `xz`, `lsblk` and `smartctl`: writing only after the name is typed, never to a
 system disk, an image too big, the picked or copied image in the row; health in
 words for NVMe and SATA disks, exit 4 for a failing one. With fake rclone,

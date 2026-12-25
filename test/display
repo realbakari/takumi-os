@@ -199,7 +199,7 @@ check "nothing left watching after going back" '[[ ! -f "$XDG_RUNTIME_DIR/builti
 export TAKUMI_BUILTIN_LOOK=0.2
 said=$(talk 'yes\n' commands/display/builtin off)
 check "off, kept: only the external screen, and a guard ($said)" '[[ "$said" == *"done Only the external screen is on"*"rc=0" && "$(commands/display/builtin status)" == off && -s "$XDG_RUNTIME_DIR/builtin-off" ]]'
-check "kept off is never written for next time" '! grep -q "off" "$HOME/.config/niri/takumi/outputs.kdl"'
+check "kept off is not written to niri's config, only with which monitor" '! grep -q "off" "$HOME/.config/niri/takumi/outputs.kdl" && grep -q "DELL U2720Q" "$HOME/.local/state/takumi/builtin-off"'
 check "the row offers it back, with the lid open" '[[ "$(commands/palette/display laptop | jq -r "select(.id | startswith(\"display:builtin\")) | .title")" == "Use the laptop screen again" ]]'
 echo closed > "$FAKE/lid"
 check "with the lid shut, no row to turn it on" '[[ -z "$(TAKUMI_LID=$FAKE/lid commands/palette/display laptop | jq -r "select(.id | startswith(\"display:builtin\")) | .title")" ]]'
@@ -209,9 +209,30 @@ check "a config reload turns it on: the guard turns it off again" '[[ "$(command
 jq 'map(if .name == "DP-1" then .logical = null else . end)' "$FAKE/outputs.json" > "$FAKE/o" && mv "$FAKE/o" "$FAKE/outputs.json"
 for _ in $(seq 1 40); do grep -q "The laptop screen is on again" "$FAKE/notices" && break; sleep 0.2; done   # the notice is the guard's last step
 check "the other screen unplugged: the laptop screen comes back, said in the Core" '[[ "$(commands/display/builtin status)" == on && ! -f "$XDG_RUNTIME_DIR/builtin-off" ]] && grep -q "^display|The laptop screen is on again|the other screen went away|" "$FAKE/notices"'
+# Remembered for that monitor: at the next login, and as it is plugged in again.
+until_is() { for _ in $(seq 1 25); do [[ "$(commands/display/builtin status)" == "$1" ]] && return 0; sleep 0.2; done; return 1; }
+reset "$two"; : > "$FAKE/notices"
+commands/display/fit --check >/dev/null 2>&1 || true
+check "the same monitor again: --check leaves the laptop screen alone" '[[ "$(commands/display/builtin status)" == on ]]'
+echo open > "$FAKE/lid"; export TAKUMI_LID=$FAKE/lid
+commands/display/fit >/dev/null 2>&1 || true
+check "the same monitor again: the laptop screen goes off, and says how to get it back" 'until_is off && [[ -s "$XDG_RUNTIME_DIR/builtin-off" ]] && grep -q "close and open the lid" "$FAKE/notices"'
+echo closed > "$FAKE/lid"; sleep 0.6; echo open > "$FAKE/lid"
+check "the lid closed and opened: the laptop screen is back" 'until_is on && [[ ! -f "$XDG_RUNTIME_DIR/builtin-off" ]]'
+commands/display/fit >/dev/null 2>&1 || true; sleep 0.3
+check "and stays until the next login" '[[ "$(commands/display/builtin status)" == on ]]'
+rm -f "$XDG_RUNTIME_DIR/builtin-wanted"; echo closed > "$FAKE/lid"
+commands/display/fit >/dev/null 2>&1 || true; echo open > "$FAKE/lid"; commands/display/fit >/dev/null 2>&1 || true; sleep 0.3
+check "logged in with the lid shut: opening it means wanting that screen" '[[ "$(commands/display/builtin status)" == on ]]'
+rm -f "$XDG_RUNTIME_DIR/builtin-wanted"
+jq 'map(if .name == "DP-1" then .model = "Another" else . end)' "$FAKE/outputs.json" > "$FAKE/o" && mv "$FAKE/o" "$FAKE/outputs.json"
+commands/display/fit >/dev/null 2>&1 || true; sleep 0.3
+check "with another monitor both screens are on" '[[ "$(commands/display/builtin status)" == on ]]'
+unset TAKUMI_LID
 reset "$two"
 talk 'yes\n' commands/display/builtin off >/dev/null
 said=$(talk 'yes\n' commands/display/builtin on)
+check "on again, kept: that monitor is forgotten" '[[ ! -e "$HOME/.local/state/takumi/builtin-off" ]]'
 check "on again, kept: the guard stops ($said)" '[[ "$said" == *"done The laptop screen is on again"*"rc=0" && "$(commands/display/builtin status)" == on && ! -f "$XDG_RUNTIME_DIR/builtin-off" ]]'
 unset TAKUMI_BUILTIN_LOOK
 reset '[{"name":"eDP-1","make":"BOE","model":"x","logical":{"x":0,"y":0,"width":1536,"height":960,"scale":1.25,"transform":"Normal"}}]'

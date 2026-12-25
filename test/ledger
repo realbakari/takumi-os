@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# takumi agent ledger (lib/workshop/ledger.py): every agent's own record read as one, the coding agents', Ask's, the
+# routines' and Hands'; what each hook sends written down under its agent's names for its tools, without its secrets;
+# the filters, the page at a terminal, a pipe, --json, --follow; and who is at work now. In a home of its own.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null && command -v python3 >/dev/null || { echo "   (jq or python3 not installed; ledger checks skipped)"; exit 0; }
+repo=$PWD; status=0 n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-ledger.XXXXXX"); t=$(cd "$t" && pwd -P); live=""
+trap '[[ -z "$live" ]] || kill "$live" 2>/dev/null || true; rm -rf "${t:?}"' EXIT
+export HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_LANGUAGE=en TZ=UTC PATH="$repo/bin:$PATH" TAKUMI_PATH=$repo
+unset TAKUMI_AGENT TAKUMI_AGENT_SESSION NO_COLOR
+state=$HOME/.local/state/takumi w=$HOME/Work/site; mkdir -p "$state"/{agents,intent,hands} "$t"/run/takumi/{agents,hands} "$w" "$HOME/.config/takumi"
+echo 'format = "24h"' > "$HOME/.config/takumi/clock.toml"
+check() { n=$((n + 1)); if eval "$2"; then :; else echo "ledger: $1"; status=1; fi; }
+led() { bash commands/agent/ledger "$@"; }
+day=$(python3 -c 'import time; d = time.localtime(); print(int(time.mktime((*d[:3], 0, 0, 0, 0, 0, -1))))')
+
+check "nothing yet: said in words" '[[ "$(led)" == "No agent has done anything here today" && "$(led all)" == "No agent has done anything here yet" && "$(led --json)" == "[]" ]]'
+
+# --- What an agent's hook sends, whatever it calls its tools, and never a secret.
+sleep 120 & live=$!
+printf '{"session":"g1","agent":"codex","name":"Codex","pid":%s,"dir":"%s","since":1,"state":"working","changed":1}\n' "$live" "$w" > "$t/run/takumi/agents/g1.json"
+tool() { printf '%s' "$1" | TAKUMI_AGENT_SESSION=g1 bash commands/agent/report tool; }
+tool '{"tool_name":"shell","tool_input":{"command":["bash","-lc","curl https://me:hunter22@x.y --token abcd1234 -H \"Authorization: Bearer abcdefghijkl\" && API_KEY=zzzzzzzz go"]},"cwd":"/w"}'
+tool '{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Update File: src/a b.c\n@@\n+x\n*** Add File: /abs/n.c\n+y\n*** Delete File: o.c\n*** End Patch"},"cwd":"/w"}'
+tool '{"tool_name":"write_file","tool_input":{"file_path":"/w/g.txt"},"cwd":"/w"}'
+tool '{"hook_event_name":"PostToolUseFailure","tool_name":"Bash","tool_input":{"command":"false"},"cwd":"/w"}'
+tool '{"tool_name":"read_file","tool_input":{"file_path":"/w/g.txt"},"cwd":"/w"}'
+kept=$(cut -f 5,6 "$state/agents/ledger.tsv")
+check "hooks: Codex's and Gemini CLI's tools are written down too, a patch file by file, a failure as one" '[[ "$(tail -n +2 <<< "$kept" | tr "\t\n" " |")" == "edit: /w/src/a b.c |write: /abs/n.c |delete: /w/o.c |write: /w/g.txt |ran: false did not work|" ]]'
+check "hooks: no password, token or key is kept ($(head -n 1 <<< "$kept"))" '! grep -qE "hunter22|abcd1234|abcdefghijkl|zzzzzzzz" "$state/agents/ledger.tsv" && grep -q "ran: bash -lc curl" "$state/agents/ledger.tsv"'
+
+# --- A day of every agent's, and one before it.
+z() { python3 -c 'import sys, time; print(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(sys.argv[1]))))' "$1"; }
+row() { local IFS=$'\t'; printf '%s\n' "$*" >> "$state/agents/ledger.tsv"; }
+: > "$state/agents/ledger.tsv"
+row $((day - 7200)) claude "$w" tool "ran: yesterday's work" "" "" ""
+row $((day + 1)) claude "$w" turn "session started" abc "" ""
+row $((day + 2)) claude "$w" tool "ran: npm run build" "did not work" "" ""
+for i in 3 4 5; do row $((day + i)) claude "$w" tool "edit: $w/src/index.tsx" "" "" ""; done
+for i in 11 12 13 14 15 16 17 18; do row $((day + i)) claude "$w" tool "ran: git show HEAD~$i" "" "" ""; done
+row $((day + 20)) claude "$w" takumi "takumi theme browsers on" "ran, exit 0" "takumi theme browsers off" "Its pictures stay"
+row $((day + 21)) claude "$w" takumi "takumi wifi forget Cafe" "refused by you" "" ""
+row $((day + 22)) claude "$w" takumi "takumi switch dnd on" "ran, exit 0" "takumi switch dnd off" ""
+row $((day + 23)) takumi "$w" undone "takumi switch dnd on" "put back" "$((day + 22))|takumi switch dnd on" ""
+row $((day + 24)) gemini "$HOME/Work/api" tool $'ran: printf \e[31mred' "" "" ""
+printf 'half a line' >> "$state/agents/ledger.tsv"
+{
+  printf '{"at":"%s","id":"a1","request":"make it calmer"}\n' "$(z $((day + 30)))"
+  printf '{"at":"%s","id":"a1","ran":"takumi theme set ember","status":0,"undo":"takumi theme set sora"}\n' "$(z $((day + 31)))"
+  printf '{"at":"%s","id":"a1","asked":["takumi power off"],"approved":false}\n{broken\n' "$(z $((day + 32)))"
+  printf '{"at":"%s","id":"mcp-7","ran":"takumi theme browsers on","status":0}\n' "$(z $((day + 33)))"
+  printf '{"at":"%s","id":"r1","via":"routine","routine":"Morning","scheduled":true}\n' "$(z $((day + 40)))"
+  printf '{"at":"%s","id":"r1","ran":"takumi switch wifi on","status":1}\n' "$(z $((day + 41)))"
+} > "$state/intent/transcript.jsonl"
+{
+  printf '{"t":%s.5,"start":"anthropic"}\n{"t":%s.5,"said":"send it to Dana"}\n' $((day + 50)) $((day + 51))
+  printf '{"t":%s.5,"act":"Hands pressed Attach in Mail","kind":"press","app":"Mail"}\n' $((day + 52))
+  printf '{"t":%s.5,"asked":"press Send in Mail","answer":"yes"}\n' $((day + 53))
+  printf '{"t":%s.25,"act":"Hands ran takumi switch dnd on","kind":"command","ran":"takumi switch dnd on","status":0,"undo":"takumi switch dnd off"}\n' $((day + 54))
+} > "$state/hands/1.jsonl"
+who() { jq -r 'map(.agent) | unique | join(" ")'; }
+check "every agent is in it: ($(led --json | who))" '[[ "$(led --json | who)" == "ask claude gemini hands routine takumi" ]]'
+check "in the order it was done" '[[ "$(led --json | jq "map(.time) | . == sort")" == true ]]'
+check "a command Ask's record holds for a coding agent is not counted twice" '[[ "$(led --json | jq "map(select(.what == \"takumi theme browsers on\")) | length")" == 1 ]]'
+check "today is today; yesterday, a day by its date, and all" '[[ "$(led | grep -c yesterday)" == 0 && "$(led yesterday)" == *"Claude Code ran: yesterday"* && "$(led "$(date -u -r $((day - 7200)) +%F 2>/dev/null || date -u -d @$((day - 7200)) +%F)" --json | jq length)" == 1 && "$(led all | grep -c yesterday)" == 1 ]]'
+check "how each is put back, by whose it is; what was put back is not offered" '[[ "$(led --only undo --json | jq -r "map(.back) | join(\"|\")")" == "takumi agent undo $((day + 20))|takumi intent undo a1|takumi hands undo $((day + 54)).25" ]]'
+check "only what went wrong" '[[ "$(led --only problems --json | jq -r "map(.what) | join(\"|\")")" == "ran: npm run build|takumi wifi forget Cafe|takumi power off|takumi switch wifi on" ]]'
+check "one agent, by its name or its id; one folder; words in any order" '[[ "$(led --agent "Gemini CLI" --json | jq length)" == 1 && "$(led --agent gemini --json | jq length)" == 1 && "$(led --in "$HOME/Work/api" --json | who)" == gemini && "$(led --find "head show" --json | jq length)" == 8 && "$(led --find nowhere)" == "Nothing here fits that" ]]'
+check "files, commands, what was asked" '[[ "$(led --only files --json | jq length)" == 3 && "$(led --only asked --json | jq length)" == 3 && "$(led --only commands --json | jq "map(.kind) | unique | join(\" \")")" == "\"takumi tool\"" ]]'
+check "a pipe gets a line a thing, no colours, nothing that steers a terminal" '[[ "$(led | wc -l | tr -d " ")" == "$(led --json | jq length)" ]] && ! led all | grep -q $'"'\\\\033'"
+check "a wrong word or day: the usage, and 2" 'rc=0; led --nope >/dev/null 2>&1 || rc=$?; [[ $rc == 2 ]] && rc=0 && { led 2026-13-45 >/dev/null 2>&1 || rc=$?; [[ $rc == 2 ]]; }'
+
+# --- At a terminal, as wide as it is said to be.
+cat > "$t/screen.py" <<'PY'
+import os, pty, sys
+pid, fd = pty.fork()
+if pid == 0: os.environ.update(TERM="xterm-256color", COLUMNS=sys.argv[1]); os.execvp("bash", ["bash", "commands/agent/ledger", *sys.argv[2:]])
+out = b""
+while True:
+    try: b = os.read(fd, 65536)
+    except OSError: break
+    if not b: break
+    out += b
+os.waitpid(pid, 0); sys.stdout.buffer.write(out.replace(b"\r\n", b"\n"))
+PY
+page() { python3 "$t/screen.py" "$@"; }
+bare() { sed $'s/\033\\[[0-9;]*m//g'; }
+page 100 > "$t/raw"; out=$(bare < "$t/raw")
+check "page: a stretch says who, where, and what it comes to" 'grep -q "^Claude Code  ~/Work/site .*00:00$" <<< "$out" && grep -q "^  11 commands · 1 file · 2 did not go through$" <<< "$out"'
+check "page: a fold never hides what went wrong" 'grep -q "ran .*npm run build  did not work" <<< "$out" && grep -q "⋮ 6 more" <<< "$out"'
+check "page: a file changed over and over is one line, with --full" 'page 100 --full --agent claude | bare | grep -q "changed .*src/index.tsx  ×3"'
+check "page: what you refused was wanted, not run" 'grep -q "wanted to  takumi wifi forget Cafe  you said no" <<< "$out"'
+check "page: the end says it all in a line, and what can be put back" 'grep -q "^Today  5 agents · 2 requests" <<< "$out" && grep -q "^3 changes can be put back" <<< "$out"'
+check "page: an agent cannot colour your terminal" '! grep -q $'"'\\\\033\\\\[31mred'"' "$t/raw" && grep -q "Gemini CLI" "$t/raw"'
+for c in 40 56 100 200; do for how in --full --time; do check "page: no line wider than $c, $how" '[[ -z "$(page $c $how | bare | python3 -c "import sys; [print(l) for l in sys.stdin if len(l.rstrip(chr(10))) > min($c, 110)]")" ]]'; done; done
+check "page: in German" '[[ "$(TAKUMI_LANGUAGE=de page 100 | bare)" == *"$(jq -r ".[\"At work now\"]" default/words/de.json)"* ]]'
+
+# --- Who is at work.
+printf '{"session":"x1","agent":"codex","name":"Codex","pid":%s,"dir":"%s","since":1,"state":"waiting","changed":%s}\n' "$live" "$w" "$(date +%s)" > "$t/run/takumi/agents/g1.json"
+printf '{"t":1,"k":"ask","what":"rm -rf build"}\n' > "$t/run/takumi/agents/x1.events"
+printf '{"on":true,"mode":"working","words":"Opening Mail"}\n' > "$t/run/takumi/hands/state.json"; echo "$live" > "$t/run/takumi/hands/pid"
+at_work() { led now --json | jq -r --arg p "$live" 'map(select((.pid | tostring) == $p) | [.agent, .state, .doing] | join("/")) | join("|")'; }
+check "now: a coding agent that waits for you comes first, and Hands is one of them ($(at_work))" '[[ "$(at_work)" == "codex/waiting/rm -rf build|hands/working/Opening Mail" ]]'
+if [[ -d /proc/self ]]; then
+  mkdir -p "$t/b"; cp "$(command -v sleep)" "$t/b/opencode"; (cd "$w" && exec "$t/b/opencode" 60) & quiet=$!; sleep 0.3
+  check "now: one that nobody told Takumi of is found, and said to say nothing" '[[ "$(led now --json | jq -r --argjson p "$quiet" ".[] | select(.pid == \$p) | .agent + .state + .dir")" == "opencodesilent$w" ]]'
+  kill "$quiet"; wait "$quiet" 2>/dev/null || true
+fi
+echo 99999999 > "$t/run/takumi/hands/pid"
+check "now: a Hands that ended is not at work" '[[ "$(at_work)" == "codex/waiting/rm -rf build" ]]'
+
+# --- As it happens.
+bash commands/agent/ledger --follow > "$t/follow" 2>&1 & f=$!   # not through led: its own process is the one to stop
+for i in $(seq 40); do [[ ! -s "$t/follow" ]] || break; sleep 0.1; done
+sed -i.bak '$d' "$state/agents/ledger.tsv"; row "$(date +%s)" codex "$w" tool "ran: go vet" "" "" ""
+for i in $(seq 40); do ! grep -q "go vet" "$t/follow" || break; sleep 0.1; done
+kill "$f" 2>/dev/null || true; wait "$f" 2>/dev/null || true
+check "follow: the last ten, then each new thing once" '[[ "$(grep -c "Codex .*ran: go vet" "$t/follow")" == 1 && "$(wc -l < "$t/follow" | tr -d " ")" == 11 ]]'
+
+echo "   $n ledger checks over every agent's record"
+exit "$status"

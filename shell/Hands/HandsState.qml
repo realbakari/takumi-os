@@ -38,6 +38,7 @@ Singleton {
     property string output: ""             // the screen it works on
     property string engine: ""
     property string session: ""
+    property bool wrong: false             // what it said last is something to know (it could not go on), and stays on show
     property bool teaching: false          // it shows a step and you do it
     property string looks: ""              // who is shown the screen now, where the screen itself had no room to say so
     property string coming: ""             // the act that is shown, or was when you took the computer, in words
@@ -85,6 +86,7 @@ Singleton {
         at = now ? Number(s.at ?? 0) : 0;
         for (const k of ["phase", "step", "task", "asked", "words", "app", "output", "looks", "coming"]) hands[k] = now ? String(s[k] ?? "") : "";
         appId = now ? String(s.app_id ?? "") : "";
+        wrong = now && s.wrong === true;
         teaching = now && s.teaching === true;
         mode = now ? String(s.mode ?? "listening") : "";
         on = now;

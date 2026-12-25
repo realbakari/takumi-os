@@ -135,6 +135,9 @@ Singleton {
     readonly property int restMarkIcon:   space(16)   // and the app's icon in it, smaller than the app you are in
     readonly property int restMarkFace:   space(30)   // the same icon on its plate (Parts/AppIcon.qml): the logo has room to breathe
     readonly property int restMarks:      7           // marks the capsule holds before the rest are counted at its ends
+    readonly property int switchCellWidth:  space(136) // a window Super+Tab goes through (Core/Switcher.qml): its icon, its name, what is in it
+    readonly property int switchCellHeight: space(132)
+    readonly property int switchIcon:     space(60)
     readonly property int menuWidth:      space(280)  // a window's menu above its mark
     readonly property int menuRow:        space(36)
     readonly property real workZoom:      0.22       // niri's overview zoom: the same number as in defaults.kdl (Core/Work.qml)
@@ -315,6 +318,7 @@ Singleton {
     // A fade that reduced motion keeps: it explains a change and moves nothing (a menu, a reply field).
     readonly property int calmFade:   gentle(140)
     readonly property real popFrom:   0.96         // a menu grows from its trigger from this scale (never from 0)
+    readonly property int switchDwell: 120         // Super+Tab held this long shows the windows; let go sooner it only goes to the last one
     readonly property int previewDwell: 210        // a theme on the Palette's list or gallery shows on the screen once it has been selected this long
     readonly property int handleSettle: 120        // fallback when the screen edge clamps the requested position
     readonly property int menuLinger: 700          // a window's menu stays this long after the pointer leaves it

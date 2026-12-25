@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Let Chromium, Chrome and Brave rest the tabs you have not looked at for a while, so they give their memory back
+usage: [on|off|status]
+example: takumi app tabs on
+example: takumi app tabs off
+risk: 1
+sudo: yes
+title: Rest browser tabs you are not using
+words: browser tabs memory ram saver slow sleep rest chromium chrome brave freeze full
+glyph: globe
+converse: yes
+thing: Resting browser tabs
+undo: said
+says: first
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/theme.sh" ]] && { . "$l/theme.sh"; . "$l/core.sh"; . "$l/undo.sh"; break; }; done
+declare -F theme_chromium_policies >/dev/null && declare -F core_sudo >/dev/null && declare -F undo_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# A policy file beside the theme's in each browser's managed policies, which only root may write: Chromium's own
+# HighEfficiencyModeEnabled and MemorySaverModeSavings
+# (https://chromeenterprise.google/policies/#MemorySaverModeSavings). A tab that rested loads again when you come back to it.
+# With less than 6 GB of memory tabs rest soonest (2), else after a middling while (1). off removes the file, and the
+# browser's own Performance settings are yours again. Firefox is left alone. status says on or off.
+# Exit status: 0 done · 1 none of these browsers is here · 2 usage · 3 no password: nothing changed.
+what=${1:-on}
+case "$what" in on|off|status) ;; *) echo "usage: takumi app tabs [on|off|status]" >&2; exit 2 ;; esac
+files=() have=()
+while IFS= read -r f; do
+  [[ -n "$f" ]] || continue
+  f="${f%/*}/takumi-memory.json"; files+=("$f"); [[ ! -f "$f" ]] || have+=("$f")
+done < <(theme_chromium_policies)
+was=off; (( ${#have[@]} )) && was=on
+[[ $what == status ]] && { echo "$was"; exit 0; }
+(( ${#files[@]} )) || core_fail 1 "Chromium, Chrome and Brave can do this, and none of them is here"
+if [[ $what == off ]]; then
+  [[ $was == on ]] || { core_done "The browsers already decide this themselves"; exit 0; }
+  undo_note app tabs on
+  # sudo removes takumi-memory.json from /etc/chromium/policies/managed/, /etc/opt/chrome/policies/managed/ and
+  # /etc/brave/policies/managed/.
+  core_sudo "Changing how browser tabs rest needs your password" rm -f "${have[@]}" || core_fail 3 "Nothing changed: no password"
+  core_done "The browsers decide themselves when a tab rests"
+  exit 0
+fi
+kb=$(awk '/^MemTotal:/ { print $2; exit }' "${TAKUMI_MEMINFO:-/proc/meminfo}" 2>/dev/null || true)
+level=1; [[ "$kb" =~ ^[0-9]+$ ]] && (( kb < 6000000 )) && level=2
+json="{\"HighEfficiencyModeEnabled\": true, \"MemorySaverModeSavings\": $level}"
+same=yes; for f in "${files[@]}"; do [[ -f "$f" && "$(cat "$f")" == "$json" ]] || same=no; done
+[[ $same == no ]] || { core_done "Tabs already rest when you leave them"; exit 0; }
+[[ $was == on ]] || undo_note app tabs off
+# sudo writes takumi-memory.json, the one line above, into /etc/chromium/policies/managed/,
+# /etc/opt/chrome/policies/managed/ and /etc/brave/policies/managed/, for the browsers that are here.
+core_sudo "Changing how browser tabs rest needs your password" sh -c 'umask 022; for f; do mkdir -p "${f%/*}" && printf "%s\n" "$0" > "$f" || exit 1; done' "$json" "${files[@]}" \
+  || core_fail 3 "Nothing changed: no password"
+core_done "Tabs you leave for a while now rest, and load again when you come back"

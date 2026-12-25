@@ -571,7 +571,10 @@ check "the Lock and login face: one accent while typing (Go), no glow, no accent
 check "a failure is said under the line and reddens the line alone, and the light runs only while a password is checked" 'grep -q "hue: face.showFailure ? Theme.danger : face.busy" shell/Parts/LockFace.qml && [[ $(grep -c "Theme.danger " shell/Parts/LockFace.qml) -le 2 ]] && grep -q "visible: face.busy" shell/Parts/LockFace.qml && grep -q "running: runner.visible && Style.continuousMotion" shell/Parts/LockFace.qml'
 check "no great 匠 behind the clock, and the face arrives in the time anything does" '! grep -q "id: ghost" shell/Parts/LockFace.qml && grep -q "NumberAnimation on frame { from: 0; to: 1; duration: Style.enter;" shell/Parts/LockFace.qml'
 check "Tab reaches Restart, Shut down, the layout and play, and comes back to the password" 'grep -q "event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) { event.accepted = false; return; }" shell/Parts/LockFace.qml && [[ $(grep -c "keyboard: true" shell/Parts/LockFace.qml) -ge 3 ]] && grep -q "activeFocusOnTab: true" shell/Parts/LockFace.qml'
-check "the Lock and the login screen keep their face off the sky's horizon" 'grep -q "horizon: lockSky.groundY" shell/Lock/Lock.qml && grep -q "horizon: sky.groundY" shell/greeter.qml && grep -q "readonly property real groundY: horizonY >= 0 ? horizonY : ownPicture ? dayLine : -1" shell/Sky/SkyCanvas.qml'
+check "a letter pressed while a button has the ring goes to the password, and Restart by key asks twice" 'f=shell/Parts/LockFace.qml; grep -q "Keys.onPressed: event => strayKey(event)" $f && grep -q "if (byKeys && !asleep && armed !== how)" $f && grep -q "onClicked: face.stopPressed(modelData.how, activeFocus)" $f && grep -q "if (blanked) { wake(); return; }" shell/greeter.qml'
+check "accents: the password is typed into a text input, never put together from single keys" 'grep -q "property alias typed: entry.text" shell/Parts/LockFace.qml && ! grep -q "typed += " shell/Parts/LockFace.qml'
+check "with two screens the login face is on one of them, whole: the built-in one while its lid is open, else the largest" 'grep -q "Quickshell.env(\"TAKUMI_LID\") !== \"closed\"" shell/greeter.qml && grep -q "TAKUMI_LID=closed" commands/greeter/main && grep -q "x: at.x; y: at.y; width: at.w; height: at.h" shell/greeter.qml'
+check "the Lock and the login screen keep their face off the sky's horizon" 'grep -q "horizon: lockSky.groundY" shell/Lock/Lock.qml && grep -q "horizon: win.sky ? win.sky.groundY : -1" shell/greeter.qml && grep -q "readonly property real groundY: horizonY >= 0 ? horizonY : ownPicture ? dayLine : -1" shell/Sky/SkyCanvas.qml'
 check "the Lock asks a reader that gave up again when someone is there, never after three wrong fingers" 'grep -q "onIsIdleChanged: if (!isIdle) root.listenAgain()" shell/Lock/Lock.qml && grep -A3 "function listenAgain" shell/Lock/Lock.qml | grep -q "finger.active || retry.running || fingerMisses >= 3" && grep -A3 "function listenAgain" shell/Lock/Lock.qml | grep -q "fingerRetries = 0"'
 check "the Lock's PAM answers stay as they were" 'grep -q "if (this.responseRequired) this.respond(root.secret);" shell/Lock/Lock.qml && grep -q "if (this.responseRequired) this.respond(\"\");" shell/Lock/Lock.qml'
 check "the Lock omits media metadata, the VPN name and hidden password text" '! grep -Eq "trackTitle|trackArtist|trackAlbum|vpn: face.poll.vpn" shell/Parts/LockFace.qml && grep -q "text: visible ? face.typed : " shell/Parts/LockFace.qml'
@@ -594,7 +597,9 @@ const handle = new Function("face", "Qt", read("handleKey") + "return handleKey;
 function press(key, text="", modifiers=0, isAutoRepeat=false) {
     const event = {key, text, modifiers, isAutoRepeat};
     handle(event);
-    assert.equal(event.accepted, true);
+    if (event.accepted) return;
+    if (key === Qt.Key_Backspace) face.typed = Array.from(face.typed).slice(0, -1).join("");   // what the text input does with it
+    else face.typed += text;
 }
 press(0,"\t"); press(0,"v",1); press(0,"z",8);
 assert.equal(face.typed,"");

@@ -89,6 +89,10 @@ how full it is, and Enter opens it.
   Mac (APFS), which Takumi cannot read".
 - **A blank drive** says it has nothing Takumi can read, and offers to erase
   it for use.
+- **A drive that is failing** says so once: **SanDisk 64 GB is failing**. It
+  gives errors when it is read or written. Copy what you need off it and stop
+  using it. If it is only the folders on it that are damaged, the Core says
+  that instead, and `takumi doctor` can tell you more.
 
 ## Take a drive out
 

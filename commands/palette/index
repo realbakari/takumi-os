@@ -132,7 +132,10 @@ case "$provider" in
     # the rows, rather than in each command's own words.
     takumi --manifest | jq -c '{"about main": "about this mac pc", "update clean": "manage storage"} as $theirs
       | .[]
-      | select((.usage | contains("<")) | not)
+      | select((.usage | contains("<") | not)
+               # A <word> inside [ ] may be left out; such a command is a row when it answers in the Core (converse),
+               # since what one only prints would be seen by nobody.
+               or (.converse and (.usage | gsub("\\[[^\\[\\]]*\\]"; "") | contains("<") | not)))
       | select((.group | IN("clipboard","doctor","intent","migrate","notice","palette","security","wifi","clock","remind","timer","weather","backup","phone","share","firewall","vpn","drive","printer","scan","undo") | not)
                or ((.group + " " + .name) | IN("phone texts", "intent preview")))
       | select((.group + " " + .name) | IN("switch wifi","switch nightlight","update main","update check","update prepare","update follow","update open","agent undo") | not)
@@ -348,6 +351,21 @@ KEYS
     if [[ $topic == no ]] && [[ "$scan" == 1* || "$scan" == *$'\n'1* ]]; then
       jq -cn '{id:"wifi:share",title:"Share Wi-Fi",subtitle:"A code a phone camera can scan, and the password",glyph:"qr",kind:"Wi-Fi",keywords:"share password qr code guest phone",card:true,run:["takumi", "wifi", "share","--card"],score:0.6}'
       jq -cn '{id:"wifi:signin",title:"Open the Wi-Fi sign-in page",subtitle:"For hotel, café and airport networks",glyph:"globe",kind:"Wi-Fi",keywords:"sign in signin login hotel cafe café airport portal captive",run:["takumi","wifi","signin"],score:0.6}'
+    fi
+    # The bands of the network you are on, when it has more than one, found by "band", "ghz" or a number of one.
+    if [[ "$ql" == *band* || "$ql" == *ghz* || "$ql" == *2.4* ]]; then
+      on=$(wifi_current); bands=$([[ -z "$on" ]] || wifi_bands "$on" | cut -d' ' -f2)
+      if [[ "$bands" == *$'\n'* ]]; then
+        while IFS= read -r b; do
+          if [[ $b == auto ]]; then title=$(words "Let the computer choose the band") say=$on
+          else
+            title=$(words "Keep Wi-Fi to {band} GHz" band="$b")
+            if [[ $b == 2.4 ]]; then say=$(words "Reaches further, slower"); else say=$(words "Faster, near the router"); fi
+          fi
+          B=$b T=$title D=$say jq -cn '{id: ("wifi-band:" + env.B), title: env.T, subtitle: env.D, kind: "Wi-Fi", glyph: "wifi", converse: true, run: ["takumi", "wifi", "band", env.B],
+            keywords: "wifi wi-fi band ghz 2.4 5 6 slow faster range frequency", steady: true, score: (if env.B == "auto" then 0.6 else 0.62 end)}'
+        done <<< "$bands"$'\nauto'
+      fi
     fi
     [[ -z "$saved" ]] || printf '%s\n' "$saved" | jq -Rc 'select(length > 0) | {id: ("wifi-forget:" + .), title: ("Forget " + .), subtitle: "Removes it from this computer",
       glyph: "wifiOff", kind: "Wi-Fi", keywords: "forget remove delete saved", risk: 1, run: ["takumi", "wifi", "forget", .], score: 0.5}'

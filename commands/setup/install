@@ -223,9 +223,7 @@ for l in en_US.UTF-8 "$locale"; do
   sed -i "s/^#[[:space:]]*\($l UTF-8\)/\1/" "$target/etc/locale.gen"
 done
 echo "LANG=$locale" > "$target/etc/locale.conf"
-# One file holds the keyboard for the disk's password prompt (KEYMAP, in the initramfs), the login screen
-# and niri (XKB*, through systemd-localed).
-printf 'KEYMAP=%s\nXKBLAYOUT=%s\nXKBMODEL=pc105\nXKBVARIANT=%s\n' "$(setup_console_keymap "$layout" "$variant")" "$layout" "$variant" > "$target/etc/vconsole.conf"
+setup_vconsole "$layout" "$variant" > "$target/etc/vconsole.conf"
 echo "$host" > "$target/etc/hostname"
 printf '127.0.0.1 localhost\n::1 localhost\n127.0.1.1 %s.localdomain %s\n' "$host" "$host" > "$target/etc/hosts"
 [[ "$software" == true ]] && { mkdir -p "$target/etc/takumi"; echo "virtual machine without 3D" > "$target/etc/takumi/vm"; }

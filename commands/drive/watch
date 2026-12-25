@@ -54,6 +54,32 @@ arrive() {  # <device> <quiet: yes or no>
   say --open "$mp" usb "$d_name" "$how" -1 8
 }
 
+# A drive that cannot read itself any more, or whose folders Linux found damaged, is said once for each drive: the kernel
+# only writes it in its log. Failing is the worse of the two, so it is still said after the other, never the other way.
+# The log is followed, not asked again and again; anyone in wheel may read it.
+ailing="$drive_run/takumi-drives-ailing"   # "<failing or readonly><sep><drive>" for each one said since you signed in
+ails() {  # <failing or readonly> <device>
+  local v key
+  v=$(drive_ails "$1" "$2"); [[ -n "$v" ]] || return 0
+  drive_read "$v"; key="$drive_sep${d_drive:-$d_whole}"
+  ! grep -qxF -e "$1$key" -e "failing$key" "$ailing" 2>/dev/null || return 0
+  printf '%s%s\n' "$1" "$key" >> "$ailing"
+  set -- "$1" warn
+  [[ -z "$d_mount" ]] || set -- "$1" --open "$d_mount" warn
+  if [[ $1 == failing ]]; then say "${@:2}" "$(words "{name} is failing" name="$d_dname")" "copy what matters off it now: some of it cannot be read" -1 15
+  else say "${@:2}" "$(words "{name} has damaged folders" name="$d_name")" "nothing more is saved to it: copy off what you need" -1 12; fi
+}
+listener=""
+if command -v journalctl >/dev/null; then
+  { { journalctl -k -f -n 0 -o cat 2>/dev/null || true; } | drive_trouble | while read -r kind dev; do
+      [[ $kind != new ]] || continue
+      sleep "${TAKUMI_DRIVE_SETTLE:-1}"   # one that was pulled out is gone by then
+      ails "$kind" "$dev"
+    done; } &
+  listener=$!
+  trap 'kill "$listener" 2>/dev/null || true' EXIT
+fi
+
 # At login: open what is plugged in already, quietly, and forget what a past session left on the list.
 : > "$drive_open_list"
 while IFS= read -r v; do
@@ -61,6 +87,7 @@ while IFS= read -r v; do
   drive_read "$v"
   [[ $d_removable == yes ]] && arrive "$d_dev" yes
 done <<< "$(drive_volumes)"
+while read -r kind dev; do [[ -z "$kind" ]] || ails "$kind" "$dev"; done <<< "$(drive_ailing)"
 
 monitor=(udisksctl monitor); command -v stdbuf >/dev/null && monitor=(stdbuf -oL udisksctl monitor)
 pending=""

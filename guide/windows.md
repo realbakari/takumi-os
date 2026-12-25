@@ -62,8 +62,11 @@ aside as soon as a window opens.
 ## Go back to the last window
 
 `Super+Tab` goes back to the window you were in before, on any workspace.
-Keep holding `Super` and press `Tab` again to choose among the recent ones;
-add `Shift` to go the other way. `Super` with the key above `Tab` does the
+Keep holding `Super` and your windows show, the most recent first. Press `Tab`
+to move along them, or use the arrows; add `Shift` to go the other way. Let go
+of `Super` to go to the one that is marked, or click any of them. `Q` closes the
+marked one and `Esc` leaves you where you were. An amber mark means something in
+that window waits for you. `Super` with the key above `Tab` does the
 same among one app's windows, such as your two browser windows. `Alt+Tab` works too, for hands
 that know it from Windows.
 

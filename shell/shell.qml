@@ -23,6 +23,7 @@ ShellRoot {
     Notices { id: noticesService; core: coreState }
     Devices { core: coreState }
     Approvals { id: approvalsService }
+    Switching { id: switchingService; niri: niriService; core: coreState; approvals: approvalsService }
 
     Variants {
         model: Quickshell.screens
@@ -38,6 +39,8 @@ ShellRoot {
             // Your work, over niri's overview (Core/Work.qml, docs/the-strip.md).
             Work { screen: perScreen.modelData; output: perScreen.modelData.name; niri: niriService; core: coreState; approvals: approvalsService; owner: theCore.owner }
             Core  { id: theCore; screen: perScreen.modelData; output: perScreen.modelData.name; niri: niriService; poll: pollService; core: coreState; approvals: approvalsService; notices: noticesService }
+            // The windows Super+Tab goes through (Core/Switcher.qml, docs/the-strip.md).
+            Switcher { screen: perScreen.modelData; output: perScreen.modelData.name; sw: switchingService; owner: theCore.owner }
             Farewell { screen: perScreen.modelData; going: root.leaving; how: root.leavingHow }
             Screensaver { screen: perScreen.modelData; poll: pollService; shown: root.resting; onDismissed: root.resting = false }
             // What Hands draws, above every window, never taking a press (Hands/Overlay.qml, docs/hands.md).

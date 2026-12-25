@@ -204,13 +204,23 @@ nothing. `takumi agent grants` lists the live ones with their end, and
 `remove <agent> [command]` and `clear` take them back.
 
 **The ledger.** `~/.local/state/takumi/agents/ledger.tsv`, one line an event:
-time, agent, folder, kind, what, outcome. Claude Code's hooks add each shell
-command it runs and each file it writes or edits (`PostToolUse`; what it only
-reads is left out); the MCP server adds each Takumi command an agent asked
-for and your answer; each snapshot and each turning back is there too.
-`takumi agent ledger` shows today's in words (`all`, `--agent`, `--json`).
-Codex and OpenCode say nothing about their own tools, so for them it holds
-their turns and their Takumi commands.
+time, agent, folder, kind, what, outcome. The hooks of Claude Code, Codex,
+Gemini CLI and OpenCode add each shell command they run and each file they
+write or edit (what they only read is left out), with secrets blanked first;
+the MCP server adds each Takumi command an agent asked for and your answer;
+each snapshot and each turning back is there too. An agent Takumi is not
+connected to (`takumi agent connect`) records nothing here, but shows as at
+work now while it runs.
+
+`takumi agent ledger` (`lib/workshop/ledger.py`) reads that file together with
+Ask's and the routines' transcript and Hands' records, so it covers every
+agent on the computer, and says first who is at work now. At a terminal each
+stretch of work is a block: who, where and when, what it comes to, its last
+six lines and every line that went wrong. `--full` shows all of it and how each
+change is put back; `--time` one line a thing, in order; `--agent`, `--in`,
+`--find` and `--only commands|files|takumi|asked|problems|undo` narrow it;
+`--follow` goes on as it happens. Into a pipe it is one plain line a thing;
+`--json` for programs.
 
 **Turns.** As a session starts, and as each turn starts and ends, the folder
 the agent works in is snapshotted into a store of Takumi's own under
@@ -328,7 +338,8 @@ takumi agent claude | codex | opencode      the same, as rows of their own
 takumi agent open <agent> [--pen] [--in <folder>]
 takumi agent list [--json]                  the agents running now
 takumi agent stop | go | end                every agent at once: stopped, let go on, ended
-takumi agent ledger [today|all] [--agent <agent>] [--json]
+takumi agent ledger [now|today|yesterday|week|all|<YYYY-MM-DD>] [--agent <name>] [--in <folder>]
+                    [--find <words>] [--only <kind>] [--full] [--time] [--follow] [--json]
 takumi agent turns [folder]                 each snapshot, newest first
 takumi agent back [number] [folder]         the folder before the last turn, or as snapshot n
 takumi agent grants [remove <agent> [command] | clear]

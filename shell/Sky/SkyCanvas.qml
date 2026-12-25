@@ -63,6 +63,7 @@ Item {
     // picture as deep as that part of it needs. The picture is read once, small, when words are to stand on it (measured).
     property bool measured: false
     property real scaling: Screen.devicePixelRatio
+    property size screen: Qt.size(Screen.width, Screen.height)      // of the screen it is on, when the window spans several (greeter.qml)
     property var seen: null                 // {w, h, px}: the picture's pixels, 0 to 255
     property bool ridged: false             // the picture draws a bright line of its own where the day's goes
     readonly property int seam: Style.stepGroup + 2     // how far to each side of that line it is looked at
@@ -207,8 +208,8 @@ Item {
             retainWhileLoading: true
             cache: true
             asynchronous: true
-            sourceSize: Screen.width > 0 && Screen.height > 0
-                ? Qt.size(Math.ceil(Screen.width * Screen.devicePixelRatio), Math.ceil(Screen.height * Screen.devicePixelRatio))
+            sourceSize: sky.screen.width > 0 && sky.screen.height > 0
+                ? Qt.size(Math.ceil(sky.screen.width * Screen.devicePixelRatio), Math.ceil(sky.screen.height * Screen.devicePixelRatio))
                 : undefined
             fillMode: Image.PreserveAspectCrop
             visible: source.toString() !== "" && status !== Image.Error

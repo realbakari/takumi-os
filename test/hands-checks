@@ -252,8 +252,8 @@ th.join(5)
 e2.look_now()
 if box.get("answer") != "yes" or CountingSee.calls != 1:
     fail.append("answered: it looks again")
-# Stop and planning failure must release the device even if it is still
-# reachable from the engine at interpreter shutdown.
+# Stop, and a fault as it closes, must release the device even if it is still reachable from the engine at
+# interpreter shutdown. A fault while it gets ready does not end Hands: it stays on, and says so when asked.
 for failure in ("", "plan", "close"):
     session = engine.Engine(None, See(), Act)
     closed = []
@@ -264,8 +264,15 @@ for failure in ("", "plan", "close"):
     session.hands.close = close
     def start():
         if failure == "plan":
-            raise RuntimeError(failure)
+            threading.Thread(target=later, daemon=True).start()
+            raise RuntimeError("no plan, on purpose: this trace belongs to the test")
         session.stop("asked")
+    def later():
+        session.ready.wait(5)
+        time.sleep(0.3)
+        kept.append((session.stopping, session.unready))
+        session.stop("asked")
+    kept = []
     session.load_manifest = start
     try:
         session.run()
@@ -273,8 +280,10 @@ for failure in ("", "plan", "close"):
         if str(exc) != failure:
             raise
     else:
-        if failure:
+        if failure == "close":
             fail.append("lost the engine error: " + failure)
+    if failure == "plan" and kept != [(False, "Hands could not get ready. Say it again to try once more.")]:
+        fail.append("not ready: Hands should stay on and know why: %r" % kept)
     if closed != [True] or os.path.exists(session.path("pid")):
         fail.append("engine did not release its pointer and session: " + failure)
 for f in fail:

@@ -20,8 +20,8 @@ set -euo pipefail
 # no crash record is made. --follow sees those in the journal too and says "Spotify was closed to free memory";
 # what it saw is kept in ~/.local/state/takumi/memory.tsv, and when that is newer than the latest crash, this
 # command shows it instead.
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
-declare -F core_card >/dev/null || { echo "takumi: lib/core.sh is missing" >&2; exit 1; }
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; . "$l/call.sh"; break; }; done
+declare -F core_card >/dev/null && declare -F shell_call >/dev/null || { echo "takumi: lib/core.sh is missing" >&2; exit 1; }
 command -v jq >/dev/null || { echo "takumi: jq is missing" >&2; exit 1; }
 uid=$(id -u)
 
@@ -98,7 +98,7 @@ when_words() {
   echo "$s at $t"
 }
 
-# A field of `coredumpctl info` ("Signal: 11 (SEGV)"), from the lines above its message.
+# A field of `coredumpctl info` ("Signal: 11 (SEGV)", with "si_code: SI_USER" after it from newer systemds), from the lines above its message.
 field() { awk -v k="$1" '/^ *Message: / { exit } { i = index($0, ": "); if (!i) next; key = substr($0, 1, i - 1); sub(/^ +/, "", key); if (key == k) { print substr($0, i + 2); exit } }' <<< "$info"; }
 # The crashing thread's frames, "name (library + 0x1f2)", from the first stack trace in the message.
 frames() { awk '/^ *Message: / { on = 1; next } on && /Stack trace of thread/ { if (seen++) exit; next } on && seen && /^ *#[0-9]+ / { sub(/^ *#[0-9]+ +(0x[0-9a-f]+ )?/, ""); print }' <<< "$info"; }
@@ -114,7 +114,7 @@ read_record() {  # <pid|latest>
   info=$(LC_ALL=C coredumpctl --no-pager -q info -1 "COREDUMP_UID=$uid" ${match[@]+"${match[@]}"} 2>/dev/null) || return 1
   [[ -n "$info" ]] || return 1
   pid=$(field PID); comm=${pid#* (}; comm=${comm%)}; pid=${pid%% *}
-  sig=$(field Signal); signame=${sig#*(}; signame=${signame%)}; signum=${sig%% *}
+  sig=$(field Signal); signame=${sig#*(}; signame=${signame%%)*}; signum=${sig%% *}
   stamp=$(field Timestamp); cmdline=$(field "Command Line"); exe=$(field Executable)
   unit=$(field "User Unit"); [[ -n "$unit" ]] || unit=$(field Unit)
   entry=$(app_entry "$exe" "$unit")
@@ -177,10 +177,14 @@ tell() {  # <pid> <exe> <comm> <unit>
   [[ -n "$name" ]] || name=${comm:-${exe##*/}}
   why=$(words "See why")
   args=(--app-name="$name" --action=default="$why" --action=why="$why" --action=copy="$(words "Copy details")")
+  # With a coding agent here, it can look into it: the button opens takumi debug explain's row, which asks before it sends.
+  if [[ -n "$(takumi agent open --list 2>/dev/null | awk -F '\t' '$3 == "yes"')" ]]; then args+=(--action=ask="$(words "Ask an agent")"); fi
   [[ -n "$icon" ]] && args+=(--icon="$icon")
   chosen=$(notify-send "${args[@]}" "$(words "{name} quit unexpectedly" name="$name")" 2>/dev/null) || true
   case "$chosen" in
     default|why) qs -c takumi ipc --any-display call core search crash >/dev/null 2>&1 || true ;;
+    # By the row's search words, which are the same in every language, not by its title.
+    ask) shell_call -c takumi core search "explain crash" >/dev/null 2>&1 || true ;;
     copy) takumi debug crash "$pid" --copy >/dev/null 2>&1 || true ;;
   esac
 }

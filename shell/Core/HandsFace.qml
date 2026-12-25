@@ -45,9 +45,11 @@ FocusScope {
         if (done && HandsState.asked !== "") { staying = true; stay.restart(); }
         else if (!done) { stay.stop(); staying = false; }
     }
-    // Long enough to read what was done, and for as long as the pointer is on it.
+    // Long enough to read what was done, and for as long as the pointer is on it. What waits for you stays until you
+    // answer it or press Close: a question of its own, or why it could not go on.
+    readonly property bool stands: done && HandsState.asked !== "" && (HandsState.wrong || /[?？]["”»)]?\s*$/.test(HandsState.words))
     HoverHandler { id: over }
-    Timer { id: stay; interval: 10000; onTriggered: if (over.hovered || face.typing) restart(); else face.staying = false }
+    Timer { id: stay; interval: Math.max(10000, HandsState.words.length * 70); onTriggered: if (over.hovered || face.typing || face.stands) restart(); else face.staying = false }
 
     readonly property var ask: HandsState.asking ? HandsState.ask : null
     readonly property string kind: ask ? String(ask.kind ?? "") : ""

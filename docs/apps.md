@@ -299,6 +299,7 @@ takumi app get <flathub id or address> [name]   a Shelf app: from Flathub, or a 
 takumi app remove <id, package or name>         remove an app, asking first
 takumi install windows [--memory GB] [--cores N] [--disk GB]
 takumi app windows [open|stop]                  what the Windows app runs (hidden)
+takumi app tabs [on|off|status]                 Chromium, Chrome and Brave rest tabs you left (docs/tuning.md)
 takumi app shelf [query]                        the Shelf's rows (hidden)
 takumi app login [<app> on|off]                 the apps that open at login; with an app, change it
 takumi app video [on|off]                       Chromium-family browsers' video on the graphics chip; alone, on or off

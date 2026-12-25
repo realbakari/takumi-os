@@ -152,6 +152,8 @@ marked() (  # a block that finds none is no failure
     grep -L '^NoDisplay=true' default/applications/*.desktop | xargs sed -n -e 's/^Name=//p' -e 's/^Comment=//p'
     # The Palette's live rows: a title or a subtitle that is a whole sentence (Providers.qml's said); and the Core's
     # short messages given whole, which takumi notice says in the language (test/said.py reads both)
+    grep -ohE "say\($str" lib/workshop/ledger.py | sed -E 's/^say\("//; s/"$//'
+    grep -ohE "count\([^\"]*, *$str, *$str" lib/workshop/ledger.py | sed -E "s/^.*, *$str, *$str\$/\\3/"
     python3 -I test/said.py rows
     python3 -I test/said.py whole
     python3 -I test/said.py grid

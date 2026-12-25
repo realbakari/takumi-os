@@ -129,7 +129,9 @@ separate account or API key.
    yes, or choose **Not yet**.
 4. You can take the computer at any moment, just by using it. **Go on** gives it
    back.
-5. When it is done, press **Undo** beside anything you want back, or find it
+5. If Hands is on and you cannot see it, `Super+Alt+Space` brings it back. If it
+   ever stops by itself, a notice says so and why.
+6. When it is done, press **Undo** beside anything you want back, or find it
    later in Earlier.
 
 To learn instead, ask "show me how to make this bold". Hands marks the place,

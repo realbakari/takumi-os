@@ -52,9 +52,13 @@ list() {
 change() {
   local L V M O old_pw new_pw keymap out
   L=$(keys_join 1 <<< "$2"); V=$(keys_join 2 <<< "$2"); M=${KEYS_MODEL:-pc105}; O=$KEYS_OPTIONS
+  # US English in front of a keyboard without Latin letters: Left Alt + Right Alt between them, where nothing else says.
+  [[ "$L" == us,* && "$O" != *grp:* ]] && ! setup_latin "$(cut -d , -f 2 <<< "$L")" && O="${O:+$O,}grp:alts_toggle"
   old_pw=$(keys_password "$1"); new_pw=$(keys_password "$2")
   # A new first keyboard is the one a password is typed with at the start and at the login screen: the person
   # says so first, and the console keymap follows it by setup's rule (US English for one without Latin letters).
+  # The first of a list that types no Latin letters was never one to type a password with: the prompt changes then too.
+  [[ "$(head -n 1 <<< "$1")" == "$old_pw" ]] || old_pw=""
   if [[ "$new_pw" != "$old_pw" ]]; then
     keymap=$(setup_console_keymap "${new_pw%%"$tab"*}" "${new_pw#*"$tab"}")
     core_confirm "From now on, type your password with $(keys_name "${new_pw%%"$tab"*}" "${new_pw#*"$tab"}") when the computer starts and at the login screen. Go on?" \
@@ -88,6 +92,8 @@ change() {
       fi
     fi
   fi
+  # What a migration left so the password could be typed for this (20261225120000-latin-letters-first.sh).
+  rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/niri/takumi/keyboard.kdl"
   core_done "$3"
   exit 0
 }
@@ -133,16 +139,26 @@ count=$(grep -c . <<< "$old" || true)
 
 if [[ $action == add ]]; then
   keys_known "$want_l" "$want_v" || core_fail 5 "$(words "This computer knows no keyboard called {name}" name="$want_l${want_v:+ ($want_v)}")"
+  first=$(keys_latin_first "$old")
+  if [[ "$first" != "$old" && "$want_l$tab$want_v" == "$(head -n 1 <<< "$first")" ]]; then
+    # US English for a computer whose first keyboard cannot type a password (takumi doctor fix): in front, not last.
+    (( $(grep -c . <<< "$first") < 5 )) || core_fail 4 "Four keyboards is the most one computer switches between: remove one first"
+    if (( $(grep -c . <<< "$first") > count )); then undo_note keys layout remove "$want_l" ${want_v:+"$want_v"}; fi
+    change "$old" "$first" "$(words "Your password is typed with {name} now. Left Alt and Right Alt together switch to your other keyboard." name="$name")"
+  fi
   if grep -qxF "$want_l$tab$want_v" <<< "$old"; then core_done "$(words "{name} is already one of your keyboards" name="$name")"; exit 0; fi
   (( count < 4 )) || core_fail 4 "Four keyboards is the most one computer switches between: remove one first"
   undo_note keys layout remove "$want_l" ${want_v:+"$want_v"}
-  change "$old" "$(printf '%s\n%s\t%s' "$old" "$want_l" "$want_v")" "$(words "Added {name}. The keyboard mark in the Core switches between your keyboards." name="$name")"
+  change "$old" "$(keys_latin_first "$(printf '%s\n%s\t%s' "$old" "$want_l" "$want_v")")" "$(words "Added {name}. The keyboard mark in the Core switches between your keyboards." name="$name")"
 fi
 
 grep -qxF "$want_l$tab$want_v" <<< "$old" || core_fail 5 "$(words "{name} is not one of your keyboards" name="$name")"
 (( count > 1 )) || core_fail 4 "$(words "{name} is your only keyboard: add another before removing it" name="$name")"
-new=$(grep -vxF "$want_l$tab$want_v" <<< "$old")
-if (( count == 2 )); then words -v said "Removed {name}. You type with {keyboard}." name="$name" keyboard="$(keys_names <<< "$new")"
+new=$(keys_latin_first "$(grep -vxF "$want_l$tab$want_v" <<< "$old")")
+if grep -qxF "$want_l$tab$want_v" <<< "$new"; then
+  core_fail 4 "$(words "{name} stays: your password is typed with it, and your other keyboard has no Latin letters" name="$name")"
+fi
+if (( $(grep -c . <<< "$new") == 1 )); then words -v said "Removed {name}. You type with {keyboard}." name="$name" keyboard="$(keys_names <<< "$new")"
 else words -v said "Removed {name}. Your keyboards: {names}." name="$name" names="$(keys_names <<< "$new")"; fi
 if [[ "$(tail -n 1 <<< "$old")" == "$want_l$tab$want_v" ]]; then undo_note keys layout add "$want_l" ${want_v:+"$want_v"}
 else undo_part "It comes back as the last of your keyboards" keys layout add "$want_l" ${want_v:+"$want_v"}; fi

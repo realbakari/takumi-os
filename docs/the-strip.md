@@ -7,11 +7,46 @@ Every niri setting named here is in niri's own wiki
 
 ## Switching windows
 
-Tap Alt+Tab or Super+Tab to switch directly. Hold the modifier for 120 ms
-to see [recent windows](https://github.com/niri-wm/niri/blob/v26.04/docs/wiki/Configuration%3A-Recent-Windows.md).
-Previews occupy at most 24% of the output height and at most 180 logical
-pixels, with 10 pixels of highlight padding. Tab advances, Shift+Tab goes
-back, Escape cancels and releasing the modifier commits the selection.
+Tap Super+Tab or Alt+Tab to go back to the last window; nothing is drawn.
+Hold the modifier for 120 ms (`Style.switchDwell`) and the windows show, most
+recently used first, on the screen you are on: each app's icon and name with
+what is in it, and under them the whole title of the one chosen, its
+workspace, its screen when there are several, and what a coding agent in it
+wants. A window that waits for you has an amber mark. Letting go goes there.
+
+| Key, while it is held | What it does |
+|---|---|
+| `Tab`, `→`, `↓` | the next window |
+| `Shift+Tab`, `←`, `↑` | the one before |
+| the key above `Tab` | only this app's windows, next; with `Shift` before |
+| `Home`, `End` | the first, the last |
+| `Enter`, `Space`, a click or a tap | go there at once |
+| `Q` | close the one chosen, and go on choosing |
+| `Esc` | stay where you are |
+
+`Sources/Switching.qml` decides, `Look/Recent.js` holds the rules (run by
+`test/logic`), `Core/Switcher.qml` draws. The order is niri's own
+(`focus_timestamp` of [its windows](https://niri-wm.github.io/niri/niri_ipc/struct.Window.html)),
+taken once at the first press, so the row never reorders under you. While the
+screen is shared, no title shows.
+
+niri tells no program that a key was let go. So the first press writes a line
+to `$XDG_RUNTIME_DIR/takumi-switch-key`, and the shell takes the keyboard with
+a surface of one clear pixel. That surface always exists, under everything,
+because making one takes as long as a tap. A tap can be over before the
+keyboard arrives, and then no key would ever be let go: Wayland names the keys
+still down in [`wl_keyboard.enter`](https://wayland.app/protocols/wayland#wl_keyboard:event:enter),
+Qt reads past them, and `HeldKeys` in the native module
+(`native/terminal/src/held.cpp`) reads them, and hears the key let go when Qt
+is not ready to. The shell keeps the keyboard 60 ms more, until niri is in the
+new window, so nothing you type goes into the old one. Where that module is not built,
+the switcher waits for the next key and gives up after two and a half
+seconds. While something asks you (an approval), a press only goes to the last
+window.
+
+niri's own [recent windows](https://github.com/niri-wm/niri/blob/v26.04/docs/wiki/Configuration%3A-Recent-Windows.md)
+is off: its frame, its font and its words cannot be changed. Only niri can draw
+live pictures of windows, so Takumi's switcher has none; `Super+O` does.
 
 ## The model
 
@@ -405,7 +440,7 @@ Full list in `config/niri/takumi/defaults.kdl`; this is the shape.
 | `Super+Ctrl+B` | The theme's next picture on the sky; `Shift` the one before (`takumi theme sky`) |
 | `Super+Shift+Ctrl+Up/Down` | The workspace to the next or previous screen |
 | `Super+Ctrl+=` / `-` | Everything on this screen bigger or smaller (`takumi display scale`) |
-| `Super+Tab` | Previous window (any workspace) |
+| `Super+Tab` | The last window, on any workspace; held, choose one ([Switching windows](#switching-windows)) |
 | `Super+Shift+S` | Screenshot a region |
 | `Super+L` | Lock |
 

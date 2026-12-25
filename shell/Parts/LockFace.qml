@@ -35,7 +35,7 @@ Item {
     property bool fingerMissed: false      // that finger was not known
     property bool fingerDone: false        // three wrong fingers: only the password now
     property string hint: fingerOn ? Words.tr("Touch the sensor or type your password") : Words.tr("Type your password")
-    property string typed: ""
+    property alias typed: entry.text
     property string avatarPath: ""
     property bool shown: false             // the password is shown in letters, not dots (the eye)
     readonly property bool showFailure: failed && !busy && !typed.length
@@ -85,6 +85,15 @@ Item {
     // The login screen offers to restart or shut down: nobody is logged in, so nothing is open to lose.
     property bool canStop: false
     signal stopRequested(string how)       // "restart" or "off"
+    // Pressed with the keys, either asks once more: a Tab nobody noticed must not turn the Enter after a password into
+    // a restart. The pointer aims, so a click or a finger does it at once.
+    property string armed: ""
+    Timer { id: disarm; interval: 5000; onTriggered: face.armed = "" }
+    function stopPressed(how, byKeys) {
+        if (byKeys && !asleep && armed !== how) { armed = how; disarm.restart(); return; }
+        armed = "";
+        stopRequested(how);
+    }
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
@@ -110,7 +119,7 @@ Item {
         if (user && !avatarProbe.running) avatarProbe.running = true;
     }
     Component.onCompleted: Qt.callLater(readAvatar)
-    onUserChanged: Qt.callLater(readAvatar)
+    onUserChanged: { typed = ""; Qt.callLater(readAvatar); }     // what was typed was for the one before
 
     // Arriving: the line draws out from its middle (0 to 1), as quickly as anything arrives. A lock happens many times
     // a day, so it never makes you wait for it.
@@ -417,11 +426,11 @@ Item {
             Label { renderType: face.letters
                 anchors { top: parent.top; topMargin: Style.space(12); left: parent.left; right: parent.right }
                 horizontalAlignment: Text.AlignHCenter
-                text: face.showFailure ? Words.tr(face.failText || "Try again") : face.busy ? "" : face.capsOn ? Words.tr("Caps Lock is on") : face.note
+                text: face.showFailure && face.armed === "" ? Words.tr(face.failText || "Try again") : face.busy ? "" : face.armed === "restart" ? Words.tr("Press Enter again to restart") : face.armed === "off" ? Words.tr("Press Enter again to shut down") : face.capsOn ? Words.tr("Caps Lock is on") : face.note
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 font.pixelSize: Style.caption
-                color: face.capsOn && !face.showFailure ? Theme.waitingText : Theme.withAlpha(Theme.foreground, 0.88)
+                color: face.armed !== "" || (face.capsOn && !face.showFailure) ? Theme.waitingText : Theme.withAlpha(Theme.foreground, 0.88)
             }
         }
         // The finger: a quiet mark while the sensor listens; a wrong finger shakes it and turns it red.
@@ -463,6 +472,8 @@ Item {
     }
     onFingerMissedChanged: if (fingerMissed && !Style.reduceMotion) fingerShake.restart()
 
+    // What a key does on the line. A letter, and Backspace, are left to the text input under the line (accepted: false),
+    // which also joins an accent key with the letter after it: a password can be typed here as it was chosen in Setup.
     function handleKey(event) {
         const waking = face.asleep;
         face.keyActivity();
@@ -485,23 +496,46 @@ Item {
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
             if (!event.isAutoRepeat) face.submit();
         } else if (event.key === Qt.Key_Backspace) {
-            // Never leave half of a supplementary Unicode character in the field.
-            face.typed = Array.from(face.typed).slice(0, -1).join("");
+            event.accepted = false;
         } else if (event.text && !/[\u0000-\u001f\u007f-\u009f]/.test(event.text)) {
             const t = event.text;
             if (t.length === 1 && t.toLowerCase() !== t.toUpperCase())
                 face.capsOn = (t === t.toUpperCase()) !== ((event.modifiers & Qt.ShiftModifier) !== 0);
-            face.typed += t;
+            event.accepted = false;
         }
     }
-    Item {
-        anchors.fill: parent
+    function focusLine() { armed = ""; entry.forceActiveFocus(); }
+    // A key pressed while a button has the ring, which the button did not want: a letter, Backspace or Escape is meant
+    // for the line, and the line takes the keys back with it. On a dark screen any key only lights it.
+    function strayKey(event) {
+        if (entry.activeFocus) { event.accepted = false; return; }
+        const letters = event.text !== "" && event.key !== Qt.Key_Space && !/[\u0000-\u001f\u007f-\u009f]/.test(event.text);
+        if (!asleep && !letters && event.key !== Qt.Key_Backspace && event.key !== Qt.Key_Escape) { event.accepted = false; return; }
+        focusLine();
+        handleKey(event);
+        if (event.accepted) return;
+        event.accepted = true;
+        if (letters) entry.insert(entry.length, event.text);
+        else if (event.key === Qt.Key_Backspace) typed = Array.from(typed).slice(0, -1).join("");
+    }
+    Keys.onPressed: event => strayKey(event)
+    // Never seen and never under the pointer: the line draws its dots, or the letters while the eye is open.
+    TextInput {
+        id: entry
+        width: 0; height: 0
+        opacity: 0
         focus: true
         activeFocusOnTab: true
+        cursorDelegate: Caret { visible: false }
+        echoMode: TextInput.Password
+        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhHiddenText | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+        readOnly: face.busy || face.asleep
         Accessible.role: Accessible.EditableText
         Accessible.name: Words.tr("Password")
+        Accessible.passwordEdit: true
         Component.onCompleted: forceActiveFocus()
         Keys.onPressed: event => face.handleKey(event)
+        onActiveFocusChanged: if (activeFocus) face.armed = ""
     }
 
     // Playback controls without revealing the title, artist or app to a passer-by.
@@ -537,7 +571,8 @@ Item {
                 width: stopRow.implicitWidth + Style.space(26); height: Style.space(34); radius: Style.buttonRadius
                 accessibleName: modelData.label; raised: true; keyboard: true
                 color: pressed ? Theme.withAlpha(Theme.surface, 0.9) : Theme.withAlpha(Theme.surface, hovered ? 0.75 : Style.lockGlass)
-                onClicked: face.stopRequested(modelData.how)
+                onClicked: face.stopPressed(modelData.how, activeFocus)
+                onActiveFocusChanged: face.armed = ""
                 Row {
                     id: stopRow
                     anchors.centerIn: parent

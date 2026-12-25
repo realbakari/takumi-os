@@ -40,11 +40,13 @@ function collapse(items, within) {
     for (const e of items || []) {
         const top = out.length ? out[out.length - 1] : null;
         if (top && same(top, e, within) && (top.since || top.at) - e.at <= within) {
-            out[out.length - 1] = Object.assign({}, top, { times: (top.times || 1) + (e.times || 1), since: e.since || e.at });
+            out[out.length - 1] = Object.assign({}, top, { times: (top.times || 1) + (e.times || 1), since: e.since || e.at, folded: (top.folded || []).concat(e.key) });
         } else out.push(e);
     }
     return out;
 }
+// Whether a row is the message `key` names, or stands for it since the same words came again.
+function holds(r, key) { return !!r && !r.head && !!key && (r.key === key || (r.folded || []).indexOf(key) >= 0); }
 const twinWindow = 10 * 60 * 1000;
 // The newest of each different message, at most `most` of them: a short list (Today) never spends two lines on the
 // same words.
@@ -58,7 +60,7 @@ function different(list, most) {
 }
 
 // One group per app, the app that spoke last first; each group newest first, the same message said again folded
-// into one (collapse). "An app" for a message that gave no name.
+// into one (collapse), which keeps the keys of those under it. "An app" for a message that gave no name.
 function groups(list) {
     const by = {}, order = [];
     for (const e of list || []) {
@@ -130,4 +132,4 @@ function codeParts(code) {
     return c.length < 6 ? (c ? [c] : []) : [c.slice(0, half), c.slice(half)];
 }
 
-if (typeof module !== "undefined") module.exports = { codeParts: codeParts, dayStart: dayStart, today: today, groups: groups, different: different, rows: rows, step: step, first: first, last: last, copyable: copyable, same: same, collapse: collapse, senderWindow: senderWindow, twinWindow: twinWindow };
+if (typeof module !== "undefined") module.exports = { codeParts: codeParts, dayStart: dayStart, today: today, groups: groups, different: different, rows: rows, step: step, first: first, last: last, copyable: copyable, same: same, collapse: collapse, holds: holds, senderWindow: senderWindow, twinWindow: twinWindow };

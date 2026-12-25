@@ -6,6 +6,8 @@ hidden: yes
 ABOUT
 set -euo pipefail
 mkdir -p "$HOME/.local/state/takumi"
+for l in /usr/share/takumi/lib/keys.sh "$(dirname "$(readlink -f "$0")")/../../lib/keys.sh"; do [[ -f "$l" ]] && { . "$l"; break; }; done
+if declare -F keys_compose >/dev/null; then keys_compose; fi     # accent keys in every language
 # Migrations set a home up and keep it current, before niri reads a line of it: the first one copies the
 # settings Takumi ships, so even a brand-new account's first frame is Takumi's (docs/migrations.md).
 takumi migrate > "$HOME/.local/state/takumi/migrate.log" 2>&1 || true

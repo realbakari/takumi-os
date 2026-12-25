@@ -44,7 +44,11 @@ printf '%s\n' "$*" >> "$FAKE/journalctl"
 case " $* " in *" -k "*" -b -1 "*) [ -f "$FAKE/klog-before" ] && exec cat "$FAKE/klog-before" ;; *" -k "*) [ -f "$FAKE/klog" ] && exec cat "$FAKE/klog" ;; esac
 cat "$FAKE/journal"
 FAKE
-chmod +x "$t/bin/"* "$t/commands/notice/main"
+# No coding agent until a test says so, whatever is on the computer that runs this; opened, it says with what.
+mkdir -p "$t/commands/agent" "$t/commands/app"
+printf '#!/bin/sh\nprintf "claude\\tClaude Code\\t%%s\\n" "$([ -e "$FAKE/agent" ] && echo yes || echo no)"\n' > "$t/commands/agent/open"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$FAKE/opened.new"; mv "$FAKE/opened.new" "$FAKE/opened"\n' > "$t/commands/app/open"
+chmod +x "$t/bin/"* "$t/commands/notice/main" "$t/commands/agent/open" "$t/commands/app/open"
 
 printf '%s\n' "[Desktop Entry]" "Name=Files" "Icon=org.gnome.Nautilus" "Exec=nautilus --new-window %U" "" "[Desktop Action new-window]" "Name=New Window" "Exec=nautilus --new-window" > "$t/apps/org.gnome.Nautilus.desktop"
 printf '%s\n' "[Desktop Entry]" "Name=Text Editor" "Icon=org.gnome.TextEditor" "TryExec=gnome-text-editor" "Exec=gnome-text-editor %U" > "$t/apps/org.gnome.TextEditor.desktop"
@@ -54,7 +58,7 @@ printf '%s\n' "[Desktop Entry]" "Name=Firefox" "Icon=firefox" "Exec=/usr/lib/fir
 record() {  # <pid> <comm> <exe> <signal number> <signal name> <date> <user unit> <frames…>
   local pid=$1 comm=$2 exe=$3 num=$4 name=$5 day=$6 unit=$7; shift 7
   {
-    printf '           PID: %s (%s)\n           UID: %s (ana)\n        Signal: %s (%s)\n' "$pid" "$comm" "$uid" "$num" "$name"
+    printf '           PID: %s (%s)\n           UID: %s (ana)\n        Signal: %s (%s) si_code: SI_USER\n' "$pid" "$comm" "$uid" "$num" "$name"
     printf '     Timestamp: Mon %s 14:02:11 CET (1min 3s ago)\n  Command Line: %s --gapplication-service\n    Executable: %s\n' "$day" "$exe" "$exe"
     printf '          Unit: user@%s.service\n' "$uid"
     [ -n "$unit" ] && printf '     User Unit: %s\n' "$unit"
@@ -116,6 +120,28 @@ check "no record for that pid: 3" '[[ "$(head -n 1 <<< "$res")" == 3 && "$res" =
 res=$(crash soon)
 check "a word that is not a pid: 2" '[[ "$(head -n 1 <<< "$res")" == 2 ]]'
 
+# Handed to a coding agent: what goes, and only after a yes.
+reset
+record 4242 nautilus /usr/bin/nautilus 11 SEGV "$today" app-gnome-org.gnome.Nautilus-4242.scope "g_type_check_instance_cast (libgobject-2.0.so.0 + 0x3d4e)" "mine ($HOME/lib/x.so + 0x1)"
+echo 4242 > "$FAKE/latest"
+printf '#!/bin/sh\n' > "$t/bin/codex"; chmod +x "$t/bin/codex"
+explain() { local rc=0; TAKUMI_CORE=1 commands/debug/explain "$@" 2>&1 || rc=$?; echo "rc=$rc"; }
+said=$(commands/debug/explain --show)
+check "what an agent gets: the crash, not how the app was started, and no home folder" '[[ "$said" == *"Files quit unexpectedly"*"g_type_check_instance_cast"*"~/lib/x.so"* && "$said" != *Program:* && "$said" != *gapplication* && "$said" != *"$HOME"* ]]'
+said=$(explain --agent codex <<< no)
+check "no: nothing is sent ($said)" '[[ "$said" == *"confirm Send this crash"*"to Codex?"*"Nothing was sent"*"rc=3" && ! -e "$FAKE/opened" ]]'
+said=$(explain --agent codex < /dev/null)
+check "no answer: nothing is sent" '[[ "$said" == *"rc=3" && ! -e "$FAKE/opened" ]]'
+said=$(explain --agent codex <<< yes); for _ in $(seq 1 30); do [[ -e "$FAKE/opened" ]] && break; sleep 0.1; done
+check "yes: the agent opens in a terminal with the record ($said)" '[[ "$said" == *"done Codex is looking into it"*"rc=0" && "$(head -n 5 "$FAKE/opened" | tr "\n" " ")" == "terminal takumi agent run codex " ]] && grep -q "g_type_check_instance_cast" "$FAKE/opened"'
+said=$(explain 777 --agent codex)
+check "no record for that pid: said, 3" '[[ "$said" == *"No crash record for 777"*"rc=3" ]]'
+said=$(explain --agent nobody)
+check "not an agent: 2" '[[ "$said" == *"rc=2" ]]'
+reset
+said=$(explain --agent codex)
+check "nothing has crashed: nothing to send ($said)" '[[ "$said" == *"Nothing has quit unexpectedly"*"rc=0" ]]'
+
 # takumi-crash.service: the journal's records become notices, with their buttons answered.
 reset
 record 4242 nautilus /usr/bin/nautilus 11 SEGV "$today" app-gnome-org.gnome.Nautilus-4242.scope "g_type_check_instance_cast (libgobject-2.0.so.0 + 0x3d4e)"
@@ -151,6 +177,9 @@ printf '%s\t%s\t%s\n' "Spotify and 2 more were closed to free memory" "Spotify, 
   "app-niri-spotify-6100.scope app-niri-spotify-6100.scope app-niri-firefox-6200.scope" > "$FAKE/memory.want"
 check "what was closed is kept for See why" '[[ "$(cut -f 2,3,4 "$HOME/.local/state/takumi/memory.tsv")" == "$(cat "$FAKE/memory.want")" ]]'
 check "the notice: the app's name and icon, See why and Copy details" 'grep -qx -- "--app-name=Files|--action=default=See why|--action=why=See why|--action=copy=Copy details|--icon=org.gnome.Nautilus|Files quit unexpectedly|" "$FAKE/notify"'
+cp "$FAKE/journal" "$t/journal"; : > "$FAKE/notify"; touch "$FAKE/agent"; echo ask > "$FAKE/action.Files_quit_unexpectedly"
+commands/debug/crash --follow >/dev/null 2>&1
+check "with a coding agent here, the notice offers it, and its row asks first" 'grep -q -- "--action=copy=Copy details|--action=ask=Ask an agent|" "$FAKE/notify" && grep -q "search explain crash$" "$FAKE/qs"'
 check "See why opens the Core on the crash" 'grep -qx -- "-c takumi ipc --any-display call core search crash" "$FAKE/qs"'
 check "Copy details copies that crash's report" 'grep -q "^Text Editor quit unexpectedly today at 14:02.$" "$FAKE/clipboard"'
 check "the service runs the follower" 'grep -qx "ExecStart=/usr/bin/takumi debug crash --follow" default/systemd/user/takumi-crash.service'
@@ -284,35 +313,38 @@ for k in $mine; do
   case " spawn toggle-window-floating switch-focus-between-floating-and-tiling focus-monitor-left focus-monitor-right move-column-to-monitor-left move-column-to-monitor-right " in *" $act "*) ;; *) bad+=" $k($act)" ;; esac
 done
 check "each new key is bound once, leaves Harmony's keys alone and runs a niri 26.04 action:$bad" '[[ -z "$bad" ]]'
-check "Super+Tab is the recent-windows switcher, not an ordinary bind" '! grep -q "focus-window-previous" "$shipped" && [[ "$(sed -n "/^recent-windows {/,/^}/p" "$shipped" | grep -cE "^        (Mod|Alt)\+(Shift\+)?(Tab|grave) +\{ (next|previous)-window( filter=\"app-id\")?; \}$")" -eq 8 ]]'
+check "Super+Tab and Alt+Tab are Takumi's own switcher, once a press, and niri's is off" 'grep -q "^recent-windows { off; }$" "$shipped" && ! grep -q "focus-window-previous" "$shipped" && [[ "$(grep -cE "^    (Mod|Alt)\+(Shift\+)?(Tab|grave) +repeat=false \{ spawn-sh \"date \+%s%3N:(next|previous|app|app-previous) >> .*/takumi-switch-key" "$shipped")" -eq 8 ]]'
 check "notices act and clear from the keys" 'grep -q "Mod+Shift+Space .*\"notices\" \"act\"; }" "$shipped" && grep -q "Mod+Escape .*\"notices\" \"clear\"; }" "$shipped"'
 pip=$(sed -n '/^window-rule {/,/^}/p' "$shipped" | awk '/^window-rule \{/ { b = "" } { b = b $0 "\n" } /^\}/ && b ~ /picture/ { printf "%s", b }')
 check "picture in picture opens floating in a corner, without the keyboard" '[[ "$pip" == *"open-floating true"* && "$pip" == *"open-focused false"* && "$pip" == *"relative-to=\"bottom-right\""* ]]'
 rx=$(sed -n 's/^    match title=r#"^(?i)\(.*\)\$"#$/\1/p' <<< "$pip")
-check "the rule matches Firefox's and Chromium's titles, nothing else ($rx)" '[[ -n "$rx" ]] && printf "%s\n" "Picture-in-Picture" "Picture in picture" | grep -Eixq "$rx" && [[ $(printf "%s\n" "Picture-in-Picture" "Picture in picture" "Pictures" "Picture-in-Picture mode" | grep -Eixc "$rx") -eq 2 ]]'
+check "the rule matches Firefox's and Chromium's titles, nothing else ($rx)" '[[ -n "$rx" ]] && [[ $(printf "%s\n" "Picture-in-Picture" "Picture in picture" "Pictures" "Picture-in-Picture mode" | grep -Eixc "$rx") -eq 2 ]]'
 
 # A home from before: its defaults.kdl without the new keys and rules, and with Super+Tab as it was.
 old=$t/old.kdl
 awk '
   { s = $0; gsub(/"[^"]*"/, "", s); sub(/\/\/.*/, "", s) }
-  /^\/\/ (Super\+Tab \(or Alt\+Tab\)|choose among the recent|Picture in picture:|keyboard\. Firefox|"Picture in picture"\.|Your accessibility choices|takumi switch pointer and takumi switch reader)/ { next }
+  /^recent-windows \{ off; \}$/ || /^    (\/\/ Switching windows: |\/\/ Super\+` stays|\/\/ is; from then on the shell)/ || /takumi-switch-key/ { next }
+  /^\/\/ (Super\+Tab is Takumi|Picture in picture:|keyboard\. Firefox|"Picture in picture"\.|Your accessibility choices|takumi switch pointer and takumi switch reader)/ { next }
   /^include optional=true "accessibility\.kdl"/ { next }
   /^(recent-windows|window-rule) \{/ { buf = $0 "\n"; collecting = 1; d = 1; next }
   collecting { buf = buf $0 "\n"; d += gsub(/[{]/, "{", s) - gsub(/[}]/, "}", s); if (d == 0) { collecting = 0; if (buf !~ /recent-windows|[Pp]icture/) printf "%s", buf } ; next }
   /^    (Mod\+Shift\+Space|Mod\+Escape|Mod\+Ctrl\+Return|Mod\+F5|Mod\+U|Mod\+Ctrl\+Up|Mod\+Ctrl\+Down|Mod\+Ctrl\+Left|Mod\+Ctrl\+Right|Mod\+Shift\+Ctrl\+Left|Mod\+Shift\+Ctrl\+Right)[ {]/ { next }
   { print }
   /^    Mod\+End / { print "    Mod+Tab   { focus-window-previous; }" }' "$shipped" > "$old"
-migration=migrations/20261109041500-niri-notices-windows-reader.sh
+migration=migrations/20261109041500-niri-notices-windows-reader.sh; own=migrations/20261225150000-own-window-switcher.sh
 home() { rm -rf "${HOME:?}"; mkdir -p "$HOME/.config/niri/takumi"; cp "$1" "$HOME/.config/niri/takumi/defaults.kdl"; }
 d=$HOME/.config/niri/takumi/defaults.kdl
 home "$old"
 check "the old file lacks the new keys" '[[ -z "$(binds_of "$d" | grep -x "escape+mod" || true)" ]] && grep -q "focus-window-previous" "$d"'
 bash "$migration" 2>"$t/migrate.err"
+check "the older switcher first, as it came then" '[[ $(grep -c "next-window; }" "$d") -eq 2 ]]'
+rm -f "$d".bak-*; cp "$d" "$t/niris.kdl"; bash "$own" 2>>"$t/migrate.err"
 check "migrated: the same keys as a new home" '[[ "$(binds_of "$d" | sort)" == "$(binds_of "$shipped" | sort)" ]]'
 check "migrated: switcher, picture in picture and the accessibility file, once each" '[[ $(grep -c "^recent-windows {" "$d") -eq 1 && $(grep -ci "picture\[- \]in" "$d") -eq 1 && $(grep -c "^include optional=true \"accessibility.kdl\"$" "$d") -eq 1 ]]'
 check "migrated: the old Super+Tab is gone, the braces balance" '! grep -q focus-window-previous "$d" && [[ "$(braces "$d")" == 0 ]]'
 check "migrated: the old file was copied aside, and nothing said" '[[ $(ls "$HOME/.config/niri/takumi" | grep -c "^defaults.kdl.bak-") -eq 1 && ! -s "$t/migrate.err" ]]'
-cp "$d" "$t/once.kdl"; bash "$migration" 2>/dev/null
+cp "$d" "$t/once.kdl"; bash "$migration" 2>/dev/null; bash "$own"
 check "a second run changes nothing" 'cmp -s "$d" "$t/once.kdl" && [[ $(ls "$HOME/.config/niri/takumi" | grep -c "^defaults.kdl.bak-") -eq 1 ]]'
 sed -e 's/^    Mod+Q { close-window; }$/    Mod+Escape { close-window; }/' -e 's/^    Mod+End   { focus-column-last; }$/    Mod+Ctrl+Shift+Left { focus-column-last; }/' "$old" > "$t/taken.kdl"
 home "$t/taken.kdl"
@@ -323,8 +355,12 @@ sed 's/^    Mod+Tab   { focus-window-previous; }$/    Mod+Tab { focus-column-rig
 home "$t/tab.kdl"
 bash "$migration" 2>/dev/null
 check "a Super+Tab you changed is left alone" 'grep -q "^    Mod+Tab { focus-column-right; }$" "$d"'
+sed 's/^    Mod+Q { close-window; }$/    Alt+grave { close-window; }/' "$t/niris.kdl" > "$t/tab.kdl"; home "$t/tab.kdl"; bash "$own" 2>"$t/migrate.err"
+check "the new switcher leaves a key you took, and says which" '[[ $(grep -c "^    Alt+grave " "$d") -eq 1 && $(grep -c "takumi-switch-key" "$d") -eq 7 ]] && grep -q "kept your own bind for Alt+grave" "$t/migrate.err"'
+sed 's/^        Mod+Tab  *{ next-window; }$/        Mod+Tab { next-window scope="output"; }/' "$t/niris.kdl" > "$t/tab.kdl"; home "$t/tab.kdl"; bash "$own"
+check "niri's switcher with keys of your own stays" 'cmp -s "$d" "$t/tab.kdl"'
 home "$shipped"
-bash "$migration" 2>/dev/null
+bash "$migration" 2>/dev/null; bash "$own"
 check "a new home's file is left exactly as shipped" 'cmp -s "$d" "$shipped" && [[ $(ls "$HOME/.config/niri/takumi" | wc -l | tr -d " ") -eq 1 ]]'
 rm -rf "${HOME:?}"; mkdir -p "$HOME"
 check "no niri config: nothing to do" 'bash "$migration" && [[ ! -e "$HOME/.config" ]]'
@@ -530,6 +566,8 @@ code("Mail", "114477");
 state.niri.sharing = true; state.onSharingChanged();
 ok("sharing the screen takes the message with the code off it at once", !state.noticeActive && state.keptCode !== null && state.sharing);
 state.niri.sharing = false; state.dropCode();
+const twice = Messages.rows(Messages.groups([{key:"n2",app:"Chat",summary:"Hi",body:"",at:2000},{key:"n1",app:"Chat",summary:"Hi",body:"",at:1000},{key:"m1",app:"Mail",summary:"Post",body:"",at:500}]));
+ok("a message folded under its repeat is still found by its own key", twice.findIndex(r => Messages.holds(r, "n1")) === 1 && twice.findIndex(r => Messages.holds(r, "n2")) === 1 && !Messages.holds(twice[0], "app:Chat") && !Messages.holds(twice[1], "") && !Messages.holds(undefined, "n1"));
 ok("a code reads in groups", JSON.stringify(["1234", "12345", "482913", "1234567", "20261224", ""].map(Messages.codeParts)) === JSON.stringify([["1234"], ["12345"], ["482", "913"], ["123", "4567"], ["2026", "1224"], []]));
 const d1 = note("Files", "Copied 3 files", "", { actions: [["default", "Show"]] });
 state.message(d1);
@@ -735,6 +773,8 @@ check "niri's own words for a screenshot are left out: the Core shows the pictur
 check "the same message again: every one is still written to the history file, before the Core folds it" 'sed -n "/onNotification: n => {/,/notices.core.message(n)/p" shell/Sources/Notices.qml | grep -q "notices.heard(n);" && grep -q "if (!n.transient) notices.keep(" shell/Sources/Notices.qml'
 check "Today and Everything today read one list, the day's, asked for again as each opens: a desktop that started again keeps the morning" '! grep -qE "notices\??\.recent" shell/Core/Today.qml shell/Core/Messages.qml && for f in Today Messages; do grep -q "notices?\.today(" "shell/Core/$f.qml" && grep -q "notices?\.recall()" "shell/Core/$f.qml" || exit 1; done && grep -q "return Messages.today(recent, lines, started, nowMs, recentCap)" shell/Sources/Notices.qml'
 check "a screen reader hears the count, on the notice and in Everything today" 'grep -q "core.noticeTimes > 1 ? Words.tr(\"{n} times\", { n: core.noticeTimes })" shell/Core/Notice.qml && grep -q "r.times > 1 ? Words.tr(\"{n} times\", { n: r.times })" shell/Core/Messages.qml'
+check "an answer being typed is kept by its message's key, through a new message, Esc and the app taking the message back" 'f=shell/Core/Messages.qml; grep -q "onTextChanged: if (item.answering) view.drafts\[view.replying\] = text" $f && grep -q "objectProp: \"key\"" $f && grep -q "chosen: Messages.holds(r, view.chosenKey)" $f && ! grep -q "field.text = \"\"" $f && grep -q "item.live || field.text !== \"\"" $f'
+check "Esc takes the keys off the line too: a later Enter never sends an answer given up" 'f=shell/Core/Messages.qml; grep -q "replying = \"\"; keys.forceActiveFocus()" $f && ! grep -q "view.forceActiveFocus" $f && grep -q "if (!item.answering) return;" $f'
 check "Notices.qml reads only what CoreState has" '[[ -z "$(grep -ohE "\bc\.[a-zA-Z_]+" shell/Sources/Notices.qml | sed "s/^c\.//" | sort -u | while read -r u; do grep -qx "$u" <<< "$defs" || echo "$u"; done)" ]]'
 check "the keys move through waiting notices, and leave Super+Shift+Up and Down to windows" 'grep -qE "^    Super\+Alt\+Page_Up .*\"notices\" \"previous\"; \}$" config/niri/takumi/defaults.kdl && grep -qE "^    Super\+Alt\+Page_Down .*\"notices\" \"next\"; \}$" config/niri/takumi/defaults.kdl && grep -q "^    Mod+Shift+Up    { move-window-up-or-to-workspace-up; }" config/niri/takumi/defaults.kdl && grep -q "function next(): void { noticesService.next(); }" shell/shell.qml && grep -q "function previous(): void { noticesService.previous(); }" shell/shell.qml'
 check "a link opens only through gio, never a command a message chose" '[[ $(grep -c "execDetached" shell/Core/Notice.qml) -eq 1 ]] && grep -q "execDetached(Apart.argv(\[\"gio\", \"open\", href\]))" shell/Core/Notice.qml && grep -q "onLinkActivated: link => notice.openLink(link)" shell/Core/Notice.qml'

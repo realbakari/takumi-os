@@ -495,6 +495,36 @@ ok("a button with no name is pressed as what it is said to be", models.hands_act
 ok("every tool of Hands' own becomes an act", kinds == {"part", "draw", "task", "ask", "teach", "computer"} and models.hands_act("x", "sound_volume", None) == {"id": "x", "name": "sound_volume", "input": {}, "kind": "takumi"})
 ok("every tool says what it needs", all(set(s["required"]) <= set(s["properties"]) and s["additionalProperties"] is False and d for _, d, s in models.HANDS_TOOLS))
 
+# --- 10. A service that has not said a word yet: broken off, the request ends at once, on a new line and on a kept one.
+class Mute(BaseHTTPRequestHandler):
+    protocol_version, waits = "HTTP/1.1", 0
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers["content-length"]))
+        time.sleep(Mute.waits)
+        try:
+            self.send_response(200)
+            self.send_header("content-length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+        except OSError:
+            pass
+
+    def log_message(self, *a): pass
+
+
+mute = ThreadingHTTPServer(("127.0.0.1", 0), Mute)
+mute.daemon_threads = True
+threading.Thread(target=mute.serve_forever, daemon=True).start()
+there = "http://127.0.0.1:%d/v1" % mute.server_port
+ok("an answer that is wanted comes whole", models.http_post(there, {}, b"{}", dropped=lambda: False) == (200, b"{}"))
+for line in ("kept", "new"):
+    if line == "new":
+        models._kept.clear()
+    Mute.waits, at = 6, time.monotonic()
+    got = models.http_post(there, {}, b"{}", dropped=lambda: time.monotonic() - at > 0.2)
+    ok("broken off before the first byte, on a %s line" % line, got == (0, b"") and time.monotonic() - at < 1)
+
 for f in fail:
     print("hands: " + f)
 sys.exit(1 if fail else 0)

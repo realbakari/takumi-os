@@ -433,5 +433,16 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
   check("the last step under way stays in sight, a short or missing plan is whole", W.steps(plan.map((s, i) => ({ text: s.text, state: i < 6 ? "completed" : "in_progress" })), 4).map(s => s.text).join("") === "4567" && W.steps(plan.slice(0, 2), 4).length === 2 && W.steps(undefined, 4).length === 0 && W.reached([]) === 0);
 }
 
+// Super+Tab (shell/Look/Recent.js).
+{
+  const R = load("shell/Look/Recent.js"), used = (id, secs) => ({ id, focus_timestamp: secs === null ? null : { secs, nanos: 5 } });
+  const ids = R.order([used(1, 10), used(2, 30), used(3, null), used(4, 20), used(5, null)], 1).map(w => w.id);
+  check("the one you are in, then the most recent, then those never used", ids.join() === "1,2,4,5,3");
+  check("a tap goes to the one before, from an empty workspace to the last one, with Shift to the oldest", R.first(ids, 1, 1) === 2 && R.first([2, 4], -1, 1) === 2 && R.first(ids, 1, -1) === 3 && R.first([1], 1, 1) === 1 && R.first([], -1, 1) === -1);
+  check("round and round, both ways; one that is gone starts again", R.step(ids, 3, 1) === 1 && R.step(ids, 1, -1) === 3 && R.step(ids, 9, 1) === 1 && R.step([], 1, 1) === -1);
+  check("one that closes gives its place to the next, the last to the one before", R.heir(ids, [1, 2, 5, 3], 4) === 5 && R.heir(ids, [1, 2, 4, 5], 3) === 5 && R.heir([1], [], 1) === -1);
+  check("a press as the keys write it, not an old one nor anything else", R.press("1000:app-previous", 1200).by === -1 && R.press("1000:app-previous", 1200).app && !R.press("1000:next", 1200).app && R.press("1000:next", 9000) === null && R.press("1000:quit", 1000) === null && R.press("next", 0) === null);
+}
+
 console.log("   " + n + " checks, " + failed + " failed");
 process.exit(failed ? 1 : 0);

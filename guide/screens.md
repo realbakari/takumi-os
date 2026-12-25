@@ -101,8 +101,10 @@ With a monitor plugged into a laptop, **Use only the external screen** turns
 the laptop's own screen off, for a laptop on a stand with its lid open.
 **Use the laptop screen again** turns it back on. If you unplug the monitor,
 the laptop screen comes back on by itself, so you are never left with no
-screen. This lasts until you log out; keeping it from one login to the next
-is not there yet.
+screen. Takumi remembers it for that monitor: plug it in again, or log in
+with it, and the laptop screen goes off by itself. If the monitor ever shows
+nothing, close the lid and open it: the laptop screen is back until you next
+log in.
 
 ## Brightness
 

@@ -4,7 +4,9 @@
 // has Copy code for as long as it can still work (the code itself is never drawn). One no longer open is what it
 // said, and a press opens its app. Up and Down go through the messages, Left and Right through a message's
 // buttons, Enter presses (with none chosen, what a press on the message does), Ctrl+C copies its code, Esc goes
-// back to Today. Typing anything else opens the Palette. Nothing here animates as you move: you do it often.
+// back to Today. Typing anything else opens the Palette. The chosen message and the one being answered are held by
+// their key, and what is typed by the message it is for: a message that arrives meanwhile moves the list, never the
+// choice, the line or its words, and a line closed unsent opens again with them. Nothing here animates as you move: you do it often.
 // See docs/notifications.md.
 import QtQuick
 import Quickshell
@@ -27,10 +29,21 @@ FocusScope {
     property real nowMs: Date.now()
     readonly property var all: notices?.today(nowMs) ?? []
     readonly property var rows: Messages.rows(Messages.groups(all))
-    property int current: -1                      // the message chosen, an index into rows
+    property string chosenKey: ""                 // the message chosen, by its key
+    readonly property int current: rows.findIndex(r => Messages.holds(r, chosenKey))
+    onRowsChanged: if (replying !== "") Qt.callLater(keepReply)
+    function keepReply() { if (active && replying !== "" && current >= 0) { list.forceLayout(); list.positionViewAtIndex(current, ListView.Contain); focusReply(); } }
+    // Enter acts only on what is seen: a chosen message that others have pushed away comes back into view first.
+    function seen() {
+        const it = list.itemAtIndex(current);
+        if (it && it.y + it.height > list.contentY && it.y < list.contentY + list.height) return true;
+        if (current >= 0) list.positionViewAtIndex(current, ListView.Contain);
+        return false;
+    }
     property int chip: -1                         // its button chosen, or -1 for the message itself
     property string replying: ""                  // the key of the message an answer is being typed for
     property double replyOpened: 0
+    property var drafts: ({})                     // what is typed and not sent, by the key it was opened with
     readonly property var here: current >= 0 && current < rows.length ? rows[current] : null
 
     onActiveChanged: {
@@ -38,14 +51,14 @@ FocusScope {
         nowMs = Date.now();
         notices?.recall();
         chip = -1; replying = "";
-        current = Messages.first(rows);
+        chosenKey = rows[Messages.first(rows)]?.key ?? "";
         list.positionViewAtBeginning();
         // Reply on a notice: straight to that message, its line open.
         const n = core.replyTo;
         core.replyTo = null;
         const at = n ? rows.findIndex(r => !r.head && r.n === n) : -1;
-        if (at >= 0) { current = at; openReply(rows[at]); list.positionViewAtIndex(at, ListView.Contain); }
-        else Qt.callLater(() => { if (view.active) view.forceActiveFocus(); });
+        if (at >= 0) { chosenKey = rows[at].key; openReply(rows[at]); list.positionViewAtIndex(at, ListView.Contain); }
+        else Qt.callLater(() => { if (view.active) keys.forceActiveFocus(); });
     }
     Timer { interval: 30000; repeat: true; running: view.active; onTriggered: view.nowMs = Date.now() }
 
@@ -81,17 +94,30 @@ FocusScope {
         const d = DesktopEntries.heuristicLookup(r.app);
         if (d) { Quickshell.execDetached(Apart.argv(["gtk-launch", d.id])); core.close(); }
     }
-    function openReply(r) { replying = r.key; replyOpened = Date.now(); Qt.callLater(() => { const f = view.replyField; if (f) f.forceActiveFocus(); }); }
-    function closeReply() { replying = ""; view.forceActiveFocus(); }
+    function openReply(r) { replying = r.key; replyOpened = Date.now(); Qt.callLater(focusReply); }
+    function focusReply() { if (active && replying !== "" && replyField) replyField.forceActiveFocus(); }
+    function closeReply() { replying = ""; keys.forceActiveFocus(); }
     property Item replyField: null
     function move(to) {
         if (to < 0) return;
-        current = to; chip = -1;
-        if (replying !== "" && rows[to]?.key !== replying) replying = "";
+        chosenKey = rows[to]?.key ?? ""; chip = -1;
+        if (replying !== "" && !Messages.holds(rows[to], replying)) closeReply();
         list.positionViewAtIndex(to, ListView.Contain);
     }
 
+    // Has the keys while no line is open. The scope alone would hand them back to the line last typed in, hidden or not,
+    // and an Enter after Esc would send the answer that was given up.
+    Item { id: keys; focus: true }
     Keys.onPressed: event => {
+        // An answer is open and its line has not got the keys (it is being drawn anew): a letter is still the answer's,
+        // never the Palette's, and Enter opens nothing.
+        if (replying !== "" && !replyField?.activeFocus && event.key !== Qt.Key_Escape) {
+            const typed = event.text.length > 0 && event.text >= " " && event.key !== Qt.Key_Delete && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier));
+            if (typed) { drafts[replying] = (drafts[replying] ?? "") + event.text; if (replyField) replyField.restore(); }
+            keepReply();
+            event.accepted = true;
+            return;
+        }
         const bs = buttons(here);
         switch (event.key) {
         case Qt.Key_Escape: core.today(); break;
@@ -101,7 +127,7 @@ FocusScope {
         case Qt.Key_End: move(Messages.last(rows)); break;
         case Qt.Key_Right: case Qt.Key_Tab: if (bs.length) chip = Math.min(bs.length - 1, chip + 1); break;
         case Qt.Key_Left: case Qt.Key_Backtab: chip = Math.max(-1, chip - 1); break;
-        case Qt.Key_Return: case Qt.Key_Enter: if (chip >= 0 && chip < bs.length) press(here, bs[chip]); else open(here); break;
+        case Qt.Key_Return: case Qt.Key_Enter: if (!seen()) break; if (chip >= 0 && chip < bs.length) press(here, bs[chip]); else open(here); break;
         case Qt.Key_Copy: if (bs.some(b => b.id === "copy")) notices.copyCode(here); break;
         default:
             if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C) { if (bs.some(b => b.id === "copy")) notices.copyCode(here); break; }
@@ -156,7 +182,7 @@ FocusScope {
         width: parent.width - 2 * Style.stepBlock
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        model: view.rows
+        model: ScriptModel { values: view.rows; objectProp: "key" }      // a row stays the same one while others come
         spacing: Style.rowGap
         // Moving through the list is done many times an hour: the selection jumps, it does not travel.
         highlightFollowsCurrentItem: false
@@ -199,12 +225,13 @@ FocusScope {
             id: item
             readonly property var r: parent ? parent.row : null
             readonly property int at: parent ? parent.at : -1
-            readonly property bool chosen: at === view.current
+            readonly property bool chosen: Messages.holds(r, view.chosenKey)
             readonly property var bs: view.buttons(r)
             readonly property bool live: !!r && r.n !== null && r.n !== undefined
-            readonly property bool answering: !!r && view.replying === r.key
+            readonly property bool answering: Messages.holds(r, view.replying)
             width: list.width
             height: words.implicitHeight + 2 * Style.stepItem
+            onHeightChanged: if (answering) Qt.callLater(view.keepReply)
             radius: Style.rowRadius
             color: area.pressed ? Theme.tint(Style.fillPressed) : chosen ? Theme.accentTint(Style.fillSelected) : area.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
             Accessible.role: Accessible.ListItem
@@ -273,9 +300,12 @@ FocusScope {
                         }
                     }
                 }
-                // An answer typed in place: Enter sends it, Esc closes the line.
+                // An answer typed in place: Enter sends it, Esc closes the line. Once the app has taken its message back
+                // there is nobody to send it to; the words stay, to copy.
+                Item { visible: line.visible; width: 1; height: Style.stepTight }      // off the words or the buttons above
                 Rectangle {
-                    visible: item.answering && item.live
+                    id: line
+                    visible: item.answering && (item.live || field.text !== "")
                     width: parent.width; height: Style.space(36)
                     radius: Style.slotRadius
                     color: Theme.tint(Style.fillField)
@@ -290,8 +320,12 @@ FocusScope {
                         selectedTextColor: Theme.foreground
                         cursorDelegate: Caret {}
                         font.family: Style.uiFamily; font.pixelSize: Style.body
-                        Component.onCompleted: if (item.answering) view.replyField = field
-                        Connections { target: item; function onAnsweringChanged() { if (item.answering) { field.text = ""; view.replyField = field; } } }
+                        function restore() { text = view.drafts[view.replying] ?? ""; cursorPosition = length; }
+                        function take() { view.replyField = field; restore(); Qt.callLater(view.focusReply); }
+                        onTextChanged: if (item.answering) view.drafts[view.replying] = text
+                        Component.onCompleted: if (item.answering) take()
+                        Component.onDestruction: if (view.replyField === field) view.replyField = null
+                        Connections { target: item; function onAnsweringChanged() { if (item.answering) field.take(); } }
                         Label {
                             x: Style.hintPast
                             width: field.width - x
@@ -301,16 +335,24 @@ FocusScope {
                             font.pixelSize: Style.body; dim: Style.textFaint
                         }
                         Keys.onPressed: event => {
+                            if (!item.answering) return;
                             if (event.key === Qt.Key_Escape) { view.closeReply(); event.accepted = true; }
                             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                                 event.accepted = true;
                                 // The Enter that opened the line, pressed twice, does not send anything.
                                 if (Date.now() - view.replyOpened < Style.answerGuard) return;
-                                if (view.notices.reply(item.r, field.text)) { field.text = ""; view.closeReply(); }
+                                if (view.notices.reply(item.r, field.text)) { delete view.drafts[view.replying]; view.closeReply(); }
                             }
                             else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) { view.closeReply(); view.move(Messages.step(view.rows, view.current, event.key === Qt.Key_Down ? 1 : -1)); event.accepted = true; }
                         }
                     }
+                }
+                Label {
+                    visible: item.answering && !item.live && field.text !== ""
+                    width: parent.width
+                    text: Words.tr("This message can no longer be answered; what you wrote is still here to copy")
+                    font.pixelSize: Style.caption; dim: Style.textDim
+                    wrapMode: Text.Wrap
                 }
             }
         }

@@ -75,6 +75,17 @@ wifi_saved_uuids() { wifi_saved | N="$1" awk -F '\t' '$2 == ENVIRON["N"] { print
 # The name of the network in use, or nothing.
 wifi_current() { wifi_scan no | awk -F '\t' '$1 == 1 { sub(/^[^\t]*\t[^\t]*\t[^\t]*\t/, ""); print; exit }'; }
 
+# wifi_bands <name>: the bands that network is heard on, a line each, "1 5" for the one in use, "0 2.4" for another.
+wifi_bands() {
+  LC_ALL=C nmcli -t -e no -f IN-USE,FREQ,SSID device wifi list --rescan no 2>/dev/null | N="$1" awk '
+    { i = index($0, ":"); use = substr($0, 1, i - 1); rest = substr($0, i + 1); i = index(rest, ":"); mhz = rest + 0
+      if (substr(rest, i + 1) != ENVIRON["N"]) next
+      b = mhz < 3000 ? "2.4" : mhz < 5925 ? "5" : "6"
+      if (!(b in on)) order[++n] = b
+      if (use == "*") on[b] = 1; else on[b] += 0 }
+    END { for (i = 1; i <= n; i++) print on[order[i]], order[i] }' | sort -k2,2n
+}
+
 # Store a password in a saved profile without putting it on a command line, where any user could read
 # it in the process list: nmcli's editor reads it from stdin. nmcli drops spaces at either end.
 wifi_store_secret() {  # uuid property secret

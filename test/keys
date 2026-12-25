@@ -188,10 +188,20 @@ said=$(talk 'yes\n' commands/keys/layout remove us)
 check "remove the first, the password refused: 3 and nothing changed" '[[ "$said" == *"Nothing changed: the password was not given"*"rc=3" && -z "$(calls localectl)" ]]'
 reset; localed "us,ru" pc105 "" "" us
 res=$(layout remove us </dev/null)
-check "a keyboard without Latin letters left first: the password keyboard stays US English, nothing to ask ($res)" '[[ "$res" == 0* ]] && [[ "$(calls localectl)" == "localectl set-x11-keymap --no-convert ru pc105  " && -z "$(calls sudo)" ]]'
+check "US English stays in front of a keyboard without Latin letters: 4 ($res)" '[[ "$res" == "4|English (US) stays: your password is typed with it, and your other keyboard has no Latin letters" && -z "$(calls localectl)$(calls sudo)" ]]'
+reset; localed "de,ru" pc105 "" "" de
+said=$(talk 'yes\n' commands/keys/layout remove de)
+check "with only Russian left, US English comes in front of it, and the disk's prompt is told ($said)" '[[ "$said" == *"confirm From now on, type your password with English (US) when the computer starts and at the login screen. Go on?"*"done Removed German. Your keyboards: English (US), Russian."*"rc=0" ]] && grep -q "localectl set-x11-keymap --no-convert us,ru pc105  grp:alts_toggle$" "$FAKE/calls" && grep -q "^mkinitcpio -P" "$FAKE/calls"'
 reset; localed "ru" pc105 "" "" us
-res=$(layout add us)
-check "adding US English after Russian keeps Russian first ($res)" '[[ "$(calls localectl)" == "localectl set-x11-keymap --no-convert ru,us pc105  " ]]'
+mkdir -p "$HOME/.config/niri/takumi"; echo x > "$HOME/.config/niri/takumi/keyboard.kdl"
+said=$(talk 'yes\n' commands/keys/layout add us)
+check "US English goes in front of Russian, for the disk's prompt too, and what the migration left goes ($said)" '[[ "$said" == *"done Your password is typed with English (US) now. Left Alt and Right Alt together switch to your other keyboard."*"rc=0" ]] && grep -q "localectl set-x11-keymap --no-convert us,ru pc105  grp:alts_toggle$" "$FAKE/calls" && grep -q "^mkinitcpio -P" "$FAKE/calls" && [[ ! -e "$HOME/.config/niri/takumi/keyboard.kdl" ]]'
+reset; localed "ru,us" pc105 ",intl" "" us
+said=$(talk 'yes\n' commands/keys/layout add us intl)
+check "one that stands after Russian moves in front, with its variant ($said)" '[[ "$said" == *"rc=0" ]] && grep -q "localectl set-x11-keymap --no-convert us,ru pc105 intl, grp:alts_toggle$" "$FAKE/calls"'
+reset; localed "ru" pc105 "" "" us
+said=$(talk 'no\n' commands/keys/layout add us)
+check "  declined: 3 and nothing changed" '[[ "$said" == *"rc=3" && -z "$(calls localectl)" ]]'
 
 # --- adding as a conversation
 reset
@@ -473,6 +483,20 @@ goes_back --settle keys pointer tap off
 goes_back --settle keys pointer speed faster
 goes_back --settle keys pointer repeat slower
 reset; goes_back --part "Its software stays installed" --but "/installed |/fcitx5/|/autostart/org.fcitx" keys input add pinyin
+
+# Accent keys in a language that has no table for them, and nothing said where there is one (or one of your own).
+mkdir -p "$t/x11/en_US.UTF-8" "$t/plain"; printf 'en_US.UTF-8/Compose\t\tpt_BR.UTF-8\niso8859-1/Compose\t\tC\n' > "$t/x11/compose.dir"
+composed() { env -i PATH="$PATH" HOME="$t/plain" TAKUMI_X11_LOCALE="$t/x11" "$@" bash -c '. "'"$repo"'/lib/keys.sh"; keys_compose; echo "${XCOMPOSEFILE:-none}"'; }
+check "accent keys work in a language without a table of its own ($(composed LANG=sw_KE.UTF-8))" '[[ "$(composed LANG=sw_KE.UTF-8)" == "$t/x11/en_US.UTF-8/Compose" ]]'
+check "and are left alone where there is one, or yours" '[[ "$(composed LANG=pt_BR.UTF-8)" == none && "$(composed LANG=pt_BR.utf8)" == none && "$(composed)" == none && "$(composed LANG=sw_KE.UTF-8 XCOMPOSEFILE=/mine)" == /mine ]]'
+check "the login screen, the session and Setup all ask for it" 'for f in commands/greeter/main commands/session/start commands/setup/start; do grep -q "then keys_compose; fi" "$repo/$f" || exit 1; done; grep -q "import-environment XCOMPOSEFILE" "$repo/default/takumi-session"'
+# Homes made before: niri reads US English first from a file of its own, once, where the system has no Latin letters.
+m=$repo/migrations/20261225120000-latin-letters-first.sh
+old_home() { rm -rf "$t/old"; mkdir -p "$t/old/.config/niri/takumi" "$t/old/etc"; grep -v 'keyboard.kdl' "$repo/config/niri/takumi/defaults.kdl" > "$t/old/.config/niri/takumi/defaults.kdl"; printf '%s\n' "$@" > "$t/old/etc/vconsole.conf"; HOME="$t/old" TAKUMI_ETC="$t/old/etc" bash "$m" >/dev/null && HOME="$t/old" TAKUMI_ETC="$t/old/etc" bash "$m" >/dev/null; }
+old_home XKBLAYOUT=ru XKBVARIANT=phonetic; kdl=$t/old/.config/niri/takumi
+check "a home whose keyboard has no Latin letters gets US English first" 'grep -q "layout \"us,ru\"; variant \",phonetic\"" "$kdl/keyboard.kdl" && [[ $(grep -c "include optional=true \"keyboard.kdl\"" "$kdl/defaults.kdl") == 1 ]]'
+old_home XKBLAYOUT=fr
+check "a home with Latin letters keeps its keyboard" '[[ ! -e "$kdl/keyboard.kdl" ]]'
 
 echo "   $(grep -c '^check ' "$0") keyboard checks against a fake localed, sudo, niri and fcitx5"
 exit $status

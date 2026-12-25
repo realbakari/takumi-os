@@ -43,6 +43,9 @@ include optional=true "accessibility.kdl"
 // by that command. Its touchpad and mouse blocks replace the ones above: niri does not merge a pointing device's
 // block, so the file restates every setting. Missing until you change one.
 include optional=true "input.kdl"
+// US English in front of a keyboard without Latin letters, so a password can be typed, until the system's own list
+// has it (takumi doctor fix, docs/harmony-keys.md). Missing on nearly every computer.
+include optional=true "keyboard.kdl"
 // The screen a drawing tablet draws on (takumi keys tablet, docs/laptop-keys.md). Missing until you choose one:
 // then niri spreads it over every screen together.
 include optional=true "tablet.kdl"
@@ -115,30 +118,8 @@ hotkey-overlay { skip-at-startup; }
 // When niri cannot read its settings, the Core says so in Takumi's words (shell.qml), so niri's own banner is off.
 config-notification { disable-failed; }
 
-// Super+Tab (or Alt+Tab) goes back to the last window; keep holding Super (or Alt) and press Tab again to
-// choose among the recent ones, with Shift to go back. Super+` does the same among one app's windows.
-recent-windows {
-    // Keep a tap invisible. A hold shows a compact row of live previews.
-    open-delay-ms 120
-    highlight {
-        padding 10
-        corner-radius 14
-    }
-    previews {
-        max-height 180
-        max-scale 0.24
-    }
-    binds {
-        Mod+Tab         { next-window; }
-        Mod+Shift+Tab   { previous-window; }
-        Mod+grave       { next-window filter="app-id"; }
-        Mod+Shift+grave { previous-window filter="app-id"; }
-        Alt+Tab         { next-window; }
-        Alt+Shift+Tab   { previous-window; }
-        Alt+grave       { next-window filter="app-id"; }
-        Alt+Shift+grave { previous-window filter="app-id"; }
-    }
-}
+// Super+Tab is Takumi's own switcher (binds below, shell/Core/Switcher.qml, docs/the-strip.md), so niri's is off.
+recent-windows { off; }
 
 // Takumi's own motion (docs/design-language.md): a window rises a few points into place as it comes up from
 // clear, and sinks a little as it goes. niri draws them with these shaders (its wiki, Configuration:
@@ -332,6 +313,17 @@ binds {
     // only when it goes down, and repeats it while it is held, so the key adds the time of each press to a
     // file the shell watches (a qs call is too slow to repeat): presses 25 ms apart are a held key.
     Mod+Space hotkey-overlay-title="The Core (hold to talk)" { spawn-sh "date +%s%3N >> \"$XDG_RUNTIME_DIR/takumi-core-key\""; }
+    // Switching windows: a tap goes back to the last one; held, the windows show and Tab goes through them (docs/the-strip.md).
+    // Super+` stays among one app's windows. The first press is written to a file the shell watches, as Super+Space
+    // is; from then on the shell has the keyboard until you let go.
+    Mod+Tab         repeat=false { spawn-sh "date +%s%3N:next >> \"$XDG_RUNTIME_DIR/takumi-switch-key\""; }
+    Mod+Shift+Tab   repeat=false { spawn-sh "date +%s%3N:previous >> \"$XDG_RUNTIME_DIR/takumi-switch-key\""; }
+    Mod+grave       repeat=false { spawn-sh "date +%s%3N:app >> \"$XDG_RUNTIME_DIR/takumi-switch-key\""; }
+    Mod+Shift+grave repeat=false { spawn-sh "date +%s%3N:app-previous >> \"$XDG_RUNTIME_DIR/takumi-switch-key\""; }
+    Alt+Tab         repeat=false { spawn-sh "date +%s%3N:next >> \"$XDG_RUNTIME_DIR/takumi-switch-key\""; }
+    Alt+Shift+Tab   repeat=false { spawn-sh "date +%s%3N:previous >> \"$XDG_RUNTIME_DIR/takumi-switch-key\""; }
+    Alt+grave       repeat=false { spawn-sh "date +%s%3N:app >> \"$XDG_RUNTIME_DIR/takumi-switch-key\""; }
+    Alt+Shift+grave repeat=false { spawn-sh "date +%s%3N:app-previous >> \"$XDG_RUNTIME_DIR/takumi-switch-key\""; }
     // Hands works the computer with you; pressed again, it stops (docs/hands.md). Once per press: held, it would
     // start and stop forty times a second.
     Super+Alt+Space repeat=false hotkey-overlay-title="Hands: start or stop" { spawn "takumi" "hands"; }

@@ -33,9 +33,7 @@ if [[ $system == yes ]]; then
   etc=${TAKUMI_SETUP_ETC:-/etc}
   put() { printf '%s\n' "$2" > "$1.new" && chmod 644 "$1.new" && mv -f "$1.new" "$1"; }
   ln -sf "$TAKUMI_ZONEINFO/$zone" "$etc/localtime"                                  # /etc/localtime
-  # The keyboard as an install writes it: niri reads XKB* through systemd-localed (commands/setup/install).
-  put "$etc/vconsole.conf" "$(printf 'KEYMAP=%s\nXKBLAYOUT=%s\nXKBMODEL=pc105\nXKBVARIANT=%s' \
-    "$(setup_console_keymap "$layout" "$variant")" "$layout" "$variant")"           # /etc/vconsole.conf
+  put "$etc/vconsole.conf" "$(setup_vconsole "$layout" "$variant")"                  # /etc/vconsole.conf, as an install writes it
   if [[ "$locale" != en_US.UTF-8 ]]; then
     gen=$etc/locale.gen
     grep -q "^#\{0,1\}[[:space:]]*$locale UTF-8" "$gen" 2>/dev/null || echo "#$locale UTF-8" >> "$gen"

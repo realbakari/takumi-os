@@ -27,7 +27,10 @@ case "$a" in
   *" networking connectivity check "*) if [[ -s "$FAKE/later" ]]; then head -n 1 "$FAKE/later"; sed 1d "$FAKE/later" > "$FAKE/later.n"; mv "$FAKE/later.n" "$FAKE/later"; elif [[ -e "$FAKE/not-allowed" ]]; then echo "Error: Not authorized to recheck connectivity." >&2; exit 1; else echo full; fi ;;
   *" -f STATE general "*) echo "connected (site only)" ;;
   *" general permissions "*) echo "org.freedesktop.NetworkManager.settings.modify.system:$(cat "$FAKE/perm")" ;;
+  *" -f IN-USE,FREQ,SSID device wifi list "*) cat "$FAKE/freq" ;;
   *" device wifi list "*) cat "$FAKE/scan" ;;
+  *" -f UUID,TYPE connection show --active "*) printf 'bbbb:802-3-ethernet\naaaa:802-11-wireless\n' ;;
+  *" -g 802-11-wireless.band "*) cat "$FAKE/band" 2>/dev/null || true ;;
   *" -f UUID,TYPE,TIMESTAMP connection show "*) cat "$FAKE/profiles" ;;
   *" connection.uuid,802-11-wireless.ssid,802-11-wireless.mode connection show "*) cat "$FAKE/blocks" ;;
   *" connection add "*) echo "Connection 'x' (11111111-2222-3333-4444-555555555555) successfully added." ;;
@@ -39,6 +42,7 @@ case "$a" in
       secrets) echo "Error: Connection activation failed: Secrets were required, but not provided"; exit 4 ;;
       *) echo "Error: Timeout expired (60 seconds)"; exit 3 ;;
     esac ;;
+  *" 802-11-wireless.band "*) printf '%s' "${!#}" > "$FAKE/band" ;;
   *" connection delete "*|*" connection modify "*) : ;;
   *" -g 802-11-wireless-security.key-mgmt "*) echo wpa-psk ;;
   *" -g 802-11-wireless-security.psk "*) echo "lantern:42 moss" ;;
@@ -117,6 +121,24 @@ check "Wi-Fi off: one row turns it on" '[[ "$(rows wifi | jq -r .title)" == "Tur
 printf 'ethernet:connected\n' > "$FAKE/devices"
 check "no Wi-Fi here" '[[ "$(rows wifi | jq -r ".title + \"|\" + .subtitle")" == "No Wi-Fi on this computer|Connected by cable" ]]'
 check "no Wi-Fi here, other words: nothing" '[[ -z "$(rows zebra)" ]]'
+
+# One band of a network that has several.
+band() { local rc=0; TAKUMI_UNDO_FILE=$FAKE/undo commands/wifi/band "$@" 2>&1 | tail -n 1 || rc=$?; return "$rc"; }
+reset; printf '%s\n' '*:2437 MHz:Takumi Home' ' :5180 MHz:Takumi Home' ' :5180 MHz:Attic: 5G' ' :2412 MHz:Takumi Home' > "$FAKE/freq"
+check "band: which is in use and which there are ($(band))" '[[ "$(band)" == "Takumi Home is on 2.4 GHz. Heard here: 2.4 · 5 GHz" ]] && ! grep -q "connection up\|modify" "$FAKE/calls"'
+check "band: a row for each, by its words" '[[ "$(rows "wifi band" | jq -r .title | tr "\n" "|")" == "Keep Wi-Fi to 2.4 GHz|Keep Wi-Fi to 5 GHz|Let the computer choose the band|" && "$(rows "5 ghz" | jq -r .title | head -n 1)" == *GHz* ]]'
+check "band: no such row among the networks" '! rows wifi | grep -q wifi-band'
+rc=0; said=$(band 6) || rc=$?
+check "band: one the network is not on is refused, nothing touched ($said)" '[[ $rc -eq 4 && "$said" == "Takumi Home is not heard on 6 GHz here" ]] && ! grep -q modify "$FAKE/calls"'
+said=$(band 5)
+check "band: 5 GHz kept, joined again there, and the line back ($said)" '[[ "$said" == "Takumi Home is kept to 5 GHz" && "$(cat "$FAKE/band")" == a && "$(cat "$FAKE/undo")" == "takumi wifi band auto" ]] && grep -q "connection up uuid aaaa" "$FAKE/calls"'
+check "band: said again, nothing is joined again" '[[ "$(band 5)" == "Takumi Home is already kept to 5 GHz" && "$(grep -c "connection up" "$FAKE/calls")" == 1 ]]'
+printf 'timeout\nok\n' > "$FAKE/up"; rc=0; said=$(band 2.4) || rc=$?
+check "band: no answer there: the setting and the connection go back ($said)" '[[ $rc -eq 1 && "$said" == *"so it is back as it was" && "$(cat "$FAKE/band")" == a ]]'
+said=$(band auto)
+check "band: the computer chooses again" '[[ "$said" == "The computer chooses the band of Takumi Home again" && -z "$(cat "$FAKE/band")" ]]'
+rc=0; band 7 >/dev/null || rc=$?
+check "band: a band there is not: 2" '[[ $rc -eq 2 ]]'
 
 join() { local out rc=0; out=$(commands/wifi/join "$@") || rc=$?; printf '%s|%s' "$rc" "$(tail -n 1 <<< "$out")"; }
 reset
@@ -393,6 +415,8 @@ check "a browser that cannot be asked for such a window: the page opens in it, i
 rm -f "$t/bin/sleep" "$t/bin/ip" "$t/bin/systemctl" "$t/bin/systemd-run"
 . test/goes-back.sh
 goes_back --settle switch wifi off
+printf '%s\n' '*:2437 MHz:Takumi Home' ' :5180 MHz:Takumi Home' > "$FAKE/freq"; : > "$FAKE/band"; echo ok > "$FAKE/up"
+goes_back wifi band 5
 rm -rf "${h:?}/state"; mkdir -p "$h/state"
 HOT=$h/state PATH="$h/bin:$PATH" goes_back --part "Its name and password are kept for the next time" --but "/state/" wifi hotspot on
 DNSLOG=$d/calls NOPASS=$d/nopass TAKUMI_DNS_CONF=$d/etc/90-takumi-dns.conf PATH="$d/bin:$PATH" goes_back dns main quad9
