@@ -28,6 +28,14 @@ memory() {
        END { printf "Memory: %.1f GiB free of %.1f GiB\nSwap: %.1f GiB used of %.1f GiB\n",
              v["MemAvailable"], v["MemTotal"], v["SwapTotal"] - v["SwapFree"], v["SwapTotal"] }' "$root/proc/meminfo" 2>/dev/null || echo "unknown"
 }
+# Who holds it: your ten largest programs by name, what they share counted once (Pss), and what of them is in the swap.
+holders() {
+  { for p in "$root"/proc/[0-9]*; do
+      [[ -r "$p/smaps_rollup" ]] || continue
+      awk -v name="$(cat "$p/comm" 2>/dev/null)" '/^Pss:/ { m = $2 } /^SwapPss:/ { s = $2 } END { if (m + s) printf "%s\t%d\t%d\n", name, m, s }' "$p/smaps_rollup" 2>/dev/null || true
+    done; } | awk -F '\t' '{ m[$1] += $2; s[$1] += $3; n[$1]++ }
+      END { for (k in m) printf "%d\t%s%s: %d MB, and %d MB in the swap\n", m[k] + s[k], k, (n[k] > 1 ? " (" n[k] " processes)" : ""), m[k] / 1024, s[k] / 1024 }' | sort -rn | awk 'NR <= 10' | cut -f 2-
+}
 # What the desktop itself has cost since it started. At rest it draws nothing (docs/shell.md, Motion), so a few
 # percent is a day's work, and much more is something that never stops moving.
 drawing() {
@@ -188,7 +196,7 @@ fold() {
     { systemd-analyze time; systemd-analyze blame --no-pager | grep -v '\.device$' | head -n 12; echo; echo "Your session:"
       systemd-analyze --user time; systemd-analyze --user blame --no-pager | grep -v '\.device$' | head -n 12; } 2>&1 || true
   else echo unknown; fi
-  echo; echo "## memory"; memory
+  echo; echo "## memory"; memory; holders; takumi pulse lean status 2>&1 || true
   echo; echo "## what drawing the desktop has cost"; drawing
   echo; echo "## last crash or closed to free memory"; takumi debug crash 2>&1 || true
   echo; echo "## hands, its last sessions"; hands_sessions

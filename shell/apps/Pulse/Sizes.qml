@@ -39,4 +39,5 @@ Singleton {
     readonly property real quietBelow:  0.5                    // percent: under this a program is quiet
     readonly property int flows:        1024                   // bytes a second: under this nothing is passing
     readonly property real waits:       5                      // percent of ten seconds: over this, waiting is said
+    readonly property int leanEvery:    10000                  // ms between looks at which apps rest
 }

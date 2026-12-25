@@ -112,6 +112,9 @@ undoes itself. To change only the text, type `text bigger`. More in
 - Type `free up space` for **Free up space**. It removes old downloaded
   updates, older systems and old logs, and empties the Trash only if you
   say so. It asks once before it starts, and your files are not touched.
+- With less than 6 GB of memory, apps you left a while ago rest by themselves
+  when it runs short, and go on where they were when you come back. **Pulse**
+  says which, and has the switch.
 - Type `what's slow` to open Computer Health at **Memory and processor**:
   what is using the processor and memory right now, by app, and how full
   the memory is. `Super+Space` and `btop` shows every process.

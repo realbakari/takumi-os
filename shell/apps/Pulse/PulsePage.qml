@@ -536,7 +536,35 @@ Item {
                 Note {
                     width: parent.width
                     text: memBox.holders.map(p => p.name + " " + page.store.size(p.memory).replace(/ /g, "\u00a0")).join(" · ")
-                          + (now && now.memory.swapUsed > 0 ? "\n" + Words.tr("{size} has been moved out to the disk", { size: page.store.size(now.memory.swapUsed) }) : "")
+                          + (now && now.memory.swapUsed > 0 ? "\n" + Words.tr("{size} more is set aside to make room", { size: page.store.size(now.memory.swapUsed) }) : "")
+                }
+            }
+
+            // Apps you are not using give their memory back when it runs short (takumi pulse lean).
+            Item {
+                width: parent.width
+                visible: page.store !== null && page.store.lean !== null
+                height: Math.max(leanSwitch.height, leanWords.height)
+                Column {
+                    id: leanWords
+                    anchors { left: parent.left; right: leanSwitch.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                    spacing: Style.stepHair
+                    Label { width: parent.width; text: leanSwitch.name; font.pixelSize: Style.caption; wrapMode: Text.WordWrap }
+                    Note {
+                        width: parent.width
+                        readonly property var names: page.store ? page.store.resting.map(a => a.name).filter((n, i, all) => all.indexOf(n) === i) : []
+                        text: !page.store ? "" : page.store.leanFailed !== "" ? page.store.leanFailed
+                            : names.length > 0 ? Words.tr("Resting: {apps} · {size} less", { apps: names.join(", "), size: page.store.size(page.store.restingLess) })
+                            : leanSwitch.checked ? Words.tr("Only when memory runs short, and only apps you left a while ago") : Words.tr("Every open app keeps its memory")
+                    }
+                }
+                Switch {
+                    id: leanSwitch
+                    // Clear of the page's edge, which clips: its focus ring stands outside it.
+                    anchors { right: parent.right; rightMargin: Style.stepTight; verticalCenter: parent.verticalCenter }
+                    name: Words.tr("Rest apps you are not using")
+                    checked: page.store !== null && page.store.lean !== null && page.store.lean.on === true
+                    onToggled: on => page.store.setLean(on)
                 }
             }
 

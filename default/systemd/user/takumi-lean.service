@@ -1,0 +1,12 @@
+[Unit]
+Description=Takumi: rest the apps you are not using when memory runs short (takumi pulse lean)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+# Ends at once, and stays ended, when this computer has the memory or you turned it off (docs/tuning.md "Apps that rest").
+Environment=TAKUMI_WHO=takumi
+ExecStart=/usr/bin/takumi pulse lean --watch
+Restart=on-failure
+RestartSec=10
+Nice=10

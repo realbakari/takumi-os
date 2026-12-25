@@ -159,6 +159,24 @@ Item {
         onStarted: { store.failed = false; store.failedWhy = ""; }
         onExited: { store.failed = true; store.lastAt = Style.formatTime(new Date()); }
     }
+    // Apps that rest when memory runs short (takumi pulse lean): { choice, on, apps: [{ name, was, now }] }.
+    property var lean: null
+    readonly property var resting: lean && lean.on && Array.isArray(lean.apps) ? lean.apps : []
+    readonly property real restingLess: resting.reduce((sum, a) => sum + Math.max(0, a.was - a.now), 0)
+    property string leanFailed: ""
+    function setLean(on) { if (leanSet.running) return; leanFailed = ""; leanSet.command = ["takumi", "pulse", "lean", on ? "on" : "off"]; leanSet.running = true; }
+    Process {
+        id: leanRead
+        command: ["takumi", "pulse", "lean", "status", "--json"]
+        running: true
+        stdout: StdioCollector { onStreamFinished: { try { store.lean = JSON.parse(text); } catch (e) {} } }
+    }
+    Process {
+        id: leanSet
+        stderr: StdioCollector { id: leanErr }
+        onExited: code => { if (code !== 0) store.leanFailed = leanErr.text.trim().split("\n").pop(); leanRead.running = true; }
+    }
+    Timer { interval: Sizes.leanEvery; repeat: true; running: true; onTriggered: if (!leanSet.running) leanRead.running = true }
     // Try again: the reader started anew; what it read before stays on screen until the first new reading.
     function readAgain() { if (!watch.running) watch.running = true; }
 }

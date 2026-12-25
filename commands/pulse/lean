@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Rest the apps you are not using when memory runs short, so the one you are in has room; they go on where they were when you come back
+usage: [auto|on|off|status]
+example: takumi pulse lean
+example: takumi pulse lean on
+example: takumi pulse lean off
+risk: 0
+title: Rest apps you are not using
+words: lean mode memory ram low small slow full save free apps sleep background
+glyph: chip
+converse: yes
+thing: Resting unused apps
+undo: said
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/pulse/lean.py" ]] && { lib=$l; . "$l/core.sh"; . "$l/undo.sh"; break; }; done
+[[ -n "${lib:-}" ]] && declare -F undo_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# auto, as it comes: on with less than 6 GB of memory. on: whatever there is. Kept in ~/.config/takumi/pulse.toml, and
+# done by takumi-lean.service (--watch, lib/pulse/lean.py, docs/tuning.md "Apps that rest"). Without a word, or with
+# status, it says how it stands; status --json is {choice, on, apps: [{name, was, now}]}.
+# Exit status: 0 done · 1 this computer cannot (no niri session, or the service did not start) · 2 usage.
+use="usage: takumi pulse lean [auto|on|off|status [--json]]"
+file=$HOME/.config/takumi/pulse.toml
+choice=$(sed -nE 's/^lean *= *"(auto|on|off)".*/\1/p' "$file" 2>/dev/null | tail -n 1 || true); choice=${choice:-auto}
+kb=$(awk '/^MemTotal:/ { print $2; exit }' "${TAKUMI_PROC:-/proc}/meminfo" 2>/dev/null || true); [[ "$kb" =~ ^[0-9]+$ ]] || kb=0
+on_now() { [[ $1 == on ]] || { [[ $1 == auto ]] && (( kb > 0 && kb < 6000000 )); }; }
+case "${1:-status}" in
+  --watch)
+    [[ $choice != off ]] || exit 0
+    exec python3 -I "$lib/pulse/lean.py" watch "$choice" ;;
+  status)
+    apps='[]'; state=${XDG_RUNTIME_DIR:-/nonexistent}/takumi/lean.json
+    [[ ! -s "$state" ]] || apps=$(jq -c '.apps // []' "$state" 2>/dev/null) || apps='[]'
+    if [[ "${2:-}" == --json ]]; then
+      jq -cn --arg c "$choice" --argjson a "${apps:-[]}" --argjson on "$(on_now "$choice" && echo true || echo false)" '{choice: $c, on: $on, apps: $a}'; exit 0
+    fi
+    [[ $# -le 1 ]] || { echo "$use" >&2; exit 2; }
+    if ! on_now "$choice"; then
+      if [[ $choice == off ]]; then core_done "Unused apps stay in memory"
+      else core_done "This computer has enough memory, so apps are not rested. takumi pulse lean on does it anyway"; fi
+    elif n=$(jq length <<< "$apps"); (( n == 0 )); then core_done "Apps you leave for a while rest when memory runs short. None is resting now"
+    else
+      who=$(jq -r 'map(.name) | unique | join(", ")' <<< "$apps"); mb=$(jq '[.[] | .was - .now] | add / 1048576 | round' <<< "$apps")
+      core_done "$(words "Resting: {apps}. They hold {n} MB less" apps="$who" n="$mb")"
+    fi
+    exit 0 ;;
+  auto|on|off) [[ $# == 1 ]] || { echo "$use" >&2; exit 2; } ;;
+  *) echo "$use" >&2; exit 2 ;;
+esac
+want=$1
+if [[ $want != "$choice" ]]; then
+  undo_note pulse lean "$choice"
+  mkdir -p "${file%/*}"
+  # Only the lean line changes; the rest of the file is yours.
+  tmp=$(mktemp "$file.XXXXXX")
+  grep -v '^lean[[:space:]]*=' "$file" > "$tmp" 2>/dev/null || true
+  [[ $want == auto ]] || printf 'lean = "%s"\n' "$want" >> "$tmp"   # auto is how it comes: no line
+  if [[ -s "$tmp" ]]; then mv "$tmp" "$file"; else rm -f "$tmp" "$file"; fi
+fi
+if on_now "$want"; then
+  systemctl --user restart takumi-lean.service >/dev/null 2>&1 || core_fail 1 "Kept, and it starts at your next login: its service did not start now"
+  core_done "Apps you leave for a while now rest when memory runs short"
+else
+  systemctl --user stop takumi-lean.service >/dev/null 2>&1 || true
+  if [[ $want == off ]]; then core_done "Unused apps stay in memory"
+  else core_done "This computer has enough memory, so apps are not rested. takumi pulse lean on does it anyway"; fi
+fi

@@ -816,7 +816,20 @@
     "Script": "Not read by a native speaker yet.",
     "Web page": "Not read by a native speaker yet.",
     "Plain text": "Not read by a native speaker yet.",
-    "Rename to {name}": "Not read by a native speaker yet."
+    "Rename to {name}": "Not read by a native speaker yet.",
+    "{size} more is set aside to make room": "Not read by a native speaker yet.",
+    "Unused apps stay in memory": "Not read by a native speaker yet.",
+    "This computer has enough memory, so apps are not rested. takumi pulse lean on does it anyway": "Not read by a native speaker yet.",
+    "Resting: {apps}. They hold {n} MB less": "Not read by a native speaker yet.",
+    "Resting: {apps} · {size} less": "Not read by a native speaker yet.",
+    "Rest apps you are not using": "Not read by a native speaker yet.",
+    "Only when memory runs short, and only apps you left a while ago": "Not read by a native speaker yet.",
+    "Kept, and it starts at your next login: its service did not start now": "Not read by a native speaker yet.",
+    "Every open app keeps its memory": "Not read by a native speaker yet.",
+    "Apps you leave for a while rest when memory runs short. None is resting now": "Not read by a native speaker yet.",
+    "Apps you leave for a while now rest when memory runs short": "Not read by a native speaker yet.",
+    "Rest the apps you are not using when memory runs short, so the one you are in has room; they go on where they were when you come back": "Not read by a native speaker yet.",
+    "Resting unused apps": "Not read by a native speaker yet."
   },
   "Too many wrong tries: wait a few minutes": "試行回数が多すぎます。数分待ってください",
   "Wrong password. Try again": "パスワードが違います。もう一度お試しください",
@@ -5710,7 +5723,6 @@
   "{repeat}, {n} times": {
     "other": "{repeat}、{n} 回"
   },
-  "{size} has been moved out to the disk": "{size} がディスクに退避されています",
   "{size} in files": "ファイル {size}",
   "{size} in memory": "メモリ {size}",
   "{song} by {artist}": "{song} ({artist})",
@@ -9090,5 +9102,18 @@
   "Script": "スクリプト",
   "Web page": "ウェブページ",
   "Plain text": "プレーンテキスト",
-  "Rename to {name}": "{name} に名前を変更"
+  "Rename to {name}": "{name} に名前を変更",
+  "{size} more is set aside to make room": "さらに {size} を脇に寄せて空きを作っています",
+  "Unused apps stay in memory": "使っていないアプリもメモリに残ります",
+  "This computer has enough memory, so apps are not rested. takumi pulse lean on does it anyway": "このコンピューターにはメモリが十分あるので、アプリを休ませません。takumi pulse lean on なら休ませます",
+  "Resting: {apps}. They hold {n} MB less": "休止中: {apps}。使用メモリが {n} MB 減っています",
+  "Resting: {apps} · {size} less": "休止中: {apps} · {size} 減",
+  "Rest apps you are not using": "使っていないアプリを休ませる",
+  "Only when memory runs short, and only apps you left a while ago": "メモリが足りないときだけ、しばらく離れているアプリだけ",
+  "Kept, and it starts at your next login: its service did not start now": "保存しました。今はサービスが起動しなかったため、次のログインで始まります",
+  "Every open app keeps its memory": "開いているアプリはすべてメモリを保ちます",
+  "Apps you leave for a while rest when memory runs short. None is resting now": "しばらく離れたアプリは、メモリが足りなくなると休みます。今休んでいるものはありません",
+  "Apps you leave for a while now rest when memory runs short": "これからは、しばらく離れたアプリはメモリが足りなくなると休みます",
+  "Rest the apps you are not using when memory runs short, so the one you are in has room; they go on where they were when you come back": "メモリが足りないときに使っていないアプリを休ませ、使っているアプリに空きを作ります。戻れば続きから使えます",
+  "Resting unused apps": "使っていないアプリの休止"
 }

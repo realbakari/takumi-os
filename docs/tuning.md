@@ -112,6 +112,29 @@ in `etc/systemd/user.conf.d/10-takumi.conf`). systemd's own default would end
 that app too. The pressure rule (60% for 20 seconds) still stops a whole app,
 for a slowdown that is not one program running away.
 
+## Apps that rest
+
+`takumi pulse lean`, on by itself with less than 6 GB of memory. When less than 40% of the memory is free, the apps
+you have not been in for ten minutes (three, under 15%) are pressed small, the one left longest first, until half is
+free. A pressed app keeps running. `takumi-lean.service` (`lib/pulse/lean.py`) asks the kernel, through the app's own
+group, to move what the app has not touched into the compressed swap
+([memory.reclaim](https://docs.kernel.org/admin-guide/cgroup-v2.html)); the kernel gives each page back when the app
+reaches for it. No password: your own service manager owns the groups your apps run in.
+
+It goes 32 MB at a time and stops when you come back to the app, when the app takes a quarter of the last step back
+(it is in use: music, a download), when a quarter of the app is left, or when a fifth of the swap is. It leaves alone
+the app you are in, one using more than a quarter of a core, one under 40 MB, the desktop, and anything outside
+`app.slice`. The shell starts every app in a group of its own there (`shell/Look/Apart.js`).
+
+Measured in the test VM (3 GB) with Firefox on one plain page: 557 MB became 275 MB, some 230 MB more was free, and
+it stayed so. Coming back, the window was drawn within a tenth of a second and 99 MB was read back over the next two.
+Pressing it cost 3 seconds of one core, once. Not measured: a laptop with a slow processor, where both take longer.
+
+`on` does it whatever memory there is, `off` never, `status` says who rests. The choice is `lean` in
+`~/.config/takumi/pulse.toml`. When it is off, or auto with memory enough, the service ends at once and nothing runs.
+The shell is not made smaller by it. Fewer memory arenas, one drawing thread for every window and no JIT were
+measured too, and each changed the shell's 330 MB by less than two runs differ, so none of them is set.
+
 ## Browser tabs that rest
 
 On a small computer the browser is most of the memory. `takumi app tabs on`

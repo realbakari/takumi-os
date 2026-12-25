@@ -140,7 +140,7 @@ check "without /proc it says so (1)" 'rc=0; out=$(takumi pulse 2>&1) || rc=$?; (
 mv "$TAKUMI_PROC/stat.away" "$TAKUMI_PROC/stat"
 # The window.
 w="shell/apps/pulse.qml shell/apps/Pulse"
-check "the window reads through takumi pulse watch and runs nothing else" '[[ "$(grep -rhoE "command: \[[^]]*\]" $w | sort -u)" == "command: [\"takumi\", \"pulse\", \"watch\"]" ]] && ! grep -rqE "FileView|\"sh\"|\"bash\"|\"kill\"|pkill" $w'
+check "the window reads through takumi pulse watch and runs nothing else" '[[ "$(grep -rhoE "command: \[[^]]*\]" $w | sort -u)" == "command: [\"takumi\", \"pulse\", \"lean\", \"status\", \"--json\"]"$'"'"'\n'"'"'"command: [\"takumi\", \"pulse\", \"watch\"]" ]] && ! grep -rqE "FileView|\"sh\"|\"bash\"|\"kill\"|pkill" $w'
 check "quitting is one takumi pulse quit, run where its last line is heard" '! grep -rq "execDetached" $w && grep -rq "send(\[\"takumi\", \"pulse\", \"quit\"" $w && grep -q "onExited: code => { store.heard(code, quitOut.text, quitErr.text)" shell/apps/Pulse/PulseModel.qml'
 check "ending a program now is a held press" 'grep -q "held: true; onDone: page.store.quit(chosenBox.who.id, true)" shell/apps/Pulse/PulsePage.qml && grep -q "duration: Sizes.hold" shell/apps/Pulse/PulsePage.qml'
 check "only a program of yours has the buttons" 'grep -q "chosenBox.who.kind === \"mine\"" shell/apps/Pulse/PulsePage.qml'
@@ -154,6 +154,36 @@ if command -v node >/dev/null; then
 fi
 
 check "find a program: the list, the arrows and the count follow what is found; Ctrl+F and / reach it" 'grep -q "list = store.found.slice(0, fit)" shell/apps/Pulse/PulsePage.qml && grep -q "const list = found;" shell/apps/Pulse/PulseModel.qml && grep -q "Words.tr(\"{n} of {total}\"" shell/apps/Pulse/PulsePage.qml && grep -q "event.key === Qt.Key_Slash)) { page.focusFind()" shell/apps/pulse.qml'
+
+# Apps that rest when memory runs short (takumi pulse lean, lib/pulse/lean.py).
+check "which apps rest, when, how far, and when it stops" 'python3 -I test/lean.py'
+export XDG_RUNTIME_DIR=$t/run; mkdir -p "$t/run/takumi"
+printf '#!/bin/sh\necho "$*" >> "%s/units"\n' "$t" > "$t/bin/systemctl"; chmod +x "$t/bin/systemctl"
+printf 'MemTotal: 3900000 kB\nMemAvailable: 1000000 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n' > "$TAKUMI_PROC/meminfo"
+lean() { takumi pulse lean "$@"; }
+check "lean: by itself on 4 GB" '[[ "$(lean status --json)" == "{\"choice\":\"auto\",\"on\":true,\"apps\":[]}" ]]'
+mkdir -p "$HOME/.config/takumi"; printf 'other = 1\n' > "$HOME/.config/takumi/pulse.toml"
+way=$t/way; TAKUMI_UNDO_FILE=$way lean off > "$t/said"
+check "lean off: kept beside your other lines, the service stopped, the way back said" '[[ "$(cat "$HOME/.config/takumi/pulse.toml")" == $'"'"'other = 1\nlean = "off"'"'"' ]] && grep -q "stop takumi-lean.service" "$t/units" && grep -q "pulse lean auto" "$way" && [[ "$(lean status --json)" == *"\"on\":false"* ]]'
+check "lean off: the watcher ends at once" 'lean --watch'
+lean on > /dev/null; check "lean on: one line, the service started again" '[[ "$(grep -c "^lean" "$HOME/.config/takumi/pulse.toml")" == 1 ]] && tail -n 1 "$t/units" | grep -q "restart takumi-lean.service"'
+printf '{"apps": [{"name": "Firefox", "was": 1000000000, "now": 250000000}]}\n' > "$t/run/takumi/lean.json"
+check "lean says who rests, and how much less they hold" '[[ "$(lean)" == "Resting: Firefox. They hold 715 MB less" ]]'
+lean auto > /dev/null; printf 'MemTotal: 16000000 kB\nMemAvailable: 1000000 kB\n' > "$TAKUMI_PROC/meminfo"
+check "lean: not by itself on 16 GB, and its watcher ends" '[[ "$(lean status --json)" == *"\"on\":false"* ]] && lean --watch'
+# What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
+. test/goes-back.sh
+goes_back --but '/units( |$)' pulse lean off
+lean on > /dev/null; goes_back --but '/units( |$)' pulse lean off; lean auto > /dev/null
+lean on > /dev/null; rm -f "$t/run/takumi/lean.json"
+cp "$t/bin/systemctl" "$t/bin/niri"; TAKUMI_CGROUPS=$t python3 -I lib/pulse/lean.py watch on & w=$!
+for _ in {1..50}; do [[ ! -e "$t/run/takumi/lean.json" ]] || break; sleep 0.1; done
+seen=no; [[ ! -e "$t/run/takumi/lean.json" ]] || seen=yes
+kill "$w"; kill "$w" 2> /dev/null || true; rc=0; wait "$w" || rc=$?
+check "lean: the watcher says who rests while it runs, and leaves nothing behind" '[[ $seen == yes && $rc == 0 && ! -e "$t/run/takumi/lean.json" ]]'
+lean auto > /dev/null
+rc=0; lean maybe 2> /dev/null || rc=$?; check "lean: a word it does not know is 2" '[[ $rc == 2 ]]'
+check "the session starts it" 'grep -q "takumi-lean.service" default/takumi-session && grep -qx "ExecStart=/usr/bin/takumi pulse lean --watch" default/systemd/user/takumi-lean.service'
 
 echo "   $n pulse checks"
 exit $status

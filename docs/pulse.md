@@ -51,7 +51,11 @@ the next step is yours: "firefox has not quit. Hold to end it now ends it; what 
 desktop, the system and the kernel have neither button, and say why under their name.
 
 **Memory.** A bar as full as memory is, with the four largest holders marked in it, and their names under
-it. What has been moved out to the disk is said when there is any.
+it. What the swap holds is said when there is any ("807 MB more is set aside to make room").
+
+**Rest apps you are not using.** The switch for `takumi pulse lean`, and under it who rests now and how much less
+they hold ("Resting: Firefox, Notes · 346 MB less"). How it works is in
+[tuning.md](tuning.md#apps-that-rest).
 
 **Waiting.** For the processor, memory and the disk: the share of the last ten seconds in which some program
 stood waiting for it, as the kernel measures it

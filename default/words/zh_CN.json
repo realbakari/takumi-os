@@ -805,7 +805,20 @@
     "Script": "Not read by a native speaker yet.",
     "Web page": "Not read by a native speaker yet.",
     "Plain text": "Not read by a native speaker yet.",
-    "Rename to {name}": "Not read by a native speaker yet."
+    "Rename to {name}": "Not read by a native speaker yet.",
+    "{size} more is set aside to make room": "Not read by a native speaker yet.",
+    "Unused apps stay in memory": "Not read by a native speaker yet.",
+    "This computer has enough memory, so apps are not rested. takumi pulse lean on does it anyway": "Not read by a native speaker yet.",
+    "Resting: {apps}. They hold {n} MB less": "Not read by a native speaker yet.",
+    "Resting: {apps} · {size} less": "Not read by a native speaker yet.",
+    "Rest apps you are not using": "Not read by a native speaker yet.",
+    "Only when memory runs short, and only apps you left a while ago": "Not read by a native speaker yet.",
+    "Kept, and it starts at your next login: its service did not start now": "Not read by a native speaker yet.",
+    "Every open app keeps its memory": "Not read by a native speaker yet.",
+    "Apps you leave for a while rest when memory runs short. None is resting now": "Not read by a native speaker yet.",
+    "Apps you leave for a while now rest when memory runs short": "Not read by a native speaker yet.",
+    "Rest the apps you are not using when memory runs short, so the one you are in has room; they go on where they were when you come back": "Not read by a native speaker yet.",
+    "Resting unused apps": "Not read by a native speaker yet."
   },
   "Too many wrong tries: wait a few minutes": "尝试次数过多：请等几分钟",
   "Wrong password. Try again": "密码错误，请重试",
@@ -5699,7 +5712,6 @@
   "{repeat}, {n} times": {
     "other": "{repeat}，共 {n} 次"
   },
-  "{size} has been moved out to the disk": "已有 {size} 移到磁盘",
   "{size} in files": "文件共 {size}",
   "{size} in memory": "占内存 {size}",
   "{song} by {artist}": "{artist} 的 {song}",
@@ -9079,5 +9091,18 @@
   "Script": "脚本",
   "Web page": "网页",
   "Plain text": "纯文本",
-  "Rename to {name}": "重命名为 {name}"
+  "Rename to {name}": "重命名为 {name}",
+  "{size} more is set aside to make room": "另有 {size} 已移到一旁以腾出空间",
+  "Unused apps stay in memory": "未使用的应用保留在内存中",
+  "This computer has enough memory, so apps are not rested. takumi pulse lean on does it anyway": "这台电脑内存充足，因此不会让应用休息。takumi pulse lean on 仍可开启",
+  "Resting: {apps}. They hold {n} MB less": "正在休息：{apps}。少占用 {n} MB",
+  "Resting: {apps} · {size} less": "正在休息：{apps} · 少占 {size}",
+  "Rest apps you are not using": "让未使用的应用休息",
+  "Only when memory runs short, and only apps you left a while ago": "仅在内存不足时，且仅限你离开已久的应用",
+  "Kept, and it starts at your next login: its service did not start now": "已保存，将在你下次登录时开始：其服务现在未能启动",
+  "Every open app keeps its memory": "每个打开的应用都保留自己的内存",
+  "Apps you leave for a while rest when memory runs short. None is resting now": "内存不足时，你离开一段时间的应用会休息。现在没有应用在休息",
+  "Apps you leave for a while now rest when memory runs short": "现在起，内存不足时，你离开一段时间的应用会休息",
+  "Rest the apps you are not using when memory runs short, so the one you are in has room; they go on where they were when you come back": "内存不足时让未使用的应用休息，为你正在用的应用腾出空间；你回来时它们会从原处继续",
+  "Resting unused apps": "未使用应用的休息"
 }
