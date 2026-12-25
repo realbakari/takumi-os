@@ -33,6 +33,10 @@ neovim
 # Everyday files open in an app that follows the theme (GTK4/libadwaita where there is one).
 loupe              # images, including iPhone photos with libheif
 libheif
+qt6-imageformats   # WebP and TIFF pictures in Takumi's own windows (Files, people's photos, the sky)
+kimageformats      # and iPhone photos (HEIC, through libheif), AVIF and JPEG XL
+libavif
+libjxl
 papers             # PDFs
 celluloid          # video and music
 gnome-text-editor  # plain text

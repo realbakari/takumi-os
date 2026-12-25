@@ -3,7 +3,7 @@
 # times as people say them. Sourced by commands, not run; bash 3.2 (the tests use fakes on macOS). See
 # docs/documents.md and docs/capture.md.
 
-declare -F undo_note >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/undo.sh"
+declare -F undo_note >/dev/null || . "$(dirname -- "${BASH_SOURCE[0]}")/undo.sh"
 
 # files_lower <text>: in lower case.
 files_lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
@@ -57,8 +57,8 @@ files_copied() {
 files_pick() {
   local mode=$1 title=$2 dir=$3 name=$4 several=$5 labels="[]" rules="" qml="" c run p any=1
   shift 5
-  for c in "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../shell/apps/chooser.qml" /usr/share/takumi/shell/apps/chooser.qml; do
-    [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/chooser.qml; break; }
+  for c in "$(dirname -- "$(readlink -f "${BASH_SOURCE[0]}")")/../shell/apps/chooser.qml" /usr/share/takumi/shell/apps/chooser.qml; do
+    [[ -f "$c" ]] && { qml=$(cd "$(dirname -- "$c")" && pwd)/chooser.qml; break; }
   done
   [[ -n "$qml" ]] && command -v qs >/dev/null && command -v jq >/dev/null && [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] || return 2
   if (( $# )); then
@@ -99,7 +99,7 @@ files_choose() { local title=$1 dir=$2; shift 2; files_pick open "$title" "$dir"
 # that cannot be written to (a phone, a read-only drive) sends it to Downloads.
 files_beside() {
   local d b e out n=2
-  d=$(dirname "$1"); b=$(basename "$1"); e=${3:-${b##*.}}; b=${b%.*}
+  d=$(dirname -- "$1"); b=$(basename -- "$1"); e=${3:-${b##*.}}; b=${b%.*}
   [[ -w "$d" ]] || { d="$HOME/Downloads"; mkdir -p "$d"; }
   out="$d/$b ($2).$e"
   while [[ -e "$out" ]]; do out="$d/$b ($2 $n).$e"; n=$((n + 1)); done
@@ -201,9 +201,12 @@ files_run() { printf '%s/takumi-files' "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"; }
 # (https://specifications.freedesktop.org/trash-spec/latest/).
 files_trash_dir() { printf '%s/Trash' "${XDG_DATA_HOME:-$HOME/.local/share}"; }
 
+# files_speak: the words a command says to a person (lib/words.sh), read only when there is something to say.
+files_speak() { declare -F words >/dev/null || . "$(dirname -- "${BASH_SOURCE[0]}")/words.sh"; }
+
 # files_human <bytes>: a size as people read it, on one scale: 0 bytes, 512 bytes, 14 KB, 3.2 MB, 41 GB.
 files_human() {
-  declare -F words_size >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/words.sh"
+  declare -F words_size >/dev/null || . "$(dirname -- "${BASH_SOURCE[0]}")/words.sh"
   words_size "$(awk -v b="${1:-0}" 'BEGIN {
     if (b < 1024) { printf "%d %s\n", b, (b == 1 ? "byte" : "bytes"); exit }
     split("KB MB GB TB PB", u, " "); i = 0
@@ -226,8 +229,10 @@ files_free_name() {
   [[ -e "$dir/$name" || -L "$dir/$name" ]] || { printf '%s\n' "$name"; return 0; }
   stem=$name; ext=""
   if [[ ! -d "$dir/$name" && "$name" == ?*.* && "${name%.*}" != "" ]]; then stem=${name%.*}; ext=.${name##*.}; fi
+  [[ "$ext" == "" || "$stem" != ?*.tar ]] || { stem=${stem%.tar}; ext=.tar$ext; }        # one ending of two
   # "notes 2.txt" copied again is "notes 3.txt", not "notes 2 2.txt".
-  if [[ "$stem" =~ ^(.*[^ ])\ ([0-9]+)$ ]]; then stem=${BASH_REMATCH[1]}; n=$(( BASH_REMATCH[2] + 1 )); fi
+  # But "Track 08" and "Invoice 2024" end in a number of their own: a copy's is one figure, or follows a name that is here too.
+  if [[ "$stem" =~ ^(.*[^ ])\ ([1-9][0-9]{0,5})$ && ( ${#BASH_REMATCH[2]} == 1 || -e "$dir/${BASH_REMATCH[1]}$ext" || -L "$dir/${BASH_REMATCH[1]}$ext" ) ]]; then stem=${BASH_REMATCH[1]}; n=$(( BASH_REMATCH[2] + 1 )); fi
   while :; do
     try="$stem $n$ext"
     [[ -e "$dir/$try" || -L "$dir/$try" ]] || { printf '%s\n' "$try"; return 0; }
@@ -266,8 +271,14 @@ files_json_line() {
 # blink and writes JSON for any name a file system allows.
 files_python() {
   command -v python3 >/dev/null || { echo "Files needs python3" >&2; return 1; }
-  python3 -I - "$@" <<'PY'
+  TAKUMI_FILES_WHAT="$(dirname -- "${BASH_SOURCE[0]}")/files/what.py" python3 -I - "$@" <<'PY'
 import json, os, stat, sys, time, subprocess, hashlib, shutil
+import importlib.util
+sys.dont_write_bytecode = True
+try:      # what a file truly is, from its contents (lib/files/what.py); without it the name is all there is to go by
+    _spec = importlib.util.spec_from_file_location("what", os.environ["TAKUMI_FILES_WHAT"])
+    what = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(what)
+except (OSError, KeyError): what = None
 
 KINDS = {
     "picture": "png jpg jpeg gif webp bmp tif tiff svg heic heif avif jxl ico raw cr2 nef arw dng psd xcf kra",
@@ -363,6 +374,37 @@ def lang_of(name):
     ext = low.rsplit(".", 1)[1] if "." in low[1:] else ""
     return LANG_EXT.get(ext)
 
+SHEBANG = {"sh": "Shell", "bash": "Shell", "zsh": "Shell", "ksh": "Shell", "dash": "Shell", "fish": "Fish", "python": "Python", "node": "JavaScript",
+           "perl": "Perl", "ruby": "Ruby", "lua": "Lua", "php": "PHP", "Rscript": "R", "make": "Makefile"}
+def tongue(path, t):
+    # The language of a text whose name says none: a script's first line, its form, else Magika where it is installed.
+    if t["type"] == "script":
+        with open(path, "rb") as f: line = f.readline(200).decode("utf-8", "replace")[2:].split()
+        said = [os.path.basename(w) for w in line if not w.startswith("-")]
+        word = said[1] if len(said) > 1 and said[0] == "env" else said[0] if said else ""
+        lang = SHEBANG.get(word) or SHEBANG.get(word.rstrip("0123456789."))
+    else: lang = {"html": "HTML", "xml": "XML", "json": "JSON"}.get(t["type"]) or (what.spoken(path) if t["type"] == "text" else None)
+    return next((l for l in LANGS if l[0] == lang), None)
+
+def far(folder):
+    # A folder on another computer, where every file read is a wait.
+    try:
+        with open("/proc/self/mounts", encoding="utf-8", errors="replace") as f: rows = [l.split()[1:3] for l in f]
+    except OSError: return False
+    here = os.path.realpath(folder) + "/"
+    on = [(m.replace("\\040", " ").rstrip("/") + "/", t) for m, t in rows]
+    best = max((r for r in on if here.startswith(r[0])), key=lambda r: len(r[0]), default=("", ""))
+    return best[1].startswith(("fuse", "nfs", "cifs", "smb", "9p", "ceph", "afs")) and best[1] != "fuseblk"
+
+# What the files with a name that says nothing are, read once each while they stay as they were.
+KNOWN, MOST = {}, 300
+def nameless(path, st):
+    key = (st.st_dev, st.st_ino, st.st_mtime_ns, st.st_size)
+    if key not in KNOWN:
+        if len(KNOWN) > 5000: KNOWN.clear()
+        t = what.look(path, deep=True); KNOWN[key] = t["kind"] if t else "other"
+    return KNOWN[key]
+
 def with_lang(item, name):
     # A file in a language says which, its colour and its mark; programming and markup are code, prose text.
     l = lang_of(name)
@@ -436,8 +478,11 @@ if rules:
 def listing(folder):
     folder = os.path.abspath(folder)
     items, hide = [], hidden_names(folder)
+    read = 0 if what is None or far(folder) else MOST
     for e, st, link, broken in entries(folder):
         k = "link" if broken else kind_of(e.name, st.st_mode)
+        if k == "other" and read > 0 and stat.S_ISREG(st.st_mode) and st.st_size and not lang_of(e.name):
+            read -= 1; k = nameless(e.path, st)
         item = {"name": e.name, "kind": k, "size": 0 if k == "folder" else st.st_size,
                 "modified": int(st.st_mtime), "hidden": e.name.startswith(".") or e.name in hide,
                 "link": link}
@@ -455,6 +500,8 @@ def listing(folder):
             "read": int(time.time())}
 
 def say(j):
+    # A name in an old encoding is no text: its own letters are shown as "?", and the rest of the folder still opens.
+    sys.stdout.reconfigure(errors="replace")
     sys.stdout.write(json.dumps(j, ensure_ascii=False, separators=(",", ":")) + "\n"); sys.stdout.flush()
 
 def signature(folder):
@@ -487,12 +534,39 @@ def run(cmd):
     try: return subprocess.run(cmd, capture_output=True, text=True, timeout=20)
     except (OSError, subprocess.TimeoutExpired): return None
 
+def pixels(path):
+    """A picture's width and height from its first bytes, without unpacking it; None for a format not known here."""
+    with open(path, "rb") as f:
+        b = f.read(32)
+        if b[:8] == b"\x89PNG\r\n\x1a\n": return int.from_bytes(b[16:20], "big"), int.from_bytes(b[20:24], "big")
+        if b[:4] == b"GIF8": return int.from_bytes(b[6:8], "little"), int.from_bytes(b[8:10], "little")
+        if b[:4] == b"RIFF" and b[8:16] == b"WEBPVP8X": return 1 + int.from_bytes(b[24:27], "little"), 1 + int.from_bytes(b[27:30], "little")
+        if b[:2] != b"\xff\xd8": return None
+        f.seek(2)
+        for _ in range(200):                      # a JPEG's parts, until the one that says its size
+            m = f.read(4)
+            if len(m) < 4 or m[0] != 0xff: return None
+            n = int.from_bytes(m[2:4], "big")
+            if 0xc0 <= m[1] <= 0xcf and m[1] not in (0xc4, 0xc8, 0xcc):
+                s = f.read(5); return int.from_bytes(s[3:5], "big"), int.from_bytes(s[1:3], "big")
+            f.seek(n - 2, 1)
+    return None
+
 def peek(path):
     path = os.path.abspath(path)
     st = os.stat(path)
     k = kind_of(os.path.basename(path), st.st_mode)
     out = with_lang({"path": path, "kind": k, "size": st.st_size, "modified": int(st.st_mtime)}, os.path.basename(path))
     k = out["kind"]
+    truth = what.judge(path) if what and stat.S_ISREG(st.st_mode) else None
+    if truth:
+        out["truth"] = truth
+        if truth["wrong"] or k in ("other", "program") and truth["type"]:
+            k = out["kind"] = truth["kind"] if k != "program" or truth["type"] != "script" else k
+            for w in ("lang", "tint", "mark", "code") if truth["wrong"] else (): out.pop(w, None)
+            if truth["kind"] == "text" and (not truth["wrong"] or truth["type"] != "text"):
+                l = tongue(path, truth)
+                if l: out.update(lang=l[0], tint=l[1], mark=l[3], code=l[2], kind="text" if l[2] == "t" else "code"); k = out["kind"]
     if k == "folder":
         names = os.listdir(path)
         out["count"] = sum(1 for n in names if not n.startswith("."))
@@ -531,6 +605,10 @@ def peek(path):
         return out
     if k == "archive":
         return inside(path, out)
+    if k == "picture":
+        got = pixels(path)
+        if got and got[0] and got[1]: out["width"], out["height"] = got
+        return out
     if k in ("text", "code", "other", "program") and st.st_size >= 0:
         with open(path, "rb") as f: head = f.read(16384)
         if b"\0" in head:
@@ -616,6 +694,14 @@ try:
     elif mode == "list": say(listing(sys.argv[2]))
     elif mode == "watch": sys.exit(watch(sys.argv[2], float(os.environ.get("TAKUMI_FILES_EVERY", "1"))))
     elif mode == "peek": say(peek(sys.argv[2]))
+    elif mode == "what":
+        for p in sys.argv[2:]:
+            st = os.stat(p); d = stat.S_ISDIR(st.st_mode)
+            t = what.judge(p, os.path.basename(os.path.abspath(p))) if what and not d else None
+            if t and t["type"] in ("text", "script", "html", "xml", "json") and not lang_of(os.path.basename(p)):
+                l = tongue(p, t)
+                if l: t["lang"] = l[0]
+            say({"path": os.path.abspath(p), "folder": d, "empty": not d and st.st_size == 0, "truth": t})
 except FileNotFoundError:
     sys.stderr.write("There is no %s\n" % sys.argv[2]); sys.exit(4)
 except NotADirectoryError:
@@ -629,6 +715,23 @@ PY
 
 files_list() { files_python list "$1"; }
 files_watch() { files_python watch "$1"; }
+files_what() { files_python what "$@"; }
+# files_judged <file>: what its contents say against its name, in words, and nothing when they agree. Sets files_true
+# (its true MIME type) for a file under a wrong name, and files_risky=yes for a program under a name that hides it.
+files_judged() {
+  local j name what says
+  files_true="" files_risky=no files_said=""
+  [[ -f "$1" ]] || return 0
+  j=$(files_what "$1" 2>/dev/null) && [[ -n "$j" ]] || return 0
+  [[ "$(jq -r '.truth | (.wrong // false) or (.risky // false)' <<< "$j")" == true ]] || return 0
+  name=$(basename -- "$1"); files_speak
+  what=$(jq -r '.truth.name' <<< "$j"); says=$(jq -r '.truth.says' <<< "$j")
+  files_true=$(jq -r '.truth.mime // ""' <<< "$j")
+  [[ "$(jq -r .truth.risky <<< "$j")" != true ]] || files_risky=yes
+  [[ -z "$what" ]] || what=$(words "$what")
+  if [[ -n "$says" ]]; then words -v files_said "{name} is not {ext}. Its contents: {what}" name="$name" ext="$says" what="$what"
+  else words -v files_said "{name} is a program with a name made to hide it" name="$name"; fi
+}
 files_peek() { TAKUMI_FILES_RUN=$(files_run) files_python peek "$1"; }
 
 # files_finder <folder> <word> <hidden: yes|no>: every path below the folder whose name holds the word, in any
@@ -689,7 +792,7 @@ files_places() {
     fi
     [[ -d "$p" ]] || continue
     case $k in DESKTOP) t=desktop ;; DOCUMENTS) t=documents ;; DOWNLOAD) t=downloads ;; PICTURES) t=pictures ;; MUSIC) t=music ;; VIDEOS) t=videos ;; esac
-    add name="$(basename "$p")" path="$p" kind="$t"
+    add name="$(basename -- "$p")" path="$p" kind="$t"
   done
   if [[ -f "$HOME/.config/gtk-3.0/bookmarks" ]]; then
     while IFS= read -r line; do
@@ -698,7 +801,7 @@ files_places() {
       path=${path#file://}
       path=$(printf '%b' "$(printf '%s' "$path" | sed 's/\\/\\\\/g; s/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')")
       [[ -d "$path" ]] || continue
-      [[ -n "$label" ]] || label=$(basename "$path")
+      [[ -n "$label" ]] || label=$(basename -- "$path")
       add name="$label" path="$path" kind=kept
     done < "$HOME/.config/gtk-3.0/bookmarks"
   fi
@@ -723,7 +826,7 @@ files_places() {
 # files_open_app <path…>: each opens in the app chosen for its kind (gio, else xdg-open). A folder opens in
 # Files itself, whichever app is the file manager, so it never sends you round in a circle.
 files_open_app() {
-  local p mime app
+  local p mime app refused=0
   for p in "$@"; do
     if [[ -d "$p" ]]; then takumi files "$p" >/dev/null; continue; fi
     # A blank document may have no association at all. Only inspect
@@ -737,10 +840,21 @@ files_open_app() {
           if [[ -n "$app" ]]; then files_open_with "$app" "$p"; continue; fi ;;
       esac
     fi
+    # A name that says one thing and contents that are another (lib/files/what.py): the app for what it is, not for
+    # what it is called. A program that hides behind an innocent name is not opened at all, unless with an app you name.
+    files_judged "$p"
+    if [[ $files_risky == yes ]]; then
+      printf '%s. ' "$files_said" >&2; words "It was not opened; Open with still opens it" >&2; refused=5; continue
+    elif [[ -n "$files_true" ]] && command -v gio >/dev/null; then
+      p=$(files_abs "$p") || return 4
+      app=$(files_default "$files_true")
+      if [[ -n "$app" ]] && apps_path "$app" >/dev/null; then files_open_with "$app" "$p"; continue; fi
+    fi
     if command -v gio >/dev/null; then files_detach gio open "$p"
     elif command -v xdg-open >/dev/null; then files_detach xdg-open "$p"
     else echo "Nothing can open files here (xdg-open is missing)" >&2; return 1; fi
   done
+  return "$refused"
 }
 
 # files_uri_path <path>: a path as a URI's path: each part escaped, the slashes kept.
@@ -756,18 +870,19 @@ files_unuri() { printf '%b' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/%\([0-9A-F
 # What a run puts in the Trash, for its way back (lib/undo.sh, takumi files trash).
 files_trashed=() files_trashed_else=no files_restored=()
 files_trash() {
-  local p trash name base info now
-  p=$(files_abs "$1") || return 4
-  [[ -e "$p" || -L "$p" ]] || { echo "There is no $1" >&2; return 4; }
+  local p trash name base info now tries=0
+  p=$(files_abs "$1") && [[ -e "$p" || -L "$p" ]] || { echo "There is no $1" >&2; return 4; }
   trash=$(files_trash_dir)
-  case "$p/" in "$trash"/*) echo "$(basename "$p") is in the Trash already" >&2; return 2 ;; esac
+  case "$p/" in "$trash"/*) echo "$(basename -- "$p") is in the Trash already" >&2; return 2 ;; esac
   [[ "$p" != "$HOME" ]] || { echo "Your home folder stays where it is" >&2; return 2; }
   mkdir -p "$trash/files" "$trash/info" 2>/dev/null; chmod 700 "$trash" 2>/dev/null || true
   if [[ "$(files_mount "$p")" != "$(files_mount "$trash/files")" ]]; then
     if command -v gio >/dev/null && gio trash -- "$p" 2>/dev/null; then files_trashed_else=yes; files_json_line from="$p" trashed:=null; return 0; fi
-    echo "$(basename "$p") is on a disk without a Trash, so it stays where it is" >&2; return 5
+    echo "$(basename -- "$p") is on a disk without a Trash, so it stays where it is" >&2; return 5
   fi
-  base=$(basename "$p"); name=$base
+  base=$(basename -- "$p"); name=$base
+  # Its record's name is longer by ".trashinfo", and no name is over 255 bytes. The record holds the whole of it.
+  while (( $(printf '%s' "$name" | wc -c) > 230 )); do name=${name%?}; done
   now=$(date +%Y-%m-%dT%H:%M:%S)
   while :; do
     info="$trash/info/$name.trashinfo"
@@ -778,6 +893,7 @@ files_trash() {
     fi
     name=$(files_free_name "$trash/files" "$name")
     [[ -e "$trash/info/$name.trashinfo" ]] && name="$name.$$"
+    (( (tries += 1) < 1000 )) || { echo "$base could not be moved to the Trash" >&2; return 3; }
   done
   if ! mv -- "$p" "$trash/files/$name" 2>/dev/null; then rm -f "$info"; echo "$base could not be moved to the Trash" >&2; return 3; fi
   files_trashed+=("$name")
@@ -863,8 +979,8 @@ files_unpack() {
   a=$(files_abs "$1") || return 4
   [[ -f "$a" ]] || { echo "There is no archive $1" >&2; return 4; }
   command -v bsdtar >/dev/null || { echo "Taking things out of an archive needs bsdtar (libarchive)" >&2; return 1; }
-  dir=$(dirname "$a"); base=$(basename "$a")
-  [[ -w "$dir" ]] || { echo "$(basename "$dir") is not yours to change" >&2; return 3; }
+  dir=$(dirname -- "$a"); base=$(basename -- "$a")
+  [[ -w "$dir" ]] || { echo "$(basename -- "$dir") is not yours to change" >&2; return 3; }
   stem=$base
   for x in .tar.gz .tar.xz .tar.zst .tar.bz2 .tgz .zip .7z .rar .tar .iso .img .gz .xz .zst .bz2; do
     case "$(printf '%s' "$stem" | tr '[:upper:]' '[:lower:]')" in *"$x") stem=${stem:0:${#stem}-${#x}}; break ;; esac
@@ -875,7 +991,7 @@ files_unpack() {
   n=$(find "$tmp" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')
   if [[ "$n" == 1 ]]; then
     top=$(find "$tmp" -mindepth 1 -maxdepth 1)
-    out="$dir/$(files_free_name "$dir" "$(basename "$top")")"
+    out="$dir/$(files_free_name "$dir" "$(basename -- "$top")")"
     mv -- "$top" "$out" && rmdir -- "$tmp"
   else
     out="$dir/$(files_free_name "$dir" "$stem")"
@@ -889,14 +1005,14 @@ files_unpack() {
 files_zip() {
   local first dir name out p names=()
   command -v bsdtar >/dev/null || { echo "Making a zip needs bsdtar (libarchive)" >&2; return 1; }
-  first=$(files_abs "$1") || return 4
-  dir=$(dirname "$first")
-  [[ -w "$dir" ]] || { echo "$(basename "$dir") is not yours to change" >&2; return 3; }
+  first=$(files_abs "$1") || { echo "There is no $1" >&2; return 4; }
+  dir=$(dirname -- "$first")
+  [[ -w "$dir" ]] || { echo "$(basename -- "$dir") is not yours to change" >&2; return 3; }
   for p in "$@"; do
-    p=$(files_abs "$p") || return 4
+    p=$(files_abs "$p") || { echo "There is no such file" >&2; return 4; }
     [[ -e "$p" ]] || { echo "There is no $p" >&2; return 4; }
-    [[ "$(dirname "$p")" == "$dir" ]] || { echo "Everything in one zip comes from one folder" >&2; return 2; }
-    names+=("$(basename "$p")")
+    [[ "$(dirname -- "$p")" == "$dir" ]] || { echo "Everything in one zip comes from one folder" >&2; return 2; }
+    names+=("$(basename -- "$p")")
   done
   if (( ${#names[@]} == 1 )); then name=${names[0]}; [[ -d "$first" ]] || name=${name%.*}; [[ -n "$name" ]] || name=${names[0]}
   else name="Archive"; fi
@@ -912,23 +1028,23 @@ files_back() {
   local is was rc=0
   while (( $# )); do
     is=$1 was=$2; shift 2
-    if [[ -e "$was" || -L "$was" ]]; then echo "$(basename "$was") is there again, so the other one stays where it is" >&2; rc=3; continue; fi
-    mkdir -p -- "$(dirname "$was")" 2>/dev/null || { echo "$(dirname "$was") cannot be made again" >&2; rc=3; continue; }
-    FILES_AS=$(basename "$was") files_transfer move no "$(dirname "$was")" "$is" || rc=3
+    if [[ -e "$was" || -L "$was" ]]; then echo "$(basename -- "$was") is there again, so the other one stays where it is" >&2; rc=3; continue; fi
+    mkdir -p -- "$(dirname -- "$was")" 2>/dev/null || { echo "$(dirname -- "$was") cannot be made again" >&2; rc=3; continue; }
+    FILES_AS=$(basename -- "$was") files_transfer move no "$(dirname -- "$was")" "$is" || rc=3
   done
   return "$rc"
 }
 
 files_restore() {
   local trash name info from dir to
-  trash=$(files_trash_dir); name=$(basename "$1")
+  trash=$(files_trash_dir); name=$(basename -- "$1")
   info="$trash/info/$name.trashinfo"
   [[ -f "$info" && ( -e "$trash/files/$name" || -L "$trash/files/$name" ) ]] || { echo "$name is not in the Trash" >&2; return 4; }
   from=$(sed -n 's/^Path=//p' "$info" | head -n 1)
   from=$(files_unuri "$from")
   [[ "$from" == /* ]] || from="$HOME/$from"
-  dir=$(dirname "$from"); mkdir -p "$dir" || { echo "$dir cannot be made again" >&2; return 3; }
-  to="$dir/$(files_free_name "$dir" "$(basename "$from")")"
+  dir=$(dirname -- "$from"); mkdir -p "$dir" || { echo "$dir cannot be made again" >&2; return 3; }
+  to="$dir/$(files_free_name "$dir" "$(basename -- "$from")")"
   mv -- "$trash/files/$name" "$to" || return 3
   rm -f "$info"
   files_restored+=("$to")
@@ -941,20 +1057,20 @@ files_rename() {
   p=$(files_abs "$1") || return 4; new=$2
   [[ -e "$p" || -L "$p" ]] || { echo "There is no $1" >&2; return 4; }
   files_name_ok "$new" || { echo "\"$new\" cannot be a name: no slash, not empty" >&2; return 2; }
-  dir=$(dirname "$p")
-  [[ "$(basename "$p")" != "$new" ]] || { files_json_line from="$p" to="$p"; return 0; }
+  dir=$(dirname -- "$p")
+  [[ "$(basename -- "$p")" != "$new" ]] || { files_json_line from="$p" to="$p"; return 0; }
   # A change of case alone is the same name on some disks: it goes through a name of its own on the way.
   if [[ -e "$dir/$new" || -L "$dir/$new" ]]; then
-    if [[ "$(files_lower "$new")" == "$(files_lower "$(basename "$p")")" ]]; then
+    if [[ "$(files_lower "$new")" == "$(files_lower "$(basename -- "$p")")" ]]; then
       local via; via="$dir/.$new.takumi-$$"
       mv -- "$p" "$via" && mv -- "$via" "$dir/$new" || return 3
-      undo_note files rename "$dir/$new" "$(basename "$p")"
+      undo_note files rename "$dir/$new" "$(basename -- "$p")"
       files_json_line from="$p" to="$dir/$new"; return 0
     fi
     echo "Something called $new is here already" >&2; return 4
   fi
   mv -- "$p" "$dir/$new" || return 3
-  undo_note files rename "$dir/$new" "$(basename "$p")"
+  undo_note files rename "$dir/$new" "$(basename -- "$p")"
   files_json_line from="$p" to="$dir/$new"
 }
 
@@ -988,16 +1104,16 @@ files_went() {  # <copy|move> <from> <to>
   files_undo+=$q; __undo_write "$files_undo"
 }
 files_transfer() {
-  local verb=$1 json=$2 into=$3 p total=0 done=0 n=0 failed=0 to size pid now last=0 src name want=${FILES_AS:-}
+  local verb=$1 json=$2 into=$3 p total=0 done=0 n=0 failed=0 to size pid now last=0 src name part pause want=${FILES_AS:-}
   shift 3
   [[ -d "$into" ]] || { echo "There is no folder $into" >&2; return 4; }
   into=$(cd -- "$into" && pwd -P)
-  [[ -w "$into" ]] || { echo "$(basename "$into") cannot be written to" >&2; return 3; }
+  [[ -w "$into" ]] || { echo "$(basename -- "$into") cannot be written to" >&2; return 3; }
   local srcs=()
   for p in "$@"; do
     src=$(files_abs "$p") || src=$p
     if [[ -e "$src" || -L "$src" ]]; then
-      case "$into/" in "$src"/*) echo "$(basename "$src") cannot go inside itself" >&2; return 2 ;; esac
+      case "$into/" in "$src"/*) echo "$(basename -- "$src") cannot go inside itself" >&2; return 2 ;; esac
     fi
     srcs+=("$src")
   done
@@ -1007,13 +1123,13 @@ files_transfer() {
   fi
   total=$(files_bytes "${srcs[@]}")
   files_say event=start verb="$verb" items:="${#srcs[@]}" total:="$total" into="$into"
-  [[ $json == yes ]] || echo "$( [[ $verb == copy ]] && echo Copying || echo Moving ) ${#srcs[@]} $( (( ${#srcs[@]} == 1 )) && echo item || echo items ) ($(files_human "$total")) to $(basename "$into")"
+  [[ $json == yes ]] || echo "$( [[ $verb == copy ]] && echo Copying || echo Moving ) ${#srcs[@]} $( (( ${#srcs[@]} == 1 )) && echo item || echo items ) ($(files_human "$total")) to $(basename -- "$into")"
   for src in "${srcs[@]}"; do
     if [[ ! -e "$src" && ! -L "$src" ]]; then
       files_fail "$src" gone "it is no longer there"; continue
     fi
-    name=${want:-$(basename "$src")}
-    if [[ $verb == move && "$(dirname "$src")" == "$into" && "$(basename "$src")" == "$name" ]]; then
+    name=${want:-$(basename -- "$src")}
+    if [[ $verb == move && "$(dirname -- "$src")" == "$into" && "$(basename -- "$src")" == "$name" ]]; then
       n=$((n + 1)); files_say event=item from="$src" to="$src"; continue   # already there
     fi
     to="$into/$(files_free_name "$into" "$name")"
@@ -1023,17 +1139,24 @@ files_transfer() {
       else files_fail "$src" move "it could not be moved"; fi
       continue
     fi
-    cp -R -p -- "$src" "$to" 2>/dev/null & pid=$!
+    # Under a hidden name until it is whole, so half a file never stands under the name of a whole one.
+    part="$into/.takumi-copy.$$.$RANDOM"
+    rm -rf -- "$part"
+    cp -R -p -- "$src" "$part" 2>/dev/null & pid=$!
+    trap 'kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; rm -rf -- "$part"; exit 143' TERM HUP INT
+    pause=0
     while kill -0 "$pid" 2>/dev/null; do
-      sleep 0.5
-      now=$(files_bytes "$to")
-      if [[ $json == yes ]]; then files_say event=progress done:="$((done + now))" total:="$total" name="$(basename "$src")"
+      # A small file is done at once; one that is not is looked at every half second.
+      case $pause in 0) sleep 0.01; pause=1; continue ;; 1) sleep 0.04; pause=2; continue ;; 2) sleep 0.15; pause=3; continue ;; *) sleep 0.5 ;; esac
+      now=$(files_bytes "$part")
+      if [[ $json == yes ]]; then files_say event=progress done:="$((done + now))" total:="$total" name="$(basename -- "$src")"
       else
         local pc=$(( total > 0 ? 100 * (done + now) / total : 100 ))
         if (( pc >= last + 10 )); then echo "$pc%"; last=$pc; fi
       fi
     done
-    if wait "$pid"; then
+    if wait "$pid" && to="$into/$(files_free_name "$into" "$name")" && mv -- "$part" "$to" 2>/dev/null; then
+      trap - TERM HUP INT
       # The copy is whole: the original goes. If it cannot, the copy stays and that item is said to have failed.
       if [[ $verb == move ]] && ! rm -rf -- "$src" 2>/dev/null; then   # the copy is whole
         done=$((done + size)); files_fail "$src" kept "it was copied, but the original could not be removed" to="$to"
@@ -1041,7 +1164,8 @@ files_transfer() {
       fi
       n=$((n + 1)); done=$((done + size)); files_went "$verb" "$src" "$to"; files_say event=item from="$src" to="$to"
     else
-      rm -rf -- "$to" 2>/dev/null || true   # a half copy is not left behind (what can be removed of it); the original is untouched
+      trap - TERM HUP INT
+      rm -rf -- "$part" 2>/dev/null || true   # a half copy is not left behind (what can be removed of it); the original is untouched
       files_fail "$src" copy "there was not room, or it could not be read"
     fi
   done
@@ -1058,7 +1182,7 @@ files_fail() {
   local from=$1 reason=$2 why=$3; shift 3
   failed=$((failed + 1))
   if [[ ${json:-no} == yes ]]; then files_json_line event=failed from="$from" why="$why" reason="$reason" "$@"
-  else echo "$(basename "$from"): $why" >&2; fi
+  else echo "$(basename -- "$from"): $why" >&2; fi
 }
 
 files_say() { [[ ${json:-no} == yes ]] && files_json_line "$@"; return 0; }   # files_transfer's lines, with json
@@ -1182,7 +1306,7 @@ files_keep() {
   if awk -v u="$u" '{ split($0, a, " ") } a[1] == u { found = 1 } END { exit !found }' "$f" 2>/dev/null; then
     [[ "$how" != --remove ]] || undo_note files keep "$dir"
   elif [[ "$how" != --remove ]]; then undo_note files keep --remove "$dir"; fi
-  mkdir -p "$(dirname "$f")"; touch "$f"
+  mkdir -p "$(dirname -- "$f")"; touch "$f"
   if [[ "$how" == --remove ]]; then
     awk -v u="$u" '{ split($0, a, " ") } a[1] != u' "$f" > "$f.takumi" && mv -f "$f.takumi" "$f"
   else

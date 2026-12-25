@@ -219,14 +219,22 @@ QtObject {
             return;
         }
         mode = "asking"; words = text; detail = Words.tr("Thinking…"); level = 0;
-        core.ask({ id: "intent:" + text, title: text, subtitle: Words.tr("Ask Intent"), icon: "mic", kind: "Intent", converse: true,
+        core.ask({ id: "intent:" + text, title: text, subtitle: Words.tr("Ask the assistant"), icon: "mic", kind: "Intent", converse: true,
                    voice: true, run: ["takumi", "intent", "ask", text] });
     }
     // The conversation's step, from Open.qml: what Intent is doing now.
     function step(text) { if (mode === "asking" && text) detail = text; }
 
+    function over() {
+        const all = words, whole = !ofAsk || all.length <= 160;
+        clear();
+        if (!whole) core.offer("quote", Words.tr("Ask"), all, "ask:", 8);
+    }
+
     // --- Answering: in words in the Core, and aloud when spoken replies are on ---
-    function answer(text, under, m, speak) {
+    property bool ofAsk: false         // the assistant's answer: one too long for the capsule is offered whole, in Ask
+    function answer(text, under, m, speak, asked) {
+        ofAsk = asked === true;
         holdShown.stop(); linger.stop();
         mode = "speaking"; words = text; detail = under || ""; level = 0;
         feel(m || "");
@@ -249,10 +257,10 @@ QtObject {
             if (code === 0) companion.linger.restart(); else companion.holdShown.restart();
         }
     }
-    property Timer linger: Timer { interval: 1600; onTriggered: if (companion.mode === "speaking") companion.clear() }
+    property Timer linger: Timer { interval: 1600; onTriggered: if (companion.mode === "speaking") companion.over() }
     // The words stay long enough to read: two seconds, and more for a longer answer.
     property Timer holdShown: Timer {
         interval: Math.min(9000, Math.max(2200, companion.words.length * 55))
-        onTriggered: if (companion.mode === "speaking") companion.clear()
+        onTriggered: if (companion.mode === "speaking") companion.over()
     }
 }

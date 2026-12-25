@@ -13,7 +13,7 @@ Item {
     readonly property int room: Math.min(Style.space(560), screenWidth - Style.gap * 2)
     readonly property string said: companion.words
     implicitWidth: Math.min(room, row.implicitWidth + Style.corePadLeft + Style.corePadRight + Style.space(6))
-    implicitHeight: Style.coreHeight
+    implicitHeight: Math.max(Style.coreHeight, row.implicitHeight + Style.space(20))
     width: implicitWidth
     height: implicitHeight
 
@@ -62,8 +62,12 @@ Item {
                 text: voice.said === "" ? "" : (voice.companion.mode === "speaking" ? voice.said : "“" + voice.said + "”")
                 font.pixelSize: Style.restText
                 font.weight: Font.DemiBold
+                // An answer has three lines; a longer one is offered whole in Ask once it has been said (Companion.qml).
+                wrapMode: Text.Wrap
+                maximumLineCount: 3
                 elide: Text.ElideRight
-                width: Math.min(implicitWidth, parent.widest)
+                width: Math.min(Math.ceil(sizing.advanceWidth) + 1, parent.widest)
+                TextMetrics { id: sizing; font: wordsLabel.font; text: wordsLabel.text }
             }
             Label {
                 visible: text !== ""

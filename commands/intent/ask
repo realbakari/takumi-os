@@ -22,7 +22,7 @@ exec 3<&0   # the conversation's stdin, for commands that ask the person somethi
 command -v jq >/dev/null || core_fail 1 "The assistant needs jq."
 engine=$(intent_engine)
 intent_ready "$engine" || core_fail $? "$intent_why"
-intent_begin history; trap intent_end EXIT; trap 'exit 143' TERM INT
+intent_begin history; trap intent_end EXIT; trap intent_halt TERM INT HUP
 intent_step_run
 printf '%s' "$request" > "$intent_tmp/request"
 model=$(intent_model)
@@ -77,6 +77,9 @@ else
     [[ "$(jq '.calls | length' "$intent_tmp/turn.json")" != 0 ]] || { finished=yes; break; }
     while IFS= read -r tc; do
       id=$(jq -r '.id // ""' <<< "$tc")
+      if [[ "$engine" != anthropic && "$(jq -r '.name // ""' <<< "$tc")" == find_commands ]]; then
+        intent_found "$manifest" "$(jq -c '.input' <<< "$tc")" | intent_result "$id" false; continue
+      fi
       call=$(intent_call "$manifest" "$(jq -r '.name // ""' <<< "$tc")" "$(jq -c '.input' <<< "$tc")")
       why=$(jq -r '.why // ""' <<< "$call")
       if [[ -n "$why" ]]; then printf '%s' "$why" | intent_result "$id" true; continue; fi
@@ -89,7 +92,7 @@ else
       core_note "${line}…"
       intent_number "$call"; call=$intent_numbered
       intent_step "$call" running
-      intent_undo_arm
+      intent_undo_arm "$call"
       rc=0; intent_run_now "$call" <&3 || rc=$?; ran=yes
       intent_undo_read "$call" "$rc"
       intent_step "$call" "$([[ $rc == 0 ]] && echo "done" || echo failed)" "$rc"
@@ -118,7 +121,11 @@ fi
 said=$(intent_say "$said")
 skipped=0 failed="" last_said=""
 if (( ${#queued[@]} )); then
-  [[ -z "$said" ]] || core_note "$said"
+  # In Ask the reason has a line of its own and stays above the cards, there and in Earlier; the Core has one line.
+  if [[ -n "$said" ]]; then
+    intent_log "$(jq -cn --arg w "$said" '{why: $w}')"
+    if intent_steps; then printf 'why %s\n' "$said"; else core_note "$said"; fi
+  fi
   said=""
 fi
 
@@ -127,6 +134,8 @@ record_result() {  # <call> <line> <status>, after intent_undo_arm and the run
   intent_undo_read "$1" "$3"
   intent_log "$(intent_ran_json "$2" "$3" "$(jq '.n // 0' <<< "$1")" approved)"
   detail=$(intent_say "$intent_said")
+  # A line for a program (one JSON object or list) is no answer for a person.
+  if jq -e 'type == "object" or type == "array"' >/dev/null 2>&1 <<< "$detail"; then detail=""; fi
   # What the last approved run said (intent_said: the last line it printed, or where it opened): the answer when
   # the model's own words were the proposal, which cannot say what happened after the yes. "Done." only when
   # nothing that ran said anything.
@@ -159,7 +168,7 @@ if (( ${#queued[@]} )) && intent_steps; then
     intent_log "$(jq -cn --arg l "$line" '{asked: [$l], approved: true}')"
     intent_step "$c" running
     : > "$intent_tmp/out"; : > "$intent_tmp/said"
-    intent_undo_arm; rc=0; intent_run_for_person "$c" || rc=$?
+    intent_undo_arm "$c" approved; rc=0; intent_run_for_person "$c" || rc=$?
     intent_clean < "$intent_tmp/said" | head -c 4000 > "$intent_tmp/out"
     [[ -s "$intent_tmp/out" || -z "$intent_said" ]] || printf '%s\n' "$intent_said" > "$intent_tmp/out"
     intent_step "$c" "$([[ $rc == 0 ]] && echo "done" || echo failed)" "$rc"
@@ -174,7 +183,7 @@ elif (( ${#queued[@]} )); then
     for c in "${queued[@]}"; do
       line=$(jq -r .line <<< "$c")
       core_note "${line}…"
-      intent_undo_arm; rc=0; intent_run_for_person "$c" || rc=$?
+      intent_undo_arm "$c" approved; rc=0; intent_run_for_person "$c" || rc=$?
       record_result "$c" "$line" "$rc"
       [[ -z "$failed" ]] || break
     done

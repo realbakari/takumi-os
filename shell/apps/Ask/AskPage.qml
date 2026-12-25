@@ -20,6 +20,7 @@ Item {
     signal act(var argv, string words)
     readonly property bool needsSetup: !store.ready || why !== ""
     readonly property bool talkShown: talk.meta.kind === "ask" || talk.meta.kind === "routine" || talk.meta.kind === "act"
+    function turn(by) { list.turn(by); }
     function focusField() { composer.focusField(); }
 
     signal openModels()
@@ -119,6 +120,8 @@ Item {
     Connections {
         target: page.talk
         function onLiveChanged() { if (page.talk.live) { history.reset(); list.resume(); } }
+        // An answer taller than the page is read from its first line, not its last.
+        function onEndedChanged() { if (page.talk.ended) Qt.callLater(() => { const answer = list.footerItem?.answer; if (answer && list.following && answer.height > list.height - Style.stepRegionWide) list.bring(answer); }); }
         function onQuestionChanged() {
             if (page.talk.question) {
                 list.resume();
@@ -140,6 +143,13 @@ Item {
         header: Item { width: list.width; height: AskStyle.pad }
         // Follow the newest while you are at the bottom; reading further up, the view stays where you are.
         property bool following: true
+        // A page up or down, or to the first or the last (Page Up, Page Down, Ctrl+Home, Ctrl+End).
+        function turn(by) {
+            const least = originY, most = Math.max(least, originY + contentHeight - height);
+            cancelFlick();
+            contentY = Math.max(least, Math.min(most, by === -Infinity ? least : by === Infinity ? most : contentY + by * Math.max(1, height - Style.stepRegionWide)));
+            following = contentY >= most - 1;
+        }
         function followEnd() { if (following && !moving) positionViewAtEnd(); }
         function resume() {
             page.overlay = false;
@@ -191,6 +201,7 @@ Item {
             }
         }
         footer: Item {
+            readonly property Item answer: live.answer
             width: list.width
             height: (live.visible ? live.implicitHeight + Style.stepRegionWide : 0) + AskStyle.pad
             RunView {
@@ -202,7 +213,7 @@ Item {
                 talk: page.talk
                 store: page.store
                 run: page.store.run(page.talk.runId) ?? { request: page.talk.meta.request ?? "", kind: page.talk.meta.kind, routine: page.talk.meta.routine ?? "", at: page.talk.meta.at ?? "" }
-                onApprove: page.talk.reply("yes")
+                onApprove: if (page.talk.ready()) page.talk.reply("yes")
                 onSkip: page.talk.reply("no")
                 onInspecting: list.following = false
                 onOpened: item => list.bring(item)

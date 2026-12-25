@@ -412,6 +412,17 @@ check "the Core still has a single short answer" '[[ "$(said "$out")" == "done "
 
 # What promises to go back does: run, undone, every file compared (test/goes-back.sh, docs/undo.md).
 export TAKUMI_CHANGES_WAIT=1   # Finish the undo record before each filesystem snapshot.
+takumi routine resume evening >/dev/null 2>&1 || true
+# One run at a time; a run that was killed does not hold its lock for ever.
+lock="$XDG_RUNTIME_DIR/takumi-routine-evening.lock"; mkdir -p "$lock"; echo 999999 > "$lock/pid"
+out=$(printf 'no\n' | TAKUMI_CORE=1 "$repo/commands/routine/run" evening 2>&1) || true
+check "a lock whose run has gone is taken over, and let go after" '[[ "$out" != *"already running"* && ! -e "$lock" ]]'
+( exec -a "routine run" sleep 30 ) & hp=$!
+mkdir -p "$lock"; echo "$hp" > "$lock/pid"; : > "$FAKE/notify.args"
+rc=0; out=$("$repo/commands/routine/run" evening --scheduled 2>&1) || rc=$?
+check "a scheduled run refused because one is going is told, not lost" '(( rc == 1 )) && [[ "$out" == *"already running"* ]] && grep -rl "already running" "$FAKE" >/dev/null'
+kill "$hp" 2>/dev/null || true; wait "$hp" 2>/dev/null || true; rm -rf "${lock:?}"
+
 . test/goes-back.sh
 goes_skip+='|/fake/'
 takumi routine resume evening >/dev/null 2>&1 || true

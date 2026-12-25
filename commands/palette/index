@@ -135,17 +135,22 @@ case "$provider" in
       | select((.usage | contains("<") | not)
                # A <word> inside [ ] may be left out; such a command is a row when it answers in the Core (converse),
                # since what one only prints would be seen by nobody.
-               or (.converse and (.usage | gsub("\\[[^\\[\\]]*\\]"; "") | contains("<") | not)))
+               or (.converse and (.usage | gsub("\\[[^\\[\\]]*\\]"; "") | contains("<") | not))
+               # These show what they do without the Core, or are read in a terminal (below).
+               or ((.group + " " + .name) | IN("screen shot", "video photo", "earlier open", "theme sky", "agent ledger", "system logs", "system services", "system settings", "health report")))
+      # Without a title it is a line for a terminal: what it prints would be seen by nobody.
+      | select(.title != "")
       | select((.group | IN("clipboard","doctor","intent","migrate","notice","palette","security","wifi","clock","remind","timer","weather","backup","phone","share","firewall","vpn","drive","printer","scan","undo") | not)
                or ((.group + " " + .name) | IN("phone texts", "intent preview")))
       | select((.group + " " + .name) | IN("switch wifi","switch nightlight","update main","update check","update prepare","update follow","update open","agent undo") | not)
       | {id:("cmd:"+.group+" "+.name),
-         title:(if .title != "" then .title else "takumi "+.group+(if .name=="main" then "" else " "+.name end) end),
-         subtitle:(if .title != "" then .summary+" \u00b7 takumi "+.group+(if .name=="main" then "" else " "+.name end) else .summary end),
+         title:.title, subtitle:(.summary+" \u00b7 takumi "+.group+(if .name=="main" then "" else " "+.name end)),
          keywords:(.words + (($theirs[.group + " " + .name] // "") | if . != "" then " " + . else "" end)), glyph:(if .glyph != "" then .glyph else "cmd" end),
          kind:(if .group=="power" then "Power" elif .group=="switch" then "Setting" else "Command" end),
-         run:(["takumi",.group]+(if .name=="main" then [] else [.name] end)),
-         interactive:(.interactive and (.converse | not)), converse:.converse, score:(if .group == "theme" then 0.6 else 0.8 end), risk:.risk}'
+         run:(["takumi",.group]+(if .name=="main" then [] else [.name] end)+(if .group+" "+.name == "files empty" then ["--yes"] elif .group+" "+.name == "theme sky" then ["next"] else [] end)
+              # The Core leaves the screen before the picture is taken.
+              | if .[1:] == ["screen", "shot"] then ["sh", "-c", "sleep 0.5; exec takumi screen shot"] else . end),
+         interactive:((.interactive and (.converse | not)) or ((.group + " " + .name) | IN("agent ledger", "system logs", "system services", "system settings", "health report"))), converse:.converse, score:(if .group == "theme" then 0.6 else 0.8 end), risk:.risk}'
     # The assistant's four ways in (docs/intent.md), each a conversation in the Core; the one in use says so.
     in_use=$(sed -n 's/^engine *= *"\(.*\)"/\1/p' "$HOME/.config/takumi/intent.toml" 2>/dev/null | tail -n 1 || true)
     while IFS='|' read -r engine title subtitle glyph words; do
@@ -179,55 +184,66 @@ Super+C · V · X|Copy, paste, cut, in every app|copy paste cut clipboard comman
 Super+Z · Shift+Z|Undo, redo|undo redo
 Super+A · S · F|Select all, save, find|select save find
 Super+W · T · N|Close tab, new tab, new window|tab window
-Mod+Return|New terminal|terminal console
-Mod+B|Browser|browser web firefox
-Mod+E|Files|files finder explorer folders
-Mod+Q|Close the window|close quit
+Mod+Return|New terminal|terminal console|takumi app open terminal
+Mod+B|Browser|browser web firefox|takumi app open --focus browser
+Mod+E|Files|files finder explorer folders|takumi app open --focus files
+Mod+Q|Close the window|close quit|niri close-window
 Mod+← →|Move along the strip|move switch windows
 Mod+↑ ↓|Up and down: windows in a column, then workspaces|workspaces spaces desktops
 Mod+1 … 9|Go to a workspace|workspaces spaces desktops
 Mod+Ctrl+1 … 5|Move the window to a workspace|move workspace
-Mod+R|Change the window's width|resize width size
-Mod+M|Fill the strip with this window|maximize fullscreen zoom
-Mod+G|Show the column as tabs, one window at a time, and back|tabs tabbed group stack column
-Mod+O|See everything|overview mission control expose task view
+Mod+R|Change the window's width|resize width size|niri switch-preset-column-width
+Mod+M|Fill the strip with this window|maximize fullscreen zoom|niri maximize-column
+Mod+G|Show the column as tabs, one window at a time, and back|tabs tabbed group stack column|niri toggle-column-tabbed-display
+Mod+O|See everything|overview mission control expose task view|niri toggle-overview
 Mod+Tab|Switch windows: tap for the last one, hold Super to choose|switch alt tab cmd tab windows recent
 Mod+`|The same app's other windows|switch windows app
-Mod+Ctrl+↑|Float a window above the strip, and back|float floating on top pop out
+Mod+Ctrl+↑|Float a window above the strip, and back|float floating on top pop out|niri toggle-window-floating
 Mod+Ctrl+← →|Go to the screen on that side|monitor screen display other
 Mod+Shift+Ctrl+← →|Move the window to the screen on that side|monitor screen display move
-Mod+L|Lock the screen|lock away
-Mod+Shift+3|Screenshot of the screen|screenshot capture print
-Super+Alt+Escape|Force quit an app|force quit kill stuck frozen not responding
+Mod+L|Lock the screen|lock away|takumi lock
+Mod+Shift+3|Screenshot of the screen|screenshot capture print|niri screenshot-screen
+Super+Alt+Escape|Force quit an app|force quit kill stuck frozen not responding|search force quit
 Super+Alt+= · - · 0|Zoom in, out, off|zoom magnifier magnify accessibility
 Super+Alt+Page Up · Page Down|The notice before, the next notice|notices notifications next previous
-Mod+Shift+4|Screenshot of a part|screenshot capture region
-Mod+Shift+5|Screenshot of a window|screenshot capture window
-Mod+Shift+6|Record the screen, again to stop|record recording video screencast capture
-Mod+Shift+7|Screenshot of a part, then mark it up|screenshot markup annotate draw arrow
-Mod+H|Dictate: speak, then press again to type it|dictation dictate voice speech speak talk typing
-Mod+Shift+Space|Act on the notice: its button, or copy its code|notification notice message act copy code
-Mod+Escape|Put every notice away|notification notice message dismiss clear
-Mod+Ctrl+Enter or Mod+F5|Screen reader on or off|accessibility screen reader orca blind speech narrator voiceover
-Mod+U|Accessibility: screen reader, pointer, sticky keys, contrast|accessibility a11y ease of access
-Shift+Mute|Send the sound to the next output|sound output speakers headphones switch
-Alt+Mute|Mute the microphone|microphone mic mute
-Shift+Play|Choose which app the media keys control|media player music keys
+Mod+Shift+4|Screenshot of a part|screenshot capture region|niri screenshot
+Mod+Shift+5|Screenshot of a window|screenshot capture window|niri screenshot-window
+Mod+Shift+6|Record the screen, again to stop|record recording video screencast capture|takumi screen record
+Mod+Shift+7|Screenshot of a part, then mark it up|screenshot markup annotate draw arrow|takumi screen shot area --markup
+Mod+H|Dictate: speak, then press again to type it|dictation dictate voice speech speak talk typing|takumi voice
+Mod+Shift+Space|Act on the notice: its button, or copy its code|notification notice message act copy code|ipc notices act
+Mod+Escape|Put every notice away|notification notice message dismiss clear|ipc notices clear
+Mod+Ctrl+Enter or Mod+F5|Screen reader on or off|accessibility screen reader orca blind speech narrator voiceover|takumi switch reader
+Mod+U|Accessibility: screen reader, pointer, sticky keys, contrast|accessibility a11y ease of access|search accessibility
+Shift+Mute|Send the sound to the next output|sound output speakers headphones switch|takumi audio output next
+Alt+Mute|Mute the microphone|microphone mic mute|takumi audio mic toggle
+Shift+Play|Choose which app the media keys control|media player music keys|takumi audio player next
 Mod+I|Quick settings: Wi-Fi, Bluetooth, sound, night light|quick settings control center action center wifi bluetooth
 Mod+K|Shortcut sheet: every key at a glance|keys shortcuts cheatsheet help hotkeys
-Mod+P|Clipboard history: paste something copied earlier|clipboard history paste copied
-Mod+. or Mod+;|Emoji and symbols|emoji emoticon symbol smiley
+Mod+P|Clipboard history: paste something copied earlier|clipboard history paste copied|search clipboard
+Mod+. or Mod+;|Emoji and symbols|emoji emoticon symbol smiley|search emoji
 KEYS
     }
     # Keep history IDs stable. Only Mod follows the desktop setting.
     mod=Super
     if [[ -f "${TAKUMI_VM_MARK:-/etc/takumi/vm}" ]]; then mod=Alt; fi
-    while IFS='|' read -r keys what words; do
+    # The last part is what Enter does: niri's own action, a takumi command, a call to the shell (ipc) or words to
+    # search for. A row of several keys, or of one that means nothing from here, opens the shortcut sheet.
+    while IFS='|' read -r keys what words act; do
       [[ -n "$keys" && "$keys" != \#* ]] || continue
       words_as_is title "$what"
-      printf '%s\037%s\037%s\037%s\n' "${keys//Mod+/Super+}" "${title//Super/$mod}" "$words key keys shortcut hotkey keyboard $what" "${keys//Mod+/$mod+}"
-    done < <(keys_table) | jq -Rnc 'foreach (inputs | split("\u001f")) as [$k, $t, $w, $display] (0; . + 1;
-      {id: ("key:" + $k), title: $t, subtitle: $display, keywords: $w, glyph: "cmd", kind: "Key", run: ["true"], score: ((600 - .) / 1000)} + (if $k == "Super+I" then {view: "quick"} else {} end))'
+      printf '%s\037%s\037%s\037%s\037%s\n' "${keys//Mod+/Super+}" "${title//Super/$mod}" "$words key keys shortcut hotkey keyboard $what" "${keys//Mod+/$mod+}" "$act"
+    done < <(keys_table) | jq -Rnc 'foreach (inputs | split("\u001f")) as [$k, $t, $w, $display, $act] (0; . + 1;
+      {id: ("key:" + $k), title: $t, subtitle: $display, keywords: $w, glyph: "cmd", kind: "Key", run: ["true"], score: ((600 - .) / 1000)}
+      + ($act | split(" ") | .[0] as $how | .[1:] as $rest
+         | if $k == "Super+I" then {view: "quick"}
+           elif $how == null then {view: "keys"}
+           elif $how == "takumi" then {run: .}
+           elif $how == "ipc" then {run: (["qs", "-c", "takumi"] + ["ipc", "--any-display", "call"] + $rest)}
+           elif $how == "search" then {search: ($rest | join(" "))}
+           # A picture waits until the Core has left the screen.
+           elif ($rest[0] | startswith("screenshot")) then {run: ["sh", "-c", "sleep 0.5; exec niri msg action \"$1\"", "_", $rest[0]]}
+           else {run: (["niri", "msg", "action"] + $rest)} end))'
     ;;
   shelf)
     # Apps you can get by name, web apps and what you can remove: takumi app shelf filters its own rows.

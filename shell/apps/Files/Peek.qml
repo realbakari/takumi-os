@@ -8,6 +8,7 @@
 import QtQuick
 import "../Look"
 import "../Parts"
+import "../Shared"
 
 Rectangle {
     id: peek
@@ -53,10 +54,39 @@ Rectangle {
         }
     }
 
+    // What it truly is, when that is not what its name says (lib/files/what.py): said above it, with the name that fits.
+    readonly property var truth: d && d.truth && (d.truth.wrong || d.truth.risky || d.truth.to) ? d.truth : null
+    Column {
+        id: truly
+        visible: peek.truth !== null
+        anchors { left: parent.left; right: parent.right; top: peek.beside ? title.bottom : parent.top; margins: Style.stepBlock }
+        height: visible ? implicitHeight : 0
+        spacing: Style.stepTight
+        Label {
+            width: parent.width
+            font.pixelSize: Style.caption
+            wrapMode: Text.Wrap
+            elide: Text.ElideNone
+            color: peek.truth && peek.truth.risky ? Theme.dangerText : Theme.foreground
+            text: !peek.truth ? "" : peek.truth.wrong ? Words.tr("Not {ext}. Its contents: {what}", { ext: peek.truth.says, what: Words.tr(peek.truth.name) })
+                : peek.truth.risky ? Words.tr("A program with a name made to hide it") : Words.tr("Its contents: {what}", { what: Words.tr(peek.truth.name) })
+        }
+        TextAct {
+            x: -inset
+            strong: true
+            visible: peek.beside && !!peek.truth && !!peek.truth.to && !peek.store.inTrash
+            text: visible ? Words.tr("Rename to {name}", { name: peek.truth.to }) : ""
+            width: Math.min(implicitWidth, parent.width + inset * 2)
+            onClicked: peek.store.rename(peek.d.path.replace(/^.*\//, ""), peek.truth.to)
+        }
+    }
+
+    // A photo held upright is kept lying down, with a note to turn it: its figures are said as it is seen.
+    readonly property bool turned: !!(d && d.width) && picture.status === Image.Ready && d.width !== d.height && (d.width > d.height) !== (picture.implicitWidth > picture.implicitHeight)
     // --- The thing itself ---
     Item {
         id: stage
-        anchors { left: parent.left; right: parent.right; top: peek.beside ? title.bottom : parent.top; bottom: details.top; margins: Style.stepBlock }
+        anchors { left: parent.left; right: parent.right; top: truly.visible ? truly.bottom : peek.beside ? title.bottom : parent.top; bottom: details.top; margins: Style.stepBlock }
         clip: true
         Image {
             id: picture
@@ -65,6 +95,8 @@ Rectangle {
             source: !peek.d ? "" : peek.k === "picture" ? peek.store.url(peek.d.path) : peek.d.image ? peek.store.url(peek.d.image) : ""
             fillMode: Image.PreserveAspectFit
             asynchronous: true
+            // No larger than it is drawn: a 48 megapixel photo whole takes 600 MB. In steps, so a window being sized does not read it anew at every pixel.
+            sourceSize: Qt.size(Math.ceil(stage.width * Screen.devicePixelRatio / 256) * 256, Math.ceil(stage.height * Screen.devicePixelRatio / 256) * 256)
             autoTransform: true
             smooth: true
             mipmap: true
@@ -154,7 +186,8 @@ Rectangle {
                      || (!!peek.d && peek.d.unreadable === true)
             Kind {
                 anchors.horizontalCenter: parent.horizontalCenter
-                item: peek.d ? { name: peek.d.path.replace(/^.*\//, ""), kind: peek.k, mark: peek.d.mark, tint: peek.d.tint } : null
+                // Under a false name it is drawn with the ending it should have.
+                item: peek.d ? { name: peek.truth && peek.truth.wrong ? "x." + peek.truth.ext : peek.d.path.replace(/^.*\//, ""), kind: peek.k, mark: peek.d.mark, tint: peek.d.tint } : null
                 side: Sizes.thumb
             }
             Centred {
@@ -177,7 +210,7 @@ Rectangle {
     Scroller {
         id: details
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Style.stepBlock }
-        height: Math.min(readings.implicitHeight, Math.max(0, (peek.height - (peek.beside ? title.y + title.height : 0)) * 0.5))
+        height: Math.min(readings.implicitHeight, Math.max(0, (peek.height - (peek.beside ? title.y + title.height : 0) - truly.height) * 0.5))
         ground: peek.color
         foot: 0
         Connections { target: peek; function onDChanged() { details.toTop(); } }
@@ -221,7 +254,7 @@ Rectangle {
                 value: !peek.d ? "" : peek.holds ? Words.n(peek.d.files, "{n} file", "{n} files")
                                         + (peek.d.folders > 0 ? " · " + Words.n(peek.d.folders, "{n} folder", "{n} folders") : "")
                                         + (peek.d.bytes > 0 ? " · " + Words.tr("{size} once taken out", { size: peek.store.size(peek.d.bytes) }) : "")
-                     : peek.k === "picture" && picture.status === Image.Ready ? Words.tr("{w} × {h}", { w: picture.implicitWidth, h: picture.implicitHeight })
+                     : peek.k === "picture" && peek.d.width ? Words.tr("{w} × {h}", peek.turned ? { w: peek.d.height, h: peek.d.width } : { w: peek.d.width, h: peek.d.height })
                      : peek.k === "pdf" && peek.d.pages ? String(peek.d.pages)
                      : (peek.k === "video" || peek.k === "audio") && peek.d.seconds ? peek.clockOf(peek.d.seconds) + (peek.d.width ? " · " + peek.d.width + " × " + peek.d.height : "")
                      : peek.texty && peek.d.lines ? String(peek.d.lines) : peek.texty && peek.d.whole === false ? Words.tr("more than shown") : ""

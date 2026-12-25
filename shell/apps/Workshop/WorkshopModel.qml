@@ -161,12 +161,20 @@ Scope {
     function stopAll() { run("stop", ["takumi", "agent", stopped ? "go" : "stop"]); }
     function connect(kind) { run("connect", ["takumi", "agent", "connect", kind], () => ["takumi", "agent", "disconnect", kind]); }
     function open(kind) { Quickshell.execDetached(["takumi", "agent", "open", kind]); }
-    function goTo(a) { if (a.window) Quickshell.execDetached(["niri", "msg", "action", "focus-window", "--id", String(a.window)]); }
-    function review(a) { const root = Read.home(a, know(a.s)); Quickshell.execDetached(["sh", "-c", 'if git -C "$1" rev-parse >/dev/null 2>&1; then exec takumi terminal open --dir "$1" -- git -c core.pager="less -R" diff HEAD; else exec takumi files open "$1"; fi', "_", root]); }
+    function goTo(a) { if (a.window) Quickshell.execDetached(["takumi", "agent", "show", String(a.pid || 0), String(a.window)]); }
+    // What it changed since its last turn began, new files too, in a terminal; with nothing to read the window says so.
+    function review(a) { run("review", ["sh", "-c", 'if takumi agent review --any "$1"; then takumi terminal open --dir "$1" -- takumi agent review </dev/null >/dev/null 2>&1 & else echo "$2"; fi', "_", Read.home(a, know(a.s)), Words.tr("Nothing to review: the files are as they were when its turn began")]); }
     function undoLast() { if (way) run("undo", way); }
 
     // Going back: which snapshot stands for the moment looked at, and how many files it changes.
     property var moment: null                // {root, id, t, files}
+    // Nothing changed there between that snapshot and the moment looked at. Otherwise (a change no agent reported, a
+    // snapshot that could not be made) the button says the time it really goes back to.
+    readonly property bool momentIsHere: {
+        if (!moment) return true;
+        for (const s in records) for (const e of records[s]) if (e.k === "file" && e.root === moment.root && e.t > moment.t + 1 && e.t <= view) return false;
+        return true;
+    }
     property string momentFor: ""
     function askMoment(root) {
         const key = past && root ? root + ":" + Math.floor(view) : "";
@@ -180,7 +188,7 @@ Scope {
         if (momentFor === "" || momentRead.running || moment) return;
         const at = momentFor.lastIndexOf(":");
         momentRead.key = momentFor;
-        momentRead.command = ["takumi", "agent", "back", "--at", momentFor.slice(at + 1), "--look", momentFor.slice(0, at)];
+        momentRead.command = ["takumi", "agent", "back", "--at", String(Number(momentFor.slice(at + 1)) + 1), "--look", momentFor.slice(0, at)];
         momentRead.running = true;
     }
     function finishMoment(key, code, text) {

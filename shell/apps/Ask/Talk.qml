@@ -16,6 +16,7 @@ Item {
     property ListModel cardModel: ListModel {}   // the same, as {n, json}, for the cards on screen
     property var question: null        // {kind: ask|secret|confirm, careful, prompt, shown, deadline}
     property string note: ""
+    property string why: ""            // the assistant's reason for what it proposes (`why`): above the cards until the end
     property real progress: -1          // how far a long step has gone, 0 to 1 (a download); -1 when none is said
     property string said: ""            // the last word, on done
     property string lastLine: ""        // what a failure shows: the last thing it said that was not a question
@@ -37,7 +38,7 @@ Item {
     function start(argv, info) {
         generation++;
         meta = info ?? {};
-        runId = ""; cards = []; question = null; note = ""; progress = -1; said = ""; lastLine = ""; wrong = false;
+        runId = ""; cards = []; question = null; note = ""; why = ""; progress = -1; said = ""; lastLine = ""; wrong = false;
         ended = false; code = 0; declined = false; stopped = false; live = true;
         cardModel.clear();
         if (proc.running) { pending = argv; terminate(); return; }
@@ -76,6 +77,7 @@ Item {
             note = "";
             return;
         }
+        case "why": why = rest; return;
         case "note": question = null; note = rest; wrong = false; return;
         case "progress": {   // "progress <n> <of> <words>" (core_progress)
             const m = rest.match(/^(\d+) (\d+) ?(.*)$/);
@@ -115,6 +117,7 @@ Item {
         stopped = true;
         pending = null;
         question = null;
+        note = Words.tr("Stopping…"); progress = -1;
         if (proc.running) terminate();
         else finish(1);
     }
@@ -134,10 +137,11 @@ Item {
         cards = settled;
         if (stopped) said = Words.tr("Stopped. What already ran stays done.");
         // A proposal or an earlier card is never the outcome of a failed run.
-        else if (exitCode !== 0) said = lastLine || Words.tr("That did not work.");
+        else if (exitCode !== 0) said = lastLine || said || Words.tr("That did not work.");
         finished(exitCode);
     }
-    Timer { id: killer; interval: 2000; onTriggered: if (proc.running) proc.signal(9) }
+    // The command ends its own step and writes down what it did, which takes it up to a second (intent_halt, lib/intent.sh).
+    Timer { id: killer; interval: 4000; onTriggered: if (proc.running) proc.signal(9) }
 
     Process {
         id: proc

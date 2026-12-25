@@ -87,6 +87,7 @@ public:
     Q_INVOKABLE void interrupt() { write(QByteArray(1, '\x03')); }
     Q_INVOKABLE QString blockOutput(int index) const;  // what a command printed, as text
     Q_INVOKABLE QString blockCommand(int index) const;
+    Q_INVOKABLE QString typed() const { return m_screen.typed(); }   // what stands at the prompt, not yet run
     Q_INVOKABLE bool hasChildren() const;              // something runs under the shell (closing would stop it)
     // A scratch tab's folder: made empty under ~/.cache/takumi/terminal, removed with the tab. Folders left by a
     // terminal that is no longer running are removed as a new one is made.

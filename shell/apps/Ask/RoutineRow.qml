@@ -16,6 +16,7 @@ Rectangle {
     readonly property string result: last ? last.result : ""
     property bool editing: false
     property string draft: routine.schedule ?? "on demand"
+    readonly property bool unsaved: draft !== (routine.schedule ?? "on demand")   // then its button says Cancel, for that is what it does
 
     width: parent ? parent.width : 0
     implicitHeight: body.implicitHeight + Style.stepBlock * 2
@@ -96,7 +97,7 @@ Rectangle {
                 anchors.right: parent.right
                 spacing: Style.stepSnug
                 AskButton { text: Words.tr("Keep it"); onClicked: remover.reply("no") }
-                AskButton { text: Words.tr("Delete"); primary: true; onClicked: remover.reply("yes") }
+                AskButton { text: Words.tr("Delete"); danger: true; onClicked: remover.reply("yes") }
             }
         }
 
@@ -120,8 +121,8 @@ Rectangle {
                 onClicked: row.act(["takumi", "routine", row.routine.paused ? "resume" : "pause", row.routine.id])
             }
             AskButton {
-                text: row.editing ? Words.tr("Done") : Words.tr("Edit")
-                icon: row.editing ? "check" : "edit"
+                text: !row.editing ? Words.tr("Edit") : row.unsaved ? Words.tr("Cancel") : Words.tr("Done")
+                icon: !row.editing ? "edit" : row.unsaved ? "" : "check"
                 onClicked: { row.editing = !row.editing; row.draft = row.routine.schedule ?? "on demand"; }
             }
             AskButton {

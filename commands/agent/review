@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Read what changed in a folder since a coding agent's last turn began, new files too
+usage: [--any] [folder]
+example: takumi agent review ~/Work/site
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/words.sh"; break; }; done
+declare -F agents_turns_git >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# The folder as it stands against the snapshot kept as that turn began (takumi agent turns), so what the agent has
+# committed since is here as well, and so is what you or another agent changed. A repository no agent's turn is known
+# of is compared with its last commit. --any prints nothing and only says whether there is something to read: the
+# Workshop asks that before it opens a terminal. Exit status: 0 · 1 nothing changed, or not a folder · 2 usage.
+any=""; [[ "${1:-}" != --any ]] || { any=yes; shift; }
+(( $# <= 1 )) || { echo "usage: takumi agent review [--any] [folder]" >&2; exit 2; }
+d=${1:-$PWD}; [[ -d "$d" ]] || { echo "$(words "{folder} is not a folder" folder="$d")" >&2; exit 1; }
+d=$(cd "$d" && pwd); g=$(agents_turns_git "$d"); from=""
+[[ ! -d "$g" ]] || from=$(agents_tg "$d" log --format='%H%x09%s' refs/heads/turns 2>/dev/null | awk -F '\t' '!f && ($3 == "turn started" || $3 == "session started") { print $1; f = 1 }')   # read to its end: git must not be cut off
+index=$(mktemp -d); trap 'rm -rf "${index:?}"' EXIT
+export GIT_INDEX_FILE="$index/index"
+if [[ -n "$from" ]]; then cp "$g/takumi-index" "$index/index" 2>/dev/null || true
+elif g=$(git -C "$d" rev-parse --absolute-git-dir 2>/dev/null) && from=$(git -C "$d" rev-parse -q --verify HEAD); then d=$(git -C "$d" rev-parse --show-toplevel); cp "$g/index" "$index/index" 2>/dev/null || true
+else [[ -n "$any" ]] || echo "$(words "Nothing to review in {where}" where="$(agents_where "$d")")"; exit 1; fi
+# Added to a list of its own, in a store of its own: neither your repository nor the snapshots gain anything.
+mkdir "$index/objects"
+export GIT_OBJECT_DIRECTORY="$index/objects" GIT_ALTERNATE_OBJECT_DIRECTORIES="$g/objects"
+at() { git --git-dir="$g" --work-tree="$d" -c core.autocrlf=false -c core.quotepath=false -c advice.addEmbeddedRepo=false "$@"; }
+( cd "$d" && at add -A . ) >/dev/null 2>&1 || true
+if ( cd "$d" && at diff --cached --quiet --no-ext-diff "$from" ); then [[ -n "$any" ]] || echo "$(words "Nothing to review in {where}" where="$(agents_where "$d")")"; exit 1; fi
+[[ -z "$any" ]] || exit 0
+# -+F: a short change stays on the screen too, where git's own choice of less would leave at once.
+cd "$d" && at -c core.pager='less -R -+F' diff --cached --stat --patch --no-ext-diff "$from"

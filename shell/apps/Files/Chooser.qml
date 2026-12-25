@@ -238,6 +238,27 @@ FocusScope {
         Keys.onDownPressed: event => { if (event.modifiers & Qt.AltModifier) event.accepted = false; else move(1, event.modifiers & Qt.ShiftModifier); }
         Keys.onUpPressed: event => { if (event.modifiers & Qt.AltModifier) event.accepted = false; else move(-1, event.modifiers & Qt.ShiftModifier); }
         Keys.onSpacePressed: event => { if (picker.several && picker.visibleIndex >= 0) picker.mark(model[picker.visibleIndex].name, "one"); else event.accepted = false; }
+        // As in Files: Home, End, a page at a time, and letters find the first name that starts with them.
+        property string finding: ""
+        Timer { id: findTimer; interval: Sizes.findHold; onTriggered: entries.finding = "" }
+        function find(letters) {
+            finding += letters; findTimer.restart();
+            const f = finding.toLowerCase(), names = model.map(i => i.name.toLowerCase());
+            let at = names.findIndex(n => n.startsWith(f));
+            if (at < 0) at = names.findIndex(n => n.includes(f));
+            if (at >= 0) picker.store.pick(model[at].name);
+        }
+        Keys.onPressed: event => {
+            const page = Math.max(1, Math.floor(height / Math.max(1, contentHeight / Math.max(1, count))) - 1), shift = event.modifiers & Qt.ShiftModifier;
+            if (event.key === Qt.Key_Home) move(-count, shift);
+            else if (event.key === Qt.Key_End) move(count, shift);
+            else if (event.key === Qt.Key_PageDown) move(page, shift);
+            else if (event.key === Qt.Key_PageUp) move(-page, shift);
+            else if (event.key === Qt.Key_Backspace && finding !== "") { finding = finding.slice(0, -1); findTimer.restart(); }
+            else if (!(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && event.text.length && event.text.charCodeAt(0) > 32 && event.text.charCodeAt(0) !== 127) find(event.text);
+            else return;
+            event.accepted = true;
+        }
         Keys.onReturnPressed: if (picker.visibleIndex >= 0) picker.activate(model[picker.visibleIndex])
         Keys.onEnterPressed: if (picker.visibleIndex >= 0) picker.activate(model[picker.visibleIndex])
         Label {

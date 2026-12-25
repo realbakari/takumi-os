@@ -139,6 +139,7 @@ class Watch:
         self.discovery = Discovery()
         self.at, self.evs, self.projects, self.roots, self.told = {}, {}, {}, {}, {}
         self.temp, self.next_out, self.agents, self.wins, self.won = outside.Temporary(), 0, [], {}, 0
+        self.placed, self.asked = {}, set()
     def root(self, path):
         """The project a path is in: the folder with .git above it, inside your home or beside it; "" for none."""
         d = path if os.path.isdir(path) else os.path.dirname(path)
@@ -221,10 +222,21 @@ class Watch:
     def window(self, s):
         """The window an agent runs in: its own word, else the one whose process it came from."""
         if s.get("window") or s["over"]: return s.get("window")
-        if time.time() > self.won: self.wins = {w.get("pid"): w.get("id") for w in outside.windows()}; self.won = time.time() + 5
+        if s["session"] in self.placed: return self.placed[s["session"]]
+        if time.time() > self.won:
+            self.wins = {}; self.asked = set(); self.won = time.time() + 5
+            for w in outside.windows(): self.wins.setdefault(w.get("pid"), []).append(w.get("id"))
         p = s["pid"]
         for _ in range(12):
-            if p in self.wins: return self.wins[p]
+            if p in self.wins:
+                if len(self.wins[p]) == 1: return self.wins[p][0]
+                # Takumi's terminal holds every window in one process, and says which.
+                if s["session"] in self.asked: return None
+                self.asked.add(s["session"])
+                try: got = subprocess.run(["takumi", "agent", "show", "--where", str(s["pid"])], capture_output=True, text=True, timeout=3).stdout.strip()
+                except (OSError, subprocess.SubprocessError): got = ""
+                if got.isdigit(): self.placed[s["session"]] = int(got); return int(got)
+                return None
             got = stat(p)
             if not got or got[1] <= 1: return None
             p = got[1]
@@ -240,7 +252,7 @@ class Watch:
             evs = self.evs.get(s["session"], [])
             goal = next((e["goal"] for e in reversed(evs) if e["k"] == "turn"), "")
             cards.append({"s": s["session"], "agent": s["agent"], "name": s.get("name") or NAMES.get(s["agent"], s["agent"]), "dir": s["dir"], "root": self.root(s["dir"]) or s["dir"],
-                          "state": s["state"], "since": s["since"], "changed": s["changed"], "window": self.window(s), "plan": s.get("plan") or [], "goal": goal,
+                          "state": s["state"], "since": s["since"], "changed": s["changed"], "window": self.window(s), "pid": s.get("pid") or 0, "plan": s.get("plan") or [], "goal": goal,
                           "over": s["over"], "observed": s.get("observed", False), "stopped": bool(s.get("stopped")) or (RUN / "agents-stopped").exists(), "hears": any(e["k"] in ("run", "turn", "ask") for e in evs)})
         self.tell("agents", k="agents", list=cards)
         self.tell("usage", k="usage", bySession=usage)

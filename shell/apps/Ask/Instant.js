@@ -79,7 +79,7 @@ function match(manifest, text) {
     return {
         argv: argv,
         line: argv.join(" "),
-        title: best.c.title || String(best.c.summary || "").split(/[:;,]| or | from /)[0].replace(/\.$/, ""),
+        title: best.c.title || String(best.c.summary || "").split(/[:;,]| from /)[0].replace(/\.$/, ""),
         summary: String(best.c.summary || "").replace(/\.$/, ""),
         choices: best.choices,
         chosen: best.chosen

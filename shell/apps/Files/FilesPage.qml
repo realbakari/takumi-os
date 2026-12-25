@@ -7,6 +7,7 @@
 import QtQuick
 import "../Look"
 import "../Parts"
+import "../Shared"
 
 FocusScope {
     id: page
@@ -154,12 +155,12 @@ FocusScope {
         // Finding below: the field has the keys; what it leaves acts on nothing in the folder behind it.
         if (s.seeking) {
             if (ctrl && e.key === Qt.Key_H) s.showHidden = !s.showHidden;
-            else if (ctrl && (e.key === Qt.Key_W || e.key === Qt.Key_Q)) Qt.quit();
+            else if (ctrl && (e.key === Qt.Key_W || e.key === Qt.Key_Q)) page.closing();
             else if (ctrl && e.key === Qt.Key_F) seekField.forceActiveFocus();
             e.accepted = true; return;
         }
         if (s.showingHistory) {
-            if (ctrl && (e.key === Qt.Key_W || e.key === Qt.Key_Q)) Qt.quit();
+            if (ctrl && (e.key === Qt.Key_W || e.key === Qt.Key_Q)) page.closing();
             else if (ctrl && e.key === Qt.Key_F) { s.closeHistory(); s.startSeek(); }
             else if (e.key === Qt.Key_Escape || (ctrl && e.key === Qt.Key_E && !e.isAutoRepeat)) s.closeHistory();
             else if (e.key === Qt.Key_Left) s.versionAt = Math.min(s.versionAt + 1, Math.max(0, s.versions.length - 1));
@@ -170,7 +171,7 @@ FocusScope {
         }
         const cols = s.lens === "grid" ? tiles.columns : 1, rows = Math.max(1, Math.floor(lens.height / (s.lens === "grid" ? tiles.rowHeight : Sizes.row)));
         let done = true;
-        if (ctrl && (e.key === Qt.Key_W || e.key === Qt.Key_Q)) Qt.quit();
+        if (ctrl && (e.key === Qt.Key_W || e.key === Qt.Key_Q)) page.closing();
         else if (ctrl && e.key === Qt.Key_L) { s.typingPath = true; }
         else if (ctrl && e.key === Qt.Key_H) s.showHidden = !s.showHidden;
         else if (ctrl && e.key === Qt.Key_1) s.lens = "grid";
@@ -181,13 +182,13 @@ FocusScope {
         else if ((ctrl && e.key === Qt.Key_V) || e.key === Qt.Key_Paste) s.paste();   // Paste: Super+V
         else if (ctrl && e.key === Qt.Key_F) s.startSeek();
         else if (ctrl && e.key === Qt.Key_E && !e.isAutoRepeat) s.showHistory();
-        else if (ctrl && e.key === Qt.Key_Z) s.undo();
+        else if (ctrl && !shift && e.key === Qt.Key_Z) s.undo();
         else if (ctrl && shift && e.key === Qt.Key_N) s.newFolder();
         else if (ctrl && e.key === Qt.Key_D) s.keep(s.folder, true);
         else if (ctrl && e.key === Qt.Key_O) s.openChosen();
         else if (ctrl && e.key === Qt.Key_R || e.key === Qt.Key_F5) s.open(s.folder, "", true);
         else if (shift && e.key === Qt.Key_Delete && s.inTrash) { if (!e.isAutoRepeat) emptier.holdStart(); }
-        else if (e.key === Qt.Key_Delete || (ctrl && e.key === Qt.Key_Backspace)) s.trash();
+        else if (e.key === Qt.Key_Delete || (ctrl && e.key === Qt.Key_Backspace)) { if (!e.isAutoRepeat) s.trash(); }
         else if (e.key === Qt.Key_F2) s.startRename();
         else if (photoBar?.visible && ctrl && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) photoBar.save(false);
         else if (photoBar?.visible && e.key === Qt.Key_Escape && !s.peeking && !s.finding) {
@@ -215,6 +216,7 @@ FocusScope {
         else done = false;
         e.accepted = done;
     }
+    signal closing()
     function menuAtCurrent() { const p = lens.pointOf(store.current); menu.show(p.x, p.y, true); }
     Connections {
         target: page.store
@@ -429,7 +431,7 @@ FocusScope {
                     y: latest.stacked ? message.height + Style.stepHair : 0
                     width: Math.min(implicitWidth, parent.width)
                     height: latest.stacked ? implicitHeight : Sizes.job
-                    text: page.store.last ? Style.formatTime(new Date(page.store.last.when * 1000)) + (page.store.undos.length ? " · " + Words.tr("Ctrl+Z takes it back") : "") : ""
+                    text: page.store.last ? Style.formatTime(new Date(page.store.last.when * 1000)) + (page.store.last.undo ? " · " + Words.tr("Ctrl+Z takes it back") : "") : ""
                     font.pixelSize: Style.caption
                     font.family: Style.monoFamily
                     dim: Style.textDim
@@ -445,8 +447,11 @@ FocusScope {
                 width: emptyWords.implicitWidth + Style.stepGroup * 2
                 height: Sizes.segment
                 radius: Style.slotRadius
-                accessibleName: Words.tr("Empty the Trash for good")
-                Accessible.onPressAction: page.store.emptyTrash()
+                accessibleName: sure ? Words.tr("Press again to empty the Trash for good") : Words.tr("Empty the Trash for good")
+                // A screen reader cannot hold it: the second press within a few seconds is the yes.
+                property bool sure: false
+                Timer { running: emptier.sure; interval: 6000; onTriggered: emptier.sure = false }
+                Accessible.onPressAction: { if (sure) { sure = false; page.store.emptyTrash(); } else sure = true; }
                 property real held: 0
                 function holdStart() { if (!fill.running) fill.restart(); }
                 function holdStop() { fill.stop(); held = 0; }
@@ -465,7 +470,7 @@ FocusScope {
                 Label {
                     id: emptyWords
                     anchors.centerIn: parent
-                    text: emptier.held > 0 ? Words.tr("Keep holding to empty it for good") : Words.tr("Hold to empty the Trash")
+                    text: emptier.sure ? Words.tr("Press again to empty the Trash for good") : emptier.held > 0 ? Words.tr("Keep holding to empty it for good") : Words.tr("Hold to empty the Trash")
                     font.pixelSize: Style.caption
                     color: emptier.held > 0 ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
                 }
@@ -544,9 +549,10 @@ FocusScope {
                         color: Theme.accent
                     }
                 }
+                TextAct { id: jobStop; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: Words.tr("Stop"); onClicked: page.store.stopJob() }
                 Roll {
                     id: jobFigures
-                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    anchors { right: jobStop.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
                     text: news.job && news.job.total > 0 ? page.store.size(news.job.done) + " / " + page.store.size(news.job.total) : ""
                     pixelSize: Style.caption
                     family: Style.monoFamily

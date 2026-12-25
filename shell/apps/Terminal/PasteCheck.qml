@@ -30,7 +30,7 @@ Sheet {
         }
         return id;
     }
-    function ask(t) { text = t; open = true; Qt.callLater(() => (found.hidden ? cleanButton : pasteButton).forceActiveFocus()); }
+    function ask(t) { text = t; open = true; Qt.callLater(() => (found.hidden ? cleanButton : found.asks.length ? cancelButton : pasteButton).forceActiveFocus()); }   // Return never answers a red one
 
     Label {
         width: parent.width
@@ -90,7 +90,7 @@ Sheet {
     Row {
         anchors.right: parent.right
         spacing: Style.stepItem
-        Act { words: Words.tr("Cancel"); onClicked: check.open = false; Keys.onEscapePressed: check.open = false }
+        Act { id: cancelButton; words: Words.tr("Cancel"); onClicked: check.open = false; Keys.onEscapePressed: check.open = false }
         Act {
             id: cleanButton
             visible: check.found.hidden > 0

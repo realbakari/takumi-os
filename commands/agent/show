@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Bring the terminal tab or the window an agent runs in to the front, by its process
+usage: [--where] <process> [window]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; break; }; done
+declare -F agents_terminal >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# What a press on "Claude Code waits for you" does, its ring in the Core, and Go to it in the Workshop. Takumi's terminal
+# is asked for the pane, since one process holds all its windows; for any other program its window comes forward.
+# window is what is known already, for a program whose processes say nothing. --where only prints niri's number of it.
+# Exit status: 0 · 1 no window is known for it · 2 usage.
+where=""; [[ "${1:-}" != --where ]] || { where=yes; shift; }
+pid=${1:-}; known=${2:-}
+[[ "$pid" =~ ^[0-9]+$ && "$known" =~ ^[0-9]*$ ]] || { echo "usage: takumi agent show [--where] <process> [window]" >&2; exit 2; }
+if [[ -n "$where" ]]; then id=$(agents_window "$pid"); [[ -n "$id" ]] || exit 1; printf '%s\n' "$id"; exit 0; fi
+id=$(agents_terminal "$pid" show) || id=""
+[[ -n "$id" ]] || id=$(agents_window "$pid")
+id=${id:-$known}
+[[ -n "$id" ]] || exit 1
+niri msg action focus-window --id "$id" >/dev/null

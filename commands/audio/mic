@@ -4,6 +4,7 @@ summary: Mute or unmute the microphone in use; with no word, the other of the tw
 usage: [mute|unmute|toggle]
 example: takumi audio mic mute
 risk: 0
+title: Microphone
 ABOUT
 set -euo pipefail
 # The microphone key runs this. The Core says which it is now. Where a laptop links the key's light to the

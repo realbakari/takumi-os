@@ -18,7 +18,7 @@ declare -F agents_back >/dev/null && declare -F core_confirm >/dev/null || { ech
 # that turn did goes. The folder as it is now is snapshotted first, so this too can be turned back (it is then the
 # newest in takumi agent turns, number 1). Files made since go; files changed or removed since come back. What your
 # .gitignore leaves out, and .git, are never touched. Exit status: 0 done · 1 not possible · 3 no.
-# --at a time in seconds: as it was then, by the last snapshot before it (the Workshop's "Put it back to here"); --look
+# --at a time in seconds: as it was then, by the last snapshot before it, one being kept after every change an agent reports (the Workshop's "Put it back to here"); --look
 # only says which that is and how many files change: "<snapshot><tab><its time><tab><files>".
 n="" d=$PWD at="" look=""
 if [[ "${1:-}" == --at ]]; then at=${2:-}; shift 2 || true; [[ "$at" =~ ^[0-9]{1,12}$ ]] || core_fail 2 "usage: takumi agent back --at <time> [--look] <folder>"; fi
@@ -29,7 +29,7 @@ d=$(cd "$d" && pwd); where=$(agents_where "$d")
 [[ -n "$(agents_turns "$d")" ]] || core_fail 1 "$(words "No agent has worked in {where} yet: there is nothing to turn back to" where="$where")"
 # The target is found as takumi agent turns lists them now, before what is there now is kept.
 # A snapshot by its own id (40 letters and digits) stays the same one, whatever is kept after it: Undo names it so.
-if [[ -n "$at" ]]; then target=$(agents_tg "$d" log --format='%ct %H' refs/heads/turns 2>/dev/null | awk -v at="$at" '$1 <= at { print $2; exit }')
+if [[ -n "$at" ]]; then target=$(agents_kept_by "$d" "$at")
 elif (( ${#n} == 40 )); then target=$(agents_tg "$d" rev-parse -q --verify "$n^{commit}" 2>/dev/null || true)
 elif [[ -n "$n" ]]; then target=$(agents_turn_id "$d" "$n")
 else

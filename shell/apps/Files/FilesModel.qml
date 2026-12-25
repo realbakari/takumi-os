@@ -63,6 +63,8 @@ Item {
     // Rows move when the sort changes or the watcher sends a new listing.
     // Resolve the cursor and Shift anchor by filename before another action can use them.
     property string cursorName: ""
+    property int cursorAt: -1            // where the cursor last was, for when what is under it goes
+    onCurrentChanged: if (current >= 0) cursorAt = current
     property string anchorName: ""
     property var chosen: Object.create(null)
     readonly property var positions: {
@@ -111,7 +113,9 @@ Item {
     property string renaming: ""         // the name being renamed in place
     property string renameDraft: ""      // what has been typed for it so far
     property bool renameHeld: false
-    onRenamingChanged: renameDraft = ""
+    // A folder read again while a name is typed waits until it is done: its rows are made again, and the letters go astray.
+    property var heldBack: null
+    onRenamingChanged: { renameDraft = ""; if (renaming === "" && heldBack) { const j = heldBack; heldBack = null; if (j.folder === folder) heard(j); } }
     function renameLost() { renameCheck.restart(); }
     Timer { id: renameCheck; interval: Sizes.renameGrace; onTriggered: if (!store.renameHeld) store.renaming = "" }
     property string finding: ""          // letters typed to find a name
@@ -155,7 +159,11 @@ Item {
     function home() { return Quickshell.env("HOME"); }
     function join(dir, n) { return dir === "/" ? "/" + n : dir + "/" + n; }
     function pathOf(item) { return join(folder, item.name); }
-    function words(w) { last = { words: w, when: clock, undo: undos.length > 0 }; }
+    // The way back is promised only with the act that has just been added to it, never beside a later message.
+    property int undosTold: 0
+    function words(w) { last = { words: w, when: clock, undo: undos.length > undosTold }; undosTold = undos.length; }
+    // A row for a screen reader: its name, what it is, its size and when it changed.
+    function spoken(i) { return [i.name, i.kind === "folder" ? Words.tr("folder") + " · " + count(i) : i.kind === "link" ? "" : size(i.size), when(i.modified)].filter(s => s !== "").join(", "); }
 
     function size(b) { return Words.size(b); }
     // Where a size sits on the one size scale, 0 to 1.
@@ -288,6 +296,7 @@ Item {
         if (j.event === "gone") { problem = Words.tr("This folder has gone."); if (parentFolder !== "") open(parentFolder, ""); return; }
         if (j.event === "refused") { items = []; loaded = false; writable = false; problem = Words.tr("This folder cannot be read: it belongs to someone else."); return; }
         if (!Array.isArray(j.items)) return;
+        if (renaming !== "" && j.folder === folder && positions[renaming] !== undefined && j.items.some(i => i.name === renaming)) { heldBack = j; return; }
         folder = j.folder; name = j.name; parentFolder = j.parent; writable = j.writable; disk = j.disk;
         items = j.items; loaded = true; problem = "";
         if (pendingReveal) { finishReveal(); return; }
@@ -317,7 +326,9 @@ Item {
         for (const n of Object.keys(chosen)) if (positions[n] !== undefined) left[n] = true;
         chosen = left;
         if (positions[cursorName] === undefined) {
+            // Peeking, and what was shown has gone: the one that now stands in its place, so a set is gone through one by one.
             cursorName = Object.keys(left)[0] ?? "";
+            if (!cursorName && peeking && cursorAt >= 0 && view.length) { cursorName = view[Math.min(cursorAt, view.length - 1)].name; chosen[cursorName] = true; }
             if (!cursorName) peeking = false;
             else if (peeking) peekNow();
         }
@@ -373,18 +384,20 @@ Item {
         if (!item) return;
         if (item.kind === "folder") { go(pathOf(item), ""); return; }
         if (inTrash) { words(Words.tr("Put it back first to open it")); return; }
-        Quickshell.execDetached(["takumi", "files", "open", pathOf(item)]);
+        openAll([pathOf(item)]);
     }
+    // One that is not opened says why: a program behind a picture's name (docs/files.md).
+    function openAll(paths) { run(["takumi", "files", "open"].concat(paths), (lines, code, err) => { if (code !== 0) words(err); }); }
     function openChosen() {
         const t = targets();
         if (t.length === 1) { activate(t[0]); return; }
         const files = t.filter(i => i.kind !== "folder").map(i => pathOf(i));
-        if (files.length && !inTrash) Quickshell.execDetached(["takumi", "files", "open"].concat(files));
+        if (files.length && !inTrash) openAll(files);
     }
     function trash() {
         const p = targetPaths();
         if (!p.length || inTrash) return;
-        run(["takumi", "files", "trash"].concat(p), (lines, code, err) => {
+        run(["takumi", "files", "trash", "--json"].concat(p), (lines, code, err) => {
             const gone = lines.filter(l => l.trashed !== undefined);
             const back = gone.filter(l => l.trashed !== null).map(l => l.trashed);
             if (back.length) undos = undos.concat([{ what: "trash", names: back }]);
@@ -400,7 +413,7 @@ Item {
         if (!names.length) return;
         // Each comes back on its own; the sentence counts the ones that did and says why one did not.
         let left = names.length, back = 0, why = "";
-        for (const n of names) run(["takumi", "files", "restore", n], (lines, code, err) => {
+        for (const n of names) run(["takumi", "files", "restore", "--json", n], (lines, code, err) => {
             if (code === 0) back++; else why = why || err || Words.tr("{name} could not be put back", { name: n });
             if (--left > 0) return;
             const done = back ? Words.n(back, "{n} item is back where it was", "{n} items are back where they were") : "";
@@ -413,7 +426,7 @@ Item {
         renaming = "";
         if (to === "" || to === from) return;
         pendingSelect = to;
-        run(["takumi", "files", "rename", join(folder, from), to], (lines, code, err) => {
+        run(["takumi", "files", "rename", "--json", join(folder, from), to], (lines, code, err) => {
             if (code !== 0) { words(err); pendingSelect = ""; return; }
             undos = undos.concat([{ what: "rename", from: lines[0].from, to: lines[0].to }]);
             words(Words.tr("{from} is now {to}", { from: from, to: to }));
@@ -480,7 +493,7 @@ Item {
     }
     // The one act that cannot be taken back: the window asks for it held (FilesPage), the command for --yes.
     function emptyTrash() {
-        run(["takumi", "files", "empty", "--yes"], (lines, code, err) => {
+        run(["takumi", "files", "empty", "--json", "--yes"], (lines, code, err) => {
             readPlaces();
             if (code !== 0 || !lines.length) { words(err || Words.tr("The Trash could not be emptied")); return; }
             words(Words.n(lines[0].emptied, "The Trash is empty: {n} thing gone for good", "The Trash is empty: {n} things gone for good")
@@ -578,7 +591,7 @@ Item {
         const j = foundItem(i);
         if (!j) return;
         if (j.kind === "folder") { endSeek(); go(j.path, ""); }
-        else Quickshell.execDetached(["takumi", "files", "open", j.path]);
+        else openAll([j.path]);
     }
     function revealFound(i) {
         const j = foundItem(i);
@@ -610,7 +623,7 @@ Item {
         // window reports nothing back to where it came from.
         if (!fromHere) Quickshell.execDetached(["takumi", "files", "carry", "--off"].concat(paths));
         if (places && places.trash && into === places.trash.path) {
-            run(["takumi", "files", "trash"].concat(paths), (lines, code, err) => {
+            run(["takumi", "files", "trash", "--json"].concat(paths), (lines, code, err) => {
                 const back = lines.filter(l => l.trashed).map(l => l.trashed);
                 if (back.length) undos = undos.concat([{ what: "trash", names: back }]);
                 words(code === 0 ? Words.n(lines.length, "{n} item is in the Trash", "{n} items are in the Trash") : err);
@@ -716,12 +729,11 @@ Item {
         undos = undos.slice(0, -1);
         const done = (code, err) => { words(code === 0 ? Words.tr("Taken back") : (err || Words.tr("It could not be taken back"))); readPlaces(); };
         if (u.what === "trash") {
-            let left = u.names.length, bad = 0, why = "";
-            for (const n of u.names) run(["takumi", "files", "restore", n], (l, c, e) => { if (c !== 0) { bad++; why = e; } if (--left === 0) done(bad ? 1 : 0, why); });
+            run(["takumi", "files", "restore", "--json"].concat(u.names), (l, c, e) => done(c, e));
         } else if (u.what === "rename") {
-            run(["takumi", "files", "rename", u.to, u.from.replace(/^.*\//, "")], (l, c, e) => done(c, e));
+            run(["takumi", "files", "rename", "--json", u.to, u.from.replace(/^.*\//, "")], (l, c, e) => done(c, e));
         } else if (u.what === "folder") {
-            run(["takumi", "files", "trash", u.path], (l, c, e) => done(c, e));
+            run(["takumi", "files", "trash", "--json", u.path], (l, c, e) => done(c, e));
         } else if (u.what === "move") {
             // Each goes back to the folder it came from, under the name it had there: one numbered on the way
             // ("photo 2.jpg") goes back as "photo.jpg", or numbered again if that name has been taken since.
@@ -733,7 +745,7 @@ Item {
             }
             for (const d in by) transfer(["takumi", "files", "move", "--json"].concat(by[d]).concat([d]), "back");
         } else if (u.what === "copy") {
-            run(["takumi", "files", "trash"].concat(u.copies), (l, c, e) => done(c, e));
+            run(["takumi", "files", "trash", "--json"].concat(u.copies), (l, c, e) => done(c, e));
         } else if (u.what === "unkeep") {
             run(["takumi", "files", "keep", u.path], (l, c, e) => done(c, e));
         }
@@ -763,6 +775,10 @@ Item {
             Qt.callLater(() => { if (d && d.then) d.then(store.doneLines, code, store.doneErr); store.pump(); });
         }
     }
+
+    // Something is still being done: the window stays behind it when it is closed (files.qml).
+    readonly property bool working: job !== null || transfers.length > 0 || doing !== null || queue.length > 0
+    function stopJob() { transfers = []; if (mover.running) mover.signal(15); }
 
     // --- Copies and moves: one at a time, said as they go. --------------------------------------------
     property var transfers: []
@@ -883,9 +899,9 @@ Item {
         const i = currentItem;
         if (!i) { peekData = null; return; }
         const p = pathOf(i);
-        // A picture is drawn by the window itself; anything else is read.
-        if (i.kind === "picture") { peekData = { path: p, kind: "picture", size: i.size, modified: i.modified }; return; }
-        peekData = { path: p, kind: i.kind, size: i.size, modified: i.modified, reading: true, lang: i.lang, tint: i.tint, mark: i.mark };
+        // A picture is drawn by the window itself, and only its size in pixels is read; anything else is read.
+        if (i.kind === "picture") { peekData = { path: p, kind: "picture", size: i.size, modified: i.modified }; }
+        else peekData = { path: p, kind: i.kind, size: i.size, modified: i.modified, reading: true, lang: i.lang, tint: i.tint, mark: i.mark };
         peeker.running = false;
         peeker.command = ["takumi", "files", "peek", p];
         peeker.running = true;

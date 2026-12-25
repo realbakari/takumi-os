@@ -108,9 +108,9 @@ QtObject {
     // Takumi's own notices: the calls every command, key and surface already makes.
     function notice(icon, title, detail, value) { showFlash({ icon: icon, title: title, detail: detail, value: value }, Style.holdFor((title || "") + " " + (detail || ""))); }
     // Something worth reading (what happened to an update) stays longer.
-    function announce(icon, title, detail, seconds) { showFlash({ icon: icon, title: title, detail: detail }, Math.max(2, seconds) * 1000); }
+    function announce(icon, title, detail, seconds) { showFlash({ icon: icon, title: title, detail: detail, keep: true }, Math.max(2, seconds) * 1000); }
     // A notice that offers to open what it is about: a recording, a link read from a code.
-    function offer(icon, title, detail, open, seconds) { showFlash({ icon: icon, title: title, detail: detail, open: open }, Math.max(2, seconds) * 1000); }
+    function offer(icon, title, detail, open, seconds) { showFlash({ icon: icon, title: title, detail: detail, open: open, keep: true }, Math.max(2, seconds) * 1000); }
     // niri saved a screenshot: show it, a press away from opening. Buttons for it go in actions as
     // { id, text, run }: pressing one runs its command.
     function shot(path) {
@@ -119,15 +119,19 @@ QtObject {
                     image: "file://" + path.split("/").map(encodeURIComponent).join("/"),
                     actions: [{ id: "markup", text: Words.tr("Mark up"), run: ["takumi", "screen", "markup", path] }] }, 6000);
     }
+    // While the Core is open no notice shows: one worth reading (keep: announce, offer) waits for it to close, and a
+    // passing one, the volume's, neither waits nor takes its place.
     function showFlash(f, ms) {
+        if (openOn && flash && flash.keep && !f.keep) return;
         const icon = f.icon || "cmd", title = f.title || "", detail = f.detail || "";
         const same = flash !== null && flash.icon === icon && flash.title === title && flash.detail === detail;
         flash = { icon: icon, title: title, detail: detail, value: f.value ?? -1, image: f.image || "", thumb: !!f.thumb,
-                  open: f.open || "", code: f.code || "", actions: f.actions || [], act: f.act || null };
+                  open: f.open || "", code: f.code || "", actions: f.actions || [], act: f.act || null, keep: !!f.keep };
         if (!same) noticeSerial += 1;
         flashTimer.interval = ms;
-        if (noticeHovered) flashTimer.stop(); else flashTimer.restart();
+        if (noticeHovered || (openOn && flash.keep)) flashTimer.stop(); else flashTimer.restart();
     }
+    onOpenOnChanged: if (flash && flash.keep) { if (openOn) flashTimer.stop(); else if (!noticeHovered) flashTimer.restart(); }
     function endFlash() { flashTimer.stop(); flash = null; if (!queue.length) noticeHovered = false; }
 
     // A message from an app (Notices.qml): queued, or only counted while it is quiet. One never shown is still
@@ -264,8 +268,12 @@ QtObject {
             const f = flash;
             endFlash();
             if (f.act) f.act();
-            // "window:<id>": the notice is about a window (an agent waiting for you): bring it forward.
+            // "window:<id>": the notice is about a window: bring it forward.
             else if (/^window:[0-9]+$/.test(f.open)) Quickshell.execDetached(["niri", "msg", "action", "focus-window", "--id", f.open.slice(7)]);
+            // "agent:<process>:<window>": an agent waits for you or finished: its own tab, then its window.
+            else if (/^agent:[0-9]+:[0-9]+$/.test(f.open)) Quickshell.execDetached(["takumi", "agent", "show"].concat(f.open.split(":").slice(1)));
+            // "ask:": an answer: the whole conversation, in Ask, which opens on the newest.
+            else if (f.open === "ask:") Quickshell.execDetached(["takumi", "ask", "open"]);
             // "health:<area>": the notice is about this computer (the disk running low): Computer Health at that area.
             else if (/^health:[a-z]+$/.test(f.open)) Quickshell.execDetached(["takumi", "health", "open", f.open.slice(7)]);
             else if (f.open) Quickshell.execDetached(Apart.argv(["gio", "open", f.open]));
@@ -428,11 +436,14 @@ QtObject {
             .replace(/&quot;/g, "\"").replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&");
     }
     function firstLine(text) { return plain(text).split("\n").map(s => s.trim()).find(s => s !== "") ?? ""; }
-    // A 4 to 8 digit code beside words that say it is one.
+    // A 4 to 8 digit code beside words that say it is one, in the languages Takumi speaks. A year is no code
+    // ("Your login from 2026"), unless it stands right after the word ("PIN 2026", "code: 1984").
     function codeIn(n) {
         const text = plain(String(n.summary ?? "") + " " + String(n.body ?? ""));
-        const m = /(code|verif|passcode|one-time|otp|pin|login|sign.?in)/i.test(text) ? text.match(/\b(\d{4,8})\b/) : null;
-        return m ? m[1] : "";
+        if (!/code|verif|passcode|one-time|\botp\b|\bpin\b|login|log.?in|sign.?in|código|codigo|clave|bestätig|anmeld|vérif|認証|確認|コード|验证|驗證|校验|msimbo|nambari ya/i.test(text)) return "";
+        for (const m of text.matchAll(/(?<!\d)\d{4,8}(?!\d)/g))
+            if (!/^(19|20)\d\d$/.test(m[0]) || /(code|código|codigo|pin|otp|コード|码|碼|msimbo)( is| est| ist| es| é| ni)?[\s:：]*$/i.test(text.slice(0, m.index))) return m[0];
+        return "";
     }
     function inWords(names) {
         if (!names.length) return Words.tr("your apps");

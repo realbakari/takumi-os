@@ -130,6 +130,9 @@ the system, may need your password or touches rooms and disks, so it asks
 every time and its box is locked: a routine never holds an approval for it. So
 does a step that opens a terminal with a command in it ([intent.md](intent.md)).
 
+A routine runs once at a time. A lock left by a run that was killed is taken over by the next; a scheduled run that finds
+it still going is skipped, and a notice says so. One that is stopped remembers the step it was stopped at.
+
 ## A routine
 
 `~/.config/takumi/routines/<name>.toml`, written by the commands and readable

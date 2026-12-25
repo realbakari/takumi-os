@@ -40,7 +40,7 @@ Item {
     readonly property string lead: kept
     readonly property var far: places.filter(r => r !== lead).slice(0, Math.max(1, Math.min(3, Math.floor(height / Sizes.farRoom))))
     readonly property int more: Math.max(0, places.length - 1 - far.length)
-    function there(root) { const all = people.filter(a => a.at === root), live = all.filter(a => !a.over); return live.length ? live : all.slice(-2); }
+    function there(root) { const all = people.filter(a => a.at === root), live = all.filter(a => !a.over), waits = a => a.shown === "waiting" ? 0 : 1; return live.length ? live.sort((a, b) => waits(a) - waits(b)) : all.slice(-2); }
     function nameOf(root) { return store && store.worlds[root] ? store.worlds[root].name : root.slice(root.lastIndexOf("/") + 1); }
 
     // What circles one: its moons and its rocks, the largest one by one and the rest as one.

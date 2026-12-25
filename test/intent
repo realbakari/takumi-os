@@ -201,7 +201,7 @@ check "the whole first answer went back, thinking block and all" '[[ "$(jq -c ".
 check "all three results in one user message" '[[ "$(jq -c ".messages[2] | [.role, (.content | map(.type)), (.content | map(.tool_use_id))]" <<< "$b")" == "[\"user\",[\"tool_result\",\"tool_result\",\"tool_result\"],[\"toolu_1\",\"toolu_2\",\"toolu_3\"]]" ]]'
 check "risk 0 output went back; the risky one waits; an unknown tool is an error" '[[ "$(jq -c ".messages[2].content | map([.content, (.is_error // false)])" <<< "$b")" == "[[\"Bluetooth is off\",false],[\"needs the person'"'"'s approval: takumi install docker\",false],[\"There is no tool called wifi_share.\",true]]" ]]'
 check "the agent asks at medium effort" '[[ "$(jq -r .output_config.effort <<< "$b")" == medium ]]'
-check "the transcript: request, what ran, what was asked and approved, the last words" '[[ "$(jq -sc "map(keys_unsorted - [\"at\",\"id\"] | join(\",\"))" "$state/transcript.jsonl")" == "[\"engine,model,request\",\"ran,status\",\"asked,approved\",\"ran,status,approved,undo\",\"said,outcome\"]" ]]'
+check "the transcript: request, what ran, what was asked and approved, the last words" '[[ "$(jq -sc "map(keys_unsorted - [\"at\",\"id\"] | join(\",\"))" "$state/transcript.jsonl")" == "[\"engine,model,request\",\"ran,status\",\"why\",\"asked,approved\",\"ran,status,approved,undo\",\"said,outcome\"]" ]]'
 check "one id for the whole run" '[[ "$(jq -r .id "$state/transcript.jsonl" | sort -u | wc -l | tr -d " ")" == 1 ]]'
 # Undo (lib/undo.sh, takumi intent undo): what the approved one changed is kept with the line that puts it back;
 # takumi intent undo lists today's, puts one back by its number, writes that down in the same conversation, and
@@ -323,7 +323,7 @@ oturn2='{"id":"c2","object":"chat.completion","choices":[{"index":0,"finish_reas
 echo "200 $oturn1" > "$FAKE/replies"; : > "$FAKE/curl.bodies"
 plan=$("$repo/commands/intent/main" --plan "dim the screen to 30 and restart")
 check "openai plan: exact lines ($plan)" '[[ "$plan" == "[\"takumi display brightness 30\",\"takumi power restart\"]" ]]'
-check "openai request: the model, function tools, auto" '[[ "$(jq -c "[.model, .tool_choice, .tools[0].type, (.tools | map(.function.name) | sort | index(\"switch_bluetooth\") != null), .messages[0].role]" <<< "$(body 1)")" == "[\"gpt-5.2\",\"auto\",\"function\",true,\"system\"]" ]]'
+check "openai request: the model, function tools, auto" '[[ "$(jq -c "[.model, .tool_choice, .tools[0].type, (.tools | map(.function.name) | (index(\"display_brightness\") != null and index(\"power_restart\") != null and index(\"find_commands\") == null and length <= 45)), .messages[0].role]" <<< "$(body 1)")" == "[\"gpt-5.2\",\"auto\",\"function\",true,\"system\"]" ]]'
 printf '%s\n' "200 $oturn1" "200 $oturn2" > "$FAKE/replies"; : > "$FAKE/curl.bodies"; : > "$FAKE/ran"
 said=$(printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "dim the screen to 30 and restart"; echo "rc=$?")
 check "openai ask: brightness at once, restart after yes ($(tail -n 2 <<< "$said" | head -n 1))" '[[ "$said" == *"note takumi display brightness 30…"*"note The screen is at 30 percent."*"confirm Run takumi power restart?"*"done Done."*"rc=0" && "$(cat "$FAKE/ran")" == "$(printf "%s\n" "display brightness 30" "power restart ")" ]]'
@@ -336,6 +336,24 @@ printf '%s\n' "200 $oturn1" "200 $oturn2" > "$FAKE/replies"; : > "$FAKE/curl.bod
 printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "dim the screen to 30 and restart" > /dev/null
 b=$(body 2)
 check "openai: the assistant turn with its tool calls, then one tool message each" '[[ "$(jq -c ".messages[2:] | map([.role, (.tool_call_id // (.tool_calls | length))])" <<< "$b")" == "[[\"assistant\",2],[\"tool\",\"call_1\"],[\"tool\",\"call_2\"]]" && "$(jq -r ".messages[3].content, .messages[4].content" <<< "$b")" == "$(printf "%s\n" "Brightness 30%" "needs the person'"'"'s approval: takumi power restart")" ]]'
+
+# Not every command goes with every step: the ones the words are about, and a way to more.
+find='{"id":"c1","object":"chat.completion","choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"assistant","content":null,"tool_calls":[{"id":"f1","type":"function","function":{"name":"find_commands","arguments":"{\"words\":\"bluetooth\"}"}}]}}]}'
+printf '%s\n' "200 $find" "200 $oturn2" > "$FAKE/replies"; : > "$FAKE/curl.bodies"
+TAKUMI_CORE=1 "$repo/commands/intent/ask" "hm" </dev/null >/dev/null
+check "a request that names nothing gets few commands, and one that finds more" '[[ "$(jq -c "[(.tools | length <= 45), any(.tools[]; .function.name == \"find_commands\"), any(.tools[]; .function.name == \"switch_bluetooth\")]" <<< "$(body 1)")" == "[true,true,false]" ]]'
+check "what it finds is there at the next step" 'jq -e "any(.tools[]; .function.name == \"switch_bluetooth\") and (.tools | length <= 128) and (.messages[-1].content | contains(\"switch_bluetooth\"))" <<< "$(body 2)" >/dev/null'
+
+# Stop in the middle of a step: the step and all it started end, and what ran is written down.
+fake_command slow/count $'summary: Count slowly\nusage: [name]\nrisk: 1\nundo: slow back' 'for i in $(seq 1 60); do echo "$i $*" >> "$FAKE/slow"; sleep 0.1; done'
+: > "$FAKE/slow"
+TAKUMI_CORE=1 "$repo/commands/intent/run" --pressed slow count "~/x" > "$FAKE/slow.said" < /dev/null & sp=$!
+for _ in $(seq 1 100); do [[ $(wc -l < "$FAKE/slow") -lt 3 ]] || break; sleep 0.1; done
+SECONDS=0; kill -TERM "$sp"; wait "$sp" || true; took=$SECONDS; n=$(wc -l < "$FAKE/slow"); sleep 0.5
+check "Stop ends a running step at once, not only the assistant" '(( took < 4 && n >= 3 && n < 60 )) && [[ "$(wc -l < "$FAKE/slow")" == "$n" ]]'
+check "and it is written down as interrupted, approved, with the way back" 'jq -se "map(select(.interrupted == true)) | length == 1 and .[0].approved == true and .[0].status == 143 and .[0].undo != null" "$state/transcript.jsonl" >/dev/null && [[ "$(tail -n 1 "$state/transcript.jsonl" | jq -r .said)" == "Stopped. What already ran stays done." ]]'
+check "a ~ a model wrote is the home folder" '[[ "$(head -n 1 "$FAKE/slow")" == "1 $HOME/x" ]]'
+rm -rf "${t:?}/commands/slow"
 
 # An approved command that needs a terminal opens in one; the Core says where it went.
 oturn3='{"choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_9","type":"function","function":{"name":"room_prune","arguments":"{\"args\":[\"--auto\"]}"}}]}}]}'
@@ -402,7 +420,7 @@ a=$(tail -n 1 "$FAKE/claude.args")
 check "claude agent flags: Takumi's MCP server only, its tools allowed, eight turns, no session" '[[ "$(jq -c "[(index(\"--strict-mcp-config\") != null), .[index(\"--allowedTools\") + 1], .[index(\"--max-turns\") + 1], (index(\"--no-session-persistence\") != null), .[index(\"--tools\") + 1], (index(\"--json-schema\") == null)]" <<< "$a")" == "[true,\"mcp__takumi__*\",\"8\",true,\"\",true]" ]]'
 check "the MCP config: takumi mcp serve with an events file" '[[ "$(jq -c ".mcpServers.takumi | [.args, (.env.TAKUMI_MCP_LOG | length > 0), (.env.TAKUMI_COMMANDS == \"$t/commands\")]" "$FAKE/claude.mcp-config")" == "[[\"mcp\",\"serve\"],true,true]" ]]'
 check "the model was told the risky call waits" 'grep -q "needs the person'"'"'s approval: takumi install docker" "$FAKE/claude.mcp"'
-check "the claude run is written down" '[[ "$(jq -sc "map(keys_unsorted - [\"at\",\"id\"] | join(\",\"))" "$state/transcript.jsonl")" == "[\"engine,model,request\",\"ran,status\",\"asked,approved\",\"ran,status,approved,undo\",\"said,outcome\"]" ]]'
+check "the claude run is written down" '[[ "$(jq -sc "map(keys_unsorted - [\"at\",\"id\"] | join(\",\"))" "$state/transcript.jsonl")" == "[\"engine,model,request\",\"ran,status\",\"why\",\"asked,approved\",\"ran,status,approved,undo\",\"said,outcome\"]" ]]'
 printf '%s\n' '{"name":"display_scale","arguments":{"args":["bigger"]}}' > "$FAKE/claude.calls"
 echo '{"type":"result","subtype":"success","is_error":false,"result":"Everything is bigger now."}' > "$FAKE/claude.result"
 said=$(printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "make everything bigger"; echo "rc=$?")

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Put files and folders in the Trash, from where they can be put back; nothing is deleted
-usage: <file…>
+usage: [--json] <file…>
 example: takumi files trash ~/Downloads/old.zip
 risk: 1
 touches: files
@@ -12,12 +12,22 @@ set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
 declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
 # Each goes to the home Trash as the freedesktop.org Trash specification says (lib/files.sh, files_trash), or,
-# on another disk, to that disk's own through gio. One line of JSON each: {"from", "trashed"}, its name in the
-# Trash for takumi files restore. Risk 1: it changes where your files are, so an assistant asks first.
+# on another disk, to that disk's own through gio. With --json, for the
+# Files window, one line of JSON each: {"from", "trashed"}, its name in the Trash for takumi files restore. Risk 1: it changes where your files are, so an assistant asks first.
 # Exit status: 0 · 2 usage · 3 some could not be moved · 4 there is no such file · 5 a disk without a Trash.
-(( $# )) || { echo "usage: takumi files trash <file…>" >&2; exit 2; }
+json=no; [[ "${1:-}" != --json ]] || { json=yes; shift; }
+(( $# )) || { echo "usage: takumi files trash [--json] <file…>" >&2; exit 2; }
 command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
-rc=0
-for f in "$@"; do files_trash "$f" || rc=$?; done
+rc=0 n=0 last=""
+for f in "$@"; do
+  if [[ $json == yes ]]; then files_trash "$f" || rc=$?
+  elif files_trash "$f" >/dev/null; then n=$((n + 1)); last=$(basename -- "$f")
+  else rc=$?; fi
+done
 files_way_back
+if [[ $json == no ]]; then
+  files_speak
+  if (( n == 1 )); then words "{name} is in the Trash" name="$last"
+  elif (( n )); then words_n "$n" "{n} item is in the Trash" "{n} items are in the Trash"; fi
+fi
 exit $rc

@@ -263,6 +263,13 @@ int main(int argc, char **argv) {
       check(b.end < t.s.absoluteOfRow(0) && t.s.blocks.value(1).prompt == t.s.absoluteOfRow(0), "clear: its own block ends above the new prompt"); }
     { T t(20, 5); t.w("x\r\n\033]133;A\007$ \033]133;B\007\033[H\033[2J$ ls\r\n\033]133;C\007out");
       check(t.s.blocks.value(0).prompt >= t.s.absoluteOfRow(0) && t.s.blocks.value(0).command == "ls", "Ctrl+L at the prompt: the next command is read as typed"); }
+    { T t(20, 5); t.w("\033]133;A\007$ \033]133;B\007");
+      const bool none = t.s.typed().isEmpty(); t.w("echo a\033[D");
+      const bool some = t.s.typed() == "echo a"; t.w("\r\n\033]133;C\007out");
+      check(none && some && t.s.typed().isEmpty(), "what stands at the prompt is known, and nothing while a command runs"); }
+    { T t(20, 6); t.w("\033]133;A\007$ \033]133;B\007one\r\n\033]133;C\0071\r\n\033]133;D;0\007\033]133;A\007$ \033]133;B\007top\r\n\033]133;C\007\033[H");
+      const bool before = t.s.blocks.value(0).prompt >= 0; t.w("load");
+      check(before && t.s.blocks.value(0).prompt == -1 && t.s.blocks.value(1).prompt == t.s.absoluteOfRow(0), "a program that writes over earlier commands takes their lines"); }
     { T t; t.w("\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x92\xbb|");
       check(t.s.row(0).cells[2].ch == U'|' && t.row(0) == QString::fromUtf8("\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x92\xbb|"), "an emoji of several parts is one character, two columns"); }
     { T t; t.w("\xf0\x9f\x87\xaf\xf0\x9f\x87\xb5|\xf0\x9f\x91\x8d\xf0\x9f\x8f\xbd|\xe2\x9d\xa4\xef\xb8\x8f|");

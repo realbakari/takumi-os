@@ -88,6 +88,7 @@ takumi files clip [--cut] <file…> | --held | --forget   the clipboard: files p
                                        still cut; letting a cut go (hidden)
 takumi files choose [--save <name> | --folder | --several] [--title <words>] [--in <folder>] [--type <name> <ext,…>]
                                        Takumi's file chooser for a script: prints each path chosen (hidden)
+takumi files what [--json] <file…>      what each really is, from its contents, and whether its name says so
 takumi files watch | places | peek | with   what the window reads (hidden)
 ```
 
@@ -187,6 +188,25 @@ in one where it is narrow, a long value wrapping. The arrows walk on with it ope
 why ("No page can be drawn without pdftoppm", "Its contents are not a picture that can be drawn", "Its
 contents cannot be read as an archive"); a file that cannot be read at all, or went as it was read, says so
 rather than reading for ever, and makes up no size for it.
+
+**What a file really is.** A name is a claim; the contents are what is there. Files reads the first 8 KB (and, for
+a ZIP, the end) and compares (`lib/files/what.py`, also `takumi files what`, which the assistant can use). "Not PDF.
+Its contents: Web page" stands above the preview, with "Rename to report.html" beside it. A file with no ending is
+listed, drawn and previewed as what it is. A file under another format's name opens in the app for its contents.
+A program behind an innocent name (`invoice.pdf` that is a Windows program, `bill.pdf.exe`) is not opened, and Files
+says why; Open with still opens it in the app you choose.
+
+It would rather say nothing than be wrong. Only formats that state themselves in their first bytes may contradict a
+name, and only names that promise one of those are judged; `.raw`, `.key`, `.iso`, `.go` and the like never are. Over
+some 54,000 files under `/usr` whose names could be judged it called 9 wrong, each truly gzip under a PDF, JPEG or
+text name. In a folder, only files whose name says nothing are read, at most 300, once each, and none on another
+computer. Nothing leaves this computer. It is no virus scanner, and a file made to be two formats at once is called
+the one its start says.
+
+For text whose name says nothing, [Magika](https://securityresearch.google/magika/) names the language where it is
+installed; Takumi does not install it. It is asked about one file at a time (a preview, or `files what`), believed
+only from a score of 0.9, and never used to say that a name is wrong: its [paper](https://arxiv.org/abs/2409.13768)
+finds it level with signatures on PDF, PNG, JPEG and programs, and far ahead on text and code.
 
 **Quick preview for other apps.** Nautilus, and GNOME apps that preview a file with Space, ask whoever owns
 `org.gnome.NautilusPreviewer`; GNOME's own answer is sushi, which Takumi no longer installs.
@@ -341,6 +361,8 @@ and stops when the window is gone. `peek` uses `pdfinfo` and `pdftoppm` for a PD
 to [fd](https://github.com/sharkdp/fd) (installed with Takumi, `install/packages/base.txt`) or, where fd is
 missing, to `find -H` (so a folder reached through a link is looked in); either stays on the folder's disk and ignores `.gitignore`, and python3 checks every word
 and the hidden ones, and says each name as a line of JSON (`found`, then `done` with `count` and `more`).
+Closing the window during a copy or a move leaves it running until it is done, and a notice says so. A copy
+arrives under a hidden name (`.takumi-copy.…`) and takes its own only when whole; stopping one removes that part.
 Open With reads the file's type with `xdg-mime` and the apps that
 declare it from their entries (lib/apps.sh), and opens with `gio launch`.
 For a blank file reported as `inode/x-empty` or `application/x-empty`,
@@ -358,6 +380,7 @@ shell/apps/files.qml, shell/apps/Files/      the window: FilesModel (where it is
                                              ending), Found (what Ctrl+F finds)
 commands/files/                              the commands
 lib/files.sh                                 everything they do
+lib/files/what.py                            what a file really is, from its contents
 shell/apps/peek.qml, default/files/previewer.py   quick preview for other apps, in place of sushi
 default/applications/takumi-files.desktop    its app entry, the inode/directory default
 default/app-faces/takumi-files.svg           its icon

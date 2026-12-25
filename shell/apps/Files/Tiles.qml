@@ -43,8 +43,13 @@ Item {
             Qt.callLater(() => { grid.contentY = same ? Math.min(y, Math.max(0, grid.contentHeight - grid.height)) : 0; });
         }
 
-        delegate: Item {
+        // A scope of its own: the list taking the keys back for a row does not take them from a name being typed in it.
+        delegate: FocusScope {
             id: cell
+            Accessible.role: Accessible.ListItem
+            Accessible.name: tiles.store.spoken(modelData)
+            Accessible.selectable: true; Accessible.selected: chosen; Accessible.focusable: true; Accessible.focused: here
+            Accessible.onPressAction: tiles.store.pick(modelData.name)
             required property var modelData
             required property int index
             readonly property bool chosen: tiles.store.chosen[modelData.name] === true

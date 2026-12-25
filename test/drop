@@ -55,8 +55,11 @@ check "a second of the same name does not replace the first" '[[ "$(get -X POST 
 check "a name cannot climb out of the folder or hide" '[[ "$(get -X POST --data-binary "x" "$u/in/..%2F..%2F.bashrc")" == 200 ]] && [[ -f "$t/into/bashrc" && ! -e "$t/.bashrc" && ! -e "$HOME/.bashrc" ]]'
 check "too much is refused" 'head -c 2000 /dev/zero > "$t/big"; [[ "$(get -X POST --data-binary @"$t/big" "$u/in/big.bin")" == 413 && ! -e "$t/into/big.bin" ]]'
 check "nothing arrives without the key" '[[ "$(get -X POST --data-binary "x" "http://127.0.0.1:$port/wrong/in/a.txt")" == 404 && ! -e "$t/into/a.txt" ]]'
+# Two phones both call a picture image.jpg, at the same moment.
+for n in 1 2 3 4; do curl -s -o /dev/null -m 10 -X POST --data-binary "photo $n" "$u/in/image.jpg" & ps[n]=$!; done; wait "${ps[@]}"
+check "four of one name at once are four files, each whole, and nothing half is left" '[[ "$(cat "$t/into"/image*.jpg | grep -o "photo [1-4]" | sort -u | wc -l | tr -d " ")" == 4 && "$(ls "$t/into"/image*.jpg | wc -l | tr -d " ")" == 4 ]] && ! ls -A "$t/into" | grep -F .part >/dev/null'
 sleep 0.3
-check "what happened is said: the offer, a visit, a file taken, a file arrived" 'jq -e "select(.event == \"offer\") | .files | length == 2" "$t/said" >/dev/null && jq -e "select(.event == \"visit\")" "$t/said" >/dev/null && jq -e "select(.event == \"taken\" and .n == 1 and .name == \"one.txt\" and .size == 15)" "$t/said" >/dev/null && jq -e "select(.event == \"arrived\" and .name == \"note 2.txt\")" "$t/said" >/dev/null'
+check "what happened is said: the offer, a visit, a file taken, a file arrived" 'jq -e "select(.event == \"offer\") | .files | length == 2" "$t/said" >/dev/null && jq -e "select(.event == \"visit\")" "$t/said" >/dev/null && jq -e "select(.event == \"taken\" and .n == 1 and .name == \"one.txt\" and .size == 15)" "$t/said" >/dev/null && jq -e "select(.event == \"arrived\" and .name == \"note.txt\" and .saved == \"note 2.txt\")" "$t/said" >/dev/null'
 check "a phone is named by what it says it is" '[[ "$(get -A "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)" "$u/")" == 200 ]] && sleep 0.2 && jq -e "select(.event == \"visit\" and .device == \"iPhone\")" "$t/said" >/dev/null'
 check "stop closes it" '[[ "$(takumi drop stop)" == "Drop is closed" ]] && sleep 1 && [[ "$(get "$u/")" == 000 ]] && jq -e "select(.event == \"closed\" and .why == \"stopped\")" "$t/said" >/dev/null'
 wait "$sp"

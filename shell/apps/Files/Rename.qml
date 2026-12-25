@@ -31,6 +31,7 @@ Rectangle {
         font.pixelSize: Style.body
         font.weight: Font.Medium
         maximumLength: 255
+        Accessible.ignored: !rename.on
         Accessible.role: Accessible.EditableText
         Accessible.name: Words.tr("New name")
         property bool done: false

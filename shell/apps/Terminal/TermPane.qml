@@ -42,7 +42,7 @@ Item {
         if (sh.alive && (sh.busy || (mode !== "sandbox" && sh.hasChildren()))) { ask.visible = true; stopButton.forceActiveFocus(); }
         else pane.leave();
     }
-    function openSearch() { search.visible = true; field.take(); field.selectAll(); }
+    function openSearch() { search.visible = true; view.search = field.text; field.take(); field.selectAll(); }
     function closeSearch() { search.visible = false; view.search = ""; focusScreen(); }
     function jump(direction) {
         const i = view.blockNear(direction);
@@ -79,6 +79,7 @@ Item {
         onBell: if (!(pane.current && pane.windowActive)) pane.asked()
         onBlocksChanged: {
             const b = blocks.length ? blocks[blocks.length - 1] : null;
+            if (pane.begun !== "" && b && !b.running && b.command === "") giveBack.restart();
             if (b && !b.running && b.ms >= Sizes.noticeAfter && b.index !== pane.told && !pane.windowActive) {
                 pane.told = b.index;
                 Quickshell.execDetached(["takumi", "notice", "term",
@@ -88,6 +89,9 @@ Item {
         }
     }
     property int told: -1
+    // For a screen reader: the last command and how it went, said as it ends, with the start of what it printed.
+    readonly property string lastSaid: !lastDone ? "" : lastDone.exit > 0 ? Words.tr("{command} failed", { command: lastDone.command }) : Words.tr("{command} finished", { command: lastDone.command })
+    onLastSaidChanged: if (lastSaid !== "" && view.activeFocus) view.Accessible.announce(lastSaid + ". " + sh.blockOutput(lastDone.index).slice(0, Sizes.spokenMost))
     property string noticeText: ""
     // A leading hyphen becomes a minus sign, so the text is never read as an option on its way to the Core.
     function sendNotice() { if (noticeText !== "") { Quickshell.execDetached(["takumi", "notice", "term", noticeText.replace(/^\s*-/, "\u2212"), ""]); noticeText = ""; } }
@@ -218,6 +222,10 @@ Item {
                   leftMargin: pane.off.x; topMargin: pane.off.y; rightMargin: pane.off.width; bottomMargin: pane.off.height }
         session: sh
         focus: pane.current
+        Accessible.role: Accessible.Terminal
+        Accessible.focusable: true
+        Accessible.name: Words.tr("Terminal") + (sh.cwd !== "" ? ", " + Ink.home(sh.cwd, Quickshell.env("HOME")) : "")
+        Accessible.description: sh.busy ? Words.tr("{command} running", { command: sh.running }) : pane.lastSaid
         fontFamily: Style.monoFamily
         lineHeight: Sizes.leading
         padding: Style.stepGroup
@@ -328,14 +336,24 @@ Item {
         Act { id: copyOut; flat: true; height: Sizes.chip; words: pane.copied === "out" ? Words.tr("Copied") : Words.tr("Copy output"); visible: !!actions.m && actions.m.hasOutput; onClicked: pane.copyOutput(actions.m.index) }
         Act { id: copyCmd; flat: true; height: Sizes.chip; words: pane.copied === "cmd" ? Words.tr("Copied") : Words.tr("Copy command"); onClicked: pane.copyCommand(actions.m.index) }
         // Not for a command typed over several lines: typed back, its continuation prompts would run as commands.
-        Act { id: again; flat: true; height: Sizes.chip; words: Words.tr("Run again"); visible: !sh.busy && sh.alive && actions.m && (actions.m.command || "").indexOf("\n") < 0; onClicked: pane.runAgain(actions.m.index) }
+        Act { id: again; flat: true; height: Sizes.chip; words: pane.copied === "typed" ? Words.tr("Something is typed") : Words.tr("Run again"); visible: !sh.busy && sh.alive && actions.m && (actions.m.command || "").indexOf("\n") < 0; onClicked: pane.runAgain(actions.m.index) }
     }
     property string copied: ""
     Timer { id: copiedFor; interval: Sizes.copiedFor; onTriggered: pane.copied = "" }
     function copyOutput(i) { view.selectBlock(i); view.copy(); view.clearSelection(); copied = "out"; copiedFor.restart(); }
     function copyCommand(i) { view.copyText(sh.blockCommand(i)); copied = "cmd"; copiedFor.restart(); }
-    // Typed at the prompt as it was, then Enter: it runs where the shell is now, as anything typed would.
-    function runAgain(i) { const c = sh.blockCommand(i); if (c && c.indexOf("\n") < 0 && !sh.busy) { view.scrollToBottom(); sh.type(c + "\r"); focusScreen(); } }
+    // Typed at the prompt as it was, then Enter: it runs where the shell is now, as anything typed would. What you had
+    // begun to type is taken out first (Ctrl+E, Ctrl+U) and stands there again at the next prompt.
+    property string begun: ""
+    function runAgain(i) {
+        const c = sh.blockCommand(i);
+        if (!c || c.indexOf("\n") >= 0 || sh.busy) return;
+        const typed = sh.typed();
+        if (typed.indexOf("\n") >= 0) { copied = "typed"; copiedFor.restart(); return; }     // more than a line of it: that is yours to finish
+        begun = typed;
+        view.scrollToBottom(); sh.type((typed ? "\x05\x15" : "") + c + "\r"); focusScreen();
+    }
+    Timer { id: giveBack; interval: 120; onTriggered: { const t = pane.begun; pane.begun = ""; if (t && !sh.busy && sh.alive && sh.typed() === "") sh.type(t); } }
 
     // The history's strip: every command, the view as a bracket. Its room is kept whether or not there is history
     // yet, so the screen's width never changes because the history grew.
@@ -419,7 +437,7 @@ Item {
                 anchors { right: parent.right; rightMargin: Style.fieldCompact; verticalCenter: parent.verticalCenter }
                 text: field.text === "" ? "" : view.found === 0 ? Words.tr("none") : Words.tr("{at} of {n}", { at: view.foundAt, n: view.found })
                 font.pixelSize: Style.micro; font.features: { "tnum": 1 }
-                color: view.found === 0 ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
+                color: Theme.withAlpha(Theme.foreground, Style.textDim)
             }
         }
     }

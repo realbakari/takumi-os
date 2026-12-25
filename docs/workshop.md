@@ -23,8 +23,11 @@ the same project is always the same world. A file an agent changed is a light st
 more of it changed, dimmer as it ages. The agent itself is the bright point on the file it is in, and flies to
 the next with a trail behind it. The world turns to face the work. Beside it: each agent, the file it is in, a
 line of the change, what you asked for, how far through its own steps it is. Projects where something else goes
-on are smaller worlds at the side; the one that waits for you is amber, with **Go to it**, which brings the
-agent's window forward.
+on are smaller worlds at the side; the one that waits for you is amber.
+
+**Who waits for you** stands in a strip over both views: the agent, its project, how long, the whole of what it
+asks (four lines, then it scrolls), and **Go to it**, which brings its own tab and window forward (`takumi agent
+show`). With several waiting, **Next** goes through them, the longest first.
 
 **What goes round a world** is what its agents left outside the project: temporary files are rocks, larger for
 larger ones, and apps and servers they started are moons, with their port. Press one for what it is, whose, and
@@ -38,7 +41,9 @@ left outside.
 
 **The time bar** runs along the foot, the last minutes wide and the hours before them closer together. Each
 change is a bar, each failure red, each wait an amber line. Press or drag to go back: both views show the work
-as it was then, and **Put n files back to here** makes the folder so again. What is there now is kept first, so
+as it was then, and **Put n files back to here** makes the folder so again: a snapshot is
+kept after every change an agent reports. When there is none that late, the button says the time it goes back to.
+What is there now is kept first, so
 Undo names that exact snapshot even if an agent takes another one. While you move between projects
 and times, the button appears only after the selected project's file count comes back.
 

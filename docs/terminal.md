@@ -156,7 +156,8 @@ Agents in a terminal (Claude Code, Codex and others) get what they need:
   agent over `ssh`. Reading the clipboard this way is not allowed.
 - **Run again** is one press for an agent's last test command. A command
   typed over several lines has none: typed back, its continuation prompts
-  would run.
+  would run. What you had begun to type is taken out first and stands there
+  again at the next prompt.
 
 - **Keys told apart.** A program that asks for it (the first step of the
   [kitty keyboard protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol/))

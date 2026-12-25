@@ -5,6 +5,7 @@ Worlds 1.0 Worlds.qml
 WorldFace 1.0 WorldFace.qml
 Globe 1.0 Globe.qml
 AgentCard 1.0 AgentCard.qml
+Asks 1.0 Asks.qml
 Thing 1.0 Thing.qml
 TimeBar 1.0 TimeBar.qml
 Pages 1.0 Pages.qml

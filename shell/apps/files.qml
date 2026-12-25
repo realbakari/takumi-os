@@ -20,6 +20,19 @@ ShellRoot {
     FilesModel { id: fileStore }
     property bool choosing: Quickshell.env("TAKUMI_FILES_PROFILE") === "1"
 
+    // Closing the window never cuts a copy short: it goes on without the window, and says so, and how it ended. Opening
+    // Files meanwhile brings this window back.
+    function leave() {
+        if (!fileStore.working) { Qt.quit(); return; }
+        if (win.visible) { win.visible = false; return; }        // comes back here, by onVisibleChanged
+        tell(Words.tr("Still at it"), Words.tr("What Files was doing goes on; it says when it is done"));
+    }
+    function tell(title, detail) { Quickshell.execDetached(["takumi", "notice", "folder", title, detail]); }
+    Connections {
+        target: fileStore
+        function onWorkingChanged() { if (!fileStore.working && !win.visible) { root.tell("Files", fileStore.last ? fileStore.last.words : ""); Qt.quit(); } }  // words: the app's name
+    }
+
     IpcHandler {
         target: "files"
         function go(folder: string, name: string): void { root.choosing = false; fileStore.go(folder, name); win.visible = true; }
@@ -38,7 +51,7 @@ ShellRoot {
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
         color: Theme.background
-        onVisibleChanged: if (!visible) Qt.quit()
+        onVisibleChanged: if (!visible) root.leave()
         heading: page.heading || Words.tr(title)
         sentence: page.sentence
         actions: page.barActions
@@ -57,6 +70,7 @@ ShellRoot {
                 target: fileStore
                 function onChoosePhoto() { root.choosing = true; }
             }
+            onClosing: root.leave()
             store: fileStore
             photoBar: photo
         }

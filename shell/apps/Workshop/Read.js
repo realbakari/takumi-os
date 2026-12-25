@@ -78,7 +78,7 @@ function marks(files, now, t, most) {
 }
 // Who else changed the file this agent is in, not long ago: a session, or "".
 function clash(records, session, file, t) {
-    if (!file || t - file.t > 120) return "";
+    if (!file || t - file.t > FRESH) return "";
     for (const s in records) if (s !== session && s !== "" && records[s].some(e => e.k === "file" && e.path === file.path && e.t <= t && e.t > t - FRESH)) return s;
     return "";
 }

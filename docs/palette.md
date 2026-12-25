@@ -297,8 +297,8 @@ not find Erase this computer for its "saved Wi-Fi" (`bigChangeFits` in
 `Providers.qml`).
 
 A row's score is the provider's score times its weight, plus a boost: the
-query is the whole title (0.6) or the whole name of an app to get (0.9), starts the title or a word of it (0.5), is one of its keywords (0.5)
-or starts one (0.25 to 0.45, by how much of the keyword it is: "power" is
+query is the whole title or the whole name of an app to get (0.9), is a whole word of the title (0.55), starts the title or a word of it (0.5),
+is one of its keywords (0.35) or part of one (0.15 to 0.3, by how much of the keyword it is: "power" is
 half of "powerpoint"), every word of a longer query is in the title (0.4),
 or the title holds the query (0.3). A title that is a near miss of a
 one-word query takes 0.2, so it shows under every true match: the initials of
@@ -307,11 +307,11 @@ two-word title), or one slip after the first letter of a word of five letters
 or more, or of the start of one: a letter missing, extra, wrong or two
 swapped ("firfox", "thunderbrid"). Near misses are read from titles only and
 apply to the catalogues the shell holds (apps, commands, keys, themes). A query that names a row's kind
-("power", "bluetooth", "wifi") adds 0.35 to that kind's rows, so the word
+("power", "bluetooth", "wifi") adds 0.35 to that kind's rows, and small words ("the", "my") count for nothing, so the word
 for a subject finds the subject before an app that mentions it. Each time you pick a row it gains 0.05, from
-`~/.local/state/takumi/palette/history`, unless it is steady. Intent's row
-never takes a boost: its title is the query itself, and it stays the
-fallback, so a sentence never comes back with "no results".
+`~/.local/state/takumi/palette/history`, unless it is steady. The assistant's row
+never takes a boost: its title is the query itself. It is first when what is typed reads as a sentence and last
+otherwise, so a sentence never comes back with "no results".
 
 ## Your apps, without typing
 
@@ -434,8 +434,8 @@ Grids leave the focused app's menu unread until a list needs it. An emoji grid
 uses its unfiltered page prepared during startup idle time. Leaving the
 Palette invalidates pending query results. Elsewhere
 the Palette gates dynamic topic providers by
-query relevance (debounced at 40 ms under a generation counter), and merges
-rows as they arrive. Sizes, colours and motion are in [shell.md](shell.md).
+query relevance, and merges rows as they arrive. Rows the shell holds already answer at every letter; only those that
+start a process wait 40 ms for the next one, under a generation counter. Sizes, colours and motion are in [shell.md](shell.md).
 
 ## Moving through All apps
 

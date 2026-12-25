@@ -37,6 +37,7 @@ if [[ $engine == claude ]]; then
     --json-schema "$intent_plan_schema" --no-session-persistence --strict-mcp-config || fail $? "$intent_why"
   calls=$(jq -c '(.structured_output // (.result | fromjson?) // {}) | .calls[]? | {name: .tool, input: {args: .args}}' "$intent_tmp/answer")
 else
+  intent_planning=yes   # one answer and no second look: nothing to find more with
   intent_api_start "$engine" "$manifest"
   intent_api_turn "$engine" low || fail $? "$intent_why"
   case "$(jq -r .stop "$intent_tmp/turn.json")" in

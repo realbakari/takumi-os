@@ -24,7 +24,7 @@ const unusual = box.changed({ one: [file(1, "constructor"), file(2, "__proto__")
 is("ordinary files with object property names still appear", box.marks(unusual, {}, 4, 9).map(m => [m.name, m.kind, m.now]),
     [["constructor", "ink", false], ["__proto__", "ink", false], ["toString", "ink", false]]);
 is("two in one file is amber, the one changed now its agent's", box.marks(box.changed(r, "/p", 500, 500), { "b.md": "accent" }, 500, 9).map(m => m.kind), ["accent", "waiting", "ink"]);
-is("a clash names the other one, and passes", [box.clash(r, "two", r.two[0], 405), box.clash(r, "two", r.two[0], 900), box.clash(r, "one", r.one[1], 111)], ["one", "", ""]);
+is("a clash names the other one, and passes", [box.clash(r, "two", r.two[0], 405), box.clash(r, "two", r.two[0], 1400), box.clash(r, "one", r.one[1], 111)], ["one", "", ""]);
 is("an agent stands where it last changed something", [box.home({ root: "/q" }, box.know(r.one, 500)), box.home({ root: "/q" }, box.know([], 5))], ["/p", "/q"]);
 is("the bar is as long as the day needs", [60, 1801, 9000, 200000].map(d => box.span(0, d)), [1800, 7200, 28800, 86400]);
 is("a place on the bar and back", [0, 90, 600, 1700].map(ago => Math.round(box.toAgo(box.toX(ago, 1800, 900), 1800, 900))), [0, 90, 600, 1700]);
@@ -54,7 +54,7 @@ now.askMoment("/first"); now.readMoment();
 now.askMoment("/second:folder"); now.readMoment();
 is("a pending lookup keeps its key", lookup.key, "/first:101");
 lookup.running = false; now.finishMoment(lookup.key, 0, snapshot + "\t100\t3");
-is("old result dropped, current lookup scheduled", [now.moment, lookup.command.slice(-3)], [null, ["101", "--look", "/second:folder"]]);
+is("old result dropped, current lookup scheduled", [now.moment, lookup.command.slice(-3)], [null, ["102", "--look", "/second:folder"]]);
 lookup.running = false; now.finishMoment(lookup.key, 1, snapshot + "\t100\t3");
 now.putBack();
 is("failed preview is not actionable", calls.length, 0);

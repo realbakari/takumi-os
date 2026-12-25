@@ -105,7 +105,11 @@ Item {
             return { page: "themes", filter: q.replace(/^(?:themes?|look)\s+/, "") };
         return {};
     }
-    readonly property var gridQuery: talk || card ? ({}) : gridFor(trimmedQuery)
+    readonly property var gridQuery: {
+        if (talk || card) return {};
+        const found = gridFor(trimmedQuery), less = found.page ? "" : Rank.subject(trimmedQuery);
+        return less ? gridFor(less) : found;   // "change wallpaper", "show all apps"
+    }
     readonly property bool browsing: gridQuery.page === "apps"
     readonly property bool browsingThemes: gridQuery.page === "themes"
     readonly property bool browsingEmoji: gridQuery.page === "emoji"
@@ -188,9 +192,8 @@ Item {
         Privacy: "App permissions"
     })
     function grouped(rows) {
-        // Declutter "Ask Intent" when real matches already exist, unless Intent has a previewed multi-word plan.
-        const hasReal = rows.some(r => r.kind !== "Intent");
-        const clean = hasReal && providers.plan.length === 0 ? rows.filter(r => r.kind !== "Intent") : rows;
+        // The sentence itself is always there to ask: first when it is a question, else last (Rank.js places it).
+        const clean = rows;
         if (clean.length < 2 && trimmedQuery !== "") return clean;   // one answer needs no name over it; what the empty Palette gives does
         // The names are said in the person's language (Words), as every word they read.
         const name = r => r.group ? String(r.group) : Words.tr(sectionNames[r.kind] ?? (r.kind || "More"));
@@ -203,7 +206,7 @@ Item {
             if (!fromTop) out.push(heading);
         };
         // Settings is a directory. Its first entry has no higher rank than its peers.
-        if (field.text.trim() !== "" && !Rank.settingsQuery(field.text)) {
+        if (field.text.trim() !== "" && !Rank.settingsQuery(field.text) && clean.length && clean[0].kind !== "Intent") {
             group(Words.tr("Best match"), [Object.assign({}, clean[0], { kindShown: true, kindSaid: Words.code === "" ? "" : name(clean[0]) })]);
             rest = clean.slice(1);
         }
@@ -390,6 +393,26 @@ Item {
         for (let i = 0, seen = 0; i < shownRows.length; i++) if (!shownRows[i].header && seen++ === n) return i;
         return -1;
     }
+    // Enter answers the words in the field: rows of other words are looked up again first, and a subject whose own
+    // rows are on their way ("wifi") is given a quarter of a second for them. A row you moved to runs at once.
+    function enter(keepOpen, deliberate) {
+        if (!talk && providers.answered !== field.text) { providers.refresh(); pinnedId = ""; home(); }
+        if (!talk && !pinnedId && !armed && providers.awaited()) { hold.start_(keepOpen, deliberate); return; }
+        run(list.currentIndex, keepOpen, deliberate);
+    }
+    Timer {
+        id: hold
+        property string words; property bool keepOpen; property bool deliberate; property int left
+        interval: 25; repeat: true
+        function start_(keep, sure) { if (running) return; words = field.text; keepOpen = keep; deliberate = sure; left = 10; start(); }
+        onTriggered: {
+            if (!pane.active || pane.talk || pane.card || field.text !== words) { stop(); return; }
+            if (!pane.pinnedId && providers.awaited() && --left > 0) return;
+            stop();
+            if (!pane.pinnedId) pane.home();
+            pane.run(list.currentIndex, keepOpen, deliberate);
+        }
+    }
     // deliberate: Shift+Enter, or a press on the row itself. A row that makes a big change (risk 2) is armed
     // by Enter like any other that asks first, but only a deliberate act runs it: Enter twice is a reflex.
     function run(i, keepOpen, deliberate) {
@@ -439,7 +462,7 @@ Item {
         const sp = line.indexOf(" "), word = sp < 0 ? line : line.slice(0, sp);
         let rest = sp < 0 ? "" : line.slice(sp + 1);
         // What it was doing until now joins the thread above the row (Thread.qml): the steps so far, in order.
-        if (["ask", "secret", "confirm", "note", "done", "progress"].includes(word) && t.note && t.tone === "busy" && t.note !== rest)
+        if (["ask", "secret", "confirm", "decide", "note", "done", "progress"].includes(word) && t.note && t.tone === "busy" && t.note !== rest)
             t.trail = (t.trail ?? []).concat([t.note]).slice(-Style.threadSteps);
         switch (word) {
         case "ask": case "secret": case "confirm": case "decide": {
@@ -519,7 +542,7 @@ Item {
         stopTalk();
     }
     function stopTalk() { if (talker.running) { talker.signal(15); killer.start(); } leaveTalk(); }
-    Timer { id: killer; interval: 2000; onTriggered: if (talker.running) talker.signal(9) }
+    Timer { id: killer; interval: 4000; onTriggered: if (talker.running) talker.signal(9) }
     function leaveTalk() { answer.text = ""; reveal = false; talk = null; field.forceActiveFocus(); }
     function talkEnded(code) {
         killer.stop();
@@ -552,7 +575,7 @@ Item {
             const said = ok ? (t.done || Words.tr("Done.")) : (t.lastLine && !spoke ? Words.tr(t.lastLine) : (t.note || Words.tr("That did not work")));
             talk = null; answer.text = "";
             if (active) pane.core.close();
-            companion.answer(said, "", ok ? "happy" : t.declined ? "" : "sad", true);
+            companion.answer(said, "", ok ? "happy" : t.declined ? "" : "sad", true, true);
             return;
         }
         if (ok) {
@@ -562,6 +585,15 @@ Item {
             }
             // The last sentence stays long enough to read: two seconds, and more for a longer one.
             // What it started stands in the Core at rest: closing onto that says it better than a notice in its place.
+            // The assistant's answer is read, not glimpsed: here, whole, until Esc, with the way to it in Ask; or, with the
+            // Core closed, in a notice that opens it.
+            if (t.done && (t.row.run ?? []).slice(0, 3).join(" ") === "takumi intent ask") {
+                talk = null; answer.text = ""; cardReveal = false;
+                if (active) card = { kicker: t.row.title, title: "", detail: t.done, secret: "", qr: [], whole: true };
+                else pane.core.offer("quote", t.row.title, t.done, "ask:", Math.min(20, Math.max(6, Math.round(t.done.length / 12))));
+                Qt.callLater(() => field.forceActiveFocus());
+                return;
+            }
             const seen = active && !!t.began && pane.begun(t.began.kind, t.began.at, t.done);
             if (t.done && !seen) pane.core.announce(t.row.icon ?? "cmd", t.done, "", Math.min(8, Math.max(2, Math.round(t.done.length / 18))));
             talk = null; answer.text = "";
@@ -590,6 +622,7 @@ Item {
         cardView.copied = true;
     }
     Process { id: copier; command: ["sh", "-c", 'printf "%s" "$TAKUMI_COPY" | wl-copy >/dev/null 2>&1'] }
+    function inAsk() { launch(["takumi", "ask", "open"]); card = null; pane.core.close(); }
     function openCard(row) {
         card = { kicker: "", title: row.title, detail: Words.tr("One moment…"), secretLabel: "", secret: "", qr: [] };
         cardReveal = false;
@@ -952,6 +985,7 @@ Item {
         info: pane.card
         reveal: pane.cardReveal
         sharing: pane.niri.sharing === true
+        onAskRequested: pane.inAsk()
         onCopyRequested: if (pane.card && pane.card.copy && !pane.card.secret) pane.copyCard()
         anchors.left: parent.left
         anchors.right: parent.right
@@ -1102,13 +1136,14 @@ Item {
                 case Qt.Key_PageUp: if (pane.browsing) browse.page(-1); else if (pane.browsingThemes) themeGrid.page(-1); else if (!pane.card) pane.move(list.currentIndex + 6); break;
                 case Qt.Key_PageDown: if (pane.browsing) browse.page(1); else if (pane.browsingThemes) themeGrid.page(1); else if (!pane.card) pane.move(list.currentIndex - 6); break;
                 case Qt.Key_Return: case Qt.Key_Enter:
-                    if (pane.card && pane.card.copy && !pane.card.secret) pane.copyCard();
+                    if (pane.card && pane.card.whole) pane.inAsk();
+                    else if (pane.card && pane.card.copy && !pane.card.secret) pane.copyCard();
                     else if (pane.card) pane.cardReveal = !pane.cardReveal;
                     else if (pane.browsing) pane.openApp(pane.apps[browse.currentIndex]);
                     else if (pane.browsingThemes) themeGrid.chosen(pane.galleryThemes[themeGrid.currentIndex]);
                     else if (pane.browsingEmoji) emojiGrid.chosen(pane.emojiItems[emojiGrid.currentIndex]);
                     else if (pane.stripIndex >= 0) pane.openApp(pane.stripApps[pane.stripIndex]);
-                    else pane.run(list.currentIndex, ctrl, !!(event.modifiers & Qt.ShiftModifier));
+                    else pane.enter(!!ctrl, !!(event.modifiers & Qt.ShiftModifier));
                     break;
                 // Tab and Shift+Tab step through All, Dark and Light in the theme gallery.
                 case Qt.Key_Tab: case Qt.Key_Backtab: {

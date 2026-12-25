@@ -23,6 +23,9 @@ and how much room this computer has left.
   to jump to a name. Ctrl+L lets you type a path.
 - **Space** shows the file under the keys at the right: a picture, a PDF's
   first page, a video's frame, a text's first lines. The arrows walk on.
+- **What a file really is** is read from its contents, not its name. A web page
+  saved as `report.pdf` says so in the preview, with Rename beside it, and a
+  Windows program calling itself `invoice.pdf` is not opened by Enter.
 - **Ctrl+1 and Ctrl+2** switch between the grid and the list. In the list
   each file's size sits on one scale, so the big ones stand out.
 - **The line at the foot** shows when everything changed, from now back

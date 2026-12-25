@@ -19,7 +19,7 @@ sent anywhere until you choose one.
 
 | | Mac | Windows | Takumi |
 |---|---|---|---|
-| Ask the computer to do something | Siri | Copilot | a sentence in the Palette, then Enter on "Ask Intent"; or hold `Super+Space` and say it |
+| Ask the computer to do something | Siri | Copilot | a sentence in the Palette, then Enter on "Ask the assistant"; or hold `Super+Space` and say it |
 | Choose who answers | Apple | Microsoft | you: Claude, OpenAI, a model on this computer, or none |
 
 ## Delete a conversation

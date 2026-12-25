@@ -71,7 +71,16 @@ ShellRoot {
         if (askTalk.live) return;
         askTalk.start(argv, { kind: "model", request: name, at: new Date().toISOString() });
     }
+    // A change you approved is running: closing the window does not cut it in half.
+    readonly property bool changing: askTalk.live && !askTalk.stopped && askTalk.question === null && askTalk.cards.some(c => c.state === "running" && (c.risk ?? 0) > 0)
+    onChangingChanged: if (!changing && !win.visible && askTalk.live) Qt.callLater(() => { if (!win.visible && askTalk.question !== null) askTalk.stop(); })
+    function leave() { if (!askTalk.live) Qt.quit(); }        // else once it has ended (ended)
     function ended(code) {
+        if (!win.visible) {
+            if (askTalk.said) Quickshell.execDetached(["takumi", "notice", "cmd", Words.tr("Ask"), askTalk.said]);
+            Qt.quit();
+            return;
+        }
         if (askTalk.stopped) waitingRequest = "";
         // 3: the assistant is not set up (no engine, no key, Claude Code missing): the page offers it, saying why.
         if (askTalk.meta.kind === "ask" && code === 3) why = askTalk.said;
@@ -103,20 +112,24 @@ ShellRoot {
             waiting: askStore.routines.filter(r => r.last && r.last.result === "waiting").length
             onPick: p => { root.page = p; if (p === "ask") askPage.focusField(); }
         }
-        // Closing the window ends it: a conversation still going is stopped, and nothing listens any more.
-        onVisibleChanged: if (!visible) { askTalk.stop(); askEar.cancel(); Qt.quit(); }
+        // Closing the window ends it: a conversation still going is stopped, and nothing listens any more. A change you
+        // approved is let finish first, without the window, and the Core says how it ended; the next question then stops it.
+        onVisibleChanged: if (!visible) { askEar.cancel(); if (!root.changing) askTalk.stop(); root.leave(); }
 
         FocusScope {
             anchors.fill: parent
             focus: true
-            Keys.onPressed: event => {
-                if (!(event.modifiers & Qt.ControlModifier)) return;
-                if (root.page === "ask" && event.key === Qt.Key_B) { askPage.toggleHistory(); event.accepted = true; }
-                else if (root.page === "ask" && event.key === Qt.Key_F) { askPage.searchHistory(); event.accepted = true; }
-                else if (event.key === Qt.Key_1) { root.page = "ask"; askPage.focusField(); event.accepted = true; }
-                else if (event.key === Qt.Key_2) { root.page = "routines"; event.accepted = true; }
-                else if (event.key === Qt.Key_3) { root.page = "models"; event.accepted = true; }
-            }
+            // The window's own keys, wherever the focus stands, the title bar too.
+            Shortcut { sequence: "Ctrl+B"; enabled: root.page === "ask"; onActivated: askPage.toggleHistory() }
+            Shortcut { sequence: "Ctrl+F"; enabled: root.page === "ask"; onActivated: askPage.searchHistory() }
+            Shortcut { sequence: "Escape"; enabled: root.page === "ask" && askTalk.live && !askTalk.stopped && askTalk.question === null; onActivated: askTalk.stop() }
+            Shortcut { sequence: "Ctrl+1"; onActivated: { root.page = "ask"; askPage.focusField(); } }
+            Shortcut { sequence: "Ctrl+2"; onActivated: root.page = "routines" }
+            Shortcut { sequence: "Ctrl+3"; onActivated: root.page = "models" }
+            Shortcut { sequence: "PgUp"; enabled: root.page === "ask"; onActivated: askPage.turn(-1) }
+            Shortcut { sequence: "PgDown"; enabled: root.page === "ask"; onActivated: askPage.turn(1) }
+            Shortcut { sequence: "Ctrl+Home"; enabled: root.page === "ask"; onActivated: askPage.turn(-Infinity) }
+            Shortcut { sequence: "Ctrl+End"; enabled: root.page === "ask"; onActivated: askPage.turn(Infinity) }
 
             AskPage {
                 id: askPage

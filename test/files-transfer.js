@@ -75,7 +75,7 @@ if (process.argv[4] === "--interrupted") {
     assert.match(pasted.message, /draft 2.txt .*missing.txt is no longer there/);
     const undo = src.slice(src.indexOf("    function undo()"), src.indexOf("    // --- Quick acts"));
     const run = (argv, callback) => {
-        assert.deepEqual(argv, ["takumi", "files", "trash", batch[0].into + "/draft 2.txt"]);
+        assert.deepEqual(argv, ["takumi", "files", "trash", "--json", batch[0].into + "/draft 2.txt"]);
         require("node:child_process").execFileSync(argv[0], argv.slice(1));
         callback([], 0, "");
     };

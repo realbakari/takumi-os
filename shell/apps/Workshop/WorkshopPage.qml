@@ -64,7 +64,8 @@ FocusScope {
             TextAct { visible: page.store.way !== null; anchors.verticalCenter: parent.verticalCenter; text: Words.tr("Undo"); strong: true; enabled: page.store.busy === ""; onClicked: page.store.undoLast() }
             TextAct { visible: page.store.past; anchors.verticalCenter: parent.verticalCenter; text: Words.tr("Back to now"); onClicked: page.store.view = 0 }
             TextAct { visible: page.store.past && page.store.moment !== null; anchors.verticalCenter: parent.verticalCenter; strong: true; enabled: page.store.busy === ""
-                text: page.store.moment ? Words.n(page.store.moment.files, "Put {n} file back to here", "Put {n} files back to here") : ""; onClicked: page.store.putBack() }
+                text: !page.store.moment ? "" : page.store.momentIsHere ? Words.n(page.store.moment.files, "Put {n} file back to here", "Put {n} files back to here")
+                    : Words.n(page.store.moment.files, "Put {n} file back to {time}", "Put {n} files back to {time}", { time: page.store.when(page.store.moment.t) }); onClicked: page.store.putBack() }
             TextAct { visible: !page.store.past && page.clearable.length > 0 && page.store.way === null && page.width >= Sizes.narrowBelow; anchors.verticalCenter: parent.verticalCenter; enabled: page.store.busy === ""
                 text: Words.n(page.clearable.length, "Clear {n} temporary file", "Clear {n} temporary files"); onClicked: page.store.clear(page.clearable) }
             TextAct { visible: !page.store.past && (page.store.stopped || page.people.some(a => !a.over && a.shown !== "rest")); anchors.verticalCenter: parent.verticalCenter; enabled: page.store.busy === ""
@@ -74,8 +75,13 @@ FocusScope {
             TextAct { visible: !page.empty; anchors.verticalCenter: parent.verticalCenter; text: Words.tr("Pages"); on: page.view === "pages"; onClicked: page.view = "pages" }
         }
     }
+    Asks {
+        id: asks
+        store: page.store; people: page.people; nameOf: r => worlds.nameOf(r)
+        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Sizes.pad; rightMargin: Sizes.pad; topMargin: visible ? Style.stepItem : 0 }
+    }
     Item {
-        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: limits.visible ? limits.top : bar.visible ? bar.top : parent.bottom; bottomMargin: Style.stepItem }
+        anchors { left: parent.left; right: parent.right; top: asks.bottom; bottom: limits.visible ? limits.top : bar.visible ? bar.top : parent.bottom; bottomMargin: Style.stepItem }
         Worlds {
             id: worlds
             anchors.fill: parent

@@ -11,8 +11,10 @@ Rectangle {
     // The control's own corner, when it has one (a Rectangle's radius); a circle stays a circle.
     property real targetRadius: target && target.radius !== undefined ? target.radius : 0
     anchors.fill: target
-    anchors.margins: -Style.focusGap
-    radius: targetRadius > 0 ? targetRadius + Style.focusGap : 0
+    // On a control filled in the accent the line would touch its own colour: there it stands clear of it.
+    readonly property int out: Style.focusGap + (target && target.primary === true ? Style.focusWidth : 0)
+    anchors.margins: -out
+    radius: targetRadius > 0 ? targetRadius + out : 0
     color: "transparent"
     border.width: Style.focusWidth
     border.color: Theme.accent

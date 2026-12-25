@@ -295,6 +295,7 @@ void Screen::print(char32_t c) {
         if (autoWrap) { m_lines[m_cy].cells[m_cx] = blankCell(); m_lines[m_cy].cells[m_cx].attr = Pad; m_lines[m_cy].wrapped = true; carriageReturn(); lineFeed(); }
         else return;
     }
+    if (!m_alt && !blocks.isEmpty() && absoluteOfRow(m_cy) < blocks.constLast().prompt && blocks.constLast().running()) claim(absoluteOfRow(m_cy));
     Line &line = m_lines[m_cy];
     if (insertMode) {
         for (int i = m_cols - 1; i >= m_cx + w; i--) line.cells[i] = line.cells[i - w];
@@ -428,6 +429,19 @@ void Screen::eraseInDisplay(int how) {
         m_scrollback.clear();
     }
     touch();
+}
+
+// The command that runs (top, say) writes on lines of the ones before it: from there down the lines are its own.
+void Screen::claim(qint64 line) {
+    for (int i = int(blocks.size()) - 2; i >= 0; i--) {
+        Block &b = blocks[i];
+        if (b.end >= 0 && b.end < line) break;
+        if (b.prompt >= line) b.prompt = -1;
+        b.end = line - 1;
+        b.cut = true;
+    }
+    blocks.last().prompt = line;
+    if (onBlocksChanged) onBlocksChanged();
 }
 
 // The screen was emptied: no command's lines are on it any more. The one that did it ends where its lines stopped, and a
@@ -633,6 +647,13 @@ QString Screen::text(int fromLine, int fromCol, int toLine, int toCol) const {
         if (i != toLine && !goesOn) out += QLatin1Char('\n');
     }
     return out;
+}
+
+// Up to the last thing written, past the cursor too: it may stand in the middle of the line.
+QString Screen::typed() const {
+    if (m_alt || blocks.isEmpty() || blocks.constLast().output >= 0 || blocks.constLast().input < 0) return {};
+    const Block &b = blocks.constLast();
+    return text(indexOfAbsolute(b.input), b.inputCol, totalLines() - 1, -1).trimmed();
 }
 
 // The marks shell integration makes (docs/terminal.md): A as the prompt starts, B as the command line starts, C as

@@ -42,6 +42,8 @@ if [[ "$state" == tool ]]; then
       if [[ "$one" =~ ^(write|edit|delete):\ [^/] ]]; then one="${one%%: *}: $in/${one#*: }"; fi
       agents_note "$who" "$in" tool "$one" "$went"
     done <<< "$what"
+    # The folder as this change left it, in the background: what the Workshop's "Put back to here" goes to.
+    [[ "$what" == ran:* && ! "$input" =~ apply_patch ]] || ( agents_step "$(jq -r .dir "$agents_dir/$session.json")" "$who" "$(agents_now)" ) </dev/null >/dev/null 2>&1 &
     what=${what%%$'\n'*}
   fi
   # The session's own steps and what it did last, for the desktop by what you are doing (shell/Core/Work.qml).
@@ -69,6 +71,8 @@ state_now() {
      | .changed = (if .state == $s then .changed else $t end) | .state = $s | .window = (if $w == "" then null else ($w | tonumber) end)' "$f")"
 }
 agents_locked state_now || true
+# Its tab in Takumi's terminal turns amber while it waits, and only then.
+[[ "$state" != waiting && "$was" != waiting ]] || agents_terminal "$pid" waits "$([[ "$state" == waiting ]] && echo 1 || echo 0)" >/dev/null 2>&1 || true
 
 # A turn's end ends what you allowed "for this task" (lib/agents.sh), and grants whose time has passed.
 [[ "$state" == idle && "$was" != idle ]] && agents_ungrant_turn "$session"
@@ -87,8 +91,8 @@ fi
 if [[ "$state" == idle && "$(jq -r .agent <<< "$old")" == codex ]]; then ( limits_warn codex ) </dev/null >/dev/null 2>&1 & fi
 name=$(jq -r .name <<< "$old"); where=$(agents_where "$(jq -r .dir <<< "$old")")
 took=$(( now - changed ))
-agents_focused "$window" && exit 0
-open=(); [[ -z "$window" ]] || open=(--open "window:$window")
+agents_in_view "$pid" "$window" && exit 0
+open=(); [[ -z "$window" ]] || open=(--open "agent:$pid:$window")
 case "$state" in
   waiting)
     takumi notice ${open[@]+"${open[@]}"} term "$(words "{name} waits for you" name="$name")" "$(words "in {where} · press to go to it" where="$where")" -1 8 >/dev/null 2>&1 || true ;;

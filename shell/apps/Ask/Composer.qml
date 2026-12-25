@@ -303,6 +303,7 @@ Column {
                 cursorDelegate: Caret {}
                 clip: true
                 focus: true
+                activeFocusOnTab: true
                 Accessible.role: Accessible.EditableText
                 Accessible.name: composer.question?.prompt || hint.text
                 Accessible.description: composer.question ? hint.text : ""
@@ -333,11 +334,12 @@ Column {
                 Accessible.ignored: true
                 text: composer.recording ? Words.tr("Esc to cancel")
                     : !composer.ready ? Words.tr("Choose a provider above")
+                    : composer.waitingCard && !input.activeFocus ? Words.tr("Approve or skip it on the card")
                     : composer.waitingCard ? ((composer.waitingCard.risk ?? 0) >= 2 ? Words.tr("Shift+Enter approves the big change · Esc skips it") : Words.tr("Enter approves · Esc skips"))
                     : composer.question && composer.question.kind === "confirm" ? (composer.question.careful ? Words.tr("Shift+Enter for yes · Esc for no") : Words.tr("Enter for yes · Esc for no"))
                     : composer.question ? (composer.question.kind === "secret" ? Words.tr("Type it; it is never shown or sent to the assistant") : Words.tr("Type the answer, then Enter"))
                     // The conversation above says what it is doing ("Thinking…"); the field says only how to stop it.
-                    : composer.working ? Words.tr("Esc stops it")
+                    : composer.working ? (composer.talk.stopped ? Words.tr("Stopping…") : Words.tr("Esc stops it"))
                     : field.width < Style.space(142) ? Words.tr("Ask") : Words.tr("Ask for something")
                 dim: Style.textDim
                 font.pixelSize: Style.subtitle
@@ -577,6 +579,6 @@ Column {
         spacing: Style.stepSnug
         visible: composer.question !== null && composer.question.kind === "confirm"
         AskButton { text: Words.tr("Not now"); onClicked: composer.talk.reply("no") }
-        AskButton { text: Words.tr("Go ahead"); primary: true; guarded: true; onClicked: composer.submit(true) }
+        AskButton { text: Words.tr("Go ahead"); primary: true; guarded: true; careful: !!composer.question?.careful; onClicked: composer.submit(true) }
     }
 }

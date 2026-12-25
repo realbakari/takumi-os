@@ -10,6 +10,9 @@ Documentation=https://github.com/ollama/ollama/blob/main/docs/api.md
 Environment=OLLAMA_HOST=127.0.0.1:11439
 Environment=OLLAMA_MODELS=%h/.local/share/takumi/models
 Environment=OLLAMA_KEEP_ALIVE=5m
+# Room for the commands a request is about, what they print and the answer (intent_choose, lib/intent.sh). Without it
+# Ollama keeps a few thousand tokens and drops the start of a longer conversation without a word.
+Environment=OLLAMA_CONTEXT_LENGTH=16384
 ExecStart=/usr/bin/ollama serve
 Restart=on-failure
 RestartSec=2

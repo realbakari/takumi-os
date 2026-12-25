@@ -19,6 +19,8 @@ Item {
     readonly property string secret: info?.secret ?? ""
     readonly property var facts: info?.facts ?? []
     onInfoChanged: { copied = false; tapped = false; }
+    readonly property bool whole: info?.whole === true   // the assistant's answer: all of it, and a button to it in Ask
+    signal askRequested()
     signal copyRequested()         // its Copy button was pressed (Open.qml copies `copy`, as Enter does)
     implicitHeight: Math.max(Style.cardHeight, words.implicitHeight + Style.space(36))
 
@@ -59,10 +61,10 @@ Item {
         spacing: Style.space(6)
         Label { micro: true; text: Words.tr(card.info?.kicker ?? ""); visible: text !== "" }   // a kind, in the small labels' ink: the accent is kept for the one action
         Label { micro: true; text: Words.tr("Your screen is shared · Enter shows the code"); color: Theme.waitingText; visible: card.codeHidden }   // waits on you, not a failure
-        Label { width: parent.width; text: Words.tr(card.info?.title ?? ""); font.pixelSize: Style.title; font.weight: Font.DemiBold }
+        Label { width: parent.width; visible: text !== ""; text: Words.tr(card.info?.title ?? ""); font.pixelSize: Style.title; font.weight: Font.DemiBold }
         Label {
-            width: parent.width; text: Words.tr(card.info?.detail ?? ""); dim: Style.textDim
-            wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight
+            width: parent.width; text: Words.tr(card.info?.detail ?? ""); dim: card.whole ? 1 : Style.textDim
+            wrapMode: Text.WordWrap; maximumLineCount: card.whole ? 14 : 3; elide: Text.ElideRight
         }
         Item { width: 1; height: Style.space(8); visible: card.secret !== "" }
         Label { micro: true; text: Words.tr(card.info?.secretLabel ?? ""); visible: card.secret !== "" }
@@ -104,6 +106,20 @@ Item {
                     font.pixelSize: Style.caption
                     width: index % 2 === 0 ? Style.space(96) : Math.min(implicitWidth, words.width - Style.space(112))
                 }
+            }
+        }
+        Item { width: 1; height: Style.space(4); visible: askButton.visible }
+        Pressable {
+            id: askButton
+            visible: card.whole
+            raised: true
+            width: askLabel.implicitWidth + Style.space(28); height: Style.space(30); radius: height / 2
+            accessibleName: askLabel.text
+            onClicked: card.askRequested()
+            Label { id: askLabel; anchors.centerIn: parent; text: Words.tr("Open in Ask"); font.pixelSize: Style.caption; font.weight: Font.DemiBold }
+            Label {
+                anchors { left: parent.right; leftMargin: Style.space(10); verticalCenter: parent.verticalCenter }
+                text: "Enter"; font.pixelSize: Style.micro; dim: Style.textFaint   // words: the key's name, as printed on it
             }
         }
         // A report to copy (why an app quit): its button, named by the card ("Copy details"); Enter or a press

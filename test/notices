@@ -631,6 +631,19 @@ state.offer("video", "Recording saved", "Videos", "/tmp/r.mp4", 5);
 state.announce("restart", "Update undone", "Back to yesterday", 10);
 ok("announce replaces offer; flash fields reset", state.noticeTitle === "Update undone" && state.noticeOpen === "" && state.flashTimer.interval === 10000);
 
+// Behind the open Core nothing is seen: what is worth reading waits for it to close, a passing line does not.
+state.openOn = "DP-1";
+state.announce("warn", "The update did not finish", "Nothing changed", 10);
+state.flashTimer.running = false;   // as the change of openOn does in the shell
+state.notice("vol", "Volume", "", 40);
+ok("a warning that comes behind the open Core is kept, the volume's line is not", state.noticeTitle === "The update did not finish" && !state.flashTimer.running);
+state.announce("warn", "The update did not finish", "Nothing changed", 10);
+ok("and its time does not run", !state.flashTimer.running);
+state.openOn = ""; state.endFlash();
+for (const [text, code] of [["Your login from 2026 is confirmed", ""], ["Your code is 2026", "2026"], ["In 2026 your code: 482913", "482913"], ["Ihr Bestätigungscode lautet 554433", "554433"],
+                            ["認証コード：123456", "123456"], ["您的验证码是 778899", "778899"], ["Shipping 4455 boxes", ""], ["Nambari ya siri ni 9912", "9912"], ["Tu código es 6677", "6677"]])
+  ok("the code in \"" + text + "\"", state.codeIn({ summary: text, body: "" }) === code);
+
 // Over a full-screen window (Super+Shift+M, a video, a game): an app's message waits and comes in when the window
 // leaves full screen; a critical one and Takumi's own notices still show; do not disturb is left as it was.
 state.endFlash(); state.clearNotices();

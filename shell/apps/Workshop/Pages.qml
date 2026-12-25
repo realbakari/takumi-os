@@ -67,7 +67,7 @@ Item {
             keyboard: true; selected: on; radius: Style.buttonRadius
             width: Math.min(Style.space(220), (view.width - Sizes.pad * 2) / Math.min(8, view.order.length) - Style.stepTight, one.implicitWidth + Style.stepGroup * 2); height: Sizes.act; accessibleName: view.called(it)
             onClicked: view.opened(modelData.s)
-            Label { id: one; anchors { fill: parent; leftMargin: Style.stepGroup; rightMargin: Style.stepGroup } horizontalAlignment: Text.AlignHCenter; text: view.called(parent.it); font.pixelSize: Style.caption; dim: parent.on ? 1 : Style.textDim; elide: Text.ElideMiddle }
+            Label { id: one; anchors { fill: parent; leftMargin: Style.stepGroup; rightMargin: Style.stepGroup } horizontalAlignment: Text.AlignHCenter; text: view.called(parent.it); font.pixelSize: Style.caption; color: parent.it.shown === "waiting" ? Theme.waitingText : Theme.foreground; dim: parent.on ? 1 : Style.textDim; elide: Text.ElideMiddle }
         } }
     }
     Details {

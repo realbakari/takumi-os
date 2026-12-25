@@ -55,6 +55,7 @@ function runs(text, keep, map) {
             order.push(e.id);
         }
         if (typeof e.request === "string") r.request = e.request;
+        if (typeof e.why === "string") r.why = e.why;
         if (e.via === "routine" && typeof e.routine === "string") {
             r.kind = "routine"; r.routine = e.routine; r.request = r.request || r.routine;
         }
@@ -66,7 +67,7 @@ function runs(text, keep, map) {
             // Its number (what the answer cites as [n]) and when it ran, read back for the answer's sources.
             // undo: the takumi line that puts it back, "hand", "never" or "nothing" (lib/undo.sh), stays: what does not come
             // back, what the person does or what is gone; approved: it was asked about first.
-            var step = { n: e.step || 0, line: e.ran, state: ok ? "done" : "failed", status: e.status, at: e.at ? Date.parse(e.at) / 1000 : 0,
+            var step = { n: e.step || 0, line: e.ran, state: ok ? "done" : e.interrupted ? "interrupted" : "failed", status: e.status, at: e.at ? Date.parse(e.at) / 1000 : 0,
                          undo: typeof e.undo === "string" ? e.undo : "", stays: typeof e.stays === "string" ? e.stays : "", approved: e.approved === true, undone: false };
             if (at >= 0) r.steps[at] = step; else r.steps.push(step);
             if (ok) r.kept.push(e.ran);

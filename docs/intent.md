@@ -13,7 +13,7 @@ anywhere until you choose one.
 ## What you see
 
 A sentence with a space in it adds a row at the bottom of the Palette: the
-sentence itself, "Ask Intent". Preview is off by default. If you enable it,
+sentence itself, "Ask the assistant". Preview is off by default. If you enable it,
 after three words and a pause a "Will run"
 line above the field shows the exact lines Intent would run first
 (`takumi intent --plan`). Each preview sends the search to the model, any
@@ -23,7 +23,7 @@ off`) turns it off; it writes `intent_preview = false` in
 `~/.config/takumi/shell.toml`, which the shell watches.
 
 The Palette skips typed Intent requests when saving ranking history.
-Enter on "Ask Intent" asks it as a
+Enter on it asks it as a
 conversation in the Core:
 
 1. The row says what is happening: "Thinking…", then each command as it
@@ -43,8 +43,18 @@ conversation in the Core:
    `takumi install`, talks in the same place: its questions in the field, its
    password through the approval ([approvals.md](approvals.md)). One that
    needs a terminal opens in one.
-4. The Core closes and says what happened, in a sentence or two: "Bluetooth
-   is off. Installed Docker; it works for you after you log out and back in."
+4. The answer stays in the Core, whole, until Esc, with "Open in Ask" (Enter) under it. With the Core closed, a
+   notice carries it and a press opens the conversation in Ask: "Bluetooth is off. Installed Docker; it works for
+   you after you log out and back in."
+
+What it proposes comes with its reason, in the assistant's own words, above the cards and in the transcript (`why`).
+
+**Stop.** Esc or Stop ends the step that is running, with everything it started, within about a second; what had
+already run stays, and is written down as interrupted with its way back. Closing Ask's window stops it too, unless
+a change you approved is running: that one is finished without the window, and a notice says how it ended.
+
+**Which commands it is shown.** Claude searches all of them. OpenAI, and a model on this computer, get those the
+request is about (45 and 30 at most, `intent_choose`) and one tool that finds more (`find_commands`).
 
 When something goes wrong the row says it in words: the assistant is not set
 up, the key was refused, there is no internet, the model declined.

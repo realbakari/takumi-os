@@ -298,7 +298,7 @@ PanelWindow {
               : win.view === "sound" ? soundDeck.implicitHeight : win.view === "display" ? displayDeck.implicitHeight
               : win.view === "network" ? netDeck.implicitHeight : win.view === "cockpit" ? cockpitView.implicitHeight
               : win.view === "messages" ? messagesView.implicitHeight
-              : win.open ? pane.wantedHeight : win.noticing ? notice.implicitHeight : Style.coreHeight
+              : win.open ? pane.wantedHeight : win.voicing ? voiceView.implicitHeight : win.noticing ? notice.implicitHeight : Style.coreHeight
         width: wide; height: tall
         // Lay out an open panel at its final size on the first frame. Retargeting
         // a spring on every switch clips buttons and makes a stationary pointer

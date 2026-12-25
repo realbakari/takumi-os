@@ -92,7 +92,7 @@ QtObject {
         { kind: "Sound",     weight: 0.9,  icon: "vol",    cmd: q => ["takumi", "palette", "sound", q],
           accept: (q, l) => q.length >= 2 && hasAny(l, ["sound", "audio", "volume", "mute", "speaker", "headphone", "mic", "microphone", "input", "output", "studio", "tuning", "media", "player"]) },
         { kind: "Display",   weight: 0.9,  icon: "display", cmd: q => ["takumi", "palette", "display", q],
-          accept: (q, l) => q.length >= 2 && hasAny(l, ["display", "screen", "monitor", "bright", "night", "warm", "scale", "bigger", "smaller", "text", "resolution", "refresh", "hz", "mirror", "projector", "rotate", "zoom"]) },
+          accept: (q, l) => q.length >= 2 && hasAny(l, ["display", "screen", "monitor", "bright", "night", "warm", "scale", "bigger", "smaller", "text", "font", "size", "resolution", "refresh", "hz", "mirror", "projector", "rotate", "zoom"]) },
         { kind: "Power",     weight: 0.9,  icon: "bolt",   cmd: q => ["takumi", "palette", "power", q],
           accept: (q, l) => q.length >= 2 && hasAny(l, ["power", "battery", "sleep", "suspend", "awake", "caffeine", "lid", "charge", "limit", "profile", "saver", "performance", "balanced", "idle", "shut", "restart", "reboot", "log"]) },
         { kind: "Earlier",   weight: 0.85, icon: "bell",   appIcons: true, cmd: q => ["takumi", "palette", "earlier", q],
@@ -229,7 +229,23 @@ QtObject {
     property var history: ({})
     readonly property string historyPath: Quickshell.env("HOME") + "/.local/state/takumi/palette/history"
 
-    property Timer debounce: Timer { interval: 40; onTriggered: providers.refresh() }
+    // What is kept in memory answers every letter at once (refresh(true)); the providers that are processes are asked
+    // when the typing rests.
+    property Timer debounce: Timer {
+        interval: 40
+        onTriggered: if (providers.local === providers.generation && !providers.gridOnly && !providers.emojiOnly) providers.ask(); else providers.refresh()
+    }
+    property int local: -1                 // the generation whose rows from memory already stand
+    property string answered: ""           // the words the rows answer: Enter never runs a row of other words (Open.qml)
+    property var waits: ({})               // which provider is still to answer, by its kind, for which generation
+    // Whether the subject typed is one whose own provider has not answered yet: "wifi" waits for the networks.
+    function awaited() {
+        const l = fold(query.trim()).replace(/-/g, "");
+        return l !== "" && builtin.some(p => {
+            const kind = fold(p.kind).replace(/-/g, "");
+            return !p.cached && (kind === l || kind + "s" === l) && (debounce.running || waits[p.kind] === generation);
+        });
+    }
     property Connections previewSettings: Connections {
         target: Style
         function onIntentPreviewChanged() {
@@ -244,8 +260,10 @@ QtObject {
     onQueryChanged: {
         // A reply during the debounce belongs to the previous query.
         generation++;
-        if (Rank.settingsQuery(query)) { debounce.stop(); refresh(); }
-        else debounce.restart();
+        const q = query.trim();
+        if (Rank.settingsQuery(q)) { debounce.stop(); refresh(); }
+        else if (suspended || gridOnly || emojiOnly || q === "" || q.startsWith(":")) debounce.restart();
+        else refresh(true);
         plan = [];
         if (Style.intentPreview && query.trim().split(/\s+/).length >= 3) planTimer.restart(); else planTimer.stop();
     }
@@ -313,10 +331,21 @@ QtObject {
                 if (key === "apps" && !rows.length) { providers.appsLoaded([]); return; }
                 if (previous.length === rows.length && JSON.stringify(rows) === JSON.stringify(previous)) return;
                 providers.cache[key] = rows;
+                providers.toLearn = providers.toLearn.concat(rows); providers.learner.start();
                 if (key === "apps") providers.appsLoaded(rows);
                 if (key === "themes") providers.cachedThemes = rows.filter(r => String(r.id ?? "").startsWith("theme:"));
                 providers.arrived(prov, rows);
             });
+        }
+    }
+
+    // A new catalogue is read a few rows at a time (Rank.learn), so the first letter typed does not wait for all of it.
+    property var toLearn: []
+    property Timer learner: Timer {
+        interval: 8; repeat: true
+        onTriggered: {
+            for (const r of providers.toLearn.splice(0, 12)) Rank.learn(r);
+            if (!providers.toLearn.length) stop();
         }
     }
 
@@ -325,7 +354,9 @@ QtObject {
         if (gridOnly || emojiOnly || debounce.running) return;
         const q = query.trim();
         if (q === "" || q.startsWith(":") || Rank.settingsQuery(q) || menuOnly(fold(q))) return;
-        acc = acc.filter(x => x.provider !== prov.kind).concat(all.filter(r => fits(r, q)));
+        let found = all.filter(r => fits(r, q));
+        if (!found.length && Rank.subject(q)) found = all.filter(r => fits(r, Rank.subject(q)));
+        acc = acc.filter(x => x.provider !== prov.kind).concat(found);
         rows = rank(acc);
     }
 
@@ -354,9 +385,11 @@ QtObject {
         if (!shared) start({ kind: "Again", weight: 1.0, icon: "history", appIcons: true }, ["takumi", "palette", "again", ""], ticket, keep(2));
     }
 
-    function refresh() {
+    // quick: only what is in memory now, the processes when the typing rests (debounce).
+    function refresh(quick) {
         debounce.stop();   // opening with words already typed is one lookup
         generation++;
+        answered = query;
         emojiQuery = "";
         if (gridOnly) {
             acc = []; rows = [];
@@ -423,11 +456,11 @@ QtObject {
         // Instant synchronous results from the cached static catalogues (apps, commands, keys, themes).
         for (const prov of builtin) {
             if (!prov.cached) continue;
-            const cachedRows = cache[prov.cached] ?? [];
-            if (cachedRows.length > 0) {
-                for (const r of cachedRows) if (fits(r, q)) first.push(r);
-            }
+            for (const r of cache[prov.cached] ?? []) if (fits(r, q)) first.push(r);
         }
+        // Nothing holds every word: "make text bigger" is asked again as "text bigger" (Rank.subject).
+        const less = first.length ? "" : Rank.subject(q);
+        if (less) for (const prov of builtin) if (prov.cached) for (const r of cache[prov.cached] ?? []) if (fits(r, less)) first.push(r);
         // While Hands is on, what you type is first of all for it: "Tell Hands: …" runs takumi hands tell.
         if (HandsState.shown && l === "hands")
             first.push({ id: "hands:session", title: Words.tr("Hands"), subtitle: HandsState.provider,
@@ -438,21 +471,32 @@ QtObject {
                          subtitle: HandsState.provider, icon: action.icon, kind: "Hands", score: 100, steady: true, keywords: q, run: action.run });
         }
         // A sentence: Intent's row, asked as a conversation in the Core (takumi intent ask, docs/intent.md).
-        if (q.includes(" ")) first.push({ id: "intent:" + q, title: q, subtitle: "Ask Intent", icon: "quote", kind: "Intent", score: 0.3, converse: true, run: ["takumi", "intent", "ask", q] });
+        if (q.includes(" ")) first.push({ id: "intent:" + q, title: q, subtitle: Words.tr("Ask the assistant"), icon: "quote", kind: "Intent", score: 0.3, converse: true, run: ["takumi", "intent", "ask", q] });
         acc = first; rows = rank(acc);
-
+        if (quick) { local = generation; debounce.restart(); }
+        else ask();
+    }
+    function ask() {
+        const q = query.trim(), l = fold(q), gen = generation;
         // Dynamic providers: only launch those whose domain matches the query (the cached ones join when they are read, `arrived`).
         for (const prov of builtin) {
             if (niri.sharing && ["Earlier", "Clipboard"].includes(prov.kind)) continue;
             if (prov.cached || (prov.accept && !prov.accept(q, l))) continue;
-            start(prov, prov.cmd(q), gen, r => { acc = acc.concat(r.filter(x => bigChangeFits(x, q))); rows = rank(acc); refreshLater(prov, r, gen); });
+            waits[prov.kind] = gen;
+            start(prov, prov.cmd(q), gen, r => {
+                delete waits[prov.kind];
+                const more = r.filter(x => bigChangeFits(x, q));
+                if (more.length) { acc = acc.concat(more); rows = rank(acc); }   // nothing found moves nothing
+                refreshLater(prov, r, gen);
+            });
         }
     }
     // A row that makes a big change (risk 2: erase this computer, update, Secure Boot) answers only to the words of
     // its title and its keywords, never to its subtitle: "wifi" does not find Erase this computer for its "saved
     // Wi-Fi". Every other row answers to all three (Rank.matches).
     function bigChangeFits(r, q) {
-        return !(Number(r.risk) >= 2) || Rank.matches({ title: r.title, keywords: r.keywords, kind: r.kind }, q);
+        const own = { title: r.title, keywords: r.keywords, kind: r.kind }, less = Rank.subject(q);
+        return !(Number(r.risk) >= 2) || Rank.matches(own, q) || (less !== "" && Rank.matches(own, less));
     }
     function fits(r, q) { return matchesQuery(r, q) && bigChangeFits(r, q); }
 

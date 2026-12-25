@@ -55,7 +55,11 @@ Column {
             centred: true
             most: 8
             named: Words.tr("Time, hours and minutes")
-            text: picker.shown(picker.time)
+            // Every text that is a whole time counts as it is typed, so Save and Keep never hold the one before it; the
+            // field itself is written over only while nobody is typing in it.
+            Component.onCompleted: text = picker.shown(picker.time)
+            Connections { target: picker; function onTimeChanged() { if (!timeBox.active) timeBox.text = picker.shown(picker.time); } }
+            onEdited: { const t = History.time(text); if (t) picker.picked(picker.compose(picker.kind, picker.weekday, t)); }
             function commit() {
                 const t = History.time(text);
                 wrong = t === "";

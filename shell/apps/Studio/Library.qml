@@ -200,7 +200,7 @@ Item {
     function putBack() {
         const t = trashed;
         if (!t) { say(Words.tr("Nothing to put back")); return; }
-        run(Words.tr("Putting it back…"), ["takumi", "files", "restore", t.name], (code, out, err) => {
+        run(Words.tr("Putting it back…"), ["takumi", "files", "restore", "--json", t.name], (code, out, err) => {
             if (code !== 0) { say(told(code, out, err, Words.tr("It could not be put back")), true); return; }
             trashed = null;
             let to = t.path;

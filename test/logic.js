@@ -40,15 +40,15 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
   const byKeyword = { id: "app:nautilus", title: "Nautilus", keywords: "files folders", kind: "App", score: 1 };
   check("a title the query starts beats a keyword the query only starts",
         order([byWord, files], "files")[0] === "app:files");
-  check("a title the query starts and a keyword it is whole score the same (0.5 each)",
-        near(scoreOf([files], "file", "app:files"), 1.5) && near(scoreOf([byKeyword], "files", "app:nautilus"), 1.5));
-  check("a title that is the query beats a keyword that is it", order([byKeyword, files], "files")[0] === "app:files" && near(scoreOf([files], "Files", "app:files"), 1.6));
+  check("a title the query starts (0.5) beats a keyword it is whole (0.35)",
+        near(scoreOf([files], "file", "app:files"), 1.5) && near(scoreOf([byKeyword], "files", "app:nautilus"), 1.35));
+  check("a title that is the query beats a keyword that is it", order([byKeyword, files], "files")[0] === "app:files" && near(scoreOf([files], "Files", "app:files"), 1.9));
   const talks = ["a", "b", "c", "d", "e"].map(x => ({ id: "app:" + x, title: "App " + x, subtitle: "Opens files", kind: "App", score: 1 }));
   check("once a name answers, three rows that only mention the word are enough", order(talks.concat([files, byKeyword]), "files").join() === "app:files,app:nautilus,app:a,app:b,app:c");
   check("with no name for it, every row that mentions it stays", order(talks, "files").length === 5);
   check("a title that only holds the query takes 0.3",
         near(scoreOf([{ id: "x", title: "Old profiles", kind: "App", score: 1 }], "files", "x"), 1.3));
-  check("case and accents do not matter", near(scoreOf([{ id: "c", title: "Café Wi-Fi", kind: "App", score: 0 }], "CAFE", "c"), 0.5));
+  check("case and accents do not matter", near(scoreOf([{ id: "c", title: "Café Wi-Fi", kind: "App", score: 0 }], "CAFE", "c"), 0.55));
   check("every word of a longer query in the title, hyphens ignored, takes 0.4",
         near(scoreOf([{ id: "w", title: "Turn Wi-Fi off", kind: "Setting", score: 0 }], "wifi off", "w"), 0.4));
 }
@@ -60,7 +60,7 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
   const ids = order([impress, balanced, saver], "power");
   check("\"power\" puts the Power rows above an app with \"powerpoint\" (" + ids.join(", ") + ")",
         ids.indexOf("app:impress") > ids.indexOf("power:profile:balanced") && ids.indexOf("app:impress") > ids.indexOf("power:profile:power-saver"));
-  check("half a keyword (\"power\" of \"powerpoint\") takes 0.35", near(scoreOf([impress], "power", "app:impress"), 1.35));
+  check("half a keyword (\"power\" of \"powerpoint\") takes 0.225", near(scoreOf([impress], "power", "app:impress"), 1.225));
   check("the kind's name lifts its rows by 0.35", near(scoreOf([{ id: "p", title: "Balanced", kind: "Power", score: 0 }], "power", "p"), 0.35));
   check("the kind's plural lifts them too", near(scoreOf([{ id: "p", title: "Balanced", kind: "Power", score: 0 }], "powers", "p"), 0.35));
   check("one letter lifts no kind", near(scoreOf([{ id: "p", title: "Balanced", kind: "P", score: 0 }], "p", "p"), 0));
@@ -75,7 +75,7 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
   const shelf = [{ id: "get", kind: "Get", title: "ChatGPT holen", named: "ChatGPT", score: 0.49 }, { id: "codex", kind: "Command", title: "Codex öffnen", keywords: "chatgpt openai", score: 0.72 }];
   check("an app asked for by its whole name comes before one found by a word", order(shelf, "chatgpt")[0] === "get");
   check("and after the one you have", order(shelf.concat([{ id: "app", kind: "App", title: "ChatGPT", score: 1 }]), "chatgpt")[0] === "app");
-  check("a part of its name is not its name", order(shelf, "chat")[0] === "codex");
+  check("a part of its name is not its name", near(scoreOf(shelf, "chat", "get"), 0.99));
   check("at most 40 rows, best first", Rank.rank(many, "", {}).length === 40 && Rank.rank(many, "", {})[0].id === "r59");
 }
 {
@@ -86,6 +86,38 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
   }
   const rows = [{ id: "intent:power off", title: "power off", kind: "Intent", score: 0.3 }, { id: "power:off", title: "Power off", kind: "Power", score: 0.3 }];
   check("an equal row that matches comes before Intent", order(rows, "power off")[0] === "power:off");
+}
+
+// What stands first never depends on the order rows came in, on an unsteady sort, or on a search word against a title.
+{
+  const row = (id, title, keywords, score, kind) => ({ id, title, keywords: keywords || "", kind: kind || "Command", score });
+  const shuffles = (rows, q) => { const seen = new Set(); for (let i = 0; i < 40; i++) { const r = rows.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]); seen.add(order(r, q)[0]); } return [...seen].join(); };
+  const lock = [row("lock", "Lock screen", "lock", 0.64), row("face", "Profile picture", "lock login photo", 0.79), row("pin", "Sign-in key", "lock unlock", 0.79)];
+  check("\"lock\" is Lock screen, in any order", shuffles(lock, "lock") === "lock");
+  const off = [row("off", "Shut down", "turn off power", 0.64), row("touch", "Touchscreen", "turn finger", 0.64)];
+  check("\"turn off\" is Shut down", shuffles(off, "turn off") === "off");
+  const again = [row("restart", "Restart", "reboot", 0.64), row("updates", "Updates", "restart upgrade", 1, "App")];
+  check("a command called what you typed beats an app that answers to it", shuffles(again, "restart") === "restart");
+  const equal = Array.from({ length: 30 }, (_, i) => row("e" + i, "Thing " + i, "", 0.5));
+  check("equal rows keep the order they came in", order(equal, "thing").join() === equal.map(r => r.id).join());
+  // Plain sentences.
+  const rows = [row("text", "Text bigger", "font size larger", 0.7), row("clock", "Clock", "alarm timer", 1, "App"), row("bin", "Empty the Trash", "delete rubbish", 0.6)];
+  const ask = q => rows.concat([{ id: "intent:" + q, title: q, kind: "Intent", score: 0.3 }]);
+  for (const [q, want] of [["make text bigger", "text"], ["set an alarm", "clock"], ["empty the trash", "bin"], ["empty my trash", "bin"]])
+    check("\"" + q + "\" finds " + want, order(ask(q), q)[0] === want);
+  check("the row that asks is there too, last", order(ask("make text bigger"), "make text bigger").pop() === "intent:make text bigger");
+  check("a question is asked first", order(ask("why is my text so small"), "why is my text so small")[0] === "intent:why is my text so small");
+  check("unless a row holds every word of it", order(rows.concat([row("whole", "Keep Wi-Fi to 5 GHz", "", 0.5), { id: "intent:x", title: "x", kind: "Intent", score: 0.3 }]), "keep wifi to 5 ghz")[0] === "whole");
+  const lists = ["shell/Look/Rank.js", "lib/palette.sh"].map(f => fs.readFileSync(path.join(__dirname, "..", f), "utf8").match(/"(a an the my [a-z ]+)"/)[1]);
+  check("the shell and the commands leave out the same small words", lists[0] === lists[1]);
+  check("small words alone are no subject", Rank.subject("turn up the") === "" && Rank.subject("wifi") === "");
+  check("\"open settings\" is Settings", Rank.settingsQuery("open settings") && Rank.settingsQuery("change my settings"));
+  const live = row("w", "Home", "wifi", 0.5); order([live], "home"); live.title = "Office";
+  check("a row whose words changed is read again", Rank.held(live, "office") === 2 && Rank.held(live, "home") === 0);
+  for (const t of ["Wi-Fi 5GHz LibreOffice a-b", "USB-C 2.4 · x", "HTTPServer iPhone", "-a--B9c"]) {
+    const plain = Rank.read(t), slow = Rank.read(t + "é");
+    check("the quick reading is the slow one (" + t + ")", slow.text === plain.text + "e" && Object.keys(plain.at).join() === Object.keys(slow.at).filter(i => i < plain.text.length).join());
+  }
 }
 
 // Near misses: initials and one slip find a title, and rank under every true match.

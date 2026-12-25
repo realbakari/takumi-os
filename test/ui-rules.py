@@ -29,6 +29,10 @@ SIGNS = {"shell/Core/Quick.qml"}      # a percent handed to a command
 # Pages that travel and bring what is chosen into sight themselves: the calendar's grids, Radio's list, a note being written.
 OWN_WAY = {"shell/apps/Calendar/YearGrid.qml", "shell/apps/Calendar/WeekGrid.qml", "shell/apps/Radio/RadioPage.qml", "shell/apps/Notes/NotesPage.qml", "shell/Parts/Scroller.qml"}
 
+for f in sorted(p for p in Path("shell").rglob("*") if p.suffix in (".qml", ".js")):
+    for n, line in enumerate(f.read_text(encoding="utf-8").split("\n"), 1):
+        if re.search(r"\bnew Weak(Map|Set)\b", line): say("weak", f, n, "Qt 6.12's weak maps bring the shell down once what they knew is gone: keep it on the thing itself")
+
 for f in files():
     name, raw = str(f), f.read_text(encoding="utf-8")
     text = blank(raw); here = things(raw)

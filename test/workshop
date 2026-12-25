@@ -44,7 +44,7 @@ def process(pid, name, *args, parent=1, start=10, ticks=0, state="S", comm=None)
 
 w = watch.Watch()
 w.won = time.time() + 60
-w.wins = {20: 32}
+w.wins = {20: [32]}
 n = 0
 def check(ok, what):
     global n
@@ -275,6 +275,36 @@ echo yes | takumi agent back --at "$at" "$w" >/dev/null 2>&1
 check "back --at: as it was then" '[[ "$(cat "$w/a.txt")" == early && ! -e "$w/new.txt" ]]'
 out=$(echo yes | takumi agent back --at 5 "$w" 2>&1) && rc=0 || rc=$?
 check "back --at: before anything was kept there is nothing to go to ($rc)" '[[ $rc == 1 ]]'
+
+# A change in the middle of a turn is a place to go back to, and the turns keep their numbers.
+turns=$(takumi agent turns "$w" | wc -l)
+echo a > "$w/a.txt"; agents_snapshot "$w" claude "turn started" >/dev/null; now=$(date +%s)
+echo b > "$w/a.txt"; agents_step "$w" claude $((now + 10)); echo c > "$w/a.txt"; agents_step "$w" claude $((now + 20)); agents_step "$w" claude $((now + 25))
+check "back --at: in the middle of a turn, as that change left it" '[[ "$(takumi agent back --at $((now + 12)) --look "$w" | cut -f 2,3)" == "$((now + 10))"$'"'\t'"'1 && "$(takumi agent turns "$w" | wc -l)" -eq $((turns + 1)) ]]'
+echo yes | takumi agent back --at $((now + 12)) "$w" >/dev/null 2>&1
+check "back --at: that text is there again" '[[ "$(cat "$w/a.txt")" == b ]]'
+echo fresh > "$w/fresh.txt"; before=$(cd "$w" && git status --porcelain | cksum)
+out=$(takumi agent review "$w" 2>&1) && rc=0 || rc=$?
+check "review: what changed since the turn began, new files too, and the repository is left alone ($rc)" '[[ $rc == 0 && "$out" == *"+fresh"* && "$out" == *"+b"* && "$(cd "$w" && git status --porcelain | cksum)" == "$before" ]] && takumi agent review --any "$w"'
+rm "$w/fresh.txt"; echo a > "$w/a.txt"
+out=$(takumi agent review "$w" 2>&1) && rc=0 || rc=$?
+check "review: says when there is nothing ($rc: $out)" '[[ $rc == 1 && "$out" == "Nothing to review in "* ]]'
+if [[ -d /proc/self ]]; then
+  # One process holds every window of Takumi's terminal: it is asked which one a program is in.
+  mkdir -p "$t/apps"; printf 'import subprocess, sys\nsubprocess.run(["sleep", "30"])\n' > "$t/apps/hold.py"
+  printf '#!/bin/sh\necho "$*" >> "$FAKE/qs"\ncase "$*" in *" where "*) cat "$FAKE/place" ;; *" show "*) echo 75 ;; esac\n' > "$t/bin/qs"
+  printf '#!/bin/sh\ncase "$*" in *focused-window*) echo "{\\"id\\": 75}" ;; *windows*) echo "[{\\"id\\": 74, \\"pid\\": 1}]" ;; *) echo "$*" >> "$FAKE/niri" ;; esac\n' > "$t/bin/niri"; chmod +x "$t/bin/qs" "$t/bin/niri"
+  python3 "$t/apps/hold.py" -p "$t/apps/terminal.qml" & pids+=($!); holder=$!
+  for _ in 1 2 3 4 5 6 7 8 9 10; do inside=$(pgrep -P "$holder" || true); [[ -z "$inside" ]] || break; sleep 0.2; done; pids+=("$inside")
+  echo "75 1" > "$FAKE/place"
+  check "an agent in the terminal: its window and its tab come from the terminal" '[[ "$(agents_window "$inside")" == 75 ]] && agents_in_view "$inside" 75 && grep -q "terminal where $inside" "$FAKE/qs"'
+  echo "75 0" > "$FAKE/place"
+  check "in a tab behind the one in front, it is not in view" '! agents_in_view "$inside" 75'
+  takumi agent show "$inside" 74
+  check "show: its tab, then its window, whatever was known before" 'grep -q "terminal .*show.* $inside" "$FAKE/qs" && [[ "$(tail -n 1 "$FAKE/niri")" == *"focus-window --id 75" ]]'
+  check "a process with no window is not found" '[[ -z "$(agents_window $$)" ]]'
+  rm -f "$t/bin/qs" "$t/bin/niri"
+fi
 
 # It ends: what it did and left is still there to see and to clear.
 kill "$head"; wait "$head" 2>/dev/null || true; takumi agent list >/dev/null; . lib/agents.sh; agents_sum

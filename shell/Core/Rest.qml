@@ -712,7 +712,7 @@ Item {
                     + (granted ? " · " + rest.grantWords(grants) : "")
                     + (modelData.window ? " · " + Words.tr("press to go to it") : "")
                 onHoveredChanged: { if (hovered) { rest.agentNow = Math.floor(Date.now() / 1000); rest.grantNow = rest.agentNow; } rest.hover(agentSeg, hovered); }
-                onClicked: if (modelData.window) Quickshell.execDetached(["niri", "msg", "action", "focus-window", "--id", String(modelData.window)])
+                onClicked: if (modelData.window) Quickshell.execDetached(["takumi", "agent", "show", String(modelData.pid || 0), String(modelData.window)])
                 Item {
                     id: ring
                     anchors.verticalCenter: parent.verticalCenter

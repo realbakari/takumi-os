@@ -838,7 +838,7 @@ QVariantList View::marks() const {
         m[QStringLiteral("command")] = b.command;
         m[QStringLiteral("exit")] = b.exit;
         m[QStringLiteral("running")] = b.running();
-        m[QStringLiteral("hasOutput")] = b.output >= 0;
+        m[QStringLiteral("hasOutput")] = b.output >= 0 && (b.end < 0 || b.end >= b.output);   // cd prints nothing
         m[QStringLiteral("started")] = b.started.isValid() ? b.started.toMSecsSinceEpoch() : 0;
         m[QStringLiteral("ms")] = b.finished.isValid() && b.started.isValid() ? b.started.msecsTo(b.finished) : -1;
         out << m;

@@ -58,8 +58,24 @@ fi
 # One run of a routine at a time.
 lock="$routine_run_dir/takumi-routine-$slug.lock"
 mkdir -p "$routine_run_dir"
-mkdir "$lock" 2>/dev/null || core_fail 1 "$(words "{name} is already running." name="$title")"
-intent_begin history; trap 'intent_end; rmdir "$lock" 2>/dev/null || true' EXIT; trap 'exit 143' TERM INT
+if ! mkdir "$lock" 2>/dev/null; then
+  # The run that made it may have been killed: its lock is taken over once that process has gone.
+  was=$(cat "$lock/pid" 2>/dev/null || true)
+  if [[ "$was" =~ ^[0-9]+$ ]] && kill -0 "$was" 2>/dev/null && [[ "$(ps -o command= -p "$was" 2>/dev/null)" == *routine* ]]; then
+    said=$(words "{name} is already running." name="$title")
+    # Nobody watches a scheduled run: it is said in a notice, not only here.
+    if [[ $scheduled == yes ]]; then routine_tell failed "$title" "$said"; fi
+    core_fail 1 "$said"
+  fi
+fi
+printf '%s\n' "$$" > "$lock/pid"
+intent_begin history; trap 'intent_end; rm -f "$lock/pid"; rmdir "$lock" 2>/dev/null || true' EXIT; trap intent_halt TERM INT HUP
+n=0
+intent_halted() {
+  local w; w=$(words "{name} was stopped at step {n}." name="$title" n="$n")
+  routine_remember "$slug" stopped "$w" "$n"
+  intent_log "$(jq -cn --arg w "$w" '{stopped: $w}')"
+}
 intent_step_run
 intent_log "$(jq -cn --arg n "$title" --argjson s "$([[ $scheduled == yes ]] && echo true || echo false)" '{via: "routine", routine: $n, scheduled: $s}')"
 manifest=$(intent_manifest)
@@ -114,7 +130,7 @@ for c in "${calls[@]}"; do
   intent_step "$c" running
   core_note "${line}…"
   : > "$intent_tmp/out"; : > "$intent_tmp/said"
-  rc=0
+  rc=0; intent_now=$c
   if [[ $present == yes ]]; then
     intent_run_for_person "$c" || rc=$?
     intent_clean < "$intent_tmp/said" | head -c 4000 > "$intent_tmp/out"
@@ -122,6 +138,7 @@ for c in "${calls[@]}"; do
   else
     intent_run_quiet "$c" > "$intent_tmp/out" || rc=$?
   fi
+  intent_now=""
   intent_step "$c" "$([[ $rc == 0 ]] && echo "done" || echo failed)" "$rc"
   intent_log "$(jq -cn --arg l "$line" --argjson s "$rc" --argjson a "$(jq .ask <<< "$c")" '{ran: $l, status: $s} + (if $a then {approved: true} else {} end)')"
   if (( rc != 0 )); then

@@ -121,10 +121,10 @@ FocusScope {
                 // Without the keys it shows the start of what it holds, not the end of a line too long for it.
                 if (!activeFocus) cursorPosition = 0;
             }
-            // The keys come to the end of what is there, ready to add to it; a press puts the caret where it fell.
+            // The keys come to the end of what is there, ready to add to it, or to what was chosen in it already; a press puts the caret where it fell.
             property bool held: false
             PointHandler { acceptedButtons: Qt.AllButtons; onActiveChanged: input.held = active }
-            onActiveFocusChanged: { if (!activeFocus) { deselect(); cursorPosition = 0; } else if (!held) cursorPosition = length; }
+            onActiveFocusChanged: { if (!activeFocus) { deselect(); cursorPosition = 0; } else if (!held && selectedText === "") cursorPosition = length; }
         }
         Label {
             anchors { left: input.left; leftMargin: box.centred ? 0 : input.leftPadding + Style.hintPast; right: input.right; verticalCenter: parent.verticalCenter }

@@ -199,7 +199,7 @@ Pressable {
             readonly property string what: String(row.modelData.title ?? "")
             readonly property string lowered: /^de(_|$)/.test(Words.code) ? what : what.charAt(0).toLowerCase() + what.slice(1)
             text: row.armed ? ((row.modelData.risk ?? 0) >= 2 ? Words.tr("A big change. Press Shift+Enter to {what}", { what: lowered }) : Words.tr("Press Enter again to {what}", { what: lowered }))
-                : !row.wrap && row.current && row.modelData.kind === "Intent" ? Words.tr("Press Enter to ask Intent instead") : (row.modelData.subtitle ?? "")
+                : !row.wrap && row.current && row.modelData.kind === "Intent" ? Words.tr("Press Enter to ask the assistant") : (row.modelData.subtitle ?? "")
             color: row.armed ? Theme.waitingText : row.busy ? Theme.accent : row.modelData.tone === "error" ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
             font.pixelSize: row.wrap ? Style.body : Style.caption; visible: text !== "" && (row.detailed || row.wrap)
             font.family: row.modelData.font ?? Style.uiFamily

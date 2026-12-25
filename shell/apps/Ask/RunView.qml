@@ -20,6 +20,7 @@ Column {
     signal inspecting()
     signal opened(Item item)              // something opened in place that should be in sight (the keep sheet)
     signal approve()
+    readonly property alias answer: response
     signal skip()
     signal goOn(string routine, int step)
     signal openRoutines()
@@ -121,6 +122,16 @@ Column {
         }
     }
 
+    // Why it proposes what it proposes, in the assistant's words: above the cards, before and after you decide.
+    Label {
+        width: view.width
+        visible: text !== ""
+        text: (view.live || view.liveView ? view.talk.why : "") || (view.run.why ?? "")
+        wrapMode: Text.Wrap
+        elide: Text.ElideNone
+        lineHeight: 1.3
+    }
+
     // The steps: while it runs, each as it goes; once it ended, the lookups folded and the rest on their own.
     WorkFold {
         width: view.width
@@ -148,10 +159,11 @@ Column {
         }
     }
 
-    // While it works with no step running: what it is doing now, beside the one ring that turns.
+    // While it works: what it is doing now, how far it is and for how long. The one ring that turns is here, or on the card that runs.
     Row {
         id: working
-        visible: view.live && view.talk.question === null && !view.talk.cards.some(c => c.state === "running")
+        visible: view.live && view.talk.question === null
+        readonly property bool onCard: view.live && view.talk.cards.some(c => c.state === "running")
         spacing: Style.stepItem
         // How long it has worked, for the words beside the ring: from when it was asked, a second at a time.
         property int seconds: 0
@@ -161,14 +173,14 @@ Column {
             onTriggered: { const at = view.run.at ? Date.parse(view.run.at) : 0; working.seconds = at ? Math.max(0, Math.round((Date.now() - at) / 1000)) : 0; }
         }
         height: Math.max(AskStyle.slot, progressWords.implicitHeight)
-        Item { width: AskStyle.slot; height: AskStyle.slot; Ring { anchors.centerIn: parent } }
+        Item { width: AskStyle.slot; height: AskStyle.slot; Ring { visible: !working.onCard; anchors.centerIn: parent } }
         Label {
             anchors.verticalCenter: parent.verticalCenter
             id: progressWords
             width: view.width - AskStyle.slot - Style.stepItem
             wrapMode: Text.Wrap
             elide: Text.ElideNone
-            text: view.talk ? (view.talk.note || Words.tr("Thinking…")) + (working.seconds >= 2 ? " · " + Words.tr("{n} s", { n: working.seconds }) : "") : ""
+            text: view.talk ? (view.talk.note || (working.onCard ? Words.tr("Working…") : Words.tr("Thinking…"))) + (view.talk.progress >= 0 ? " · " + Words.percent(Math.round(view.talk.progress * 100)) : "") + (working.seconds >= 2 ? " · " + Words.tr("{n} s", { n: working.seconds }) : "") : ""
             font.features: { "tnum": 1 }
             dim: Style.textDim
         }

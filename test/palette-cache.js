@@ -18,7 +18,7 @@ const source = {
         assert(!replies[provider.cached], "duplicate launch");
         replies[provider.cached] = rows => { delete replies[provider.cached]; done(rows); };
     },
-    appsLoaded: pane.showApps, arrived() {}
+    appsLoaded: pane.showApps, arrived() {}, toLearn: [], learner: {start() {}}
 };
 source.providers = source;
 load("Providers", "warmCache", source);
@@ -48,7 +48,7 @@ assert.equal(pane.browse.currentIndex, 2);
 // Opening directly to a grid cancels pending providers and plans. The grid
 // already has the catalogue and no hidden results should be built underneath it.
 let stopped = 0;
-const grid = { gridOnly: true, generation: 4, rows: [1], acc: [1],
+const grid = { gridOnly: true, query: "", generation: 4, rows: [1], acc: [1],
     debounce: { stop() { stopped++; } }, planTimer: { stop() { stopped++; } } };
 for (const fn of ["refresh", "arrived", "fetchPlan"]) load("Providers", fn, grid);
 grid.refresh();

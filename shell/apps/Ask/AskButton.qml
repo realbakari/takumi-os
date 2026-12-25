@@ -8,11 +8,18 @@ import "../Parts"
 AppAction {
     id: button
     property string text: ""
-    // The composer owns guarded confirmations, including Shift+Enter.
+    // A yes: a Tab stop like any other, but a big change (careful) takes Shift+Enter here too, never a bare Enter or Space.
     property bool guarded: false
-    activeFocusOnTab: !guarded
+    property bool careful: false
     function activationKey(key) {
         return !guarded && (key === Qt.Key_Space || key === Qt.Key_Enter || key === Qt.Key_Return);
+    }
+    Keys.onPressed: event => {
+        if (!guarded || event.isAutoRepeat || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) return;
+        const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
+        if (!enter && event.key !== Qt.Key_Space) return;
+        event.accepted = true;
+        if (careful ? enter && (event.modifiers & Qt.ShiftModifier) : true) clicked();
     }
     property string icon: ""
     width: row.implicitWidth + Style.space(primary ? 32 : 24)

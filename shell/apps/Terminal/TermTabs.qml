@@ -77,6 +77,9 @@ Row {
                     text: "×"
                     font.family: Style.uiFamily; font.pixelSize: Style.caption
                     color: closeArea.containsMouse ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)
+                    Accessible.role: Accessible.Button
+                    Accessible.name: Words.tr("Close the tab {name}", { name: name.label })
+                    Accessible.onPressAction: bar.closing(tab.modelData)
                     MouseArea { id: closeArea; anchors.fill: parent; anchors.margins: -Style.stepTight; hoverEnabled: true; onClicked: bar.closing(tab.modelData) }
                 }
             }

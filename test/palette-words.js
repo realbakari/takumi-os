@@ -54,11 +54,13 @@ const topics = rows(["takumi", "palette", "index", "topics"]);
 // What the Palette's list starts with for a query, as Providers.refresh() and Open.grouped() build it.
 function first(query) {
     const q = query.trim(), l = Rank.fold(q);
-    if (gallery(l)) return { title: "the theme gallery", kind: "Gallery" };
+    if (gallery(l) || gallery(Rank.subject(l))) return { title: "the theme gallery", kind: "Gallery" };
     if (Rank.settingsQuery(q)) return topics[0];
     let acc = [];
+    for (const words of [q, Rank.subject(q)]) if (words && !acc.length)
+        for (const prov of builtin) if (prov.cached) for (const r of cached[prov.cached]) if (Rank.matches(r, words) && bigChangeFits(r, words)) acc.push(r);
     for (const prov of builtin) {
-        if (prov.cached) { for (const r of cached[prov.cached]) if (Rank.matches(r, q) && bigChangeFits(r, q)) acc.push(r); continue; }
+        if (prov.cached) continue;
         if (prov.kind === "Yours" || (prov.accept && !prov.accept(q, l))) continue;
         acc = acc.concat(rows(prov.cmd(q)).map(r => shaped(prov, r)).filter(r => bigChangeFits(r, q)));
     }
@@ -81,7 +83,13 @@ const words = [
     ["time zone", /./], ["date", /Time time:/], ["default browser", /./], ["fonts", /./], ["printers", /./],
     ["security", /Security security:firewall/], ["app", /App apps:get/], ["lock screen", /./],
     ["screen saver", /./], ["sharing", /./], ["storage", /./], ["about this mac", /About/],
-    ["settings", /Topic topic:wifi/], ["system settings", /Topic topic:wifi/]
+    ["settings", /Topic topic:wifi/], ["system settings", /Topic topic:wifi/], ["open settings", /Topic topic:wifi/],
+    // What each is called comes first, whatever else answers to the word.
+    ["lock", /Lock screen/], ["turn off", /Shut down/], ["shut down", /Shut down/], ["restart", /Restart/],
+    // A person's own sentences.
+    ["take a screenshot", /screen shot/], ["take a photo", /photo/i], ["play music", /music/i], ["sign a pdf", /sign/i],
+    ["make text bigger", /[Tt]ext/], ["empty the trash", /files empty/], ["turn up the volume", /./], ["change wallpaper", /Gallery/],
+    ["change my password", /./]
 ];
 // A big change answers to its title and keywords, never its subtitle: "wifi" no longer finds Erase this computer
 // for its "saved Wi-Fi", and its own words still do.

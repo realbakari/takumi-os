@@ -135,10 +135,30 @@ agents_hooks() {
 }
 agents_sum_if_live() { if [[ -d "$agents_dir" ]]; then agents_sum 2>/dev/null || true; fi; return 0; }   # after a grant changes
 
+# agents_terminal <pid> <where|show|waits> [value]: Takumi's terminal asked for the pane that process runs in
+# (shell/apps/terminal.qml), as one process holds all its windows and tabs. where prints "<window> <1 when its pane is in
+# front>", show brings the pane to the front of its window and prints the window, waits 1 or 0 marks its tab.
+# Status 2 when the process is not in that terminal, 1 when it did not answer.
+agents_terminal() {
+  local p=$1 do=$2 pids="" n=0 qml=""; shift 2
+  while [[ "$p" =~ ^[0-9]+$ ]] && (( p > 1 && n < 20 )); do
+    qml=$({ tr '\0' '\n' < "/proc/$p/cmdline"; } 2>/dev/null | grep -m 1 '/apps/terminal\.qml$' || true)
+    [[ -z "$qml" ]] || break
+    pids+="$p "
+    p=$({ sed 's/.*) //' "/proc/$p/stat"; } 2>/dev/null | cut -d ' ' -f 2 || true); n=$((n + 1))
+  done
+  [[ -n "$qml" ]] || return 2
+  declare -F shell_call >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/call.sh"
+  shell_call -p "$qml" terminal "$do" "${pids% }" "$@"
+}
+
 # agents_window <pid>: the niri window whose process is this one or one it came from (the terminal the agent
 # runs in), by walking up the parents. Prints nothing when none is found.
 agents_window() {
-  local p=$1 wins id n=0
+  local p=$1 wins id n=0 at rc=0
+  # In Takumi's own terminal, which alone knows which of its windows: no answer is better than another agent's window.
+  at=$(agents_terminal "$p" where) || rc=$?
+  if (( rc != 2 )); then printf '%s' "${at%% *}"; return 0; fi
   command -v niri >/dev/null || return 0
   wins=$(niri msg --json windows 2>/dev/null) || return 0
   while [[ -n "$p" && "$p" != 0 && "$p" != 1 && $n -lt 12 ]]; do
@@ -152,6 +172,14 @@ agents_window() {
 agents_focused() {
   [[ -n "$1" ]] && command -v niri >/dev/null || return 1
   [[ "$(niri msg --json focused-window 2>/dev/null | jq -r '.id // empty' 2>/dev/null)" == "$1" ]]
+}
+
+# agents_in_view <pid> <window>: true when you are looking at it: its window is in use and, in Takumi's terminal, its tab
+# and pane are the ones in front.
+agents_in_view() {
+  local at
+  at=$(agents_terminal "$1" where 2>/dev/null) || at=""
+  [[ -z "$at" || "${at#* }" == 1 ]] && agents_focused "${2:-${at%% *}}"
 }
 
 # agents_since <seconds>: how long, in a person's words.
@@ -268,7 +296,7 @@ agents_turns_git() { printf '%s/turns/%s.git' "$agents_state" "$(printf '%s' "$1
 # agents_tg <folder> <git arguments>: git on the folder's store, with its own index.
 agents_tg() {
   local d=$1 g; g=$(agents_turns_git "$d"); shift
-  GIT_INDEX_FILE="$g/takumi-index" git --git-dir="$g" --work-tree="$d" -c core.autocrlf=false -c core.quotepath=false \
+  GIT_INDEX_FILE="$g/${agents_index:-takumi-index}" git --git-dir="$g" --work-tree="$d" -c core.autocrlf=false -c core.quotepath=false \
     -c user.name=Takumi -c user.email=takumi@localhost -c advice.addEmbeddedRepo=false "$@"
 }
 # agents_turns_ok <folder>: true for a folder that may be snapshotted.
@@ -295,6 +323,31 @@ agents_snapshot() {
   c=$(printf '%s\t%s\n' "$2" "$3" | agents_tg "$d" commit-tree "$tree" ${parent:+-p "$parent"} 2>/dev/null) || return 0
   agents_tg "$d" update-ref refs/heads/turns "$c" 2>/dev/null || return 0
   printf '%s' "$c"
+}
+
+# agents_step <folder> <agent> <time>: a snapshot after one change, for going back to a moment in the middle of a turn
+# (takumi agent back --at). On refs/heads/steps with an index of its own, so that the turns keep their numbers and a
+# turn's own snapshot never waits for one of these. Several changes at once wait for each other. Never fails.
+agents_step() {
+  local d=$1 g tree parent c i agents_index=takumi-steps
+  agents_turns_ok "$d" || return 0
+  g=$(agents_turns_git "$d"); [[ -d "$g" ]] || return 0        # a folder too large to keep has no store
+  [[ -f "$g/$agents_index" ]] || cp "$g/takumi-index" "$g/$agents_index" 2>/dev/null || true
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    agents_tg "$d" add -A . >/dev/null 2>&1 && break
+    [[ -e "$g/$agents_index.lock" && $i -lt 20 ]] || return 0
+    sleep 0.25
+  done
+  tree=$(agents_tg "$d" write-tree 2>/dev/null) || return 0
+  parent=$(agents_tg "$d" rev-parse -q --verify refs/heads/steps 2>/dev/null || true)
+  [[ -z "$parent" || "$(agents_tg "$d" rev-parse "$parent^{tree}" 2>/dev/null)" != "$tree" ]] || return 0
+  c=$(printf '%s\t%s\n' "$2" "changed" | GIT_COMMITTER_DATE="$3 +0000" agents_tg "$d" commit-tree "$tree" ${parent:+-p "$parent"} 2>/dev/null) || return 0
+  agents_tg "$d" update-ref refs/heads/steps "$c" 2>/dev/null || true
+}
+# agents_kept_by <folder> <time>: the newest snapshot of either kind made by then.
+agents_kept_by() {
+  { agents_tg "$1" log --format='%ct %H' refs/heads/turns || true; agents_tg "$1" log --format='%ct %H' refs/heads/steps || true; } 2>/dev/null \
+    | awk -v at="$2" '$1 <= at && $1 > best { best = $1; id = $2 } END { if (id) print id }'
 }
 
 # agents_turns <folder>: the snapshots, newest first: number <TAB> time <TAB> agent <TAB> label <TAB> files changed.

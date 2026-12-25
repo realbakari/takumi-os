@@ -81,7 +81,7 @@ Item {
         } else if (j.event === "arriving" || j.event === "arrived" || j.event === "left") {
             const list = arrivals.slice(), at = list.findIndex(a => a.who === j.who && a.name === j.name && !a.done);
             if (j.event === "left") { if (at >= 0) list.splice(at, 1); arrivals = list; return; }
-            const now = { who: j.who, device: j.device, name: j.name, got: j.event === "arrived" ? j.size : j.got, size: j.size, path: j.path ?? "", done: j.event === "arrived" };
+            const now = { who: j.who, device: j.device, name: j.saved ?? j.name, got: j.event === "arrived" ? j.size : j.got, size: j.size, path: j.path ?? "", done: j.event === "arrived" };
             if (at >= 0) list[at] = now; else list.push(now);
             arrivals = list;
         } else if (j.event === "closed") closed = true;

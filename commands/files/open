@@ -10,7 +10,9 @@ set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; . "$l/apps.sh"; break; }; done
 declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
 # Each file opens in the default app for its kind (gio open, else xdg-open; takumi app default chooses them),
-# or with --with in the app named by its desktop ID (takumi files with lists them). Exit status: 0 · 2 usage ·
+# or with --with in the app named by its desktop ID (takumi files with lists them). A file whose contents are not what its
+# name says opens in the app for its contents; a program behind an innocent name is not opened (lib/files/what.py).
+# Exit status: 0 · 5 one was not opened · 2 usage ·
 # 4 there is no such file or app · 1 nothing can open files here.
 with=""
 if [[ "${1:-}" == --with ]]; then (( $# >= 2 )) || { echo "usage: takumi files open [--with <app id>] <file…>" >&2; exit 2; }; with=$2; shift 2; fi

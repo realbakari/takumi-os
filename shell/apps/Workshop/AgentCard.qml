@@ -74,7 +74,7 @@ Pressable {
             horizontalAlignment: card.small ? Text.AlignHCenter : Text.AlignLeft
         }
         Label {
-            width: parent.width; text: card.headline()
+            width: parent.width; text: card.headline(); elide: Text.ElideRight
             font.pixelSize: card.small ? Sizes.headlineFar : card.large ? Sizes.headlineWide : Sizes.headline
             font.weight: Font.DemiBold
             horizontalAlignment: card.small ? Text.AlignHCenter : Text.AlignLeft
@@ -97,14 +97,6 @@ Pressable {
             color: Theme.accentText
             NumberAnimation on part { id: type; from: 0; to: 1; duration: Style.duration(Sizes.typing); running: false }
             Connections { target: card; function onWrittenChanged() { if (card.written !== "" && !card.store.past && card.store.clock - card.k.cur.t < 5) type.restart(); } }
-        }
-        Item { visible: act.visible; width: 1; height: Style.stepSnug }
-        TextAct {
-            id: act
-            visible: card.waits && !card.store.past && !!card.agent.window
-            anchors.horizontalCenter: card.small ? parent.horizontalCenter : undefined
-            text: Words.tr("Go to it"); strong: true
-            onClicked: card.store.goTo(card.agent)
         }
         Label {
             visible: !card.small && card.k !== null && card.k.goal !== ""

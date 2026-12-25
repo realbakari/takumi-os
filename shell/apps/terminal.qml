@@ -35,6 +35,13 @@ ShellRoot {
         return null;
     }
     function drop(dir) { const w = dropWindow(); if (w) w.visible = true; else open(dir, [], true); }
+    function find(pids) {
+        for (const pid of pids.trim().split(/\s+/).map(Number)) for (let i = 0; i < windows.count; i++) {
+            const win = each.objectAt(i);
+            if (win) for (const h of win.page.tabs) for (const q of win.page.panesOf(h.root)) if (pid > 0 && q.session.alive && q.session.pid === pid) return { win: win, h: h, q: q };
+        }
+        return null;
+    }
     // A window's last tab went. Said here, not in the window: taking its line out destroys the window, and what it
     // had left to do with it, so the process stayed with no window at all.
     function gone(key) {
@@ -53,6 +60,12 @@ ShellRoot {
         function open(dir: string, run: string): void { root.open(dir, root.parseRun(run)); }
         function drop(dir: string): void { root.drop(dir); }
         function away(): void { const w = root.dropWindow(); if (w) w.visible = false; }
+        // Which window a program runs in, told by its process and those above it ("812 790 641"), nearest first, as
+        // one process holds every window: "<niri's window> <1 when that pane is the one in front>", or nothing.
+        function where(pids: string): string { const at = root.find(pids); return at && at.win.niri > 0 ? at.win.niri + " " + (at.win.page.tab === at.h && at.h.current === at.q ? 1 : 0) : ""; }
+        function show(pids: string): string { const at = root.find(pids); if (!at) return ""; at.h.current = at.q; at.win.page.show(at.h); return at.win.niri > 0 ? String(at.win.niri) : ""; }
+        // An agent in it waits for you, or no longer does: its tab's dot.
+        function waits(pids: string, on: string): void { const at = root.find(pids); if (at) at.h.waiting = on === "1" && !(at.win.page.tab === at.h && at.win.active); }
     }
 
     Instantiator {
@@ -72,7 +85,19 @@ ShellRoot {
             minimumSize: Qt.size(Style.space(360), Style.space(220))
             color: Theme.background
             decidesClose: true
-            onActiveChanged: if (active) root.lastActive = win
+            onActiveChanged: if (active) { root.lastActive = win; if (niri === 0) learn.running = true; }
+            // Its number at niri, which only the window in use can be asked for.
+            property int niri: 0
+            Process {
+                id: learn
+                command: ["sh", "-c", 'niri msg --json focused-window | jq -r --argjson pid "$PPID" \'select(.pid == $pid) | .id\'']
+                stdout: StdioCollector { id: learnt }
+                onExited: {
+                    const id = Number(learnt.text) || 0;
+                    for (let i = 0; i < windows.count; i++) if (each.objectAt(i) !== win && each.objectAt(i)?.niri === id) return;
+                    if (win.active && id > 0) win.niri = id;
+                }
+            }
             // The window's close asks first if something runs; hiding is AppWindow's own, so the window goes here.
             onClosing: event => {
                 event.accepted = false;
@@ -97,6 +122,7 @@ ShellRoot {
                 z: 10
                 x: anchor ? anchor.mapToItem(page, 0, 0).x : 0
                 y: Style.stepTight
+                onOpenChanged: if (!open) page.focusCurrent()       // or a hidden row would keep the keys
                 onChosen: kind => {
                     open = false;
                     const dir = page.pane ? page.pane.session.cwd : "";

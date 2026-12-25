@@ -53,7 +53,7 @@ def take(agent, sent):
         note(name, {**base, "k": "end"}); return name, "idle"
     if kind == "SessionStart": return name, "-"
     if kind == "PermissionRequest" or kind == "Notification" and str(sent.get("notification_type")) in ("permission_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input", "ToolPermission"):
-        what = plain(given.get("command") or given.get("file_path") or given.get("description") or sent.get("message") or tool, 200)
+        what = plain(given.get("command") or given.get("file_path") or given.get("description") or sent.get("message") or tool, 2000)
         note(name, {**base, "k": "ask", "what": what, **({"tool": tool} if tool else {})}); return name, "waiting"
     if kind == "PreToolUse" and tool in SHELL:
         note(name, {**base, "k": "run", "what": plain(given.get("command"), 200), "state": "now"}); return name, "-"

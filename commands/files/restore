@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Put something back from the Trash, where it was before
-usage: <name in the Trash…>
+usage: [--json] <name in the Trash…>
 example: takumi files restore "old.zip"
 title: Put back from the Trash
 risk: 1
@@ -12,11 +12,18 @@ set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
 declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
 # The name is the one in ~/.local/share/Trash/files (takumi files trash says it). It goes back to the folder
-# it came from, made again if it has gone, under a free name if another has taken its place. Prints {"to"} for each.
+# it came from, made again if it has gone, under a free name if another has taken its place. With --json prints {"to"} for each.
 # Exit status: 0 · 2 usage · 3 it could not be moved · 4 it is not in the Trash.
-(( $# )) || { echo "usage: takumi files restore <name in the Trash…>" >&2; exit 2; }
+json=no; [[ "${1:-}" != --json ]] || { json=yes; shift; }
+(( $# )) || { echo "usage: takumi files restore [--json] <name in the Trash…>" >&2; exit 2; }
 command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
 rc=0
-for f in "$@"; do files_restore "$f" || rc=$?; done
+for f in "$@"; do
+  if [[ $json == yes ]]; then files_restore "$f" || rc=$?; else files_restore "$f" >/dev/null || rc=$?; fi
+done
+if [[ $json == no ]] && (( ${#files_restored[@]} )); then
+  files_speak
+  words_n "${#files_restored[@]}" "{n} item is back where it was" "{n} items are back where they were"
+fi
 if (( ${#files_restored[@]} )); then undo_note files trash "${files_restored[@]}"; fi
 exit $rc

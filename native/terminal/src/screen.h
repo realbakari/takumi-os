@@ -145,6 +145,7 @@ public:
     QString lineText(int i, int from = 0, int to = -1, bool whole = false) const;   // a line as text, trailing blanks left out unless whole
     QString glyph(const Cell &c) const;      // the character with everything joined to it
     QString text(int fromLine, int fromCol, int toLine, int toCol) const;   // a stretch, wrapped lines joined
+    QString typed() const;                   // what stands at the prompt, not yet run; empty while a command runs
     quint64 version() const { return m_version; }
     quint64 bells() const { return m_bells; }
 
@@ -165,6 +166,7 @@ private:
     void widen(int x);
     void reflow(QVector<Line> &lines, int &cx, int &cy, bool &pending, int cols, int rows, qint64 held);
     void cleared();
+    void claim(qint64 line);
     void clearHalves(Line &l, int from, int to);
     Line blankLine() const;
     Cell blankCell() const;

@@ -224,7 +224,7 @@ Rectangle {
                 y: decision.stacked ? howWords.height + Style.stepItem : (parent.height - height) / 2
                 spacing: Style.stepSnug
                 AskButton { text: Words.tr("Skip"); flat: true; onClicked: card.skip() }
-                AskButton { text: Words.tr("Approve"); primary: true; guarded: true; onClicked: card.approve() }
+                AskButton { text: Words.tr("Approve"); primary: true; guarded: true; careful: card.risk >= 2; onClicked: card.approve() }
             }
         }
     }

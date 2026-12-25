@@ -56,7 +56,7 @@ drop_offer() {
 #   {"event":"taking","who":…,"device":…,"n":…,"name":…,"sent":…,"size":…}   as a file goes, a few times a second
 #   {"event":"taken","who":…,"device":…,"n":…,"name":…,"size":…}
 #   {"event":"arriving","who":…,"device":…,"name":…,"got":…,"size":…}
-#   {"event":"arrived","who":…,"device":…,"name":…,"size":…,"path":…}
+#   {"event":"arrived","who":…,"device":…,"name":…,"saved":the name it got here,"size":…,"path":…}
 #   {"event":"visit","who":…,"device":…}                             the page was opened
 #   {"event":"closed","why":"time"|"stopped"}
 # It closes too when whoever opened it is gone: the process named by TAKUMI_DROP_WATCH, else the one that ran
@@ -78,7 +78,7 @@ drop_serve() {
   DROP_ADDR=$addr DROP_PORT=$drop_port DROP_MINUTES=$minutes DROP_OFFER="$drop_room/offer" DROP_INTO=$(drop_arrivals) \
   DROP_WATCH=${TAKUMI_DROP_WATCH:-$PPID} DROP_KEY=${TAKUMI_DROP_KEY:-} DROP_MOST=${TAKUMI_DROP_MOST:-8589934592} \
     python3 -I - <<'PY'
-import html, json, os, re, secrets, shutil, signal, sys, threading, time, urllib.parse
+import html, json, os, re, secrets, shutil, signal, sys, tempfile, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from socketserver import TCPServer
 
@@ -87,6 +87,8 @@ ADDR, PORT = E["DROP_ADDR"], int(E["DROP_PORT"])
 KEY = E.get("DROP_KEY") or secrets.token_urlsafe(9)
 OFFER, INTO, MOST = E["DROP_OFFER"], E["DROP_INTO"], int(E["DROP_MOST"])
 WATCH = int(E.get("DROP_WATCH") or 0)
+UMASK = os.umask(0)
+os.umask(UMASK)
 until = time.time() + 60 * float(E["DROP_MINUTES"])
 said = threading.Lock()
 busy = 0            # transfers in flight: the page stays open until they end
@@ -104,13 +106,13 @@ def offer():
     global last_offer
     files = []
     try:
-        with open(OFFER, encoding="utf-8") as f:
+        with open(OFFER, encoding="utf-8", errors="surrogateescape") as f:
             paths = [line.rstrip("\n") for line in f if line.strip()]
     except OSError:
         paths = []
     for n, p in enumerate(paths, 1):
         try:
-            files.append((n, p, os.path.basename(p), os.path.getsize(p)))
+            files.append((n, p, os.fsencode(os.path.basename(p)).decode("utf-8", "replace"), os.path.getsize(p)))
         except OSError:
             pass
     shape = [(n, p, s) for n, p, _, s in files]
@@ -141,13 +143,23 @@ def safe_name(name):
     return name or "file"
 
 
-def free_path(name):
+def settle(part, name):
+    """The whole file under the first free name, never over another: two phones both send "image.jpg"."""
     stem, ext = os.path.splitext(name)
     path, n = os.path.join(INTO, name), 1
-    while os.path.exists(path):
-        n += 1
-        path = os.path.join(INTO, "%s %d%s" % (stem, n, ext))
-    return path
+    while True:
+        try:
+            os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+        except FileExistsError:
+            n += 1
+            path = os.path.join(INTO, "%s %d%s" % (stem, n, ext))
+            continue
+        try:
+            os.replace(part, path)      # over the empty one just made here, which nobody else can have
+        except OSError:
+            os.unlink(path)
+            raise
+        return path
 
 
 PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -188,6 +200,7 @@ class Page(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "Drop"
     sys_version = ""
+    timeout = 30        # a phone that went out of reach in the middle does not hold the page open
 
     def log_message(self, *a):
         pass
@@ -206,7 +219,9 @@ class Page(BaseHTTPRequestHandler):
         self.close_connection = True
 
     def inside(self):
-        """The part of the path after the key, or None when the key is not there."""
+        """The part of the path after the key; None when the key is not there or the time is up."""
+        if time.time() >= until:
+            return None
         path = urllib.parse.urlsplit(self.path).path
         lead = "/" + KEY + "/"
         return path[len(lead):] if path.startswith(lead) else None
@@ -261,7 +276,7 @@ class Page(BaseHTTPRequestHandler):
                         say(event="taking", who=ip, device=dev, n=n, name=name, sent=sent, size=size)
             if sent == size:
                 say(event="taken", who=ip, device=dev, n=n, name=name, size=size)
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
             say(event="left", who=ip, device=dev, n=n, name=name)
             self.close_connection = True
         finally:
@@ -281,12 +296,12 @@ class Page(BaseHTTPRequestHandler):
             return self.plain(413)
         name = safe_name(urllib.parse.unquote(rest[3:]))
         os.makedirs(INTO, exist_ok=True)
-        path = free_path(name)
-        part = path + ".part"
+        part = None
         busy += 1
         try:
             got, told = 0, 0.0
-            with open(part, "wb") as out:
+            fd, part = tempfile.mkstemp(prefix=".drop-", suffix=".part", dir=INTO)
+            with os.fdopen(fd, "wb") as out:
                 while got < size:
                     block = self.rfile.read(min(262144, size - got))
                     if not block:
@@ -295,21 +310,27 @@ class Page(BaseHTTPRequestHandler):
                     got += len(block)
                     if time.time() - told > 0.2 and got < size:
                         told = time.time()
-                        say(event="arriving", who=ip, device=dev, name=os.path.basename(path), got=got, size=size)
+                        say(event="arriving", who=ip, device=dev, name=name, got=got, size=size)
             if got != size:
                 os.unlink(part)
-                say(event="left", who=ip, device=dev, name=os.path.basename(path))
+                say(event="left", who=ip, device=dev, name=name)
                 self.close_connection = True
                 return
-            os.replace(part, path)
-            say(event="arrived", who=ip, device=dev, name=os.path.basename(path), size=size, path=path)
+            os.chmod(part, 0o666 & ~UMASK)
+            path = settle(part, name)
+            say(event="arrived", who=ip, device=dev, name=name, saved=os.path.basename(path), size=size, path=path)
             self.plain(200, "arrived")
         except OSError:
             try:
-                os.unlink(part)
+                if part: os.unlink(part)
             except OSError:
                 pass
-            self.plain(500)
+            say(event="left", who=ip, device=dev, name=name)
+            self.close_connection = True
+            try:
+                self.plain(500)
+            except OSError:
+                pass
         finally:
             busy -= 1
 
@@ -350,7 +371,11 @@ def clock():
             now = None
         if now != seen:
             seen = now
-            offer()
+            try:
+                offer()
+            except Exception as e:      # whatever a name does, this thread goes on: it is what closes the page
+                sys.stderr.write("Drop could not read what is offered: %s\n" % e)
+        # What is still moving may finish; anything new is refused from then on (inside).
         if time.time() >= until and busy == 0:
             server.shutdown()
             return

@@ -131,8 +131,13 @@ Item {
             Qt.callLater(() => { rows.contentY = same ? Math.min(y, Math.max(0, rows.contentHeight - rows.height)) : 0; });
         }
 
-        delegate: Item {
+        // A scope of its own: the list taking the keys back for a row does not take them from a name being typed in it.
+        delegate: FocusScope {
             id: row
+            Accessible.role: Accessible.ListItem
+            Accessible.name: ledger.store.spoken(modelData)
+            Accessible.selectable: true; Accessible.selected: chosen; Accessible.focusable: true; Accessible.focused: here
+            Accessible.onPressAction: ledger.store.pick(modelData.name)
             required property var modelData
             required property int index
             readonly property bool chosen: ledger.store.chosen[modelData.name] === true

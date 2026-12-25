@@ -77,6 +77,7 @@ Item {
         sourceSize.width: kind.side * 2
         sourceSize.height: kind.side * 2
         fillMode: Image.PreserveAspectFit
+        autoTransform: true
         asynchronous: true
         cache: true
         smooth: true
