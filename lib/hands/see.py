@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
 """Hands' eyes (docs/hands.md): what is on the screen it works on, as one dict, taken again after every act.
 
-    look(output=None) -> {"output", "x", "y", "width", "height", "png", "scale", "windows", "focused", "parts",
-                          "parts_ms", "parts_cut", "parts_fresh", "taken"}     # x, y: the output's place on the layout
+    look(output=None, limits=LIMITS) -> {"output", "x", "y", "width", "height", "picture", "scale", "windows",
+                          "focused", "parts", "parts_ms", "parts_cut", "parts_fresh", "taken"}
+                                               # x, y: the output's place on the layout; picture: JPEG bytes
     outputs()         -> [{"name", "x", "y", "width", "height", "scale", "focused"}]
+    closer(box)       -> JPEG bytes: a part of the last look's output at the screen's own sharpness
 
 Just before an act, without a new picture (each a call or two):
     glance()               -> {"windows"} as niri has them now, placed as the last look placed them; None if niri
                               did not answer
+    picture_now()          -> the last look's output as it is now, as small as will do to see whether it changed
     focus_now()            -> {"id"} of the focused window now ({"id": None}: none); None if niri did not answer
     recheck(part_id)       -> {"why", "part"}: is the last look's part still the one planned on (why "" when it is)
     bring_into_view(part_id) -> the part, scrolled into view first when it is clipped inside a scrolled container
 
-The screenshot is grim's, of one output, scaled by grim itself to at most 1280 pixels wide and read from its
-stdout: no file is written. Outputs, workspaces and windows come from `niri msg -j`. The parts are the focused
+The picture is grim's, of one output, a JPEG read from its stdout: no file is written. It is as sharp as the screen
+where the engine can read it so, else scaled by grim itself to what the engine takes (LIMITS): a window's words stay
+words on a large screen. Beside a PNG of the same screen the JPEG took a third of the time and was a third of the size
+(26 ms and 97 KB against 73 ms and 321 KB). Outputs, workspaces and windows come from `niri msg -j`. The parts are the focused
 window's named parts, read through AT-SPI (gi.repository.Atspi): visible and actionable first, at most 150, in
 logical pixels of the global layout. Reading them is capped (nodes, depth, time) and timed: `parts_ms` says what
 it cost and `parts_cut` whether the cap ended it. They are read fresh from the app, never from libatspi's own cache
@@ -42,7 +47,10 @@ import subprocess
 import sys
 import time
 
-MAX_WIDTH = 1280      # the widest picture the engine is sent
+LIMITS = (1568, 1568)  # the longest edge and the most 28 px squares of a picture the engine takes as it is (and, where an
+                       # engine has one, the longest its shorter edge may be)
+WIDEST = 1920         # and no engine is sent a wider one: more pixels cost time and say no more
+QUALITY = 88          # of the JPEG: text keeps its edges
 MAX_PARTS = 150
 WALK_NODES = 3000     # nodes read at most for one look
 WALK_DEPTH = 48
@@ -175,20 +183,88 @@ def windows(outs: list, data=None) -> list:
 
 # ---- the picture --------------------------------------------------------------------------------------------
 
-def png_size(data: bytes) -> tuple:
+def picture_size(data: bytes) -> tuple:
+    """A PNG's or a JPEG's own size, from its header."""
     if len(data) >= 24 and data[:8] == b"\x89PNG\r\n\x1a\n":
         return struct.unpack(">II", data[16:24])
+    if data[:2] == b"\xff\xd8":
+        i = 2
+        while i + 9 < len(data) and data[i] == 0xFF:
+            kind, size = data[i + 1], struct.unpack(">H", data[i + 2:i + 4])[0]
+            if 0xC0 <= kind <= 0xCF and kind not in (0xC4, 0xC8, 0xCC):      # a frame header: height, then width
+                h, w = struct.unpack(">HH", data[i + 5:i + 9])
+                return w, h
+            i += 2 + size
     return (0, 0)
 
 
-def shot(output: dict) -> tuple:
-    """grim's picture of one output, at most MAX_WIDTH wide, from its stdout. -> (png bytes, png px per logical px)"""
-    factor = min(output["scale"], MAX_WIDTH / output["width"]) if output["width"] else 1.0
-    factor = max(0.05, round(factor, 4))
-    r = subprocess.run(["grim", "-o", output["name"], "-s", str(factor), "-l", "3", "-"],
-                       capture_output=True, timeout=10, check=True)
-    w, _ = png_size(r.stdout)
-    return r.stdout, (w / output["width"] if w and output["width"] else factor)
+def kind_of(data: bytes) -> str:
+    return "image/png" if data[:8] == b"\x89PNG\r\n\x1a\n" else "image/jpeg"
+
+
+def fits(w, h, limits=LIMITS) -> bool:
+    """Whether an engine reads a picture of this size as it is. Claude counts a picture in squares of 28 pixels
+    (https://platform.claude.com/docs/en/build-with-claude/vision-coordinates) and refuses a computer's picture past
+    its limits; a place in a picture it had made smaller would be a place somewhere else on the screen."""
+    edge, squares, *short = limits
+    cols, rows = -(-w // 28), -(-h // 28)
+    return cols * 28 <= edge and rows * 28 <= edge and cols * rows <= squares and (not short or min(w, h) <= short[0])
+
+
+def factor_for(output: dict, limits=LIMITS) -> float:
+    """How many of the picture's pixels a logical pixel gets: one, or as many as the limits let it have."""
+    w, h = output["width"], output["height"]
+    if not w or not h:
+        return 1.0
+    best = min(1.0, output["scale"] or 1.0, WIDEST / w)
+    while best > 0.05 and not fits(round(w * best), round(h * best), limits):
+        best -= 0.01
+    return max(0.05, round(best, 4))
+
+
+def grim(*args) -> bytes:
+    return subprocess.run(["grim", *args, "-t", "jpeg", "-q", str(QUALITY), "-"], capture_output=True, timeout=10, check=True).stdout
+
+
+def shot(output: dict, limits=LIMITS) -> tuple:
+    """grim's picture of one output, from its stdout. -> (JPEG bytes, its pixels per logical pixel)"""
+    factor = factor_for(output, limits)
+    data = grim("-o", output["name"], "-s", str(factor))
+    w, _ = picture_size(data)
+    return data, (w / output["width"] if w and output["width"] else factor)
+
+
+def closer(box, limits=LIMITS) -> bytes:
+    """A part of the last look's output, (x, y, w, h) in logical pixels of it, at the screen's own sharpness."""
+    fake = os.environ.get("TAKUMI_HANDS_FAKE_SEE")
+    if fake:
+        return picture_now()
+    o = _last.get("output") or next(x for x in outputs() if x["focused"])
+    x, y, w, h = box
+    x, y = min(max(0, x), o["width"] - 8), min(max(0, y), o["height"] - 8)
+    w, h = max(8, min(w, o["width"] - x)), max(8, min(h, o["height"] - y))
+    factor = o["scale"] or 1.0
+    while factor > 0.1 and not fits(round(w * factor), round(h * factor), limits):
+        factor -= 0.05
+    return grim("-g", "%d,%d %dx%d" % (round(o["x"] + x), round(o["y"] + y), round(w), round(h)), "-s", str(round(factor, 4)))
+
+
+def picture_now() -> bytes:
+    """The last look's output as it is now, 320 pixels wide: enough to see whether a press changed it. Never sent."""
+    fake = os.environ.get("TAKUMI_HANDS_FAKE_SEE")
+    if fake:
+        for name in ("now.jpg", "now.png", "look.jpg", "look.png"):
+            try:
+                with open(os.path.join(fake, name), "rb") as f:
+                    return f.read()
+            except OSError:
+                continue
+        return b""
+    o = _last.get("output") or next(x for x in outputs() if x["focused"])
+    try:
+        return grim("-o", o["name"], "-s", str(round(320 / o["width"], 4)))
+    except (OSError, subprocess.SubprocessError):
+        return b""
 
 
 # ---- AT-SPI -------------------------------------------------------------------------------------------------
@@ -283,7 +359,8 @@ class AtspiNode:
             t = self.acc.get_text_iface()
             if not t:
                 return ""
-            return t.get_text(0, min(t.get_character_count(), 200)) or ""
+            # By its class: an Accessible has an older get_text() of its own, which takes no places and hides this one.
+            return self.A.Text.get_text(t, 0, min(self.A.Text.get_character_count(t), 200)) or ""
         except Exception:
             return ""
 
@@ -383,6 +460,10 @@ def _shown(states):
     return "showing" in states or "visible" in states
 
 
+def _holds_text(role, states):
+    return "editable" in states or role in ("entry", "combo box", "spin button")
+
+
 def classify(node, role, states):
     """'act' for a part a person presses, types into or chooses; 'info' for a named one worth reading; None."""
     if role in ACTIONABLE or "editable" in states:
@@ -462,8 +543,7 @@ def flatten(root, ox=0, oy=0, width=None, height=None, limit=MAX_PARTS, nodes=WA
     parts, live = [], {}
     for i, (kind, node, role, name, states, (x, y, w, h), clip) in enumerate((acts + infos)[:limit], 1):
         pid = f"p{i}"
-        text = node.text() if (kind == "act" and ("editable" in states or role in ("entry", "combo box",
-                                                                                    "spin button"))) else ""
+        text = node.text() if kind == "act" and _holds_text(role, states) else ""
         part = {"id": pid, "role": role, "name": name[:160],
                 "x": round(ox + x), "y": round(oy + y), "w": round(w), "h": round(h),
                 "states": sorted(s for s in states if s in SHOWN_STATES), "text": text[:200]}
@@ -582,19 +662,23 @@ def _fake(where):
     with open(os.path.join(where, "look.json"), encoding="utf-8") as f:
         seen = json.load(f)
     _last["fake_look"] = json.loads(json.dumps(seen))
-    try:
-        with open(os.path.join(where, "look.png"), "rb") as f:
-            seen["png"] = f.read()
-    except OSError:
-        seen.setdefault("png", b"")
+    seen["picture"] = b""
+    for name in ("look.jpg", "look.png"):
+        try:
+            with open(os.path.join(where, name), "rb") as f:
+                seen["picture"] = f.read()
+            break
+        except OSError:
+            continue
     seen.setdefault("taken", time.time())
     _last["parts"] = {p["id"]: p for p in seen.get("parts", [])}
     _last["nodes"] = {}
     return seen
 
 
-def look(output: str | None = None) -> dict:
-    """What the screen shows now: one output's picture, the windows, the focused window's parts."""
+def look(output: str | None = None, limits=LIMITS, picture: bool = True) -> dict:
+    """What the screen shows now: one output's picture (none with picture=False: names alone), the windows, the
+    focused window's parts."""
     fake = os.environ.get("TAKUMI_HANDS_FAKE_SEE")
     if fake:
         return _fake(fake)
@@ -602,15 +686,15 @@ def look(output: str | None = None) -> dict:
     if not outs:
         raise RuntimeError("niri answered with no outputs")
     o = next((x for x in outs if x["name"] == output), None) or next(x for x in outs if x["focused"])
-    png, scale = shot(o)
+    data, scale = shot(o, limits) if picture else (b"", 1.0)
     wins = windows(outs)
     fw = next((w for w in wins if w["focused"]), None)
     parts, live, cost = parts_of(fw, outs) if fw else ([], {}, {"visited": 0, "ms": 0, "cut": False, "fresh": False})
     _last["parts"] = {p["id"]: p for p in parts}
     _last["nodes"] = live
-    _last["outs"] = outs
+    _last["outs"], _last["output"] = outs, o
     return {"output": o["name"], "x": o["x"], "y": o["y"], "width": o["width"], "height": o["height"],
-            "png": png, "scale": scale,
+            "picture": data, "scale": scale,
             "windows": wins,
             "focused": {"id": fw["id"], "app_id": fw["app_id"], "title": fw["title"], "pid": fw["pid"]} if fw else None,
             "parts": parts, "parts_ms": cost["ms"], "parts_cut": cost["cut"], "parts_fresh": cost.get("fresh", False),
@@ -691,6 +775,7 @@ def recheck(part_id):
         if now is None:
             return {"why": "gone", "part": None}
         states, role, name = list(now.get("states") or []), now.get("role", ""), now.get("name", "")
+        text = now.get("text", "")
         if now.get("hidden"):
             states = []
         box = {k: now.get(k, 0) for k in ("x", "y", "w", "h")}
@@ -709,9 +794,10 @@ def recheck(part_id):
         ox, oy = _last["origin"]
         box = {"x": round(ox + x), "y": round(oy + y), "w": round(w), "h": round(h)}
         shown = _shown(states) and w > 0 and h > 0
+        text = node.text()[:200] if shown and _holds_text(role, states) else ""
     if not shown:
         return {"why": "hidden", "part": None}
-    fresh = dict(p, role=role, name=name, **box)
+    fresh = dict(p, role=role, name=name, text=text, **box)
     fresh["states"] = sorted(s for s in states if s in SHOWN_STATES) if not fake else states
     if _enabled(p.get("states") or []) and not _enabled(states):
         return {"why": "disabled", "part": fresh}
@@ -725,6 +811,13 @@ def recheck(part_id):
     if why != "moved":
         p.update(box)
     return {"why": why, "part": fresh}
+
+
+def follow(part_id, box):
+    """A part that moved, and was then shown to the person in its new place: that is where it is planned on now."""
+    p = _last["parts"].get(part_id)
+    if p is not None:
+        p.update({k: box[k] for k in ("x", "y", "w", "h")})
 
 
 def bring_into_view(part_id):
@@ -804,7 +897,7 @@ def main(argv):
         return 0
     t = time.monotonic()
     seen = look(argv[0] if argv else None)
-    seen["png"] = f"{len(seen['png'])} bytes, {png_size(seen['png'])}"
+    seen["picture"] = f"{len(seen['picture'])} bytes, {picture_size(seen['picture'])}"
     seen["look_ms"] = round((time.monotonic() - t) * 1000)
     print(json.dumps(seen, indent=1))
     return 0

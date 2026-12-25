@@ -29,21 +29,29 @@ declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo 
 # What niri's Escape bind runs while Hands is on (~/.config/niri/takumi/hands.kdl, written by takumi hands start;
 # docs/hands.md: Esc twice, quickly, stops it; one Esc still reaches the app). The bind takes the Esc from the app,
 # so a single press is given back with wtype. A second press within 600 ms of the first stops Hands instead.
-# Loop-proof: niri 26.04 sends wtype's keys past its binds, but a later niri may route them through its own input;
-# the time of each Esc given back is kept, and a call within 150 ms of it is that Esc coming back: ignored, not
-# given back again and not counted as a press. Times are kept in $XDG_RUNTIME_DIR/takumi/hands/escape and
-# escape-sent. The engine never sees a single Esc.
+# Loop-proof: niri up to 26.04 sends wtype's keys past its binds (hands_binds then writes escape-direct); a later one
+# may route them through its own input. There, a call that began while wtype was sending is that Esc coming back:
+# ignored, not given back again and not counted as a press. Times are kept in $XDG_RUNTIME_DIR/takumi/hands/escape and
+# escape-sent (from when to when wtype ran). The engine never sees a single Esc.
 kept_ms() { local v; v=$(cat "$1" 2>/dev/null || true); [[ "$v" =~ ^[0-9]+$ ]] && echo "$v" || echo 0; }
-give_back() {   # the Esc to the app in front, its time kept first
-  printf '%s\n' "$(now_ms)" > "$hands_run/escape-sent"
+give_back() {   # the Esc to the app in front
+  local from; from=$(now_ms)
+  printf '%s 0\n' "$from" > "$hands_run/escape-sent"
   exec 9>&-
   if command -v wtype >/dev/null; then wtype -k Escape 2>/dev/null || true; fi
+  printf '%s %s\n' "$from" "$(now_ms)" > "$hands_run/escape-sent"
+}
+comes_back() {   # whether this call is the Esc given back a moment ago. 10 and 20: a start is kept in hundredths
+  [[ ! -e "$hands_run/escape-direct" ]] || return 1
+  local from=0 to=0; read -r from to 2>/dev/null < "$hands_run/escape-sent" || return 1
+  [[ "$from" =~ ^[0-9]+$ && "$to" =~ ^[0-9]+$ ]] || return 1
+  (( to > 0 )) || to=$(( from + 1000 ))          # wtype is still at it
+  (( now >= from - 10 && now <= to + 20 ))
 }
 # One press at a time: two that arrive together must see each other.
 mkdir -p "$hands_run"; exec 9> "$hands_run/escape.lock"
 if command -v flock >/dev/null; then flock -w 2 9 || true; fi
-sent=$(kept_ms "$hands_run/escape-sent")
-if (( sent > 0 && now >= sent - 10 && now - sent <= 150 )); then exit 0; fi   # 10: a start is kept in hundredths
+! comes_back || exit 0
 if ! hands_on; then   # a bind left behind by an engine that is gone: the Esc is the app's, and the bind goes
   give_back
   hands_binds off

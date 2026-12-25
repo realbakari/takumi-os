@@ -34,14 +34,18 @@ ShellRoot {
             // while it is unmapped, which would feed back into whether it is mapped.
             // The handle over the floating window you are in (Core/Handle.qml, docs/the-strip.md).
             Handle { screen: perScreen.modelData; output: perScreen.modelData.name; niri: niriService; core: coreState }
-            Scrim { screen: perScreen.modelData; output: perScreen.modelData.name; core: coreState }
+            Scrim { screen: perScreen.modelData; output: perScreen.modelData.name; core: coreState; asked: approvalsService.kind === "hands" }
             // Your work, over niri's overview (Core/Work.qml, docs/the-strip.md).
             Work { screen: perScreen.modelData; output: perScreen.modelData.name; niri: niriService; core: coreState; approvals: approvalsService; owner: theCore.owner }
             Core  { id: theCore; screen: perScreen.modelData; output: perScreen.modelData.name; niri: niriService; poll: pollService; core: coreState; approvals: approvalsService; notices: noticesService }
             Farewell { screen: perScreen.modelData; going: root.leaving; how: root.leavingHow }
             Screensaver { screen: perScreen.modelData; poll: pollService; shown: root.resting; onDismissed: root.resting = false }
             // What Hands draws, above every window, never taking a press (Hands/Overlay.qml, docs/hands.md).
-            Overlay { screen: perScreen.modelData; output: perScreen.modelData.name }
+            Overlay {
+                screen: perScreen.modelData; output: perScreen.modelData.name
+                covered: coreState.openOn === output && coreState.view !== "hands" && approvalsService.kind !== "hands"
+                         || approvalsService.active && approvalsService.kind !== "hands" && coreState.target() === output
+            }
         }
     }
 
@@ -125,7 +129,7 @@ ShellRoot {
             // before the panel decides whether its session still exists.
             HandsState.stateFile.reload();
             HandsState.readState(HandsState.stateFile.text());
-            if (!HandsState.shown) return;
+            if (!HandsState.on) return;
             coreState.view = "hands"; coreState.openOn = coreState.target();
         }
         function messages(): void { coreState.messages(); }

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# The line Hands draws (shell/Hands/Line.js), as plain numbers under node: where it lies under a thing, the way it takes there
+# round what is on the screen, how it tells the time, that its colour reads on any window, and which of your words are
+# the ones under way (test/hands-line.js).
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v node >/dev/null || { echo "   not run: node is not here"; exit 0; }
+node test/hands-line.js

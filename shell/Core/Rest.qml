@@ -351,7 +351,7 @@ Item {
         onTriggered: { rest.timerSaid = ""; if (rest.peekFrom === timerSeg && !timerSeg.hovered) rest.peekFrom = null; }
     }
     // What Hands is doing, in the Core's words (the mark at rest and the one kept while the Core is away).
-    readonly property string handsWords: HandsState.handsWords
+    readonly property string handsWords: HandsState.brief
     // Mapped again whenever the row's layout moves (the 0 * terms only make the binding listen to them).
     readonly property real peekX: peekFrom ? peekFrom.mapToItem(rest, peekFrom.width / 2, 0).x + 0 * (row.width + peekFrom.x + peekFrom.width) : 0
 
@@ -1225,10 +1225,10 @@ Item {
                 name: rest.poll.muted || rest.poll.volume === 0 ? "mute" : "vol"; size: Style.restIcon
             }
         }
-        // Hands (docs/hands.md): while it works the computer with you, it says so just inside the privacy mark and
-        // like it, in full ink and still, with words: listening, the step it is on, or paused while you have the
-        // computer. The privacy mark stays the last word at rest (a settled decision). A press opens the Palette
-        // on its rows; the stop mark beside it stops it at once, and is a Tab stop wherever the Core has the keyboard.
+        // Hands (docs/hands.md): while it works, the capsule is its row (HandsFace.qml). On and doing nothing, or working
+        // on another screen, it says so here, just inside the privacy mark and like it, in full ink and still. The
+        // privacy mark stays the last word at rest (a settled decision). A press lets you talk or type to it; the stop
+        // mark beside it stops it at once, and is a Tab stop wherever the Core has the keyboard.
         Segment {
             id: handsSeg
             Whole { id: handsWhole; of: handsLine }

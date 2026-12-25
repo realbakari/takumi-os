@@ -53,9 +53,10 @@ newline" && takumi files list "$W" | jq -e ".items | length == 1" >/dev/null && 
 
 # --- Watched: said once, then again only when something changes ---
 TAKUMI_FILES_EVERY=0.2 takumi files watch "$W" > "$t/watch" 2>&1 & w=$!
-sleep 1
+lines() { local i; for i in $(seq 100); do [[ "$(grep -c . "$1")" -ge $2 ]] && break; sleep 0.1; done; sleep 0.6; }     # a busy computer takes longer
+lines "$t/watch" 1
 check "watching says the folder once while nothing changes" '[[ "$(grep -c . "$t/watch")" == 1 ]]'
-printf 'new\n' > "$W/arrived.txt"; sleep 1
+printf 'new\n' > "$W/arrived.txt"; lines "$t/watch" 2
 check "and again when something arrives" '[[ "$(grep -c . "$t/watch")" == 2 ]] && tail -n 1 "$t/watch" | jq -e ".items[0].name == \"arrived.txt\"" >/dev/null'
 mkdir -p "$t/gone"; TAKUMI_FILES_EVERY=0.2 takumi files watch "$t/gone" > "$t/watch2" 2>&1 & w2=$!
 sleep 0.6; rmdir "$t/gone"; sleep 0.8

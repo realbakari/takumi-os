@@ -116,16 +116,32 @@ account for Hands leaves your Ask settings alone.
 
 While Hands works, it sends screen images, window details, your instructions
 and the results of actions to that provider. Close private windows before
-you start. If Ask uses a model on this computer, Hands still needs a
+you start, or let it see only the window in front (`takumi hands sees window`). If Ask uses a model on this computer, Hands still needs a
 separate account or API key.
 
-1. Select **Lend a hand** or press `Super+Alt+Space`.
-2. Click the Hands indicator in the Core. Type “Show me how to change the
-   text size” or use the microphone. Hands can point to a control and wait
-   while you try it. Choose **Next step** when you're ready.
-3. To change direction, type a correction or hold `Super+Space` and speak.
-   Check any request for approval before you accept it.
-4. Choose **Stop** or press `Super+Alt+Space` again to end the session.
+1. Select **Lend a hand** or press `Super+Alt+Space`, and type what you want or
+   hold `Super+Space` and say it.
+2. Watch the line. It goes from your words to the button or the text they mean,
+   and fills. When it is full, Hands does it. Until then, touch the mouse or
+   say "wait" and nothing happens.
+3. When the line turns amber it waits for you, for as long as you like: before
+   anything is sent, paid or deleted for good. Press the button yourself, say
+   yes, or choose **Not yet**.
+4. You can take the computer at any moment, just by using it. **Go on** gives it
+   back.
+5. When it is done, press **Undo** beside anything you want back, or find it
+   later in Earlier.
+
+To learn instead, ask "show me how to make this bold". Hands marks the place,
+says why and goes on once you have done it. **Do it for me** hands the step
+back.
+
+**Stop** is always the last button in its row; `Esc` twice does the same. To
+choose how much of your screen its provider sees, click your words in the Core
+once it is done: the screen, the window in front, or only the names of buttons
+and fields, with no picture. `takumi hands always "Write in British English"`
+tells it something for every time, and `takumi hands speed slow` gives you
+longer to look.
 
 ## Ask: the assistant in a window
 

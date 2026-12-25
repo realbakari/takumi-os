@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Have Hands wait: nothing more is done until you say go on
+risk: 0
+title: Hands, wait
+words: hands wait pause hold on one moment not yet
+glyph: pause
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
+declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# What touching the pointer does while Hands works, without touching it. takumi hands go gives the computer back.
+hands_on || core_fail 1 "Hands is not on."
+hands_tell wait control
+core_done "Hands waits for you."

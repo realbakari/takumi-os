@@ -12,7 +12,9 @@ hide_tools() {
   for d in "${dirs[@]}"; do
     [[ -n "$d" ]] || continue
     hit=no
-    if [[ "$d" != "$base"/* ]]; then
+    if [[ "$d" == "$base"/sys.* ]]; then            # made here by an earlier call: links, so the tools' own just go
+      for b in "$@"; do rm -f "$d/$b"; done
+    elif [[ "$d" != "$base"/* ]]; then
       for b in "$@"; do [[ -e "$d/$b" ]] && { hit=yes; break; }; done
     fi
     if [[ $hit == yes ]]; then

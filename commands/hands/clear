@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Clear what Hands drew on the screen; it goes on working
+risk: 0
+title: Clear what Hands drew
+words: hands clear erase drawing notes arrows screen
+glyph: cross
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
+declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+hands_on || core_fail 1 "Hands is not on."
+hands_tell clear control
+core_done "Cleared."

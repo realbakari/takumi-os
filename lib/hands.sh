@@ -14,14 +14,18 @@ hands_conf="$HOME/.config/takumi/hands.toml"
 hands_state="$HOME/.local/state/takumi/hands"                  # the transcripts and acts, the last thirty sessions
 hands_run="${XDG_RUNTIME_DIR:-$hands_state/run}/takumi/hands"  # pid, state.json, draw.json, inbox, ask.json, answer, touched, own
 hands_engine_py="$__hands_lib/hands/engine.py"
+# Read by commands/hands/always.
+# shellcheck disable=SC2034
+hands_always="$HOME/.config/takumi/hands.md"                   # what you want of Hands every time, in your words
 
-# --- Settings: ~/.config/takumi/hands.toml, the same one-line form as intent.toml (engine, speed, pace, listen, confirm, words) ---
+# --- Settings: ~/.config/takumi/hands.toml, the same one-line form as intent.toml (engine, model, speed, pace, listen, confirm, sees, words) ---
 
 hands_get() {  # <key>: its value, or the default
   local intent_conf=$hands_conf v
   v=$(intent_get "$1")
-  if [[ -z "$v" ]]; then case "$1" in speed) v=normal ;; words) v=ink ;; pace) v=default ;; listen) v=held ;; esac; fi
+  if [[ -z "$v" ]]; then case "$1" in speed) v=normal ;; words) v=ink ;; pace) v=default ;; listen) v=held ;; sees) v=screen ;; esac; fi
   if [[ $1 == confirm && $v != countdown ]]; then v=always; fi   # it goes on without a yes only where the person chose that, spelled right
+  if [[ $1 == sees ]]; then case "$v" in window|names) ;; *) v=screen ;; esac; fi
   printf '%s' "$v"
 }
 hands_set() {  # <key> <value>
@@ -51,7 +55,7 @@ hands_model() {  # <engine>
   m=$(hands_get model)
   if [[ -z "$m" && "$(intent_engine)" == "$1" ]]; then m=$(intent_get model); fi
   case "$1" in
-    anthropic) [[ "$m" == claude-* ]] || m=claude-opus-5-5 ;;
+    anthropic) [[ "$m" == claude-* ]] || m=claude-opus-5-6 ;;
     openai) [[ -n "$m" && "$m" != claude-* ]] || m=gpt-6.2-sol ;;
   esac
   printf '%s' "$m"
@@ -128,6 +132,9 @@ hands_binds() {
 binds {
     Escape repeat=false { spawn "takumi" "hands" "escape"; }
 }'
+    # What niri up to 26.04 does with the Esc given back: it goes past its binds (commands/hands/escape).
+    if [[ "$(niri --version 2>/dev/null || true)" =~ ^niri\ (2[0-5]\.|26\.0[1-4]([^0-9]|$)) ]]; then : > "$hands_run/escape-direct"
+    else rm -f "$hands_run/escape-direct"; fi
   else
     [[ -e "$hands_kdl" ]] || return 0
     [[ "$(cat "$hands_kdl" 2>/dev/null)" == "$body" ]] && return 0
@@ -238,13 +245,14 @@ hands_start() {
   else
     nohup "${run[@]}" </dev/null >/dev/null 2>"$hands_state/engine.log" &
   fi
-  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-    # The engine claims its PID before it publishes state. The panel needs both.
+  # The engine claims its PID before it publishes state. The panel needs both. A busy or a small computer takes a few
+  # seconds over what a fast one does at once: it is waited for as long as it lives, fifteen seconds at most.
+  for (( i = 0; i < 150; i++ )); do
     hands_published && { hands_binds on; hands_listen_start; return 0; }
     kill -0 $! 2>/dev/null || return 1
     sleep 0.1
   done
-  hands_published && { hands_binds on; hands_listen_start; }
+  return 1
 }
 
 # hands_a11y_on: turns on the AT-SPI bus's IsEnabled when it is off (see.py's accessibility()), and leaves it on:
@@ -287,8 +295,9 @@ hands_clear() {  # what an engine that is gone leaves: off, nothing drawn, nothi
   fi
 }
 
-# hands_tell <words> [typed|voice-held|voice-free]: one instruction for the engine, on one line, marked with how it
-# came: typed (the Palette, a command), said while holding the talk key, or heard while Hands listens freely.
+# hands_tell <words> [typed|voice-held|voice-free|control]: one instruction for the engine, on one line, marked with how
+# it came: typed (the Palette, a command), said while holding the talk key, or heard while Hands listens freely. A
+# control line is a sign from a button or a command, the same in every language: go, wait or clear.
 hands_tell() {
   local session=${3:-} line
   [[ -n "$session" ]] || session=$(hands_pid) || return 1
@@ -308,7 +317,7 @@ hands_tell() {
 #                         goes back (goes: {how, stays}, lib/undo.sh), or {why}
 #   run <file>            a checked call (on stdin) run where nothing can answer it: {status, out, undo, stays, undo_argv}
 #   terminal              a checked call (on stdin) opened in a terminal window, for one that asks or needs a password
-#   words <sentence> [k=v…]   the sentence in the person's language
+#   catalogue             the file Takumi's own words are translated in (default/words/<code>.json), nothing for English
 #   engine                {engine, model, why, endpoint, effort, binary}
 hands_bridge() {
   local verb=${1:-}; shift || true
@@ -334,7 +343,7 @@ hands_bridge() {
       while IFS= read -r a; do words_+=("$a"); done < <(intent_argv "$call")
       # Hands sees the screen, this window too, so what is secret stays out of it.
       intent_terminal env TAKUMI_READER=model takumi "${words_[@]}" ;;
-    words) words "$@" ;;
+    catalogue) words_language >/dev/null; [[ -z "$__words_lang" ]] || printf '%s\n' "$__words_file" ;;
     engine)
       local e why="" binary=""; e=$(hands_engine)
       # start checked sign-in. Keep client startup out of the engine's short readiness timeout.

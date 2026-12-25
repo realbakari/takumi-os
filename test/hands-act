@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Contract checks for Hands' eyes and hands (lib/hands/see.py, act.py, vpointer.py; docs/hands.md) against fakes:
-# combos made into wtype's flags, text on wtype's stdin, the eased travel at each speed, the `own` file, the
+# combos made into wtype's flags, text on wtype's stdin, a pointer that is there in one step, a drag's eased way
+# and what is carried put back when it is let go of half way, the `own` file, the
 # TAKUMI_HANDS_FAKE_SEE and TAKUMI_HANDS_FAKE_ACT fakes, a look from fake niri and grim that keeps no file, the
 # focused window's parts flattened from a recorded tree, read fresh (no libatspi cache), checked again just before
 # an act (recheck, glance, focus_now), keys and text sent in batches, acts on parts through fake AT-SPI objects, a
@@ -215,50 +216,41 @@ for bad in ("", "hyper+x", "   "):
     try: P(bad); check(f"{bad!r} is refused", False)
     except ValueError: pass
 
-# ---- travel ----
-for speed, n in (("slow", 72), ("normal", 60), ("fast", 30)):
-    pts, gap = act.travel_path(0, 0, 900, 0, speed)
-    check(f"900 px at {speed}: {n} steps", len(pts) == n)
-    check(f"{speed}: the last step is exactly the target", pts[-1] == (900, 0))
-    check(f"{speed}: steps a sixtieth of a second apart", abs(gap - 1 / 60) < 1e-9)
+# ---- the way a drag takes ----
+for px, n in ((900, 39), (20, 11), (5000, 48)):
+    pts, gap = act.drag_path(0, 0, px, 0)
+    check(f"{px} px carried in {n} steps", len(pts) == n)
+    check(f"{px} px: the last step is exactly the target", pts[-1] == (px, 0))
+    check(f"{px} px: a step at least every sixtieth of a second, {act.MIN_DRAG} s at least and {act.MAX_DRAG} s at most",
+          gap <= 1 / 60 + 1e-9 and act.MIN_DRAG - 1e-9 <= n * gap <= act.MAX_DRAG + 1e-9)
     xs = [p[0] for p in pts]
-    check(f"{speed}: never goes back", all(b >= a for a, b in zip(xs, xs[1:])))
+    check(f"{px} px: never goes back", all(b >= a for a, b in zip(xs, xs[1:])))
     d = [b - a for a, b in zip([0] + xs, xs)]
-    check(f"{speed}: eased, slow at both ends and quick between", d[0] < d[len(d) // 2] and d[-1] < d[len(d) // 2])
-pts, gap = act.travel_path(0, 0, 900, 0, "normal")
-check("normal is about 900 px a second", abs(len(pts) * gap - 1.0) < 0.02)
-pts, gap = act.travel_path(10, 10, 30, 10, "normal")
-check("a short way still takes the shortest travel (5 steps)", len(pts) == 5 and abs(len(pts) * gap - act.MIN_TRAVEL) < 1e-9)
-check("Reduce Motion jumps", act.travel_path(0, 0, 900, 500, "slow", reduce=True) == ([(900, 500)], 0.0))
-check("no way to go is one step", act.travel_path(5, 5, 5, 5)[0] == [(5, 5)])
-os.makedirs(os.path.join(os.environ["HOME"], ".config", "takumi"), exist_ok=True)
-with open(os.path.join(os.environ["HOME"], ".config", "takumi", "shell.toml"), "w") as f: f.write("reduce_motion = true\n")
-check("reduce_motion in shell.toml is read", act.reduce_motion() is True)
-os.remove(os.path.join(os.environ["HOME"], ".config", "takumi", "shell.toml"))
-check("and is off without it", act.reduce_motion() is False)
+    check(f"{px} px: eased, slow at both ends and quick between", d[0] < d[len(d) // 2] and d[-1] < d[len(d) // 2])
+check("no way to go is one step", act.drag_path(5, 5, 5, 5)[0] == [(5, 5)])
 
 # ---- the act fake, on_act and own ----
 clear()
 fake = os.path.join(FAKE, "act.jsonl"); os.environ["TAKUMI_HANDS_FAKE_ACT"] = fake
 seen_acts = []
-h = act.Hands(speed="fast", on_act=lambda kind, detail: seen_acts.append((kind, dict(detail))))
-t0 = time.monotonic()
+h = act.Hands(on_act=lambda kind, detail: seen_acts.append((kind, dict(detail))))
 h.move(900, 0)
-check("the fake does not wait out the travel", time.monotonic() - t0 < 0.5)
-moves = [a for a in seen_acts if a[0] == "move"]
-check("on_act hears every step of a travel (30 at fast)", len(moves) == 30 and moves[-1][1]["x"] == 900 and moves[-1][1]["steps"] == 30)
-check("the fake writes a travel once, where it ends", [json.loads(l)["kind"] for l in lines(fake)] == ["move"] and json.loads(lines(fake)[0])["x"] == 900)
+check("a pointer is there in one step: it lights up nothing on its way", seen_acts == [("move", {"x": 900, "y": 0})])
+check("the fake writes where it went", [json.loads(l)["kind"] for l in lines(fake)] == ["move"] and json.loads(lines(fake)[0])["x"] == 900)
 check("where() follows its own pointer", h.where() == (900, 0))
-h.press(100, 50, "right", 2); h.keys("ctrl+l"); h.type_text("héllo"); h.scroll(0, 3); h.drag(10, 10, 20, 20)
+h.press(100, 50, "right", 2); h.keys("ctrl+l"); h.type_text("héllo"); h.scroll(0, 3)
+t0 = time.monotonic(); h.drag(10, 10, 20, 20)
+check("the fake does not wait out a drag", time.monotonic() - t0 < 0.15)
 kinds = [json.loads(l)["kind"] for l in lines(fake)]
-check("each act is one JSON line, in order", kinds == ["move", "move", "press", "keys", "type", "scroll", "move", "drag", "move"])
+check("each act is one JSON line, in order", kinds == ["move", "move", "press", "keys", "type", "scroll", "move", "drag"])
 pr = json.loads(lines(fake)[2])
 check("a press says where, which button and how many", (pr["x"], pr["y"], pr["button"], pr["count"]) == (100, 50, "right", 2))
 check("the fake injects nothing", "wtype" not in calls())
-check("a drag's travel says it is pressing", any(a[0] == "move" and a[1]["pressing"] for a in seen_acts))
+steps = [a[1] for a in seen_acts if a[0] == "drag"][1:]
+check("on_act hears every step of a drag, to its end", len(steps) == 11 and steps[-1] == {"x": 20, "y": 20, "step": 11, "steps": 11})
 ol = lines(own)
-check("own has a line per injected act, travel steps included", len(ol) == len(seen_acts) and all(l.split()[0].isdigit() and len(l.split()[0]) >= 13 for l in ol))
-check("own names the act", ol[-1].endswith(" move") and any(l.endswith(" press") for l in ol) and any(l.endswith(" type") for l in ol))
+check("own has a line per injected act, a drag's steps included", len(ol) == len(seen_acts) and all(l.split()[0].isdigit() and len(l.split()[0]) >= 13 for l in ol))
+check("own names the act", ol[-1].endswith(" drag") and any(l.endswith(" press") for l in ol) and any(l.endswith(" type") for l in ol))
 check("own does not hold what was typed", "héllo" not in open(own).read())
 class Stop(Exception): pass
 def refuse(kind, detail):
@@ -275,16 +267,16 @@ check("own keeps its newest lines", len(lines(own)) <= act.OWN_KEEP // 2 + 1 and
 # ---- the see fake, and parts acted on through it ----
 os.environ["TAKUMI_HANDS_FAKE_SEE"] = os.path.join(t, "see")
 s = see.look()
-check("the see fake returns look.json with look.png", s["output"] == "eDP-1" and s["png"] == b"PICTURE" and s["parts"][0]["name"] == "Send")
+check("the see fake returns look.json with look.png", s["output"] == "eDP-1" and s["picture"] == b"PICTURE" and s["parts"][0]["name"] == "Send")
 clear(); seen_acts.clear()
 h = act.Hands(on_act=lambda k, d: seen_acts.append((k, d)))
 check("a part of the last look is pressed", h.part("p1") is True)
 kinds = [json.loads(l)["kind"] for l in lines(fake)]
-check("its pointer travels to the part's centre first", kinds == ["move", "part"] and json.loads(lines(fake)[0])["x"] == 120 and json.loads(lines(fake)[0])["y"] == 210)
-pa = json.loads(lines(fake)[1])
-check("the part act names the part", (pa["id"], pa["action"], pa["name"], pa["role"]) == ("p1", "press", "Send", "push button"))
-h.part("p1", "fill", "Hello", travel=False)
-check("fill carries its text, and travel=False does not move", json.loads(lines(fake)[-1])["text"] == "Hello" and json.loads(lines(fake)[-2])["kind"] == "part")
+check("by itself: your pointer stays where you left it", kinds == ["part"])
+pa = json.loads(lines(fake)[0])
+check("the part act names the part and its centre", (pa["id"], pa["action"], pa["name"], pa["role"], pa["x"], pa["y"]) == ("p1", "press", "Send", "push button", 120, 210))
+h.part("p1", "fill", "Hello")
+check("fill carries its text", json.loads(lines(fake)[-1])["text"] == "Hello")
 check("a part the last look did not have is not acted on", h.part("p99") is False and h.part("p1", "smash") is False)
 del os.environ["TAKUMI_HANDS_FAKE_SEE"], os.environ["TAKUMI_HANDS_FAKE_ACT"]
 
@@ -326,11 +318,22 @@ s = see.look()
 check("a look keeps no file", files() == before)
 check("the look is of the focused output, with its place, its windows and the focused one", s["output"] == "eDP-1" and (s["x"], s["y"], s["width"]) == (0, 0, 1920) and len(s["windows"]) == 3
       and s["focused"] == {"id": 11, "app_id": "org.gnome.Evolution", "title": "Inbox · Mail", "pid": 4242})
-check("grim scales a 1920-wide output to 1280: -s 0.6667, from its stdout", "grim -o eDP-1 -s 0.6667 -l 3 -" in calls())
-check("the scale is the picture's pixels per logical pixel", see.png_size(s["png"]) == (1280, 800) and abs(s["scale"] - 1280 / 1920) < 1e-9)
+shot = calls().split("grim ")[1].splitlines()[0]
+factor = float(shot.split(" -s ")[1].split()[0])
+w, h = see.picture_size(s["picture"])
+check("grim makes the picture as large as the engine reads it, a JPEG on its stdout", shot == f"-o eDP-1 -s {factor} -t jpeg -q {see.QUALITY} -"
+      and see.fits(w, h) and not see.fits(round(1920 * (factor + 0.02)), round(1200 * (factor + 0.02))))
+check("the scale is the picture's pixels per logical pixel", abs(s["scale"] - w / 1920) < 1e-9 and abs(s["scale"] - factor) < 0.001)
+for size, limits, whole in (((1366, 768), see.LIMITS, True), ((1366, 768), (2576, 4784), True), ((1920, 1080), (2576, 4784), True), ((2560, 1440), (2576, 4784), False)):
+    f = see.factor_for({"width": size[0], "height": size[1], "scale": 1.0}, limits)
+    check(f"{size} for {limits}: {'whole' if whole else 'made smaller'}", (f == 1.0) == whole and see.fits(round(size[0] * f), round(size[1] * f), limits))
 clear(); os.environ["FAKE_GRIM_W"] = "2560"
 s = see.look("HDMI-A-1")
-check("an output named is the one looked at, 2560 wide at 0.5", "grim -o HDMI-A-1 -s 0.5 " in calls() and see.png_size(s["png"])[0] == 1280 and (s["x"], s["y"]) == (1920, -200))
+check("an output named is the one looked at", "grim -o HDMI-A-1 -s " in calls() and see.fits(*see.picture_size(s["picture"])) and (s["x"], s["y"]) == (1920, -200))
+clear(); see.closer((100, 50, 400, 300))
+check("a part of it closer up, at the screen's own sharpness, by its place on the layout", "grim -g 2020,-150 400x300 -s 1.0 " in calls())
+clear(); see.picture_now()
+check("a small picture to see whether anything changed", "grim -o HDMI-A-1 -s 0.125 " in calls())
 check("no AT-SPI: no parts, and nothing said to cost", s["parts"] == [] and s["parts_ms"] == 0)
 os.environ.pop("FAKE_GRIM_W")
 small = {"name": "X", "width": 1024, "height": 768, "scale": 1.0}
@@ -425,6 +428,9 @@ check("no longer showing", see.recheck(bold["id"])["why"] == "hidden")
 bd["states"] = []
 check("an object that answers nothing is gone", see.recheck(bold["id"])["why"] == "gone")
 check("a part the last look did not have is gone", see.recheck("p999")["why"] == "gone")
+to = next(p for p in parts if p["name"] == "To" and p["role"] == "entry"); live[to["id"]].d["text"] = "ana@example.org"
+check("what a field holds now is read again; a password's never", see.recheck(to["id"])["part"]["text"] == "ana@example.org"
+      and see.recheck(next(p["id"] for p in parts if p["role"] == "password text"))["part"]["text"] == "")
 
 # ---- acting on parts through AT-SPI objects ----
 class Acc:
@@ -671,14 +677,27 @@ except vpointer.Unavailable as ex:
     check("a missing XML names wlr-protocols", "wlr-protocols" in str(ex))
 os.environ["TAKUMI_HANDS_PROTOCOL_XML"] = os.path.join(t, "vp.xml")
 
-# Hands through the fake pywayland: a travel, a press, a scroll.
+# Hands through the fake pywayland: a press, a drag, a drag let go of half way, a scroll.
 clear(); del pywayland.LOG[:]
-h = act.Hands(speed="fast")
+h = act.Hands()
 h.press(1920 + 100, 0)
-moves = [e for e in pywayland.LOG if e[1] == "motion_absolute"]
-check("Hands travels in steps to where it presses, then presses there", len(moves) > 5 and moves[-1][3:] == (100 + 1920, 200, 4480, 1440)
-      and [e[1] for e in pywayland.LOG if e[0] == "pointer"][-4:] == ["button", "frame", "button", "frame"])
-check("it starts from the middle of the focused output", abs(moves[0][3] - 960) < 200 and abs(moves[0][4] - 800) < 200)
+def pointer(): return [e for e in pywayland.LOG if e[0] == "pointer" and e[1] != "frame"]
+check("Hands is there in one step, then presses", [e[1] for e in pointer()] == ["motion_absolute", "button", "button"] and pointer()[0][3:] == (100 + 1920, 200, 4480, 1440))
+del pywayland.LOG[:]
+h.drag(100, 0, 160, 0)
+got = pointer()
+check("a drag: there, the button down, the way, the button up", got[0][3:5] == (100, 200) and got[1][1:] == ("button", got[1][2], 0x110, 1) and len(got) > 8
+      and all(e[1] == "motion_absolute" for e in got[2:-1]) and got[-2][3:5] == (160, 200) and got[-1][3:] == (0x110, 0))
+del pywayland.LOG[:]
+def half(kind, detail):
+    if detail.get("step") == 5: raise Stop()
+h.on_act = half
+try:
+    h.drag(100, 0, 400, 0); check("a drag you stopped raises", False)
+except Stop: pass
+h.on_act = None
+got = pointer()
+check("let go of half way, what is carried goes back before the button comes up", got[-2][1] == "motion_absolute" and got[-2][3:5] == (100, 200) and got[-1][3:] == (0x110, 0) and h.where() == (100, 0))
 h.scroll(0, 1)
 check("a scroll with a pointer is a wheel notch, not keys", [e[1] for e in pywayland.LOG[-4:]] == ["axis_source", "axis_discrete", "frame", "flush"] and "wtype" not in calls())
 h.close()
@@ -752,6 +771,7 @@ assert ("button", "Hidden") not in by, "a hidden button was listed"
 n = lambda role, name: live[by[(role, name)]]
 assert n("button", "Send").press() and n("check box", "Bold").press() and n("text", "Subject").fill("Lunch on Friday") \
     and n("text", "Subject").focus() and n("combo box", "").choose("Garamond"), "an act was refused"
+assert n("text", "Subject").text() == "Lunch on Friday", "what a field holds was not read: " + repr(n("text", "Subject").text())
 time.sleep(0.5)
 said = open(log).read()
 for want in ("clicked Send", "toggled Bold", "text Lunch on Friday", "chose Garamond"):
@@ -786,7 +806,7 @@ assert h.part(row["id"]), "the clipped row was not pressed"
 time.sleep(0.5)
 assert see.last_part(row["id"]).get("scrolled"), "the clipped row was not scrolled into view"
 assert f"clicked {row['name']}" in open(log).read(), f"the window was not given: clicked {row['name']}"
-print(f"RESULT GTK 3 window: {len(parts)} parts in {ms} ms; pressed, toggled, filled, focused and chosen through AT-SPI;"
+print(f"RESULT GTK 3 window: {len(parts)} parts in {ms} ms; pressed, toggled, filled, read back, focused and chosen through AT-SPI;"
       f" a recheck {rms:.2f} ms, a fresh walk {wms:.0f} ms, a rename seen at once; {row['name']} scrolled into view, then pressed")
 PY
     # Its own runtime folder, and no GVfs: a private session would start gvfsd-fuse in it and hold it. Settings in
