@@ -1,30 +1,38 @@
-// What Hands draws on one screen (docs/hands.md, "What it shows you"): words, a label above a place, a ring round
-// what to press, an arrow from one place to another, a list it ticks as it goes, a sketch of lines and boxes, and
-// its own pointer. Each item is
-// one of draw.json's, in this output's logical pixels; Hands/Overlay.qml puts this on a layer above every window.
+// What Hands draws on one screen (docs/hands.md, "What it shows you"). There is one line and there are words, nothing
+// else: no pointer of its own, no ring, no card, no badge, no glow. The line lies under things (Hands/Line.qml,
+// Hands/Rule.qml); the words stand on the plain page beside what they are about, in its size and on its baseline where
+// they finish its name, and on a quiet plate only where the page is not plain. Each item is one of draw.json's, in this output's logical pixels; Hands/Overlay.qml
+// puts this on a layer above every window.
 //
-// The look is the theme's: ink on a quiet ground of the surface with the Core's own double hairline (so a box
-// keeps its edge over a white window or a black one), and the accent for what to look at (the ring, the arrow,
-// a ticked row, Hands' pointer). No shadow. Items arrive from 0.96 and transparent, decelerating (Style.enter),
-// and leave a little quicker; with Reduce Motion they fade in place, and the pointer stands still until the
-// engine has put it where it is going, then appears there. Otherwise the pointer is exactly where the engine
-// last wrote it: it travels by the engine's positions, with no easing of its own.
+// Nothing here is on show for longer than it is true: an act's line is there until the act, a lesson's until you have
+// done it. What comes fades in as the line passes, what goes fades out in place (Style.gentle), with Reduce Motion too.
 import QtQuick
 import QtQuick.Shapes
 import "../Look"
-import "../Look/Horizon.js" as Horizon
-import "../Parts"
+import "Line.js" as Geometry
 
 Item {
     id: drawing
     property var items: []                 // this output's items, as draw.json gives them
-    readonly property bool coreAtTop: Style.coreTop
+    property var map: null                 // where something is on it (Geometry.busy)
+    property var under: null               // where your words stand in the Core: {x0, x1, y}; null when it is on another screen
 
     // The kinds this draws; anything else in draw.json is left out, so a newer engine cannot break the overlay.
-    readonly property var kinds: ["words", "label", "ring", "arrow", "list", "sketch", "pointer"]
+    readonly property var kinds: ["next", "teach", "words", "notes", "label", "mark", "arrow", "list", "sketch", "looks"]
+
+    // Where the line may leave from: either end of the words under way, or the middle of the screen's near edge when the
+    // Core is on another screen.
+    readonly property var starts: under ? [{ x: under.x1, y: under.y, way: 1 }, { x: under.x0, y: under.y, way: -1 }]
+        : [{ x: width / 2, y: Style.coreTop ? -8 : height + 8, way: 1 }, { x: width / 2, y: Style.coreTop ? -8 : height + 8, way: -1 }]
+
+    // The words drawn now, which a line goes round.
+    readonly property var avoid: (items ?? []).filter(i => (i.kind === "words" || i.kind === "notes" || i.kind === "list") && i.w > 0)
+
+    // Either end of the line under a thing, for one that goes on from there.
+    function ends(h) { const r = Geometry.rule(h, null); return [{ x: r.x1, y: r.y, way: 1 }, { x: r.x0, y: r.y, way: -1 }]; }
 
     // Items keep their delegate by id from one rev to the next, so a label that stays does not arrive again and the
-    // pointer moves instead of being drawn anew. One gone from draw.json fades out, then its delegate is removed.
+    // line goes on from one act to the next. One gone from draw.json fades out, then its delegate is removed.
     property var byId: ({})
     ListModel { id: shown }
     onItemsChanged: sync()
@@ -32,10 +40,6 @@ Item {
     function sync() {
         const next = {};
         for (const it of (items || [])) if (it && kinds.includes(String(it.kind))) next[String(it.id)] = it;
-        // Keep the guide's geometry with its words until both finish
-        // fading. The live item list no longer has a target during exit.
-        if (next.w?.kind === "words" && next.t?.kind === "ring")
-            next.w = Object.assign({}, next.w, { guide: next.t });
         const kept = Object.assign({}, byId);
         const now = Date.now();
         for (let i = shown.count - 1; i >= 0; i--) {
@@ -49,8 +53,7 @@ Item {
             if (!found) shown.append({ iid: k, gone: false, goneAt: 0 });
         }
         byId = Object.assign(kept, next);
-        // Pointer positions arrive faster than a fade. Never postpone an old item's
-        // removal for another frame, nor start a timer for pointer-only updates.
+        // Never postpone an old item's removal for another frame.
         if (!sweep.running)
             for (let i = 0; i < shown.count; i++) if (shown.get(i).gone) { sweep.start(); break; }
     }
@@ -69,51 +72,27 @@ Item {
     }
     readonly property bool busy: shown.count > 0
 
-    // A colour asked for by name: the theme's ink unless the engine named the accent or one of the theme's colours.
-    function colorFor(name) {
-        let c;
-        switch (String(name ?? "")) {
-        case "accent": c = Theme.accentText; break;
-        case "red": c = Theme.dangerText; break;
-        case "yellow": c = Theme.waitingText; break;
-        case "green": case "cyan": case "blue": case "magenta": case "muted":
-            c = Theme[String(name)]; break;
-        default: return Theme.foreground;
-        }
-        // Even fitted text roles assume a solid surface. A window behind
-        // the guide can shift its luminance anywhere between these bounds.
-        const a = ground.a;
-        const composite = behind => Horizon.light(ground.r * a + behind, ground.g * a + behind, ground.b * a + behind);
-        const low = composite(0), high = composite(1 - a);
-        const minimum = Theme.highContrast ? 7 : 4.5;
-        for (let i = 0; i < 10; i++) {
-            const ink = Qt.tint(c, Theme.tint(i / 10));
-            const value = Horizon.light(ink.r, ink.g, ink.b);
-            // Leave room for 8-bit rounding when either colour is blended.
-            const target = a < 1 || i > 0 ? minimum + 0.05 : minimum;
-            if (Horizon.contrast(drawing.clamp(value, low, high), value) >= target) return ink;
-        }
-        return Theme.foreground;
-    }
-    // The fades Reduce Motion keeps (opacity explains the change and moves nothing): in at the arrival's time, out
-    // about a fifth quicker.
     readonly property int enterFade: Style.gentle(167)
     readonly property int exitFade: Style.gentle(133)
-    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-    function lineWidth(metrics, value) {
-        return Math.ceil(value.split("\n").reduce((w, line) => Math.max(w, metrics.advanceWidth(line)), 0));
+    readonly property int thick: Theme.highContrast || Style.fontScale >= 1.5 ? 3 : 2
+    readonly property color plate: Theme.withAlpha(Theme.surface, Theme.glassAllowed ? 0.97 : 1)
+
+    // A colour as it reads on what is behind it: 3:1 for a line, 4.5:1 for words, more with high contrast.
+    function fitted(c, behind, line) {
+        const g = Qt.color(behind), r = Theme.highContrast ? (line ? 4.5 : 7) : (line ? 3 : 4.5);
+        const m = Geometry.fit([c.r, c.g, c.b], [g.r, g.g, g.b], r);
+        return Qt.rgba(m[0], m[1], m[2], 1);
     }
-    readonly property int margin: Style.gap
-    readonly property real usableWidth: Math.max(1, width - 2 * margin)
-    readonly property real topEdge: margin + (coreAtTop ? Style.coreHeight + Style.stepGroup : 0)
-    readonly property real bottomEdge: height - margin - (coreAtTop ? 0 : Style.coreHeight + Style.stepGroup)
-    readonly property real usableHeight: Math.max(1, bottomEdge - topEdge)
-    // The quiet ground under words, a label and a list: the surface, nearly opaque, its hairline and the dark
-    // contour just outside it.
-    readonly property color ground: Theme.withAlpha(Theme.surface, Theme.glassAllowed && !Theme.highContrast ? 0.97 : 1)
-    readonly property color contour: Qt.rgba(0, 0, 0, Theme.mode === "light" ? 0.11 : 0.42)
-    // What keeps a line in the accent visible over a window of the same colour: a thin edge of the background.
-    readonly property color halo: Theme.withAlpha(Theme.background, Theme.highContrast ? 1 : 0.88)
+    // One asked for by name: the theme's ink unless the engine named the accent or one of the theme's colours.
+    function named(name) {
+        switch (String(name ?? "")) {
+        case "accent": return Theme.accent;
+        case "red": return Theme.danger;
+        case "yellow": return Theme.waiting;
+        case "green": case "cyan": case "blue": case "magenta": case "muted": return Theme[String(name)];
+        default: return Theme.foreground;
+        }
+    }
 
     Repeater {
         model: shown
@@ -124,295 +103,389 @@ Item {
             readonly property var d: drawing.byId[iid] ?? ({})
             readonly property string kind: String(d.kind ?? "")
             anchors.fill: parent
-            z: kind === "pointer" ? 10 : kind === "words" ? 2 : 1
-            // Arriving: from 0.96 and transparent; leaving: back to both, a little quicker. Reduce Motion: a fade.
+            z: kind === "words" || kind === "notes" || kind === "list" ? 2 : 1
             property bool live: false
             Component.onCompleted: Qt.callLater(() => slot.live = Qt.binding(() => !slot.gone))
-            // Not sized: a Loader with a size gives it to its item, and each kind places and sizes itself.
+            opacity: live && (kind === "next" || ![d, d.hold, d.hold2, d.tail].some(drawing.beneath)) ? 1 : 0
+            Behavior on opacity { id: fading; NumberAnimation { duration: fading.targetValue > 0 ? drawing.enterFade : drawing.exitFade; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeExit } }
             Loader {
-                id: body
-                sourceComponent: slot.kind === "words" ? wordsKind : slot.kind === "label" ? labelKind : slot.kind === "ring" ? ringKind
-                    : slot.kind === "arrow" ? arrowKind : slot.kind === "list" ? listKind : slot.kind === "sketch" ? sketchKind : slot.kind === "pointer" ? pointerKind : null
-                onLoaded: { item.d = Qt.binding(() => slot.d); item.live = Qt.binding(() => slot.live); }
-            }
-        }
-    }
-
-    // One item's arrival and leaving, grown from its own origin (originX, originY: the place it is about).
-    component Arrives: Item {
-        property var d: ({})
-        property bool live: false
-        property real originX: 0
-        property real originY: 0
-        opacity: live ? 1 : 0
-        Behavior on opacity { id: markFade; NumberAnimation { duration: markFade.targetValue > 0 ? drawing.enterFade : drawing.exitFade; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
-        transform: Scale {
-            origin.x: originX; origin.y: originY
-            xScale: live || Style.reduceMotion ? 1 : Style.popFrom
-            yScale: xScale
-            Behavior on xScale { id: markGrow; NumberAnimation { duration: markGrow.targetValue === 1 ? Style.enter : Style.exit; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
-        }
-    }
-    // The quiet ground, with the Core's double hairline.
-    component Ground: Rectangle {
-        color: drawing.ground
-        border.width: Style.hairline
-        border.color: Theme.tint(Theme.highContrast ? Theme.keyEdge : Style.rimMid)
-        Rectangle {
-            anchors.fill: parent; anchors.margins: -Style.hairline
-            radius: parent.radius + Style.hairline
-            color: "transparent"
-            border.width: Style.hairline; border.color: drawing.contour
-        }
-    }
-
-    // words: a short reply. At x = y = 0 it sits by the Core (above it at the bottom, below it at the top);
-    // elsewhere x, y is its top left. A teaching step pairs the explanation
-    // with its target. Keep both visible without covering the next click.
-    Component {
-        id: wordsKind
-        Arrives {
-            id: w
-            readonly property bool byCore: Number(d.x ?? 0) === 0 && Number(d.y ?? 0) === 0
-            readonly property var target: byCore ? d.guide : null
-            readonly property real reach: target ? Math.max(Style.space(10), Number(target.ry ?? target.r) || 28) + Style.stepItem : 0
-            readonly property real above: target ? target.y - reach - drawing.topEdge : 0
-            readonly property real below: target ? drawing.bottomEdge - target.y - reach : 0
-            readonly property bool over: target ? above > below : byCore && !drawing.coreAtTop
-            readonly property real room: target ? Math.max(above, below) : drawing.usableHeight
-            readonly property int requestedSize: Style.space(drawing.clamp(Number(d.size ?? 18) || 18, 12, 48))
-            // Preserve the user's scaled body size in short viewports
-            // where three lines of display type would hide the instruction.
-            readonly property int size: target && room < Style.space(96) ? Math.min(requestedSize, Style.body) : requestedSize
-            readonly property real anchorX: target ? target.x : byCore ? drawing.width / 2 : Number(d.x ?? 0)
-            readonly property real anchorY: target ? target.y + (over ? -reach : reach)
-                : byCore ? (over ? drawing.bottomEdge : drawing.topEdge) : Number(d.y ?? 0)
-            width: words.width + Style.space(28)
-            height: Math.ceil(words.implicitHeight) + Style.space(16)
-            x: Math.round(drawing.clamp(anchorX - (byCore ? width / 2 : 0), drawing.margin, drawing.width - width - drawing.margin))
-            y: Math.round(drawing.clamp(anchorY - (over ? height : 0), drawing.topEdge, drawing.bottomEdge - height))
-            originX: drawing.clamp(anchorX - x, 0, width)
-            originY: over ? height : 0
-            Ground { anchors.fill: parent; radius: Math.min(Style.fieldRadius, height / 2) }
-            FontMetrics { id: wordMetrics; font: words.font }
-            Label {
-                id: words
-                anchors.centerIn: parent
-                width: Math.min(drawing.lineWidth(wordMetrics, text), Style.space(w.target ? 350 : 560), Math.max(1, drawing.usableWidth - Style.space(28)))
-                text: String(w.d.text ?? "")
-                color: drawing.colorFor(w.d.color)
-                font.pixelSize: w.size
-                font.weight: Font.Medium
-                wrapMode: Text.Wrap
-                lineHeight: 1.12
-                maximumLineCount: drawing.clamp(Math.floor((w.room - Style.space(16)) / (wordMetrics.height * lineHeight)), 1, 8)
-                horizontalAlignment: w.byCore && lineCount === 1 ? Text.AlignHCenter : Text.AlignLeft
-            }
-        }
-    }
-
-    // label: words above a place, joined to it by a short stem and a dot in the accent. Turned below the place when
-    // there is no room above.
-    Component {
-        id: labelKind
-        Arrives {
-            id: l
-            readonly property real px: drawing.clamp(Number(d.x ?? 0), drawing.margin, drawing.width - drawing.margin)
-            readonly property real py: drawing.clamp(Number(d.y ?? 0), drawing.margin, drawing.height - drawing.margin)
-            readonly property int stem: Style.space(10)
-            readonly property bool below: py - stem - pill.height < drawing.topEdge && drawing.bottomEdge - py > py - drawing.topEdge
-            Rectangle {   // the stem
-                readonly property real dx: drawing.clamp(l.px, pill.x + pill.radius, pill.x + pill.width - pill.radius) - l.px
-                readonly property real dy: (l.below ? pill.y : pill.y + pill.height) - l.py
-                x: l.px - width / 2; y: l.py
-                width: 2; height: Math.hypot(dx, dy)
-                transformOrigin: Item.Top
-                rotation: -Math.atan2(dx, dy) * 180 / Math.PI
-                color: Theme.accent
-            }
-            Rectangle {   // the place
-                x: l.px - width / 2; y: l.py - height / 2
-                width: Style.space(7); height: width; radius: width / 2
-                color: Theme.accent
-                border.width: 1.5; border.color: drawing.halo
-            }
-            Ground {
-                id: pill
-                width: labelText.width + Style.space(24)
-                height: labelText.implicitHeight + Style.space(10)
-                radius: Math.min(Style.fieldRadius, height / 2)
-                x: drawing.clamp(l.px - width / 2, drawing.margin, drawing.width - width - drawing.margin)
-                y: drawing.clamp(l.below ? l.py + l.stem : l.py - l.stem - height, drawing.topEdge, drawing.bottomEdge - height)
-                FontMetrics { id: labelMetrics; font: labelText.font }
-                Label {
-                    id: labelText
-                    anchors.centerIn: parent
-                    width: Math.min(drawing.lineWidth(labelMetrics, text), Style.space(360), Math.max(1, drawing.usableWidth - Style.space(24)))
-                    text: String(l.d.text ?? "")
-                    font.pixelSize: Style.body
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 3
-                }
-            }
-            // Grows from the place it names.
-            width: drawing.width; height: drawing.height
-            originX: px; originY: py
-        }
-    }
-
-    // ring: round what to press, centred on x, y, of radius r. An accent line with a faint wash, edged by the
-    // background so it reads over a button of the accent's own colour.
-    Component {
-        id: ringKind
-        Arrives {
-            id: r
-            readonly property real radius: Math.max(Style.space(10), Number(d.r ?? 28) || 28)
-            width: (Number(d.rx) || radius) * 2
-            height: (Number(d.ry) || radius) * 2
-            x: Number(d.x ?? 0) - width / 2; y: Number(d.y ?? 0) - height / 2
-            originX: width / 2; originY: height / 2
-            Rectangle {
-                anchors.fill: parent; anchors.margins: -2
-                radius: width / 2
-                color: "transparent"
-                border.width: 1; border.color: drawing.halo
-            }
-            Rectangle {
                 anchors.fill: parent
-                radius: width / 2
-                color: Theme.accentTint(0.08)
-                border.width: 2; border.color: Theme.accent
-            }
-            Rectangle {
-                anchors.fill: parent; anchors.margins: 2
-                radius: width / 2
-                color: "transparent"
-                border.width: 1; border.color: drawing.halo
+                sourceComponent: slot.kind === "next" ? nextKind : slot.kind === "teach" ? teachKind : slot.kind === "words" ? wordsKind : slot.kind === "notes" ? notesKind
+                    : slot.kind === "label" ? labelKind : slot.kind === "mark" ? markKind : slot.kind === "arrow" ? arrowKind
+                    : slot.kind === "list" ? listKind : slot.kind === "sketch" ? sketchKind : slot.kind === "looks" ? looksKind : null
+                onLoaded: item.d = Qt.binding(() => slot.d)
             }
         }
     }
 
-    // arrow: from x, y to x2, y2, its head at the end. The line in the accent over a wider line of the background.
+    // Whether a box lies under the Core while that is higher than its row, with a question or an answer on it.
+    function beneath(b) {
+        const c = under?.card;
+        return !!c && !!b && b.x < c.x + c.w && b.x + (b.w ?? 0) > c.x && b.y < c.y + c.h && b.y + (b.h ?? 0) > c.y;
+    }
+
+    // --- The pieces they are made of
+
+    // Words of Takumi's. With a `room` they stay on one line and give way at its end; without one the user of them
+    // says how wide they are. Their size is the engine's, which has the text size the person chose in it already.
+    component Said: Text {
+        id: said
+        property string behind: String(Theme.background)
+        property color hue: Theme.foreground
+        property int size: Style.body
+        property real room: -1
+        font.family: Style.uiFamily; font.weight: 500; font.pixelSize: size
+        font.letterSpacing: Style.tracking(size) * size
+        color: drawing.fitted(hue, behind, false)
+        textFormat: Text.PlainText
+        elide: room >= 0 ? Text.ElideRight : Text.ElideNone
+        width: room >= 0 ? Math.min(Math.ceil(natural.advanceWidth) + 1, room) : implicitWidth
+        TextMetrics { id: natural; font: said.font; text: said.room >= 0 ? said.text : "" }      // a Text of no width never learns its own
+    }
+    // The accent a step back, for what comes after what is now.
+    function later(behind) { const g = Qt.color(behind); return Qt.tint(Theme.accent, Qt.rgba(g.r, g.g, g.b, 0.28)); }
+    // The ink a step back from the words that count.
+    function quiet(behind) { const g = Qt.color(behind); return Qt.tint(Theme.foreground, Qt.rgba(g.r, g.g, g.b, 0.3)); }
+
+    // What words stand on where the page is not plain.
+    component Plate: Rectangle {
+        property Item about: null
+        property real wide: about ? about.width : 0
+        property real tall: about ? about.height : 0
+        property real pad: 12
+        x: (about ? about.x : 0) - pad; y: (about ? about.y : 0) - pad + 2
+        width: wide + 2 * pad; height: tall + 2 * pad - 4
+        radius: Style.rowRadius
+        color: drawing.plate
+        border.width: Style.hairline; border.color: Theme.tint(Style.lineHair)
+    }
+
+    // The line under a thing's words: along its own line, as long as they are.
+    component Under: Rule {
+        property var hold: null
+        property real much: 1
+        property real drawn: 0
+        readonly property var r: hold ? Geometry.rule(hold, null) : null
+        from: r ? r.x0 : 0; to: r ? r.x1 : 0; at: r ? r.y : 0
+        share: drawing.beneath(hold) ? 0 : much * drawn
+        behind: String(hold?.ground ?? "") || String(Theme.background)
+        edged: hold?.busy === true
+        Component.onCompleted: drawn = 1
+        Behavior on drawn { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter } }
+        Behavior on much { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter } }
+    }
+
+    // A thin line from a thing to the words about it, as the engine reckoned it (lib/hands/show.py, joined()).
+    component Leads: Shape {
+        id: leads
+        property var lead: null
+        property color hue: Theme.accent
+        property real drawn: 0
+        readonly property var p: lead ?? [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        visible: lead !== null
+        preferredRendererType: Shape.CurveRenderer
+        Component.onCompleted: drawn = 1
+        Behavior on drawn { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter } }
+        ShapePath {
+            strokeWidth: drawing.thick; strokeColor: leads.hue; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+            trim.end: leads.drawn
+            startX: leads.p[0]; startY: leads.p[1]
+            PathLine { x: leads.p[2]; y: leads.p[3] }
+            PathCubic { control1X: leads.p[4]; control1Y: leads.p[5]; control2X: leads.p[6]; control2Y: leads.p[7]; x: leads.p[8]; y: leads.p[9] }
+        }
+    }
+
+    // --- The next act: before it, while it waits for your yes, and as it happens
     Component {
-        id: arrowKind
-        Arrives {
-            id: a
-            readonly property real x1: Number(d.x ?? 0)
-            readonly property real y1: Number(d.y ?? 0)
-            readonly property real x2: Number(d.x2 ?? x1)
-            readonly property real y2: Number(d.y2 ?? y1)
-            readonly property real angle: Math.atan2(y2 - y1, x2 - x1)
-            readonly property real head: Style.space(12)
-            readonly property real spread: 0.5
-            width: drawing.width; height: drawing.height
-            originX: x1; originY: y1
+        id: nextKind
+        Item {
+            id: act
+            property var d: ({})
+            readonly property string how: String(d.how ?? "")
+            readonly property string now: String(d.now ?? "reach")
+            readonly property bool writes: d.pen !== undefined && d.pen !== null
+
+            readonly property bool drags: how === "drag" && d.hold !== undefined && d.hold2 !== undefined
+            Line {
+                anchors.fill: parent
+                visible: !act.writes && act.d.hold !== undefined && ![act.d.hold, act.d.hold2].some(drawing.beneath)
+                hold: act.writes ? null : act.drags ? act.d.hold2 : act.d.hold ?? null
+                tail: act.drags ? null : act.d.tail ?? null
+                map: drawing.map; avoid: drawing.avoid
+                // After the first of several the line goes on from where it was; a drag begins at what is dragged.
+                starts: act.drags ? drawing.ends(act.d.hold) : act.before.length ? act.before : drawing.starts
+                goes: act.drags
+                now: act.now
+                at: Number(act.d.at ?? 0); ms: Number(act.d.ms ?? 0)
+            }
+            property var before: []
+            property var last: null
+            onDChanged: {
+                if (now === "reach" && Number(d.n ?? 1) > 1 && last && last.at !== d.at) before = drawing.ends(last.hold);
+                else if (now === "reach" && Number(d.n ?? 1) <= 1) before = [];
+                if (d.hold) last = { at: d.at, hold: d.hold };
+            }
+            Under { visible: act.drags; hold: act.drags ? act.d.hold : null; opacity: act.now === "done" || act.now === "missed" ? 0 : 1; Behavior on opacity { NumberAnimation { duration: Style.gentle(133) } } }
+
+            // What your yes covers besides the button: who gets it, what goes, how much.
             Repeater {
-                model: [{ color: drawing.halo, width: 5 }, { color: Theme.accent, width: 2.5 }]
-                delegate: Shape {
-                    required property var modelData
-                    anchors.fill: parent
-                    preferredRendererType: Shape.CurveRenderer
-                    ShapePath {
-                        strokeColor: modelData.color
-                        strokeWidth: modelData.width
-                        fillColor: "transparent"
-                        capStyle: ShapePath.RoundCap
-                        joinStyle: ShapePath.RoundJoin
-                        startX: a.x1; startY: a.y1
-                        PathLine { x: a.x2; y: a.y2 }
-                        PathMove { x: a.x2 - a.head * Math.cos(a.angle - a.spread); y: a.y2 - a.head * Math.sin(a.angle - a.spread) }
-                        PathLine { x: a.x2; y: a.y2 }
-                        PathLine { x: a.x2 - a.head * Math.cos(a.angle + a.spread); y: a.y2 - a.head * Math.sin(a.angle + a.spread) }
-                    }
-                }
+                model: act.now === "hold" ? act.d.under ?? [] : []
+                Under { required property var modelData; hold: modelData; hue: Theme.waiting }
             }
-        }
-    }
 
-    // list: a title and rows, each ticked in the accent when done; x, y its top left, kept on the screen.
-    Component {
-        id: listKind
-        Arrives {
-            id: li
-            readonly property var rows: Array.isArray(d.rows) ? d.rows : []
-            // This layer cannot scroll. On a short display fit fewer lines per
-            // step, then follow the first unfinished step through a long list.
-            readonly property int pending: rows.findIndex(row => row?.done !== true)
-            readonly property int completed: rows.filter(row => row?.done === true).length
-            readonly property int line: Math.max(Style.space(20), Math.ceil(rowMetrics.height))
-            readonly property int budget: Math.floor(drawing.usableHeight - Style.space(28) - heading.height - col.spacing)
-            readonly property int capacity: Math.max(1, Math.floor((budget + col.spacing) / (line + col.spacing)))
-            readonly property int count: rows.length > capacity && pending >= 0 ? Math.max(1, capacity - 1) : capacity
-            readonly property int first: drawing.clamp((pending < 0 ? rows.length : pending) - (count > 1 ? 1 : 0), 0, rows.length - count)
-            readonly property int lines: drawing.clamp(Math.floor(((budget + col.spacing) / Math.max(1, rows.length) - col.spacing) / line), 1, 3)
-            width: Math.min(Style.space(340), drawing.usableWidth)
-            height: col.implicitHeight + Style.space(28)
-            x: drawing.clamp(Number(d.x ?? 0), drawing.margin, drawing.width - width - drawing.margin)
-            y: drawing.clamp(Number(d.y ?? 0), drawing.topEdge, drawing.bottomEdge - height)
-            Ground { anchors.fill: parent; radius: Style.fieldRadius }
-            FontMetrics { id: rowMetrics; font.family: Style.uiFamily; font.pixelSize: Style.body }
-            Column {
-                id: col
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: Style.space(14) }
-                spacing: Style.space(8)
-                Item {
-                    id: heading
-                    width: parent.width
-                    height: Math.max(titleText.implicitHeight, progress.implicitHeight)
-                    Label {
-                        id: titleText
-                        anchors { left: parent.left; right: progress.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-                        text: String(li.d.title ?? "")
-                        font.pixelSize: Style.subtitle; font.weight: Font.DemiBold
-                        wrapMode: Text.Wrap; maximumLineCount: 2
-                    }
-                    Label {
-                        id: progress
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        text: li.rows.length ? li.completed + " / " + li.rows.length : ""
-                        font.pixelSize: Style.caption
-                        dim: Style.textDim
+            // Writing: what will stand there, in quiet ink, and the line drawn under it, line by line, in the time there is.
+            Item {
+                id: pen
+                visible: act.writes
+                readonly property var p: act.d.pen ?? ({ x: 0, y: 0, w: 0, h: 0 })
+                readonly property bool tall: p.h > 52
+                readonly property string behind: String(p.ground ?? "") || String(Theme.background)
+                Said {
+                    id: ghost
+                    property var lines: []              // {w, y} of each, as it was laid out
+                    x: pen.p.x; y: pen.tall ? pen.p.y : Math.round(pen.p.y + pen.p.h / 2 - height / 2)
+                    width: Math.max(1, pen.p.w)
+                    text: act.writes ? String(act.d.text ?? "") : ""
+                    size: Number(act.d.size ?? Style.body)
+                    wrapMode: pen.tall ? Text.Wrap : Text.NoWrap
+                    maximumLineCount: pen.tall ? 5 : 1
+                    elide: Text.ElideRight
+                    behind: pen.behind
+                    hue: drawing.quiet(pen.behind)
+                    opacity: act.now === "reach" || act.now === "hold" ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Style.fade } }
+                    property var laid: []
+                    onLineLaidOut: line => {
+                        if (line.number === 0) laid = [];
+                        laid[line.number] = { w: Math.min(line.implicitWidth, width), y: line.y + line.height };
+                        if (line.isLast) lines = laid.slice(0, maximumLineCount);
                     }
                 }
+                Pace { id: pace; now: act.now; at: Number(act.d.at ?? 0); ms: Number(act.d.ms ?? 0) }
                 Repeater {
-                    model: li.rows.slice(li.first, li.first + li.count)
-                    delegate: Row {
-                        id: listRow
+                    model: ghost.lines
+                    Rule {
                         required property var modelData
                         required property int index
-                        readonly property bool done: modelData?.done === true
-                        readonly property bool current: index + li.first === li.pending
-                        width: col.width
-                        spacing: Style.space(10)
-                        Item {
-                            width: Style.space(18); height: rowText.lineCount > 1 ? Style.space(20) : rowText.height
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: Style.space(16); height: width; radius: width / 2
-                                color: listRow.done ? Theme.accent : listRow.current ? Theme.accentTint(0.14) : "transparent"
-                                border.width: listRow.done ? 0 : 1.5
-                                border.color: listRow.current ? Theme.accentText : Theme.tint(Theme.keyEdge)
-                                Behavior on color { ColorAnimation { duration: Style.recolor } }
-                                Icon {
-                                    anchors.centerIn: parent
-                                    name: "check"; size: Style.space(12)
-                                    // No scroll clip here. A software layer can
-                                    // lose this stroke on high-density outputs.
-                                    layer.enabled: false
-                                    color: Theme.accentInk
-                                    opacity: listRow.done ? 1 : 0
-                                    Behavior on opacity { NumberAnimation { duration: Style.recolor } }
-                                }
-                            }
+                        readonly property real all: ghost.lines.reduce((n, l) => n + l.w, 0)
+                        readonly property real gone: ghost.lines.slice(0, index).reduce((n, l) => n + l.w, 0)
+                        from: ghost.x; to: ghost.x + modelData.w; at: ghost.y + modelData.y + 1
+                        share: (all * pace.share - gone) / Math.max(1, modelData.w)
+                        hue: act.now === "hold" ? Theme.waiting : act.now === "left" ? quiet : Theme.accent
+                        behind: pen.behind; rest: act.now === "reach"
+                        lit: act.now === "reach" && share > 0 && share < 1 && Style.continuousMotion
+                    }
+                }
+                opacity: pace.over ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: Style.gentle(133) } }
+            }
+
+            // The ones after it, told on the things themselves where the engine has words for them: Takumi's words too, so in
+            // the accent, a step back from the one that is now.
+            Repeater {
+                model: act.now === "reach" || act.now === "act" ? (act.d.ahead ?? []).filter(a => a.tail && a.hold) : []
+                Said {
+                    required property var modelData
+                    readonly property var t: modelData.tail
+                    text: String(t.text); behind: String(t.ground ?? Theme.background)
+                    size: Number(t.size ?? Style.body); room: t.w
+                    hue: drawing.later(behind)
+                    x: t.side === "before" ? t.x - width : t.x
+                    y: t.base ? t.base - Math.round(baselineOffset) : Math.round(modelData.hold.y + modelData.hold.h / 2 - height / 2)
+                }
+            }
+        }
+    }
+
+    // --- A step shown, not done: the line stops before your part
+    Component {
+        id: teachKind
+        Line {
+            property var d: ({})
+            hold: d.hold ?? null; tail: d.tail ?? null
+            starts: drawing.starts; map: drawing.map; avoid: drawing.avoid
+            now: "teach"; at: Number(d.at ?? 0)
+        }
+    }
+
+    // --- Words beside the work
+    Component {
+        id: wordsKind
+        Item {
+            id: say
+            property var d: ({})
+            readonly property bool plain: d.plain !== false
+            readonly property string behind: plain ? String(d.ground ?? "") || String(Theme.background) : String(Theme.surface)
+            Plate { visible: !say.plain; about: words; wide: words.contentWidth }
+            Said {
+                id: words
+                text: String(say.d.text ?? "")
+                size: Number(say.d.size ?? Style.title)
+                lineHeight: 1.12
+                wrapMode: Text.Wrap
+                width: Math.max(1, Number(say.d.w ?? 1))
+                // Before a thing they lie against it; after, under or over it they begin where their place does.
+                x: Number(say.d.x ?? 0) + (say.d.side === "before" ? Math.max(0, width - contentWidth) : 0)
+                y: Number(say.d.y ?? 0)
+                behind: say.behind
+                hue: drawing.named(say.d.color)
+            }
+            Loader {
+                active: say.d.lead !== undefined
+                sourceComponent: Item {
+                    Under { visible: !say.d.hold?.point; hold: say.d.hold ?? null }
+                    Leads { lead: say.d.lead ?? null; hue: Theme.withAlpha(drawing.fitted(Theme.accent, String(say.d.hold?.ground ?? "") || say.behind, true), 0.7) }
+                }
+            }
+        }
+    }
+
+    // --- Several things explained at once: one column, in the order that keeps the lines apart. Each comes as you would
+    // write it: the line under the thing, on to the margin, then its words.
+    Component {
+        id: notesKind
+        Item {
+            id: notes
+            property var d: ({})
+            readonly property bool plain: d.plain !== false
+            readonly property string behind: plain ? String(d.ground ?? "") || String(Theme.background) : String(Theme.surface)
+            Item { id: column; x: Number(notes.d.x ?? 0); y: Number(notes.d.y ?? 0); width: Number(notes.d.w ?? 0); height: Number(notes.d.h ?? 0) }
+            Repeater {
+                model: notes.d.rows ?? []
+                Item {
+                    id: note
+                    required property var modelData
+                    required property int index
+                    property bool here: false
+                    Component.onCompleted: if (Style.reduceMotion) here = true; else begin.start()
+                    Timer { id: begin; interval: 40 + note.index * Style.duration(167); onTriggered: note.here = true }
+                    Loader {
+                        active: note.here
+                        sourceComponent: Item {
+                            Under { visible: !note.modelData.hold?.point; hold: note.modelData.hold ?? null }
+                            Leads { lead: note.modelData.lead ?? null; hue: Theme.withAlpha(drawing.fitted(Theme.accent, String(note.modelData.hold?.ground ?? "") || notes.behind, true), 0.7) }
                         }
-                        Label {
-                            id: rowText
-                            width: parent.width - Style.space(28)
-                            text: String(listRow.modelData?.text ?? "")
-                            font.pixelSize: Style.body; font.weight: listRow.current ? Font.DemiBold : Font.Normal
-                            dim: listRow.done ? Style.textDim : 1
-                            wrapMode: Text.Wrap
-                            maximumLineCount: listRow.current && li.count < li.capacity ? 2 : li.lines
+                    }
+                }
+            }
+            Plate { visible: !notes.plain && notes.d.rows !== undefined; about: column }
+            Repeater {
+                model: notes.d.rows ?? []
+                Said {
+                    required property var modelData
+                    required property int index
+                    x: modelData.x; y: modelData.y; width: Math.max(1, modelData.w)
+                    text: String(modelData.text); size: Number(notes.d.size ?? Style.subtitle)
+                    lineHeight: 1.12; wrapMode: Text.Wrap
+                    behind: notes.behind
+                    opacity: 0
+                    Component.onCompleted: opacity = 1
+                    Behavior on opacity { SequentialAnimation { PauseAnimation { duration: Style.duration(167) * (index + 1) } NumberAnimation { duration: Style.gentle(167) } } }
+                }
+            }
+        }
+    }
+
+    // --- Words that finish a thing's name, and the line under it, as long as the answer
+    Component {
+        id: labelKind
+        Item {
+            id: label
+            property var d: ({})
+            readonly property bool shares: d.share !== undefined
+            Under {
+                // Of the whole: from where its own words begin to as far from its other end.
+                readonly property real inset: label.shares && label.d.hold ? Math.max(0, label.d.hold.x - label.d.x) : 0
+                hold: !label.d.hold ? null : label.shares ? { x: label.d.x + inset, y: label.d.hold.y, w: label.d.w - 2 * inset, h: label.d.hold.h, own: label.d.hold.own, ground: label.d.hold.ground } : label.d.hold
+                much: label.shares ? Number(label.d.share) : 1
+                rest: label.shares
+            }
+            Said {
+                readonly property var t: label.d.tail ?? ({ x: 0, w: 0, side: "after" })
+                visible: label.d.tail !== undefined
+                text: visible ? String(t.text) : ""
+                behind: String(t.ground ?? Theme.background); hue: Theme.accent
+                size: Number(t.size ?? Style.body); room: t.w
+                x: t.side === "before" ? t.x - width : t.x
+                y: t.base ? t.base - Math.round(baselineOffset) : label.d.hold ? Math.round(label.d.hold.y + label.d.hold.h / 2 - height / 2) : 0
+            }
+        }
+    }
+
+    // --- Who is shown the screen now: quiet words on the window's own upper edge, and a line under them that fades out
+    Component {
+        id: looksKind
+        Item {
+            id: looks
+            property var d: ({})
+            readonly property string behind: String(d.ground ?? "") || String(Theme.background)
+            Said { id: who; x: Number(looks.d.x ?? 0); y: Number(looks.d.y ?? 0); text: String(looks.d.text ?? ""); size: Number(looks.d.size ?? Style.caption); behind: looks.behind; hue: drawing.quiet(looks.behind) }
+            Rectangle {
+                x: who.x; y: who.y + who.height + 1; width: who.width; height: drawing.thick
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Theme.withAlpha(Theme.accent, 0) }
+                    GradientStop { position: 1; color: Theme.withAlpha(Theme.accent, 0.5) }
+                }
+            }
+        }
+    }
+
+    // --- This one: the line under a thing
+    Component {
+        id: markKind
+        Item { id: mark; property var d: ({}); Under { hold: mark.d.hold ?? null } }
+    }
+
+    // --- From one thing to another: under the first, on to the second and under it
+    Component {
+        id: arrowKind
+        Item {
+            id: from
+            property var d: ({})
+            readonly property var h: d.hold ?? null
+            Under { hold: from.h }
+            Line {
+                anchors.fill: parent
+                hold: from.d.hold2 ?? null; map: drawing.map; avoid: drawing.avoid; now: "stay"; goes: true
+                starts: from.h ? drawing.ends(from.h) : []
+            }
+        }
+    }
+
+    // --- A plan: plain words under one another, the line under the one being worked on
+    Component {
+        id: listKind
+        Item {
+            id: list
+            property var d: ({})
+            readonly property bool plain: d.plain !== false
+            readonly property string behind: plain ? String(d.ground ?? "") || String(Theme.background) : String(Theme.surface)
+            Plate { visible: !list.plain && list.d.rows !== undefined; about: rows; wide: Number(list.d.w ?? 0); pad: 14 }
+            Column {
+                id: rows
+                x: Number(list.d.x ?? 0); y: Number(list.d.y ?? 0)
+                spacing: Style.stepGroup
+                Said { text: String(list.d.title ?? ""); visible: text !== ""; behind: list.behind; size: Style.caption; hue: drawing.quiet(list.behind); room: Number(list.d.w ?? 0) }
+                Repeater {
+                    model: list.d.rows ?? []
+                    Said {
+                        id: row
+                        required property var modelData
+                        required property int index
+                        readonly property bool done: modelData.done === true
+                        readonly property bool here: index === Number(list.d.now ?? 0) && !done
+                        text: String(modelData.text ?? "")
+                        size: Number(list.d.size ?? Style.title)
+                        width: Math.max(1, Number(list.d.w ?? 1)); wrapMode: Text.Wrap
+                        behind: list.behind
+                        hue: here ? Theme.foreground : drawing.quiet(list.behind)
+                        Rectangle {
+                            y: row.height + Style.space(1); height: drawing.thick; radius: height / 2
+                            width: row.done || row.here ? row.contentWidth : 0
+                            color: row.here ? drawing.fitted(Theme.accent, list.behind, true) : Theme.withAlpha(Theme.foreground, 0.5)
+                            Behavior on width { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter } }
+                            Behavior on color { ColorAnimation { duration: Style.gentle(167) } }
                         }
                     }
                 }
@@ -420,112 +493,38 @@ Item {
         }
     }
 
-    // sketch: lines and boxes to show an idea, simple strokes in the accent or the ink, 3 px with round ends, over a
-    // wider line of the background. strokes: lists of [x, y] points; boxes: {x, y, w, h}.
-    function sketchPath(d) {
-        const pt = p => Array.isArray(p) ? [Number(p[0]), Number(p[1])] : [Number(p?.x), Number(p?.y)];
-        const parts = [];
-        for (const line of (Array.isArray(d.strokes) ? d.strokes : [])) {
-            const ps = (Array.isArray(line) ? line : []).map(pt).filter(p => isFinite(p[0]) && isFinite(p[1]));
-            if (ps.length === 0) continue;
-            if (ps.length === 1) ps.push([ps[0][0] + 0.01, ps[0][1]]);   // a dot
-            parts.push("M " + ps.map(p => p[0] + " " + p[1]).join(" L "));
-        }
-        for (const b of (Array.isArray(d.boxes) ? d.boxes : [])) {
-            const x = Number(b?.x), y = Number(b?.y), w = Number(b?.w), h = Number(b?.h);
-            if ([x, y, w, h].every(isFinite) && w > 0 && h > 0) parts.push("M " + x + " " + y + " h " + w + " v " + h + " h " + (-w) + " Z");
-        }
-        return parts.join(" ");
-    }
-    function sketchCentre(d) {
-        const xs = [], ys = [];
-        for (const line of (Array.isArray(d.strokes) ? d.strokes : [])) for (const p of (Array.isArray(line) ? line : [])) {
-            const x = Number(Array.isArray(p) ? p[0] : p?.x), y = Number(Array.isArray(p) ? p[1] : p?.y);
-            if (isFinite(x) && isFinite(y)) { xs.push(x); ys.push(y); }
-        }
-        for (const b of (Array.isArray(d.boxes) ? d.boxes : [])) {
-            const x = Number(b?.x), y = Number(b?.y), w = Number(b?.w), h = Number(b?.h);
-            if ([x, y, w, h].every(isFinite) && w > 0 && h > 0) { xs.push(x, x + w); ys.push(y, y + h); }
-        }
-        return xs.length ? [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2] : [0, 0];
-    }
+    // --- An idea, as simple strokes and boxes
     Component {
         id: sketchKind
-        Arrives {
-            id: sk
-            readonly property string path: drawing.sketchPath(d)
-            readonly property var centre: drawing.sketchCentre(d)
-            width: drawing.width; height: drawing.height
-            originX: centre[0]; originY: centre[1]
-            Repeater {
-                model: [{ color: drawing.halo, width: 6 }, { color: sk.d.color === "ink" ? Theme.foreground : Theme.accent, width: 3 }]
-                delegate: Shape {
-                    required property var modelData
-                    anchors.fill: parent
-                    preferredRendererType: Shape.CurveRenderer
-                    ShapePath {
-                        strokeColor: modelData.color
-                        strokeWidth: modelData.width
-                        fillColor: "transparent"
-                        capStyle: ShapePath.RoundCap
-                        joinStyle: ShapePath.RoundJoin
-                        PathSvg { path: sk.path }
-                    }
+        Item {
+            id: sketch
+            property var d: ({})
+            readonly property color hue: d.color === "ink" ? Theme.foreground : Theme.accent
+            readonly property string path: {
+                const out = [];
+                for (const s of d.strokes ?? []) if (s.length > 1) out.push(s.map((p, i) => (i ? "L" : "M") + p[0] + " " + p[1]).join(""));
+                for (const b of d.boxes ?? []) {
+                    const r = Math.min(Style.rowRadius, b.w / 2, b.h / 2);
+                    out.push("M" + (b.x + r) + " " + b.y + "h" + (b.w - 2 * r) + "a" + r + " " + r + " 0 0 1 " + r + " " + r + "v" + (b.h - 2 * r) + "a" + r + " " + r + " 0 0 1 " + -r + " " + r
+                        + "h" + -(b.w - 2 * r) + "a" + r + " " + r + " 0 0 1 " + -r + " " + -r + "v" + -(b.h - 2 * r) + "a" + r + " " + r + " 0 0 1 " + r + " " + -r + "z");
                 }
+                return out.join("");
             }
-        }
-    }
-
-    // pointer: Hands' own, filled with the accent and edged by the background, its tip at x, y. Pressing: a ring
-    // round the tip. It is where the engine last wrote it (the engine moves it at the speed you chose); with Reduce
-    // Motion it waits until the engine has stopped moving it and then appears there.
-    Component {
-        id: pointerKind
-        Arrives {
-            id: p
-            readonly property real tx: Number(d.x ?? 0)
-            readonly property real ty: Number(d.y ?? 0)
-            // Initial bindings to tx and ty would follow the very first move
-            // even with Reduce Motion on, before the timer has ever settled.
-            property real atX: 0
-            property real atY: 0
-            visible: !Style.reduceMotion || !settle.running
-            onTxChanged: follow()
-            onTyChanged: follow()
-            function follow() { if (Style.reduceMotion) settle.restart(); else { atX = tx; atY = ty; } }
-            Timer { id: settle; interval: 150; onTriggered: { p.atX = p.tx; p.atY = p.ty; } }
-            x: atX; y: atY
-            width: 1; height: 1
-            // The tip's ring while it presses.
-            Rectangle {
-                readonly property bool pressing: p.d.pressing === true
-                width: Style.space(26); height: width; radius: width / 2
-                x: -width / 2; y: -height / 2
-                color: Theme.accentTint(0.12)
-                border.width: 2; border.color: Theme.accent
-                opacity: pressing ? 1 : 0
-                scale: pressing || Style.reduceMotion ? 1 : 0.8
-                Behavior on opacity { NumberAnimation { duration: Style.gentle(120) } }
-                Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
-            }
+            property real drawn: Style.reduceMotion ? 1 : 0
+            Component.onCompleted: drawn = 1
+            Behavior on drawn { NumberAnimation { duration: Style.morph * 2; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter } }
             Shape {
-                width: 14; height: 22
-                scale: Style.fontScale * 1.1
-                transformOrigin: Item.TopLeft
+                anchors.fill: parent
                 preferredRendererType: Shape.CurveRenderer
                 ShapePath {
-                    fillColor: Theme.accent
-                    strokeColor: drawing.halo
-                    strokeWidth: 1.4
-                    joinStyle: ShapePath.RoundJoin
-                    startX: 0; startY: 0
-                    PathLine { x: 0; y: 17 }
-                    PathLine { x: 4.4; y: 13 }
-                    PathLine { x: 7.3; y: 19.6 }
-                    PathLine { x: 10.1; y: 18.4 }
-                    PathLine { x: 7.3; y: 12 }
-                    PathLine { x: 12.6; y: 12 }
-                    PathLine { x: 0; y: 0 }
+                    strokeWidth: drawing.thick + 3; strokeColor: Theme.withAlpha(Theme.background, 0.6); fillColor: "transparent"
+                    capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin; trim.end: sketch.drawn
+                    PathSvg { path: sketch.path }
+                }
+                ShapePath {
+                    strokeWidth: drawing.thick; strokeColor: sketch.hue; fillColor: "transparent"
+                    capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin; trim.end: sketch.drawn
+                    PathSvg { path: sketch.path }
                 }
             }
         }

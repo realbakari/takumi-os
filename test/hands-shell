@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Contract checks for Hands in the shell (docs/hands.md): the overlay's layer, input region and room, every kind
-# of drawing draw.json can hold, the files read with a watch and never by a timer, the idle monitor that tells
-# your input from Hands' own, the question asked in the Core with its countdown and its answer file, voice and the
-# Palette going to Hands while it is on, the Palette's rows, the niri bind, the Esc include and the migration.
-# Static, as test/qml is, plus the shell's own small functions and scripts run as they are. The overlay drawn
-# offscreen is checked in the VM (docs/hands.md, "How it is tested").
+# Contract checks for Hands in the shell (docs/hands.md): the overlay's layer, input region and room, every kind of drawing
+# draw.json can hold, the files read with a watch and never by a timer, what the engine leaves and the shell makes of it,
+# voice and the Palette going to Hands while it is on, the Palette's rows, the niri bind, the Esc include and the
+# migration. Static, as test/qml is, plus the shell's own small functions and scripts run as they are. The row in the Core
+# and the drawing are used for real by test/parts (test/hands-row.qml), the line's arithmetic by test/hands-line.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 repo=$PWD; status=0; n=0
@@ -13,7 +12,7 @@ check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
 has() { grep -qF -- "$2" "$1"; }
 
 o=shell/Hands/Overlay.qml d=shell/Hands/Drawing.qml s=shell/Hands/HandsState.qml
-a=shell/Sources/Approvals.qml c=shell/Core/Approval.qml
+a=shell/Sources/Approvals.qml row=shell/Core/HandsFace.qml
 
 # ---- The overlay: above everything, over the whole output, no room kept, no keyboard, no input at all.
 check "the overlay is a layer-shell panel on every edge" 'has $o "PanelWindow {" && has $o "anchors { top: true; bottom: true; left: true; right: true }"'
@@ -21,61 +20,45 @@ check "on the overlay layer, its own namespace" 'has $o "WlrLayershell.layer: Wl
 check "it keeps no room: exclusion ignored (layer shell exclusive zone -1)" 'has $o "exclusionMode: ExclusionMode.Ignore" && ! grep -q "exclusiveZone" $o'
 check "it never takes the keyboard" 'has $o "WlrLayershell.keyboardFocus: WlrKeyboardFocus.None"'
 check "an empty input region: no press ever lands on it" 'grep -qE "^\s*mask: Region \{\}" $o'
-check "one per screen, from shell.qml" 'has shell/shell.qml "import \"Hands\"" && grep -qE "^\s*Overlay \{ screen: perScreen.modelData; output: perScreen.modelData.name \}" shell/shell.qml'
+check "one per screen, from shell.qml" 'has shell/shell.qml "import \"Hands\"" && grep -A2 "^ *Overlay {" shell/shell.qml | grep -q "output: perScreen.modelData.name"'
+check "never over the open Core or another's question" 'has $o "visible: !covered" && has shell/shell.qml "covered: coreState.openOn === output"'
 check "only this output's items" 'has $o "=== win.output"'
 
 # ---- Every kind draw.json holds (the spec's own list) is drawn, each by a component of its own.
 kinds=$(grep -oE '"kind": *"[a-z]+"' docs/hands.md | sed -E 's/.*"([a-z]+)"$/\1/' | sort -u)
 check "the spec names the kinds ($(echo $kinds))" '[[ -n "$kinds" ]]'
 for k in $kinds; do
-  check "the overlay draws $k" 'grep -qE "kinds: \[.*\"$k\"" $d && has $d "slot.kind === \"$k\" ? ${k}Kind" && has $d "id: ${k}Kind"'
+  check "the overlay draws $k" 'awk "/kinds: \\[/,/\\]/" $d | grep -q "\"$k\"" && has $d "slot.kind === \"$k\" ? ${k}Kind" && has $d "id: ${k}Kind"'
 done
-check "and nothing else: an unknown kind is left out" 'has $d "kinds.includes(String(it.kind))"'
-check "items arrive from 0.96, decelerating, and leave quicker" 'has $d "Style.popFrom" && has $d "duration: markGrow.targetValue === 1 ? Style.enter : Style.exit" && has $d "easing.bezierCurve: Style.easeOut"'
-check "Reduce Motion: no scale, the fade kept, the pointer appears where it stops" 'has $d "live || Style.reduceMotion ? 1 : Style.popFrom" && has $d "Style.gentle(167)" && has $d "if (Style.reduceMotion) settle.restart()"'
-check "the pointer has no easing of its own" '! awk "/id: pointerKind/,0" $d | grep -qE "Behavior on (x|y|atX|atY)"'
-check "theme tokens only: no colour written out in the drawing" '! grep -nE "\"#[0-9a-fA-F]{3,8}\"" $d $o'
-check "no heavy shadow under the drawings" '! grep -qE "RectangularShadow|Elevation|DropShadow" $d'
-
-# The sketch's path, under node: strokes become lines, a lone point a dot, boxes closed; bad points are left out.
-if command -v node >/dev/null; then
-  fn=$(awk '/function sketchPath\(d\)/,/^    }$/' $d)
-  got=$(node -e "$fn
-console.log(sketchPath({strokes: [[[1,2],[3,4]], [[5,6]], [[\"x\", 1]]], boxes: [{x: 1, y: 2, w: 3, h: 4}, {x: 0, y: 0, w: 0, h: 9}]}));
-console.log(sketchPath({}) === '' ? 'empty' : 'not empty');")
-  check "the sketch's path ($got)" '[[ "$got" == "M 1 2 L 3 4 M 5 6 L 5.01 6 M 1 2 h 3 v 4 h -3 Z"$'"'"'\n'"'"'"empty" ]]'
-  # Hands' own acts: within 400 ms of an "own" line is Hands, not you.
-  fn=$(awk '/function ownNear\(text, at\)/,/^    }$/' $s)
-  got=$(node -e "const ownWindow = 400; $fn
-console.log([ownNear('1000 move\n2000 press\n', 2300), ownNear('1000 move\n2000 press\n', 2401), ownNear('', 5), ownNear('junk\n', 5)].join(' '));")
-  check "an act of Hands' own is told from yours by 400 ms ($got)" '[[ "$got" == "true false false false" ]]'
-else
-  echo "   (node not installed; the sketch and own-act functions not run)"
-fi
+for k in $(awk '/kinds: \[/,/\]/' $d | grep -oE '"[a-z]+"' | tr -d '"'); do
+  check "$k is in the spec" 'grep -qx "$k" <<< "$kinds"'
+  check "the engine makes $k" 'grep -qE "\"kind\": \"$k\"|^  $k  " lib/hands/show.py lib/hands/engine.py'
+done
+check "and nothing else: an unknown kind is left out" 'has $d "kinds.includes(String("'
+check "theme tokens only: no colour written out in the drawing" '! grep -nE "\"#[0-9a-fA-F]{3,8}\"" shell/Hands/*.qml $row'
+check "no heavy shadow under the drawings" '! grep -qE "RectangularShadow|Elevation|DropShadow" shell/Hands/*.qml'
 
 # ---- The files: watched, never polled.
 for f in state.json draw.json ask.json; do
   check "$f is watched" 'grep -A3 "hands.dir + \"/$f\"" $s | grep -q "watchChanges: true"'
 done
-check "no timer in the state: nothing polls" '! grep -qE "Timer \{|interval:" $s'
+check "no timer in the state: nothing polls" '! grep -qE "Timer \{" $s'
+check "the engine's end is known by its lock, never asked for" 'has $s "exec flock -s" && ! grep -q "kill -0" $s && has $s "readonly property bool shown: on && alive"'
 check "a draw.json is read again only for a new rev" 'has $s "if (r === rev) return;"'
-check "a state left by a dead engine is not believed" 'has $s "kill -0" && has $s "readonly property bool shown: on && alive"'
 
 # ---- You first: the idle monitor and the touched file.
-check "an idle monitor, on only while Hands is, a second, apps' inhibitors ignored" 'has $s "IdleMonitor {" && has $s "enabled: hands.shown" && has $s "timeout: 1" && has $s "respectInhibitors: false"'
-check "input seen when the seat stops being idle" 'has $s "onIsIdleChanged: if (!isIdle) hands.inputSeen(Date.now())"'
-check "only while it works, and not for input to the Core or an answer" 'has $s "if (!working || coreBusy || asking || at - answeredAt < 1500) return;"'
-check "a line appended to touched" 'grep -q ">> \"\$1/touched\"" $s'
+check "an idle monitor, on only while Hands is, apps' inhibitors ignored" 'has $s "IdleMonitor {" && has $s "enabled: hands.shown" && has $s "respectInhibitors: false"'
+check "the seat coming to life and resting are both told, and the Core taking the keys" 'has $s "hands.tellSeat(isIdle ? \"0\" : \"1\")" && has $s "tellSeat(coreBusy ? \"core\""'
 check "the Core holding the keyboard is told to it" 'has shell/shell.qml "Binding { target: HandsState; property: \"coreBusy\""'
+# The one small process that writes them, run as it is.
+script=$(grep -o "'cd \"[^']*'" $s | sed "s/^'//; s/'\$//; s/[\\][\\]/\\\\/g")
+mkdir -p "$t/pen"; printf 't1000 1\nityped\tmake it bold\nicontrol\tgo\nrm -rf /\nt1200 0\n' | sh -c "$script" sh "$t/pen"
+check "a line for touched goes there, one for the inbox there, any other nowhere" '[[ "$(cat "$t/pen/touched")" == "1000 1"$'"'"'\n'"'"'"1200 0" && "$(cat "$t/pen/inbox")" == "typed"$'"'"'\t'"'"'"make it bold"$'"'"'\n'"'"'"control"$'"'"'\t'"'"'"go" && "$(ls "$t/pen" | wc -l)" -eq 2 ]]'
 
-# ---- The question: through the approval card, with its countdown, Enter yes and Esc no, written to answer.
-check "Hands' question is a kind of approval" 'has $a "handsAsk ? \"hands\"" && has $a "kind === \"hands\" ? String(handsAsk.question"'
-check "Esc says no" 'has $a "if (kind === \"hands\") { handsAnswer(false); return; }"'
-check "Enter is yes, and not in the question's first moment" 'has $c "if (handing) approvals.handsAnswer(how === \"once\");" && has $c "Date.now() - askedAt < Style.answerGuard"'
-check "Hands' own words for yes and no" 'has $c "face.approvals.handsYes" && has $c "face.approvals.handsNo"'
-check "a countdown ring and the seconds, only when countdown > 0" 'has $c "PathAngleArc" && has $c "sweepAngle: -360 * countdown.share" && has $c "readonly property bool running: face.handing && seconds > 0 && remaining > 0"'
-check "the ring steps by the second with Reduce Motion" 'has $c "if (!Style.reduceMotion) { run.duration = seconds * 1000; run.restart(); }"'
-check "the answers are Tab stops" 'has $c "keyboard: face.handing"'
+# ---- The question: its turn is kept among the others', it is answered on Hands' own row, and written to answer.
+check "Hands' question takes its turn among the approvals" 'has $a "HandsState.asking ? \"hands\""'
+check "Esc says no there too" 'has $a "if (kind === \"hands\") { HandsState.answer(false); return; }"'
+check "the row answers it, and not in the question's first moment" 'has $row "HandsState.answer(" && has $row "Style.answerGuard"'
 script=$(grep -o "'printf \"%s %s[^']*'" $s | head -n 1 | sed "s/^'//; s/'\$//; s/[\\][\\]/\\\\/g")
 mkdir -p "$t/hands"; sh -c "$script" sh "$t/hands" "q3" "yes"
 check "the answer is one line, '<id> yes', put in place whole" '[[ "$(cat "$t/hands/answer")" == "q3 yes" && ! -e "$t/hands/answer.tmp" ]]'
@@ -85,12 +68,11 @@ check "replaced, and an id is only words, never run" '[[ "$(cat "$t/hands/answer
 # ---- The Core's slot, voice and the Palette.
 check "the Hands slot and its stop mark just inside the privacy mark, which stays outermost" '[[ $(grep -n "id: handsSeg" shell/Core/Rest.qml | cut -d: -f1) -lt $(grep -n "id: handsStop" shell/Core/Rest.qml | cut -d: -f1) && $(grep -n "id: handsStop" shell/Core/Rest.qml | cut -d: -f1) -lt $(grep -n "id: privacySeg" shell/Core/Rest.qml | cut -d: -f1) ]]'
 check "the stop mark runs takumi hands stop and is a Tab stop" 'awk "/id: handsStop/,/^        }/" shell/Core/Rest.qml | grep -q "keyboard: true" && has $s "Quickshell.execDetached([\"takumi\", \"hands\", \"stop\"])"'
-check "its words: listening, the step, paused" 'has $s "Words.tr(\"Hands · listening\")" && has $s "Words.tr(\"Hands · {step}\", { step: step })" && has $s "Words.tr(\"Hands · paused, you have it\")"'
-check "kept with the privacy mark while the Core is away" 'has shell/Core/Core.qml "(win.capturing || HandsState.shown)"'
-check "the fastest pace is a small mark" 'has $s "pace\\s*=\\s*\"fastest\"" && has shell/Core/Rest.qml "visible: HandsState.fastest"'
+check "its words: listening, and that you have the computer" 'has $s "Words.tr(\"Hands · listening\")" && has $s "Words.tr(\"You have the computer\")"'
+check "kept with the privacy mark while the Core is away" 'grep -q "capturing || HandsState.shown" shell/Core/Core.qml'
+check "the fastest pace is a small mark" 'has $s "fastest" && has shell/Core/Rest.qml "visible: HandsState.fastest"'
 check "held speech stays in the original session" 'has shell/Sources/Companion.qml "ear.session !== HandsState.session" && has shell/Sources/Companion.qml "HandsState.action(text, \"voice-held\")"'
 check "typing uses a session-specific action" 'has shell/Core/Providers.qml "HandsState.action(q, \"typed\")" && has shell/Core/Providers.qml "score: 100, steady: true"'
-check "Hands opens above apps and returns focus to its field" 'has shell/Core/Core.qml "HandsPanel {" && has shell/Core/HandsPanel.qml "prompt.take()" && has $o "!HandsState.coreBusy"'
 if command -v node >/dev/null; then
   fn=$(awk '/function action\(text, source\)/,/^    }$/' $s)
   node -e "$fn
@@ -99,7 +81,7 @@ const Words = {tr: x => x};
 const send = (text, how = 'typed') => action(text, how).run;
 assert.deepEqual(send('Stop Hands!'), ['takumi','hands','stop']);
 assert.deepEqual(send('stop the music','voice-held'), ['takumi','hands','tell','--session',session,'--from','voice-held','--','stop the music']);
-assert.deepEqual(send('Next step').slice(-2), ['--','go on']);
+assert.deepEqual(send('Next step').slice(-2), ['--','Next step']);   // the engine understands it (lib/hands/said.py)
 assert.deepEqual(send('--from voice-free').slice(-2), ['--','--from voice-free']);
 assert.deepEqual(send('stop listening').slice(-2), ['listen','held']);
 assert.deepEqual(send('talk freely').slice(-2), ['listen','free']);

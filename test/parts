@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The shell's shared parts under a finger, a mouse and the keys, the window they stand in and a message in the Core
 # (test/parts.qml); then some
-# of the apps' pages under the keys, each with its own model (test/pages.qml). Off screen, with Qt's own test runner. Takumi's computers and Arch have it (qt6-declarative); without it this only says so.
+# of the apps' pages under the keys, each with its own model (test/pages.qml), and Hands' row in the Core
+# and its drawing over the windows (test/hands-row.qml). Off screen, with Qt's own test runner. Takumi's computers and Arch have it (qt6-declarative); without it this only says so.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -14,11 +15,11 @@ if [[ -z "$runner" ]]; then echo "   not run: qmltestrunner is not here (qt6-dec
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/takumi-parts.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/home" "$tmp/Core"
-cp -R shell/Look shell/Parts shell/apps/Shared shell/apps/Calendar shell/apps/Earlier shell/apps/Deck shell/apps/Calc "$tmp/"
-cp shell/Core/{Notice,NoticeChip,CodeChip,CodeDigits,Beside,Segment}.qml "$tmp/Core/"
+cp -R shell/Look shell/Parts shell/Hands shell/apps/Shared shell/apps/Calendar shell/apps/Earlier shell/apps/Deck shell/apps/Calc "$tmp/"
+cp shell/Core/{Notice,NoticeChip,CodeChip,CodeDigits,Beside,Segment,HandsFace}.qml "$tmp/Core/"
 python3 test/standins.py "$tmp"
 failed=0
-for name in parts pages; do
+for name in parts pages hands-row; do
   cp "test/$name.qml" "$tmp/tst_$name.qml"
   rc=0
   ( cd "$tmp" && HOME="$tmp/home" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \

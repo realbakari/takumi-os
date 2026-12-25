@@ -1,26 +1,29 @@
 #!/usr/bin/env python3
 """Hands' hands (docs/hands.md): its pointer, keys and typing, and the app's own named parts.
 
-    h = Hands(speed="normal", on_act=lambda kind, detail: ...)
+    h = Hands(on_act=lambda kind, detail: ...)
     h.move(x, y); h.press(x, y); h.drag(x1, y1, x2, y2); h.scroll(0, 3); h.keys("ctrl+l"); h.type_text("hi")
     h.part("p12", "press" | "focus" | "fill" | "choose", text=None) -> bool
     h.where() -> (x, y)
 
-Positions are logical pixels of niri's global layout. The pointer is Hands' own virtual pointer (vpointer.py); it
-travels to where it goes in eased steps at the speed chosen, or jumps with Reduce Motion (reduce_motion in
-~/.config/takumi/shell.toml). Keys and text go through wtype, text on its stdin, never on a command line. Parts
-are the last see.look()'s: pressed, focused, filled or chosen through AT-SPI, else by pressing their centre.
+Positions are logical pixels of niri's global layout. A named part is pressed, focused, filled or chosen through
+AT-SPI, and your pointer stays where you left it; only a part its app will not act on is pressed at its centre. For
+that, and for a place with no name, there is Hands' own virtual pointer (vpointer.py). It goes there in one step: what
+you see coming is drawn by the shell (docs/hands.md, "What it shows you"), and a pointer crossing the screen would
+light up every row on its way. Only a drag travels, as the app under it follows the way. Keys and text go through
+wtype, text on its stdin, never on a command line. Parts are the last see.look()'s.
 
-on_act(kind, detail) is called just before each act is injected (every step of a travel too, and every batch of
-keys or typed text: at most KEY_BATCH chords or TYPE_BATCH characters go to wtype at once), so the engine can draw
-its pointer where the act lands and check that the window in front is still the one the keys were meant for;
-raising from it stops the act before anything more is sent. Every injected act appends "<epoch_ms> <kind>" to
-$XDG_RUNTIME_DIR/takumi/hands/own, so the Core can tell Hands' input from yours. A part clipped inside a scrolled
-container is scrolled into view (see.bring_into_view()) before its pointer travels there and it is pressed.
+on_act(kind, detail) is called just before each act (every step of a drag too, and every batch of keys or typed text:
+at most KEY_BATCH chords or TYPE_BATCH characters go to wtype at once), so the engine can check that the window in
+front is still the one the keys were meant for and that you have not taken over; raising from it stops the act before
+anything more is sent, and a drag let go of half way goes back to where it began before the button comes up. Every act
+appends "<epoch_ms> <kind>" to $XDG_RUNTIME_DIR/takumi/hands/own, so the Core can tell Hands' input from yours and
+Takumi's own commands know who pressed them (lib/hands-own.sh). A part acted on by name injects no input, so its line
+("part") hides nothing you did.
 
 TAKUMI_HANDS_FAKE_ACT=<file> makes every act append a JSON line there instead of injecting (one line an act, or a
-batch of keys or text; a travel's steps are not each written), without waiting between steps. on_act and `own`
-behave as for real.
+batch of keys or text; a drag's steps are not each written), without waiting between steps. on_act and `own` behave as
+for real.
 """
 from __future__ import annotations
 
@@ -38,10 +41,10 @@ except ImportError:            # run with lib/hands on sys.path, as the engine d
     import see
     import vpointer
 
-SPEEDS = {"slow": 450.0, "normal": 900.0, "fast": 1800.0}   # logical px a second
-STEP_HZ = 60                  # steps a second while travelling
-MIN_TRAVEL = 0.08             # seconds: even a short way is seen to move
-MAX_TRAVEL = 1.2              # and a long one does not keep you waiting
+DRAG_PX = 1400.0              # logical px a second while something is carried
+STEP_HZ = 60                  # steps a second then
+MIN_DRAG = 0.18               # seconds: an app needs some steps to see a drag at all
+MAX_DRAG = 0.8                # and a long one does not keep you waiting
 CLICK_GAP = 0.06              # between the clicks of a double click
 OWN_KEEP = 400                # lines `own` keeps
 KEY_BATCH = 8                 # chords sent to wtype at once; the window in front is checked before each batch
@@ -101,12 +104,15 @@ def ease(t: float) -> float:
     return 4 * t * t * t if t < 0.5 else 1 - (-2 * t + 2) ** 3 / 2
 
 
-def travel_path(x0, y0, x1, y1, speed="normal", reduce=False):
+def drag_seconds(x0, y0, x1, y1) -> float:
+    return min(max(math.hypot(x1 - x0, y1 - y0) / DRAG_PX, MIN_DRAG), MAX_DRAG)
+
+
+def drag_path(x0, y0, x1, y1):
     """The steps from (x0, y0) to (x1, y1): [(x, y), ...] ending exactly there, and the seconds between them."""
-    dist = math.hypot(x1 - x0, y1 - y0)
-    if reduce or dist < 1:
+    if math.hypot(x1 - x0, y1 - y0) < 1:
         return [(x1, y1)], 0.0
-    seconds = min(max(dist / SPEEDS.get(speed, SPEEDS["normal"]), MIN_TRAVEL), MAX_TRAVEL)
+    seconds = drag_seconds(x0, y0, x1, y1)
     n = max(2, math.ceil(seconds * STEP_HZ))
     pts = []
     for i in range(1, n + 1):
@@ -116,32 +122,19 @@ def travel_path(x0, y0, x1, y1, speed="normal", reduce=False):
     return pts, seconds / n
 
 
-def reduce_motion() -> bool:
-    path = os.path.join(os.path.expanduser("~"), ".config", "takumi", "shell.toml")
-    try:
-        import tomllib
-        with open(path, "rb") as f:
-            return bool(tomllib.load(f).get("reduce_motion", False))
-    except (OSError, ValueError, ImportError):
-        return False
-
-
 def runtime_dir() -> str:
     base = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
     return os.path.join(base, "takumi", "hands")
 
 
 class Hands:
-    def __init__(self, speed="normal", on_act=None):
-        self.speed = speed if speed in SPEEDS else "normal"
+    def __init__(self, on_act=None):
         self.on_act = on_act
         self.fake = os.environ.get("TAKUMI_HANDS_FAKE_ACT") or None
-        self.reduce = reduce_motion()
         self._pos = None
         self._vp = None
         self._vp_why = None
         self._extent = None
-        self._pressing = False
 
     # ---- bookkeeping ----
 
@@ -215,19 +208,13 @@ class Hands:
     # ---- acts ----
 
     def move(self, x, y):
+        """Its pointer there, in one step."""
         vp = self.pointer()
         extent = self._layout()
-        x0, y0 = self.where()
-        pts, gap = travel_path(x0, y0, x, y, self.speed, self.reduce)
-        for i, (px, py) in enumerate(pts, 1):
-            last = i == len(pts)
-            self._act("move", {"x": px, "y": py, "step": i, "steps": len(pts), "pressing": self._pressing},
-                      record=last)
-            if vp:
-                vp.move_to(px, py, extent)
-            self._pos = (px, py)
-            if not last:
-                self._sleep(gap)
+        self._act("move", {"x": x, "y": y})
+        if vp:
+            vp.move_to(x, y, extent)
+        self._pos = (x, y)
 
     def press(self, x=None, y=None, button="left", count=1):
         if button not in vpointer.BTN:
@@ -247,14 +234,26 @@ class Hands:
     def drag(self, x1, y1, x2, y2):
         vp = self.pointer()
         self.move(x1, y1)
+        extent = self._extent or self._layout()
         self._act("drag", {"x": x1, "y": y1, "x2": x2, "y2": y2})
         if vp:
             vp.button("left", True)
-        self._pressing = True
+        pts, gap = drag_path(x1, y1, x2, y2)
         try:
-            self.move(x2, y2)
+            for i, (px, py) in enumerate(pts, 1):
+                self._act("drag", {"x": px, "y": py, "step": i, "steps": len(pts)}, record=False)
+                if vp:
+                    vp.move_to(px, py, extent)
+                self._pos = (px, py)
+                if i < len(pts):
+                    self._sleep(gap)
+        except BaseException:
+            # Let go of half way, what is carried would land on whatever is under it: it goes back first.
+            if vp:
+                vp.move_to(x1, y1, extent)
+            self._pos = (x1, y1)
+            raise
         finally:
-            self._pressing = False
             if vp:
                 vp.button("left", False)
 
@@ -305,18 +304,14 @@ class Hands:
         except subprocess.CalledProcessError as e:
             raise Unavailable(f"wtype failed: {e.stderr.decode(errors='replace').strip()}") from e
 
-    def part(self, part_id, action="press", text=None, travel=True):
-        """Act on a part of the last look: through AT-SPI first, else by pressing its centre (and for fill,
-        selecting what is there and typing; for choose, typing the choice and Return). Its pointer travels to the
-        part first so you can follow it, when it can. -> whether it was done."""
+    def part(self, part_id, action="press", text=None):
+        """Act on a part of the last look: through AT-SPI, else by pressing its centre (and for fill, selecting what
+        is there and typing; for choose, typing the choice and Return). -> whether it was done."""
         p = see.last_part(part_id)
         if p is None or action not in ("press", "focus", "fill", "choose"):
             return False
         p = see.bring_into_view(part_id) or p
         cx, cy = p["x"] + p["w"] / 2, p["y"] + p["h"] / 2
-        has_pointer = not p.get("local_only") and (self.fake or self.pointer_ok()[0])
-        if travel and has_pointer:
-            self.move(cx, cy)
         detail = {"id": part_id, "action": action, "role": p.get("role", ""), "name": p.get("name", ""),
                   "x": cx, "y": cy}
         if text is not None:
@@ -333,7 +328,7 @@ class Hands:
                     return True
             except Exception:
                 pass
-        if not has_pointer or p.get("inferred"):
+        if p.get("local_only") or p.get("inferred") or not self.pointer_ok()[0]:
             return False
         self.press(cx, cy)
         if action == "fill":

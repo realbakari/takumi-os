@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: How fast Hands' pointer travels to where it presses: slow, normal or fast
+summary: How long Hands shows each thing it is about to do before it does it: slow, normal or fast
 usage: [slow|normal|fast]
 example: takumi hands speed slow
 risk: 0
 undo: said
 says: first
-title: Hands' pointer speed
-words: hands pointer speed slow fast travel follow
+title: How fast Hands works
+words: hands speed slow slower fast faster quick wait show before act
 glyph: pointer
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
 declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
-# Without a word, says the speed. Written in ~/.config/takumi/hands.toml; a running Hands takes it at its next act.
-# With Reduce Motion its pointer jumps whatever the speed. Exit status: 0 · 2 usage.
+# Without a word, says the speed. Written in ~/.config/takumi/hands.toml; a running Hands takes it at its next act. What
+# cannot be taken back waits for a yes whatever the speed. Exit status: 0 · 2 usage.
 if (( ! $# )); then hands_get speed; echo; exit 0; fi
 case "$1" in slow|normal|fast) ;; *) echo "usage: takumi hands speed slow|normal|fast" >&2; exit 2 ;; esac
 undo_note hands speed "$(hands_get speed)"
 hands_set speed "$1"
 case "$1" in
-  slow) core_done "Hands' pointer now travels slowly." ;;
-  normal) core_done "Hands' pointer now travels at its usual speed." ;;
-  fast) core_done "Hands' pointer now travels fast." ;;
+  slow) core_done "Hands now shows each thing for longer before it does it." ;;
+  normal) core_done "Hands now works at its usual speed." ;;
+  fast) core_done "Hands now works fast, and shows each thing only for a moment before it does it." ;;
 esac

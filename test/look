@@ -441,7 +441,7 @@ core_edges() {
   grep -Fq "anchors { left: true; right: true; top: win.atTop; bottom: !win.atTop }" "$file" &&
     grep -Fq "when: win.atTop" "$file" || return 1
   # Check each target against its own parent. A duplicate cannot mask a missing view.
-  for shape in capsule rest voiceView notice approval quick today keysSheet soundDeck displayDeck netDeck cockpitView handsView messagesView; do
+  for shape in capsule rest voiceView notice approval quick today keysSheet soundDeck displayDeck netDeck cockpitView handsFace messagesView; do
     grep -Fq "AnchorChanges { target: $shape; anchors.bottom: undefined; anchors.top: $shape.parent.top }" "$file" || return 1
   done
 }
@@ -582,7 +582,7 @@ check "the Core's body is the surface in the phase's light, taken once per palet
 # A desktop at rest draws nothing (docs/shell.md, Motion): what moves without end has the whole screen drawn again sixty
 # times a second. Each such movement stands behind a state that ends, and nothing at rest has one.
 endless=$(grep -rl "Animation.Infinite" shell --include="*.qml" | LC_ALL=C sort | tr '\n' ' ')
-check "only what is happening moves without end ($endless)" '[[ "$endless" == "shell/Core/Open.qml shell/Core/Rest.qml shell/Parts/Arrival.qml shell/Parts/LockFace.qml shell/Parts/Shimmer.qml shell/Sky/SkyCanvas.qml shell/apps/Ask/Ring.qml " ]]'
+check "only what is happening moves without end ($endless)" '[[ "$endless" == "shell/Core/HandsFace.qml shell/Core/Open.qml shell/Core/Rest.qml shell/Parts/Arrival.qml shell/Parts/LockFace.qml shell/Parts/Shimmer.qml shell/Sky/SkyCanvas.qml shell/apps/Ask/Ring.qml " ]]'
 check "the emblem at rest is still, and the bar moves only while someone dictates, works or connects" '! grep -q "breathing" shell/Parts/Face.qml shell/Core/Rest.qml && [[ "$(grep -c "Animation.Infinite" shell/Core/Rest.qml)" -eq 3 && "$(grep -Eo "running: rest.speaking === \"(dictating|working|vpn)\" && Style.continuousMotion" shell/Core/Rest.qml | sort -u | wc -l | tr -d " ")" -eq 3 ]]'
 check "music and a recording, which go on for hours, move in steps" 'grep -A8 "id: bars" shell/Core/Rest.qml | grep -q "Four steps\|readonly property var steps" && grep -A12 "id: bars" shell/Core/Rest.qml | grep -q "interval: 250" && grep -q "opacity: Style.continuousMotion && recTime.secs % 2" shell/Core/Rest.qml'
 check "the stars twinkle only where the sky is looked at and does not stay" 'grep -q "readonly property bool still: !alive ||" shell/Sky/SkyCanvas.qml && [[ "$(grep -rlE "SkyCanvas .*alive: (true|win.visible)" shell --include="*.qml" | LC_ALL=C sort | tr "\n" " ")" == "shell/Lock/Lock.qml shell/Sky/Screensaver.qml shell/greeter.qml " ]]'

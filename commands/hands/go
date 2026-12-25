@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Give the computer back to Hands after it paused for you
+summary: Give the computer back to Hands after it paused for you, or ask for the next step it teaches
 risk: 0
 title: Hands, go on
-words: hands go on carry on continue resume
+words: hands go on carry on continue resume next step
 glyph: play
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
 declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
-# Hands pauses when you move the pointer or press a key yourself; this says go on, as saying "go on" does.
+# Hands pauses when you move the pointer or press a key yourself; this says go on, as saying "go on" does. It is a
+# sign, not words, so it means the same in every language.
 hands_on || core_fail 1 "Hands is not on."
-hands_tell "go on"
+hands_tell go control
 core_done "Hands goes on."

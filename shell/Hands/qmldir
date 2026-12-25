@@ -1,3 +1,6 @@
 singleton HandsState 1.0 HandsState.qml
 Overlay 1.0 Overlay.qml
 Drawing 1.0 Drawing.qml
+Line 1.0 Line.qml
+Pace 1.0 Pace.qml
+Rule 1.0 Rule.qml

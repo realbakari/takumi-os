@@ -207,18 +207,20 @@ out of sight, it stays in the Core. See [development.md](development.md#agents-w
 
 ## Hands' question
 
-Before anything that cannot be taken back, Hands asks in the same card
+Before anything that cannot be taken back, Hands asks
 ([hands.md](hands.md)). The engine writes `ask.json` in
 `$XDG_RUNTIME_DIR/takumi/hands/` (its id, question, detail, its own words for
-yes and no, and a countdown); `shell/Hands/HandsState.qml` watches it and the
-card shows the question in Hands' words with its keys on the answers ("Stop
-Esc", "Send now Enter"), each a Tab stop. With a countdown above 0 the mark
-holds the seconds left and a ring runs down round it (by the second with
-Reduce Motion); Hands itself goes on when its time is up, the card only shows
-it. Enter is yes and Esc no, except an Enter in the question's first 600 ms,
-which may have been meant for the app. The answer is one line, `<id> yes` or
-`<id> no`, written whole to `answer` and renamed into place; the card goes at
-once, and for good when the engine takes `ask.json` away.
+yes and no, and a countdown); `shell/Hands/HandsState.qml` watches it. It takes
+its turn among the questions here (`Approvals.kind` "hands"), but it is shown and
+answered on Hands' own row in the Core (`shell/Core/HandsFace.qml`), beside the
+line that marks the very button it is about. A press on the row gives it the
+keyboard: Enter is the answer the ring is on, which begins on the way out for
+what cannot be taken back, and Esc is no. An Enter in the first 600 ms may
+have been meant for the app and is nothing. With a countdown the row says the
+seconds left; Hands itself goes on when its time is up. The answer is one line,
+`<id> yes`, `<id> no` or the number of an option, written whole to `answer` and
+renamed into place; the question goes at once, and for good when the engine
+takes `ask.json` away.
 
 ## The answer's path
 

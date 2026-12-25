@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: How much of your screen Hands' engine is shown: all of it, only the window in front, or no picture at all
+usage: [screen|window|names]
+example: takumi hands sees window
+risk: 0
+undo: said
+says: first
+title: What Hands is shown
+words: hands privacy picture screenshot screen window names only sees see shown
+glyph: display
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
+declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Without a word, says which. Kept in ~/.config/takumi/hands.toml (sees); a running Hands takes it at its next look.
+# screen: a picture of the whole screen. window: of the window in front and nothing round it. names: no picture; the
+# names of the windows, and of the buttons and fields of the one in front with what the fields hold. Exit status: 0 · 2 usage.
+if (( ! $# )); then hands_get sees; echo; exit 0; fi
+case "$1" in screen|window|names) ;; *) echo "usage: takumi hands sees screen|window|names" >&2; exit 2 ;; esac
+undo_note hands sees "$(hands_get sees)"
+hands_set sees "$1"
+case "$1" in
+  screen) core_done "Hands is now shown the whole screen while it works." ;;
+  window) core_done "Hands is now shown only the window in front." ;;
+  names) core_done "Hands is now shown names, and no picture of your screen." ;;
+esac

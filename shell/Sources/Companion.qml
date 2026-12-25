@@ -193,13 +193,14 @@ QtObject {
         }
     }
 
-    // --- Asking: the words go to Intent as a conversation in the Core, as typed words would; to Hands while it is on,
-    // which answers on the screen (its words by the Core, Hands/Overlay.qml), so the Core only says they reached it.
+    // --- Asking: the words go to Intent as a conversation in the Core, as typed words would; to Hands while it is on, in
+    // whose row they then stand (Core/HandsFace.qml). Only what changed how it listens, or words for a Hands that works
+    // on another screen, are answered.
     property Process delivery: Process {
         property string result: ""
         onExited: code => {
             if (companion.mode !== "asking") return;
-            if (code === 0) companion.answer(result, "", "", false);
+            if (code === 0) { if (result === "") companion.clear(); else companion.answer(result, "", "", false); }
             else companion.answer(Words.tr("Hands could not take that request"), "", "sad", false);
         }
     }
@@ -210,8 +211,9 @@ QtObject {
         }
         if (ear.forHands) {
             const action = HandsState.action(text, "voice-held");
-            mode = "asking"; words = Words.tr("Hands"); detail = ""; level = 0;
-            delivery.result = action.title || Words.tr("Told Hands");
+            mode = "asking"; words = text; detail = ""; level = 0;
+            delivery.result = action.title || (["", core.target()].includes(HandsState.output) ? "" : Words.tr("Told Hands"));
+            if (delivery.result === "") HandsState.told(text);
             delivery.command = action.run;
             delivery.running = true;
             return;

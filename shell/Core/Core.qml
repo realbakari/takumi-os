@@ -2,7 +2,8 @@
 // (Style.coreTop: takumi switch capsule). A notice widens it for a moment. Super+Space grows it into the
 // Palette, upward from the bottom or downward from the top; its status marks grow it into
 // Quick settings, its clock into Today. When the system needs your password it becomes the question
-// (Approval.qml), above everything else. One shape, many states.
+// (Approval.qml), above everything else. While Hands works, asks or teaches it is Hands' row (HandsFace.qml).
+// One shape, many states.
 // The surface is tall enough for the open state, transparent, and masked to the capsule, so clicks
 // elsewhere reach the windows below. See docs/shell.md.
 import QtQuick
@@ -23,11 +24,17 @@ PanelWindow {
     required property var notices
 
     required property string output
-    readonly property bool approving: approvals.active && core.target() === output && core.workAsks !== output
-    readonly property bool open: !approving && core.openOn !== "" && core.openOn === output
+    readonly property bool approving: approvals.active && approvals.kind !== "hands" && core.target() === output && core.workAsks !== output
+    // Hands (docs/hands.md) has the capsule of the screen it works on while it works, asks, teaches, hears you or waits for
+    // you, and a while after it is done. What it asks is answered there too, above everything but a password; opened by
+    // you, the same row is where you type to it.
+    readonly property bool handsHere: HandsState.shown && (Quickshell.screens.some(s => s.name === HandsState.output) ? HandsState.output : core.target()) === output
+    readonly property bool asking: approvals.kind === "hands" && handsHere
+    readonly property bool handing: !approving && handsFace.wanted && !(open && view !== "hands")
+    readonly property bool open: !approving && !(asking && core.view !== "hands") && core.openOn !== "" && core.openOn === output
     // Talking with you (Core/Voice.qml, Sources/Companion.qml): over the capsule and its notices, under the Palette.
     readonly property var companion: core.companion ?? null
-    readonly property bool voicing: !approving && !open && !!companion && companion.active && core.target() === output
+    readonly property bool voicing: !approving && !open && !handing && !!companion && companion.active && core.target() === output
     readonly property bool noticing: !approving && core.noticeActive && !open && !voicing && core.target() === output
     readonly property string view: open ? core.view : ""
     property alias owner: rest             // what the shell's other surfaces ask about agents and the names of apps
@@ -35,8 +42,13 @@ PanelWindow {
     onOpenChanged: if (open) trace.play()
     // Listening, and writing down what it heard: the keyboard is the Core's, so Esc reaches it (and a key let go,
     // when delivered). CoreState also handles Escape with the desktop modifier still held.
-    readonly property bool hearingKey: voicing && (companion.hearing || companion.mode === "writing")
-    onHearingKeyChanged: if (hearingKey) Qt.callLater(() => voiceView.focusKeys())
+    readonly property bool hearingKey: (voicing || handsFace.hearing) && (companion.hearing || companion.mode === "writing")
+    onHearingKeyChanged: if (hearingKey) Qt.callLater(() => win.handing ? handsFace.take() : voiceView.focusKeys())
+    // A question of Hands takes no keys: you may be writing. The key that opens the Core, or a press on it, gives them to it
+    // until it is answered; a password is typed into the app that wants it, so for that one they stay where they are.
+    readonly property bool askingKey: asking && core.openOn === output && String(HandsState.ask?.kind ?? "") !== "secret"
+    onAskingKeyChanged: if (askingKey) handsFace.take()
+    onAskingChanged: if (!asking && core.openOn === output && core.view !== "hands") core.close()
     // A theme chosen: the Core's light runs in the new accent as the Sky opens (Sky/SkyCanvas.qml).
     Connections { target: Theme; function onNameChanged() { trace.play(); } }
     // The time of day in the glass: the surface with Style.skyTint of the phase's light, amber at dawn, cold at
@@ -59,23 +71,48 @@ PanelWindow {
     readonly property bool hidden: {
         // Something to say (an urgent message, Takumi's own notice) brings the Core back over a full-screen
         // window for as long as it is said; ordinary app messages wait (Sources/CoreState.qml).
-        if (open || approving || noticing || voicing) return false;
-        return filled;
+        if (open || approving || noticing || voicing || asking || handsFace.hearing) return false;
+        // Hands is Stop and what it is doing: for as long as it is on, a window that is only as wide as the screen makes
+        // room for them. A window over the whole screen keeps it, and the mark at the edge says them (keptMark).
+        return handsHere ? whole : filled;
     }
-    readonly property bool filled: {
-        if (Style.coreTucked) return true;   // the whole screen for the windows (takumi window full)
-        const w = niri.focusedWindow();
-        if (!w) return false;
-        const ws = niri.workspaces.find(x => x.id === w.workspace_id);
-        if (!ws || ws.output !== output) return false;
-        if (w.is_fullscreen === true) return true;
-        const size = w.layout?.tile_size;
-        return !!size && size[0] >= outputWidth - Style.niriGap * 2 - 1;
+    readonly property var front: {
+        const w = niri.focusedWindow(), ws = w ? niri.workspaces.find(x => x.id === w.workspace_id) : null;
+        return ws && ws.output === output ? w : null;
     }
+    readonly property bool whole: Style.coreTucked || front?.is_fullscreen === true   // coreTucked: the whole screen for the windows (takumi window full)
+    readonly property bool filled: whole || (front?.layout?.tile_size?.[0] ?? 0) >= outputWidth - Style.niriGap * 2 - 1
     // Overview also takes the capsule offscreen, but must leave the strip layout intact.
     // Over your work (Core/Work.qml) it stays, whatever window is in front: it says where you are and what the time is.
     readonly property bool overWork: Style.workView && niri.overviewOpen && !Style.coreTucked
-    readonly property bool withdrawn: !overWork && (hidden || (niri.overviewOpen && resting))
+    readonly property bool withdrawn: !overWork && (hidden || aside || (niri.overviewOpen && resting))
+    // What Hands is about to press, or shows you, may lie under the Core: a floating window, one over the whole screen.
+    // The Core steps aside for it, takes no press meanwhile, and comes back (lib/hands/engine.py waits for that).
+    readonly property bool aside: handing && !open && !asking && covers(stands)
+    readonly property var stands: place(capsule.tall)
+    function place(h) {                                 // where it stands on the screen once it has settled, this high
+        const s = win.screen, w = capsule.wide;
+        return s ? { x: sideInset + (win.width - w) / 2, y: atTop ? Style.gap : s.height - Style.gap - h, w: w, h: h } : null;
+    }
+    function covers(c) {
+        return !!c && HandsState.items.some(i => (i.kind === "teach" || i.kind === "next" && ["reach", "act", "hold"].includes(String(i.now))) && (!i.output || i.output === output)
+            && [i.hold, i.hold2, i.tail, i.pen].some(b => b && b.x < c.x + c.w && b.x + b.w > c.x && b.y < c.y + c.h && b.y + b.h > c.y));
+    }
+    // Where your words under way stand on this screen once the Core has settled: the line on the screen begins there
+    // (Hands/Overlay.qml), or at the words of the mark that is kept while the Core is away.
+    readonly property var wordsAt: {
+        const s = win.screen, u = handing ? handsFace.under : null;
+        if (!s || !handsHere) return null;
+        if (keptMark.visible) {
+            const y = atTop ? keptMark.y : s.height - win.height + keptMark.y, x = sideInset + keptMark.x;
+            return { x0: x + Style.space(14), x1: x + keptMark.width - Style.space(14), y: y + keptMark.height / 2, edge: atTop ? y + keptMark.height : y };
+        }
+        if (!u || withdrawn) return null;
+        const c = stands, row = atTop ? c.y + Style.coreHeight / 2 : c.y + c.h - Style.coreHeight / 2;
+        return { x0: c.x + u.x0, x1: c.x + u.x1, y: row + u.y, edge: atTop ? c.y + c.h : c.y, card: c.h > Style.coreHeight ? c : null };
+    }
+    onWordsAtChanged: HandsState.placed(output, wordsAt)
+    Component.onDestruction: HandsState.placed(output, null)
     // The Palette started something the Core at rest shows itself (Open.qml, "began"): it closes onto that. False when
     // it could not be seen there (the Core would slide away, a message waits, a sooner timer has the place), and a
     // notice says it instead.
@@ -117,7 +154,7 @@ PanelWindow {
     // The keyboard is the Core's for as long as it is open. niri gives an on-demand layer the keyboard only
     // after a click on it, so handing over to on-demand a moment after opening left the Palette deaf to
     // typing. A click anywhere else closes the Core (Scrim.qml), which gives the keyboard back.
-    WlrLayershell.keyboardFocus: approving || open || hearingKey ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: approving || open || hearingKey || askingKey ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     // A window's menu (WindowMenu.qml) sits above the capsule and takes clicks while it shows.
     mask: Region {
         item: win.withdrawn ? null : capsule
@@ -127,11 +164,18 @@ PanelWindow {
     }
     // The privacy mark while the Core is away (a full-screen window, takumi window full): still, in ink, at the
     // edge the Core rests on. A press brings nothing up; the Core itself says more when it returns. Hands, while it
-    // is on, is kept the same way, with its stop mark, which a press does use (docs/hands.md).
+    // is on, is kept the same way: what it is doing, which a press opens, and its stop mark. It keeps off what Hands is
+    // about to press, at the side with more room (docs/hands.md).
     Rectangle {
         id: keptMark
         visible: win.withdrawn && (win.capturing || HandsState.shown) && !niri.overviewOpen
-        anchors.horizontalCenter: parent.horizontalCenter
+        readonly property var clear: {                 // what it must not lie on, in the window's own pixels
+            const s = win.screen, top = s ? s.height - win.height : 0;
+            const all = HandsState.items.filter(i => (!i.output || i.output === win.output) && (i.kind === "next" || i.kind === "teach")).map(i => i.hold).filter(Boolean);
+            return all.find(b => b.y + b.h > (win.atTop ? y : top + y) && b.y < (win.atTop ? y : top + y) + height
+                                 && b.x + b.w > win.sideInset + (win.width - width) / 2 && b.x < win.sideInset + (win.width + width) / 2) ?? null;
+        }
+        x: !clear ? Math.round((win.width - width) / 2) : clear.x + clear.w / 2 > win.sideInset + win.width / 2 ? Style.gap : win.width - width - Style.gap
         y: win.atTop ? Style.gap : parent.height - height - Style.gap
         width: keptRow.implicitWidth + Style.space(20)
         height: Style.space(26)
@@ -155,14 +199,14 @@ PanelWindow {
                 visible: HandsState.shown
                 anchors.verticalCenter: parent.verticalCenter
                 width: Style.iconSmall + Style.space(6) + keptHands.width; height: Style.space(24)
-                accessibleName: HandsState.handsWords
+                accessibleName: HandsState.brief
                 onClicked: win.core.open_("hands")
                 Icon { anchors.verticalCenter: parent.verticalCenter; name: "pointer"; size: Style.iconSmall; color: Theme.foreground }
                 Label {
                     id: keptHands
                     anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, Style.space(280), win.width * 0.35)
-                    text: HandsState.handsWords
+                    text: HandsState.brief
                     font.pixelSize: Style.restSmall; font.weight: Font.Medium
                 }
             }
@@ -225,7 +269,7 @@ PanelWindow {
             AnchorChanges { target: displayDeck; anchors.bottom: undefined; anchors.top: displayDeck.parent.top }
             AnchorChanges { target: netDeck; anchors.bottom: undefined; anchors.top: netDeck.parent.top }
             AnchorChanges { target: cockpitView; anchors.bottom: undefined; anchors.top: cockpitView.parent.top }
-            AnchorChanges { target: handsView; anchors.bottom: undefined; anchors.top: handsView.parent.top }
+            AnchorChanges { target: handsFace; anchors.bottom: undefined; anchors.top: handsFace.parent.top }
             AnchorChanges { target: messagesView; anchors.bottom: undefined; anchors.top: messagesView.parent.top }
             AnchorChanges { target: trace; anchors.top: undefined; anchors.bottom: body.bottom }
         }
@@ -238,20 +282,24 @@ PanelWindow {
         Behavior on anchors.topMargin { NumberAnimation { duration: Style.slide; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
         Behavior on anchors.bottomMargin { NumberAnimation { duration: Style.slide; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
 
-        width: Math.min(win.width - Style.gap * 2,
-                        win.catching ? into.held : win.approving ? approval.implicitWidth : win.view === "quick" ? quick.implicitWidth
+        // What it is going to: `width` and `height` travel there.
+        readonly property real wide: Math.min(win.width - Style.gap * 2,
+                        win.catching ? into.held : win.approving ? approval.implicitWidth
+                        : win.handing ? Math.max(handsFace.implicitWidth, win.noticing ? notice.implicitWidth : 0) : win.view === "quick" ? quick.implicitWidth
                         : win.view === "spaces" ? mapView.implicitWidth : win.view === "today" ? today.implicitWidth : win.view === "keys" ? keysSheet.implicitWidth
                         : win.view === "sound" ? soundDeck.implicitWidth : win.view === "display" ? displayDeck.implicitWidth
                         : win.view === "network" ? netDeck.implicitWidth : win.view === "cockpit" ? cockpitView.implicitWidth
-                        : win.view === "hands" ? handsView.implicitWidth : win.view === "messages" ? messagesView.implicitWidth
+                        : win.view === "messages" ? messagesView.implicitWidth
                         : win.open ? Style.coreOpenWidth : win.voicing ? voiceView.implicitWidth
                         : win.noticing ? notice.implicitWidth : rest.implicitWidth)
-        height: win.catching ? Style.coreHeight : win.approving ? approval.implicitHeight : win.view === "quick" ? quick.implicitHeight
+        readonly property real tall: win.catching ? Style.coreHeight : win.approving ? approval.implicitHeight
+              : win.handing ? handsFace.implicitHeight + (win.noticing ? notice.implicitHeight : 0) : win.view === "quick" ? quick.implicitHeight
               : win.view === "spaces" ? mapView.implicitHeight : win.view === "today" ? today.implicitHeight : win.view === "keys" ? keysSheet.implicitHeight
               : win.view === "sound" ? soundDeck.implicitHeight : win.view === "display" ? displayDeck.implicitHeight
               : win.view === "network" ? netDeck.implicitHeight : win.view === "cockpit" ? cockpitView.implicitHeight
-              : win.view === "hands" ? handsView.implicitHeight : win.view === "messages" ? messagesView.implicitHeight
+              : win.view === "messages" ? messagesView.implicitHeight
               : win.open ? pane.wantedHeight : win.noticing ? notice.implicitHeight : Style.coreHeight
+        width: wide; height: tall
         // Lay out an open panel at its final size on the first frame. Retargeting
         // a spring on every switch clips buttons and makes a stationary pointer
         // cross several rows. Only the return to the capsule needs to travel.
@@ -263,7 +311,7 @@ PanelWindow {
         // is the one thing that moves). Opening it is your own doing, so the open Core alone does not glow: quiet
         // until it matters. Under it, the shadow that lifts it off the windows, deeper while open.
         // A conversation still working with the Core closed keeps it lit: something is being done for you.
-        readonly property bool lit: win.catching || win.approving || win.noticing || win.voicing || pane.working
+        readonly property bool lit: win.catching || win.approving || win.noticing || win.voicing || pane.working || (win.handing && HandsState.busy)
         RectangularShadow {
             id: aura
             visible: Style.glow
@@ -293,10 +341,10 @@ PanelWindow {
         Rectangle {
             id: body
             anchors.fill: parent
-            radius: win.open || win.approving ? Style.coreOpenRadius : Style.coreRadius
+            radius: expanded ? Style.coreOpenRadius : Style.coreRadius
             Behavior on radius { enabled: !win.open; NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove } }
             // Change ink and its backing together, even when switching between light and dark.
-            readonly property bool expanded: win.open || win.approving
+            readonly property bool expanded: win.handing ? capsule.tall > Style.coreHeight : win.open || win.approving
             readonly property real fillAlpha: !Theme.glassAllowed ? 1
                 : Style.glow ? Style.glassAlpha(expanded, Theme.mode === "light")
                 : expanded ? Style.coreFillOpen : Style.coreFill
@@ -313,7 +361,7 @@ PanelWindow {
                 working: pane.workingLine; workingTitle: pane.workingTitle; workingIcon: pane.workingIcon
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
-                opacity: !win.open && !win.noticing && !win.approving && !win.voicing && !win.catching ? 1 : 0
+                opacity: !win.open && !win.noticing && !win.approving && !win.voicing && !win.catching && !win.handing ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity { enabled: !win.open; NumberAnimation { duration: Style.quick } }
                 onMapRequested: id => {
@@ -342,6 +390,9 @@ PanelWindow {
                 owner: rest
                 onTodayRequested: win.core.today()
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
+                // Over Hands' row, which stays where it is: its words and Stop are never covered by the news.
+                anchors.bottomMargin: win.handing ? handsFace.implicitHeight : 0
+                anchors.topMargin: anchors.bottomMargin
                 anchors.horizontalCenter: parent.horizontalCenter
                 opacity: win.noticing && !win.catching ? 1 : 0
                 visible: opacity > 0
@@ -372,6 +423,28 @@ PanelWindow {
                 opacity: win.approving ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity { id: approvalFade; NumberAnimation { duration: approvalFade.targetValue > 0 ? Style.enter : Style.exit } }
+            }
+            HandsFace {
+                id: handsFace
+                core: win.core
+                output: win.output
+                mine: win.handsHere
+                opened: win.open && win.core.view === "hands"
+                keyed: win.askingKey
+                most: Math.min(Style.space(720), win.width - 2 * Style.gap)
+                ground: win.skyTone
+                atTop: win.atTop
+                hides: win.asking && win.covers(win.place(Style.coreHeight))
+                crowds: win.asking && win.covers(win.place(Style.coreHeight + Style.space(110)))    // about what a question adds
+                talks: win.core.target() === win.output
+                watched: win.capturing ? [win.poll.screenInUse ? "display" : "", keptMark.video ? "video" : "", keptMark.mic ? "mic" : ""].filter(m => m !== "") : []
+                anchors.bottom: parent.bottom   // at the top: the capsule's state
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: implicitWidth; height: implicitHeight
+                opacity: win.handing ? 1 : 0
+                visible: opacity > 0
+                enabled: win.handing
+                Behavior on opacity { id: handsFade; NumberAnimation { duration: handsFade.targetValue > 0 ? Style.enter : Style.exit } }
             }
             // Only the current panel can paint, take focus or receive a click.
             // Cross-fading independent text layers left both controls live.
@@ -463,16 +536,6 @@ PanelWindow {
                 visible: active
                 enabled: active
             }
-            HandsPanel {
-                id: handsView
-                core: win.core
-                active: win.view === "hands"
-                anchors.bottom: parent.bottom
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.min(implicitWidth, win.width - 2 * Style.gap); height: implicitHeight
-                visible: active
-                enabled: active
-            }
             Messages {
                 id: messagesView
                 core: win.core; notices: win.notices
@@ -493,7 +556,7 @@ PanelWindow {
             property int count: 0
             anchors.fill: parent
             keys: ["text/uri-list"]
-            enabled: !win.open && !win.approving && !win.voicing && !win.withdrawn
+            enabled: !win.open && !win.approving && !win.voicing && !win.handing && !win.withdrawn
             onEntered: drag => {
                 if (rest.carryingOut) return;   // its own on the way out: let go here, they stay
                 const files = win.core.carried.paths(drag.urls);
@@ -563,7 +626,8 @@ PanelWindow {
             value: capsule.x + rest.x + rest.peekX
             restoreMode: Binding.RestoreNone
         }
-        onWantChanged: if (want) dwell.restart(); else { dwell.stop(); shown = false; }
+        onWantChanged: if (want) dwell.restart(); else { dwell.stop(); Qt.callLater(rested); }
+        function rested() { if (!want) shown = false; }     // after "want" has settled: it reads shown itself
         Timer { id: dwell; interval: Style.peekDwell; onTriggered: peek.shown = true }
         opacity: shown ? 1 : 0
         visible: opacity > 0 && win.resting && !win.withdrawn
@@ -581,7 +645,7 @@ PanelWindow {
 
     // The right button on one of the strip's marks: that window's menu, above its mark (below it at the top). Anything else taking
     // the capsule (the Core opening, a notice, a question) puts it away.
-    readonly property bool resting: !win.open && !win.noticing && !win.approving && !win.voicing && (!win.hidden || win.overWork)
+    readonly property bool resting: !win.open && !win.noticing && !win.approving && !win.voicing && !win.handing && (!win.hidden || win.overWork)
     onRestingChanged: if (!resting) rest.closeMenu()
     Connections { target: win.niri; function onOverviewOpenChanged() { if (win.niri.overviewOpen) rest.closeMenu(); } }
     WindowMenu {

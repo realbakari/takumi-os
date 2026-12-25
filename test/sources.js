@@ -109,7 +109,7 @@ ok("another window closing leaves focus where it is", niri.focusedWindowId === 8
 {
   const lines = read("shell/Core/Core.qml").split("\n");
   const binding = name => block(lines, after(lines, 0, new RegExp(" " + name + ": "))).split(/: (.*)/s)[1];
-  const hidden = binding("hidden"), filled = binding("filled"), resting = binding("resting"), withdrawn = binding("withdrawn"), overWork = binding("overWork");
+  const hidden = binding("hidden"), front = binding("front"), whole = binding("whole"), filled = binding("filled"), resting = binding("resting"), withdrawn = binding("withdrawn"), overWork = binding("overWork");
   const blur = binding("BackgroundEffect.blurRegion"), margin = binding("edgeMargin");
   const inset = new Function("outputWidth", "rest", "Style", binding("sideInset"));
   const marginFor = (w, row, scale = 1, softwareDrawing = true) =>
@@ -120,6 +120,9 @@ ok("another window closing leaves focus where it is", niri.focusedWindowId === 8
      !marginFor(960, 780) && !marginFor(1920, 760, 2) && !marginFor(1920, 760, 1, false));
   const check = new Function("niri", "output", "Style", "Theme", "noticing", "open", `
     const approving = false, voicing = false, width = 1040, outputWidth = 1366, height = 52, glass = {};
+    const asking = false, aside = false, handsHere = false, handing = false, handsFace = { hearing: false };
+    const front = (() => ${front})();
+    const whole = ${whole};
     const filled = (() => ${filled})();
     const hidden = (() => ${hidden})();
     const overWork = ${overWork};

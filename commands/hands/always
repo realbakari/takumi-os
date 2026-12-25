@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What Hands does every time without being told again, in your words
+usage: [--remove] [words…]
+example: takumi hands always "Write in British English"
+example: takumi hands always --remove "Write in British English"
+risk: 0
+undo: said
+says: first
+title: What Hands always does
+words: hands always every time remember rule preference custom instructions style
+glyph: pin
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
+declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Each is a line of ~/.config/takumi/hands.md, a file of yours to write in as you like: Hands' engine is told the whole
+# of it (4000 characters at most) when it starts. It cannot loosen what Hands will not do without you: that is in
+# Takumi, not in what the engine is told. Without words, says them. Exit status: 0 · 1 no such line · 2 usage.
+usage() { echo "usage: takumi hands always [--remove] [words…]" >&2; exit 2; }
+remove=no
+if [[ "${1:-}" == --remove ]]; then remove=yes; shift; (( $# )) || usage; fi
+if (( ! $# )); then [[ ! -f "$hands_always" ]] || cat "$hands_always"; exit 0; fi
+line=$(printf '%s' "$*" | tr '\n\r\t' '   ' | sed 's/^ *//; s/ *$//')
+[[ -n "$line" && "$line" != -* ]] || usage
+there=no
+if [[ -f "$hands_always" ]] && grep -qxF -- "$line" "$hands_always"; then there=yes; fi
+if [[ $remove == yes ]]; then
+  [[ $there == yes ]] || core_fail 1 "Hands was not told that."
+  undo_note hands always "$line"
+  left=$(grep -vxF -- "$line" "$hands_always" || true)
+  if [[ -n "$left" ]]; then hands_write "$hands_always" "$left"; else rm -f "$hands_always"; fi
+  core_done "Hands no longer does that by itself."
+elif [[ $there == yes ]]; then
+  core_done "Hands already does that every time."
+else
+  undo_note hands always --remove "$line"
+  mkdir -p "${hands_always%/*}"
+  [[ ! -s "$hands_always" || -z "$(tail -c 1 "$hands_always")" ]] || echo >> "$hands_always"
+  printf '%s\n' "$line" >> "$hands_always"
+  if hands_on; then core_done "Hands does that every time, from its next start."
+  else core_done "Hands does that every time."; fi
+fi

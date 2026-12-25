@@ -1,0 +1,321 @@
+#!/usr/bin/env bash
+# Contract checks for how Hands and the person talk while it works (lib/hands/engine.py, said.py, show.py;
+# docs/hands.md), on the stand-ins of test/hands-fakes.sh: each act told before it happens (what, where, what comes
+# after), and stopped by a touch or a word in that moment; words or a touch while the engine still thinks; a question
+# answered in words, by hand, or by something else altogether; what sends without a button that says so; a step taught
+# that is done when the screen says so; how much of the screen its engine is shown; what it drew, cleared by hand.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v python3 >/dev/null || { echo "   (python3 not installed; hands checks skipped)"; exit 0; }
+command -v jq >/dev/null || { echo "   (jq not installed; hands checks skipped)"; exit 0; }
+. test/hands-fakes.sh
+
+# --- 6c. An act is told a moment before it happens: what, exactly where, and what comes after it. A touch or a word in
+# that moment stops it.
+three='{"acts": [{"kind": "task", "name": "task", "input": {"name": "Writing the subject"}},
+  {"kind": "part", "name": "press", "input": {"part": "p2"}},
+  {"kind": "part", "name": "fill", "input": {"part": "p3", "text": "Lunch"}},
+  {"kind": "computer", "name": "click", "input": {"x": 500, "y": 300, "button": "left", "count": 1}}]}
+{"text": "Done."}'
+TAKUMI_HANDS_SHOWN=1.2 begin "$three"
+takumi hands tell "bold, then Lunch" >/dev/null
+wait_for 5 'next_is .now reach' || true
+told=$(next '[.how, .name, .says, .x, .y, .w, .h, .n, .of, .ms]'); ahead=$(next '[.ahead[] | [.how, .name, .hold.x, .hold.y, .hold.w, .hold.h]]')
+check "an act is told before it happens: what, where, which of how many, for how long ($told)" '[[ "$told" == "[\"press\",\"Bold\",\"Press Bold\",100,100,40,40,1,3,1200]" ]] && ! acts | grep -q "\"part\""'
+check "and the ones after it, in order ($ahead)" '[[ "$ahead" == "[[\"fill\",\"Subject\",108,200,120,40],[\"click\",\"\",986,586,28,28]]" ]]'
+check "the whole of it has a name, and the step its own words" 'jq -e ".task == \"Writing the subject\" and .step == \"Press Bold\" and .phase == \"act\"" "$run/state.json" >/dev/null'
+wait_for 5 'next_is .how fill' || true
+told=$(next '[.text, .says, .n, .ms]')
+check "what will be written is there to be read before it is written; one that follows on another in the same window needs less time ($told)" '[[ "$told" == "[\"Lunch\",\"Write in Subject\",2,600]" ]] && ! acts | grep -q p3'
+check "then all of it is done, in order" 'said_done && [[ "$(acts | jq -r ".kind" | tr "\n" " ")" == "part part press " ]]'
+end
+press_bold='{"acts": [{"kind": "part", "name": "press", "input": {"part": "p2"}}]}
+{"text": "Done."}'
+TAKUMI_HANDS_SHOWN=2 begin "$press_bold"
+takumi hands tell "make it bold" >/dev/null
+wait_for 5 'next_is .now reach' || true
+touch_it
+check "a touch while it is told: not done, and Hands lets go at once" 'wait_for 2 "mode_is paused" && ! acts | grep -q "\"part\"" && [[ "$(next .now)" == left ]] && wait_for 4 "[[ -z \"\$(next .now)\" ]]" && [[ "$(jq -r .coming "$run/state.json")" == "Press Bold" ]]'
+takumi hands go >/dev/null
+check "and it is told the person took over" 'said_done && sent "select(.results) | .results[0].text" | grep -q "took over"'
+end
+TAKUMI_HANDS_SHOWN=2 begin "$press_bold"
+takumi hands tell "make it bold" >/dev/null
+wait_for 5 'next_is .now reach' || true
+takumi hands tell "no, leave it" >/dev/null
+check "a word while it is told: not done, and the word is read" 'said_done 3 && ! acts | grep -q "\"part\"" && [[ "$(sent "select(.results) | .said[0]")" == "(typed) no, leave it" ]]'
+end
+TAKUMI_HANDS_SHOWN=2 begin "$press_bold"
+takumi hands tell "make it bold" >/dev/null
+wait_for 5 'next_is .now reach' || true
+takumi hands pause >/dev/null
+check "takumi hands pause does what a touch does" 'wait_for 2 "mode_is paused" && ! acts | grep -q "\"part\""'
+takumi hands tell "wait" >/dev/null; sleep 0.4
+check "a wait while it waits changes nothing" 'mode_is paused'
+takumi hands tell "sigue" >/dev/null
+check "go on, said in another language than the desktop's" 'said_done'
+end
+
+# The person's own words, a part for each thing they asked: which one Hands is on, what it did so far, and that all of it is
+# done. A pause in the middle takes none of that away.
+begin '{"acts": [{"kind": "task", "name": "task", "input": {"name": "Sending the deck", "parts": ["Send Ana the signed board deck,", "tidy my downloads"], "now": 1}},
+  {"kind": "part", "name": "press", "input": {"part": "p2"}}], "events": [{"after": 0, "inbox": "control\twait"}]}
+{"acts": [{"kind": "part", "name": "press", "input": {"part": "p2"}}, {"kind": "task", "name": "task", "input": {"name": "Tidying Downloads", "now": 2}},
+  {"kind": "takumi", "name": "theme_set", "input": {"args": ["ember"]}}], "events": [{"after": 1, "inbox": "control\twait"}]}
+{"acts": [{"kind": "takumi", "name": "theme_set", "input": {"args": ["ember"]}}]}
+{"text": "Done."}'
+takumi hands tell --from voice-held "send Ana the signed board deck, then tidy my downloads" >/dev/null
+wait_for 5 'mode_is paused' || true
+now=$(jq -c '[.asked, .how, .parts, .at, .task]' "$run/state.json")
+check "what was asked, in its parts, and the one Hands is on ($now)" '[[ "$now" == "[\"send Ana the signed board deck, then tidy my downloads\",\"voice-held\",[\"Send Ana the signed board deck\",\"tidy my downloads\"],0,\"Sending the deck\"]" ]]'
+takumi hands go >/dev/null; wait_for 5 'mode_is working' || true; wait_for 5 'mode_is paused' || true
+now=$(jq -c '[.at, .task, .tally, [.did[] | [.words, .undo]]]' "$run/state.json")
+check "then the next, with what was done so far ($now)" '[[ "$now" == "[1,\"Tidying Downloads\",{\"n\":1,\"back\":0,\"final\":0},[[\"Pressed Bold in Geary\",false]]]" ]]'
+takumi hands go >/dev/null
+check "and all of it done" 'said_done && [[ "$(jq "[.at, .tally.n, .tally.back] == [2, 2, 1]" "$run/state.json")" == true ]]'
+undo=$(jq -r '.did[] | select(.undo) | .t' "$run/state.json")
+check "what can be put back is there with the time that puts it back ($undo)" '[[ -n "$undo" ]] && takumi hands undo "$undo" >/dev/null && ! takumi hands undo "$undo" >/dev/null 2>&1'
+end
+
+# --- 6c2. You first, also when you were there already: a seat that is not at rest has a hand on it. What was meant for
+# the Core is no touch, but nothing is pressed or typed while the Core has the keys: it would land there.
+TAKUMI_HANDS_SHOWN=2.5 begin "$press_bold"
+seat -
+takumi hands tell "make it bold" >/dev/null
+check "somebody already at the pointer when Hands acts: it lets go" 'wait_for 4 "mode_is paused" && ! acts | grep -q "\"part\""'
+seat 0
+takumi hands go >/dev/null
+check "at rest again and told to go on, it does" 'said_done'
+end
+TAKUMI_HANDS_SHOWN=1.6 begin "$press_bold"
+seat -; seat 0 250
+takumi hands tell "make it bold" >/dev/null
+check "a seat at rest pauses nothing" 'said_done && [[ "$(acts | grep -c "\"part\"")" == 1 ]] && ! grep -q "took over" "$t/model.jsonl.sent"'
+end
+TAKUMI_HANDS_SHOWN=2 begin "$press_bold"
+takumi hands tell "make it bold" >/dev/null
+wait_for 5 'next_is .now reach' || true
+seat 1; seat 0 1
+check "a single press, over before Hands looked, still pauses it" 'wait_for 2 "mode_is paused"'
+end
+TAKUMI_HANDS_SHOWN=0.8 begin "$press_bold"
+takumi hands tell "make it bold" >/dev/null
+wait_for 5 'next_is .now reach' || true
+at=$(nowms); printf '%s 1\n%s core\n' "$(( at - 20 ))" "$at" >> "$run/touched"
+sleep 1.6
+check "the Core has the keys: nothing is pressed until it lets go, and Hands was not paused" '! acts | grep -q "\"part\"" && mode_is working'
+seat 0
+check "then it goes on by itself" 'said_done 4 && [[ "$(acts | grep -c "\"part\"")" == 1 ]] && ! grep -q "took over" "$t/model.jsonl.sent"'
+end
+TAKUMI_HANDS_SHOWN=2 begin '{"acts": [{"kind": "part", "name": "press", "input": {"part": "p2"}}]}
+{"acts": [{"kind": "part", "name": "press", "input": {"part": "p2"}}]}
+{"text": "Done."}'
+takumi hands tell "make it bold" >/dev/null
+wait_for 5 'next_is .now reach' || true
+seat 1; at=$(nowms)
+wait_for 2 'mode_is paused' || true
+printf '%s core\n' "$(( at + 200 ))" >> "$run/touched"; sleep 0.4
+check "the press that opened the Core pauses Hands at once" 'mode_is paused'
+seat 0
+check "and only for as long as the Core is open" 'wait_for 2 "mode_is working" && said_done && [[ "$(acts | grep -c "\"part\"")" == 1 ]]'
+end
+
+# --- 6d. While the engine still thinks: a word or a touch does not wait for its answer, which is dropped; what it is
+# about to do shows before it has finished saying it.
+slow='{"delay": 6, "acts": [{"kind": "part", "name": "press", "input": {"part": "p2"}}]}
+{"text": "Done."}'
+begin "$slow"
+takumi hands tell "make it bold" >/dev/null
+wait_for 5 'grep -qs begin "$t/model.jsonl.sent"' || true; sleep 0.3
+takumi hands tell "make it italic instead" >/dev/null
+check "a word while it thinks: that answer is dropped and the new words asked at once" 'said_done 3 && ! acts | grep -q "\"part\"" && [[ "$(sent "select(.begin) | .begin" | tail -n 1)" == "(typed) make it italic instead" ]] && grep -q cancelled "$t/model.jsonl.sent"'
+check "the Core shows the newest words" '[[ "$(jq -r .asked "$run/state.json")" == "make it italic instead" ]]'
+end
+begin "$slow"
+takumi hands tell "make it bold" >/dev/null
+wait_for 5 'grep -qs begin "$t/model.jsonl.sent"' || true; sleep 0.3
+touch_it
+check "a touch while it thinks pauses it there" 'wait_for 2 "mode_is paused"'
+takumi hands go >/dev/null
+check "given back, it looks again and goes on" 'said_done 3 && ! acts | grep -q "\"part\"" && sent "select(.begin) | .begin" | tail -n 1 | grep -q "The person had the computer for a moment and has given it back"'
+end
+TAKUMI_HANDS_SHOWN=0.5 begin '{"early": true, "delay": 1.5, "notes": ["Making it bold"], "acts": [{"kind": "part", "name": "press", "input": {"part": "p2"}}]}
+{"text": "Done."}'
+takumi hands tell "make it bold" >/dev/null
+check "its first act shows while the rest of the answer is still being written" 'wait_for 1 "next_is .name Bold" && [[ "$(jq -r .step "$run/state.json")" == "Making it bold" || "$(jq -r .step "$run/state.json")" == "Press Bold" ]] && ! acts | grep -q "\"part\""'
+check "and is done once the answer is there" 'said_done && [[ "$(acts | grep -c "\"part\"")" == 1 ]]'
+end
+
+# --- 6e2. What a yes covers changes while the question stands: it is asked again about what is there now, and a yes given
+# to the one before presses nothing. The thing itself gone: the question goes too, and nothing is pressed.
+screen_now() { jq "{parts: (.parts | $1)}" "$t/see/look.json" > "$t/see/now.new" && mv "$t/see/now.new" "$t/see/now.json"; }
+look p3
+jq '.parts |= map(if .id == "p3" then .name = "To" | .text = "Ana Lima <ana@lima.pt>" else . end)' "$t/see/look.json" > "$t/see/look.new" && mv "$t/see/look.new" "$t/see/look.json"
+begin '{"acts": [{"kind": "part", "name": "press", "input": {"part": "p1"}}]}
+{"text": "Done."}'
+takumi hands tell "send it" >/dev/null
+first=$(asked '[.id, .facts[0][1]]')
+screen_now 'map(if .id == "p3" then .text = "everyone@lima.pt" else . end)'
+wait_for 5 '[[ -f "$run/ask.json" && "$(jq -c "[.id, .facts[0][1]]" "$run/ask.json")" != "$first" ]]' || true
+second=$(asked '[.id, .facts[0][1]]')
+check "who gets it changed while it was asked: a new question about who gets it now ($first, $second)" '[[ "$first" == *"ana@lima.pt"* && "$second" == *"everyone@lima.pt"* && "${first%%,*}" != "${second%%,*}" ]]'
+printf '%s yes\n' "$(jq -r '.[0]' <<< "$first")" > "$run/answer"; sleep 0.6
+check "a yes to the one before is no yes to this one" '[[ -f "$run/ask.json" ]] && ! acts | grep -q "\"part\""'
+screen_now 'map(select(.id != "p1"))'
+check "Send itself gone: nothing left to ask, nothing pressed, and that is said" 'wait_for 5 "! [[ -f \"$run/ask.json\" ]]" && said_done && ! acts | grep -q "\"part\"" && jq -es "any(.words == \"Send is gone from the screen, so nothing was pressed.\")" "$(session)" >/dev/null'
+end
+rm -f "$t/see/now.json"; look p3
+
+# --- 6e3. A part that moves while it is shown: the line comes in again where it is now, and that is what is pressed.
+TAKUMI_HANDS_SHOWN=1.2 begin "$press_bold"
+takumi hands tell "make it bold" >/dev/null
+wait_for 5 'next_is .now reach' || true
+screen_now 'map(if .id == "p2" then .x = 600 else . end)'
+check "it is shown again where it is now, for its whole time" 'wait_for 4 "next_is .x 600" && [[ "$(next .ms)" == 1200 ]] && ! acts | grep -q "\"part\""'
+check "and then pressed there" 'said_done && [[ "$(acts | jq -c "select(.kind == \"part\") | [.id, (.x | floor)]")" == "[\"p2\",620]" ]]'
+end
+rm -f "$t/see/now.json"
+TAKUMI_HANDS_SHOWN=0.4 begin "$press_bold"
+takumi hands tell "make it bold" >/dev/null
+wait_for 5 'next_is .now reach' || true
+( x=100; while [[ -f "$run/pid" ]] && (( x < 1700 )); do x=$((x + 80)); screen_now "map(if .id == \"p2\" then .x = $x else . end)"; sleep 0.15; done ) & mover=$!
+check "one that will not keep still is not chased for ever, nor pressed" 'said_done && ! acts | grep -q "\"part\"" && sent "select(.results) | .results[0].text" | grep -q "moved since the look"'
+kill "$mover" 2>/dev/null || true; wait "$mover" 2>/dev/null || true
+end
+rm -f "$t/see/now.json"
+
+# --- 6e. A question answered in words: a yes typed, or said holding the talk key; one overheard is not a yes.
+send='{"acts": [{"kind": "computer", "name": "click", "input": {"x": 922, "y": 20, "button": "left", "count": 1}}]}
+{"text": "Done."}'
+jq '.parts |= map(if .id == "p3" then .text = "Lunch on Friday" elif .id == "p4" then .text = "hunter2" else . end)' "$t/see/look.json" > "$t/see/look.new" && mv "$t/see/look.new" "$t/see/look.json"
+begin "$send"
+takumi hands tell "send it" >/dev/null
+facts=$(asked .facts)
+check "the question says what will go, as the window itself says it, and no secret ($facts)" '[[ "$facts" == "[[\"Subject\",\"Lunch on Friday\"]]" ]] && ! grep -q hunter2 "$run/ask.json"'
+takumi hands tell --from voice-free "yes" >/dev/null
+check "a yes that was overheard is no yes; the Core says how one is given" 'wait_for 2 "[[ \"\$(jq -r .say \"$run/ask.json\" 2>/dev/null)\" == true ]]" && ! acts | grep -q "\"press\""'
+takumi hands tell "go on" >/dev/null; sleep 0.4
+check "nor is go on" '[[ -f "$run/ask.json" ]] && ! acts | grep -q "\"press\""'
+takumi hands tell --from voice-held "Yes, send it." >/dev/null
+check "a yes said holding the talk key is one" 'said_done && acts | grep -q "\"press\"" && jq -e "select(.asked) | .answer == \"yes\"" "$(session)" >/dev/null'
+end
+begin "$send"
+takumi hands tell "send it" >/dev/null
+asked .id >/dev/null || true
+jq '{parts: (.parts | map(select(.id != "p1")))}' "$t/see/look.json" > "$t/see/now.new" && mv "$t/see/now.new" "$t/see/now.json"
+check "sent by the person's own hand while it was asked: the question goes, nothing is pressed, and Hands is told" 'said_done && ! [[ -f "$run/ask.json" ]] && ! acts | grep -q "\"press\"" && sent "select(.results) | .results[0].text" | grep -q "They pressed it themselves" && jq -e "select(.asked) | .answer == \"acted\"" "$(session)" >/dev/null'
+rm -f "$t/see/now.json"
+end
+look p3
+begin "$send"
+takumi hands tell "send it" >/dev/null
+asked .id >/dev/null || true
+takumi hands tell "change the subject to Friday first" >/dev/null
+check "anything else instead of a yes: not sent, and it is read" 'said_done && ! acts | grep -q "\"press\"" && [[ "$(sent "select(.results) | .said[0]")" == "(typed) change the subject to Friday first" ]] && sent "select(.results) | .results[0].text" | grep -q "said something else instead of yes"'
+end
+begin "$send"
+takumi hands tell "send it" >/dev/null
+asked .id >/dev/null || true
+takumi hands tell "stop" >/dev/null
+check "stop, as an answer, ends Hands" 'wait_for 5 "! [[ -f \"$run/pid\" ]]" && ! acts | grep -q "\"press\"" && jq -e "select(.end) | .end == \"asked\"" "$(session)" >/dev/null'
+# A choice only the person can make: pressed, said in its own words, or something else altogether.
+which='{"acts": [{"kind": "ask", "name": "ask", "input": {"question": "Which report?", "options": ["The draft", "The signed copy"]}}]}
+{"text": "Done."}'
+begin "$which"
+takumi hands tell "attach the report" >/dev/null
+check "a choice is put to the person with its options" '[[ "$(asked "[.kind, .question, .options, .countdown]")" == "[\"choice\",\"Which report?\",[\"The draft\",\"The signed copy\"],0]" ]] && mode_is waiting'
+answer 2
+check "one pressed" 'said_done && sent "select(.results) | .results[0].text" | grep -qx "The person chose: The signed copy"'
+end
+begin "$which"
+takumi hands tell "attach the report" >/dev/null
+asked .id >/dev/null || true
+takumi hands tell --from voice-free "the signed copy" >/dev/null
+check "or said" 'said_done && sent "select(.results) | .results[0].text" | grep -qx "The person chose: The signed copy"'
+end
+begin "$which"
+takumi hands tell "attach the report" >/dev/null
+asked .id >/dev/null || true
+takumi hands tell "the one from March" >/dev/null
+check "or answered in the person's own words" 'said_done && [[ "$(sent "select(.results) | .said[0]")" == "(typed) the one from March" ]]'
+end
+
+# --- 6f. What sends without a button that says so: Enter in a chat, a newline typed there, a button with no name.
+chat() { jq '.windows[0].app_id = "org.telegram.desktop" | .windows[0].title = "Ana" | .focused.app_id = "org.telegram.desktop" | .focused.title = "Ana" | .parts |= map(if .id == "p3" then .name = "Message" else . end)' "$t/see/look.json" > "$t/see/look.new" && mv "$t/see/look.new" "$t/see/look.json"; }
+chat
+begin '{"acts": [{"kind": "computer", "name": "keys", "input": {"combo": "Return", "repeat": 1}}]}
+{"acts": [{"kind": "computer", "name": "type", "input": {"text": "On my way\nSee you"}}]}
+{"text": "Done."}'
+takumi hands tell "tell Ana I am coming" >/dev/null
+question=$(asked .question)
+check "Enter in a chat sends: it is asked first ($question)" '[[ "$question" == "Press Return in Telegram? It sends." ]]'
+answer no
+wait_for 5 '[[ "$(jq -r .id "$run/ask.json" 2>/dev/null)" =~ -2$ ]]' || true
+question=$(asked .question)
+check "so does a line typed there with an Enter in it ($question)" '[[ "$question" == "Type and send it in Telegram?" ]]'
+answer no
+check "neither was sent" 'said_done && ! acts | grep -q "\"keys\"\|\"type\""'
+end
+look p3
+begin '{"acts": [{"kind": "computer", "name": "keys", "input": {"combo": "Return", "repeat": 1}}]}
+{"text": "Done."}'
+takumi hands tell "next line" >/dev/null
+check "Enter while a letter is written does not send, and is not asked about" 'said_done && [[ "$(acts | jq -r "select(.kind == \"keys\") | .combo")" == Return ]] && ! jq -e "select(.asked)" "$(session)" >/dev/null'
+end
+begin '{"acts": [{"kind": "computer", "name": "click", "input": {"x": 700, "y": 400, "button": "left", "count": 1, "final": "Pay now"}}]}
+{"text": "Done."}'
+takumi hands tell "pay it" >/dev/null
+question=$(asked '[.question, .x, .y, .w, .h]')
+check "a button its app gives no name, said by the engine to be final, is asked about where it is ($question)" '[[ "$question" == "[\"Press Pay now in Geary?\",1400,800,0,0]" ]]'
+answer no
+check "and not pressed on a no" 'said_done && ! acts | grep -q "\"press\""'
+end
+
+# --- 6g. A step taught is done when the screen says so: an idle pointer is no step done; a press that changed the part
+# is, and a word typed once it is left alone.
+begin '{"acts": [{"kind": "teach", "name": "teach", "input": {"part": "p2", "why": "Bold is here"}}]}
+{"acts": [{"kind": "teach", "name": "teach", "input": {"part": "p3", "why": "Write the subject here", "do": "type"}}]}
+{"text": "Done."}'
+takumi hands tell "show me how to make it bold" >/dev/null
+wait_for 5 'jq -e .teaching "$run/state.json" >/dev/null' || true
+touch_it ""; sleep 0.9
+check "the pointer moved, nothing changed: it still waits" 'jq -e .teaching "$run/state.json" >/dev/null && ! grep -q results "$t/model.jsonl.sent"'
+jq '{parts: (.parts | map(if .id == "p2" then .states += ["pressed"] else . end))}' "$t/see/look.json" > "$t/see/now.new" && mv "$t/see/now.new" "$t/see/now.json"
+touch_it ""
+check "Bold is on now: the step is done, and the next one shown" 'wait_for 5 "grep -qs \"Write the subject here\" \"$run/draw.json\"" && sent "select(.results) | .results[0].text" | grep -q "The person pressed something"'
+jq '{parts: (.parts | map(if .id == "p3" then .text = "Lun" else . end))}' "$t/see/look.json" > "$t/see/now.new" && mv "$t/see/now.new" "$t/see/now.json"
+touch_it ""; sleep 0.7
+jq '{parts: (.parts | map(if .id == "p3" then .text = "Lunch" else . end))}' "$t/see/look.json" > "$t/see/now.new" && mv "$t/see/now.new" "$t/see/now.json"
+touch_it ""; sleep 0.7
+check "typing is not cut short while it goes on" '[[ "$(grep -c results "$t/model.jsonl.sent")" == 1 ]]'
+check "and is done once it is left alone" 'said_done 5'
+rm -f "$t/see/now.json"
+end
+
+# --- 6h. How much of the screen its engine is shown; drawings cleared by hand; go on as the first word; a stop said.
+takumi hands sees names >/dev/null
+begin "$press_bold"
+takumi hands tell "make it bold" >/dev/null
+check "names only: no picture leaves the computer, and the engine is told to work by names" 'said_done && [[ "$(sent "select(.begin) | .picture")" == false ]] && jq -e ".sees == \"names\" and .seen.n == 0" "$run/state.json" >/dev/null && sent "select(.begin) | .seen" | grep -q "There is no screenshot: work by the named parts" && sent "select(.begin) | .seen" | grep -q "p2 toggle button “Bold” \[enabled\]"'
+end
+takumi hands sees screen >/dev/null
+begin '{"acts": [{"kind": "draw", "name": "notes", "input": {"notes": [{"text": "Sends it", "part": "p1"}, {"text": "Heavier letters", "part": "p2"}]}}, {"kind": "draw", "name": "list", "input": {"title": "Plan", "rows": ["One", "Two"]}}, {"kind": "draw", "name": "tick", "input": {"row": 0}}]}
+{"text": "Done."}
+{"text": "Done."}'
+takumi hands tell "what are these" >/dev/null
+said_done || true
+notes=$(jq -c '[.items[] | (select(.kind == "notes") | .rows[]), select(.kind == "label" and .group) | [.text, .hold.x]]' "$run/draw.json");
+# Where a note may stand is read from the picture, by python-pillow; without it they are said in the Core.
+python3 -c 'import PIL' 2>/dev/null || notes=$(jq -sc 'if any(.words == "Sends it\nHeavier letters") then [["Sends it",1800],["Heavier letters",100]] else [] end' "$(session)")
+check "several things explained at once, each joined to its own ($notes)" '[[ "$notes" == "[[\"Sends it\",1800],[\"Heavier letters\",100]]" ]]'
+check "a plan ticked in place, the next row the one being worked on" 'jq -e ".items[] | select(.kind == \"list\") | .now == 1 and [.rows[].done] == [true, false]" "$run/draw.json" >/dev/null'
+takumi hands clear >/dev/null
+check "takumi hands clear: nothing drawn, and Hands still on" 'wait_for 3 "[[ \"\$(jq \".items | length\" \"$run/draw.json\")\" == 0 ]]" && [[ -f "$run/pid" ]]'
+takumi hands tell "go on" >/dev/null
+check "with nothing to go on with, go on is an instruction like any other" 'wait_for 5 "[[ \"\$(sent \"select(.begin) | .begin\" | tail -n 1)\" == \"(typed) go on\" ]]"'
+takumi hands tell "Stop." >/dev/null
+check "stop, said, stops it" 'wait_for 5 "! [[ -f \"$run/pid\" ]]"'
+check "what Hands always does: a line added, said, kept once, taken away again" '[[ "$(takumi hands always "Write in British English")" == "Hands does that every time." ]] && [[ "$(takumi hands always "Write in British English")" == "Hands already does that every time." ]] && [[ "$(takumi hands always)" == "Write in British English" ]] && takumi hands always --remove "Write in British English" >/dev/null && [[ -z "$(takumi hands always)" ]] && ! takumi hands always --remove "never told" >/dev/null 2>&1'
+check "and it is what the engine is told" 'takumi hands always "Keep mails short" >/dev/null && [[ "$(PYTHONPATH=lib/hands python3 -c "import desk; print(desk.always())")" == "Keep mails short" ]] && takumi hands always --remove "Keep mails short" >/dev/null'
+
+exit $status

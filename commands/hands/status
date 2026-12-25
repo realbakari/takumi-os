@@ -28,7 +28,7 @@ if [[ $json == yes ]]; then
   exit 0
 fi
 if [[ $on == true ]]; then
-  mode=$(jq -r '.mode // "listening"' <<< "$state"); step=$(jq -r '.step // ""' <<< "$state")
+  mode=$(jq -r '.mode // "listening"' <<< "$state"); step=$(jq -r '[.step, .task] | map(select(. // "" != "")) | first // ""' <<< "$state")
   case "$mode" in
     paused) words "Hands · paused, you have it" ;;
     listening) if [[ -n "$step" ]]; then words "Hands · {step}" step="$step"; else words "Hands · listening"; fi ;;

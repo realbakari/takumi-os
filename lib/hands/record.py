@@ -43,13 +43,18 @@ class Record:
             except OSError:
                 pass
 
-    def write(self, **line) -> None:
-        line = {"t": round(time.time(), 3), **line}
+    def write(self, **line) -> float:
+        """One line, with its time, which names it from then on (takumi hands undo <time>): never a whole second, which
+        programs write in more than one way."""
+        t = round(time.time(), 3)
+        t = round(t + 0.001, 3) if t == int(t) else t
+        line = {"t": t, **line}
         try:
             with open(self.path, "a", encoding="utf-8") as f:
                 f.write(json.dumps(line, ensure_ascii=False) + "\n")
         except OSError:
             pass
+        return t
 
-    def act(self, words: str, kind: str, app: str = "", target: str = "", **more) -> None:
-        self.write(act=words, kind=kind, app=app, target=target, **more)
+    def act(self, words: str, kind: str, app: str = "", target: str = "", **more) -> float:
+        return self.write(act=words, kind=kind, app=app, target=target, **more)

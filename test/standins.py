@@ -24,6 +24,12 @@ MODULES = {
         function byId(id) { return null }
         function heuristicLookup(name) { return null }
     }""",
+    "SystemClock": """QtObject {
+        enum Precision { Hours, Minutes, Seconds }
+        property int precision
+        property bool enabled: true
+        property date date: new Date(2026, 5, 12, 10, 24)
+    }""",
     # A list that keeps its rows: a thing with the same <objectProp> stays in the row it has.
     "ScriptModel": """ListModel {
         property var values: []
@@ -61,7 +67,8 @@ MODULES = {
         property bool running
         property bool stdinEnabled
         property var environment
-        function write(line) {}
+        property var wrote: []              // what a test reads back of what was written to it
+        function write(line) { wrote = wrote.concat([line]) }
         property var command
         property QtObject stdout
         property QtObject stderr
@@ -82,6 +89,7 @@ MODULES = {
     }""",
     "Io/SplitParser": "QtObject { signal read(string line) }",
     "Io/StdioCollector": "QtObject { property string text; signal streamFinished() }",
+    "Wayland/IdleMonitor": "QtObject { property bool enabled; property real timeout; property bool respectInhibitors; property bool isIdle }",
     "Widgets/ClippingRectangle": "Rectangle { id: surface; clip: true; readonly property Item contentItem: surface }",
     "Widgets/IconImage": "Item { property string source; property real implicitSize; property bool asynchronous }",
 }

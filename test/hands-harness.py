@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib/hands"))
 import engine
-from harness import final_text, plan
+from harness import Early, final_text, plan
 
 
 def check_transport_retry():
@@ -39,50 +39,90 @@ check_transport_retry()
 CLI = r'''#!/usr/bin/env python3
 import json, os, sys, time
 from pathlib import Path
-argv = sys.argv
+argv, home = sys.argv, Path(os.environ["HOME"])
 def value(flag):
     return argv[argv.index(flag) + 1]
+def mode():
+    try:
+        return (home / "mode").read_text()
+    except OSError:
+        return ""
+def send(**event):
+    print(json.dumps(event), flush=True)
+def answer(data):
+    how = mode()
+    if how == "fail":
+        sys.exit("private provider error")
+    if how == "wait":
+        (home / "ready").touch()
+        time.sleep(30)
+    if how == "bad":
+        return '{"actions":[{"name":"shell","input":{}}]}'
+    if "next view" in data:
+        assert "private reply" in data and "What next" in data
+        return '{"text":"Complete"}'
+    assert "private request" in data and "private view" in data
+    return '{"note":"Changing theme","actions":[{"name":"name_task","input":{"name":"New theme"}},{"name":"theme_set","input":{"args":["private command"]}}],"text":""}'
 
+with (home / "started").open("a") as f:
+    f.write("%d %s\n" % (os.getpid(), os.getcwd()))
 assert not any(k in os.environ for k in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "CODEX_API_KEY"))
 assert value("--effort") == "low" and "--model" not in argv
-assert not any("private" in arg for arg in argv)
-data = sys.stdin.read()
+assert not any("private" in arg or "theme_set" in arg for arg in argv)
 if "-p" in argv:
-    assert value("--tools") == "" and "--strict-mcp-config" in argv
+    assert value("--tools") == "" and "--strict-mcp-config" in argv and value("--max-turns") == "1"
     assert "--no-session-persistence" in argv and "--safe-mode" in argv
-    content = json.loads(data)["message"]["content"]
-    data = content[0]["text"]
-    if len(content) > 1:
-        assert content[1]["source"]["data"] == "YWJj"
+    guide = Path(value("--system-prompt-file")).read_text()
+    assert guide.startswith("You are Hands") and "theme_set" in guide and "part_press" in guide and "private" not in guide
+    seen = ""
+    for line in sys.stdin:
+        content = json.loads(line)["message"]["content"]
+        text = content[0]["text"]
+        if len(content) > 1:
+            assert content[1]["source"] == {"type": "base64", "media_type": "image/jpeg", "data": "/9j/YWJj"}
+        with (home / "messages").open("a") as f:
+            f.write(json.dumps({"pid": os.getpid(), "text": text}) + "\n")
+        seen += text
+        reply = answer(text if "next view" not in text else seen)
+        send(type="system", subtype="init")
+        for i in range(0, len(reply), 9):
+            send(type="stream_event", event={"type": "content_block_delta", "delta": {"type": "text_delta", "text": reply[i:i + 9]}})
+        send(type="assistant", message={"content": [{"type": "text", "text": reply}]})
+        if mode() == "limit":
+            send(type="result", subtype="success", is_error=True, result="You have hit your limit\n{resets 3pm}")
+        else:
+            send(type="result", subtype="success", is_error=False, result=reply)
 else:
+    data = sys.stdin.read()
+    assert data.startswith("You are Hands") and "theme_set" in data and "part_press" in data
     assert value("--sandbox") == "read-only" and "--ephemeral" in argv
     assert value("--web-search") == "disabled" and "--ignore-user-config" in argv
     assert {"hooks", "shell_tool", "apps", "plugins", "computer_use", "unified_exec"} <= set(argv)
     if "--image" in argv:
         path = Path(value("--image"))
-        assert path.is_symlink() and path.read_bytes() == b"abc"
-assert "private request" in data and "private view" in data and "theme_set" in data
-mode = os.environ.get("RESPONSE", "")
-if mode == "fail":
-    sys.exit("private provider error")
-if mode == "wait":
-    Path(os.environ["HOME"], "ready").touch()
-    time.sleep(30)
-if mode == "bad":
-    answer = '{"actions":[{"name":"shell","input":{}}]}'
-elif "next view" in data:
-    assert "private reply" in data and "What next" in data and "private command" in data
-    assert "abc" not in data and "YWJj" not in data
-    answer = '{"text":"Complete"}'
-else:
-    answer = '{"note":"Changing theme","actions":[{"name":"theme_set","input":{"args":["private command"]}}]}'
-if "-p" in argv:
-    print(json.dumps({"type":"result","is_error":False,"result":answer}))
-else:
-    print(json.dumps({"type":"item.completed","item":{"type":"agent_message","text":answer}}))
-    if mode != "cut":
-        print('{"type":"turn.completed"}')
+        assert path.is_symlink() and path.read_bytes() == b"\xff\xd8\xffabc" and path.suffix == ".jpeg"
+    reply = answer(data)
+    if mode() == "limit":
+        send(type="turn.failed", error={"message": "You have hit your limit\n{resets 3pm}"})
+        sys.exit()
+    send(type="item.completed", item={"type": "agent_message", "text": reply})
+    if mode() != "cut":
+        send(type="turn.completed")
 '''
+
+
+class Listener:
+    def __init__(self):
+        self.heard = []
+
+    def note(self, text):
+        self.heard.append(text)
+
+    def words(self, text):
+        self.heard.append(text)
+
+    def act(self, act):
+        self.heard.append((act["kind"], act["name"]))
 
 
 def wait_for(condition):
@@ -94,52 +134,110 @@ def wait_for(condition):
 
 
 def check_cli(name, folder):
-    cli = folder / name
+    cli, mode, ready = folder / name, folder / "mode", folder / "ready"
     cli.write_text(CLI)
     cli.chmod(0o700)
     run = folder / "run"
     run.mkdir(exist_ok=True)
+    (run / "cli.left").mkdir()
     with patch.object(engine, "bridge", side_effect=AssertionError("key requested")):
-        adapter = engine.adapter_for({"engine": name, "binary": str(cli), "effort": "low"}, str(run))
+        adapter = engine.adapter_for({"engine": name, "binary": str(cli), "effort": "low"}, str(run), str(run / "manifest.json"))
+    assert not list(run.iterdir()), "what a killed engine left behind is gone"
     adapter.set_commands({"theme_set": {"usage": "<name>"}})
-    image = b"abc" if name == "claude" or hasattr(os, "memfd_create") else None
-    seen = {"text": "private view", "png": image}
+
+    def started():
+        return (folder / "started").read_text().split("\n")[:-1]
+
+    def messages():
+        return [json.loads(line) for line in (folder / "messages").read_text().splitlines()]
+
+    # Claude Code is up before the first word; Codex is started for each step.
+    adapter.ready()
+    if name == "claude":
+        wait_for((folder / "started").exists)
+    image = b"\xff\xd8\xffabc" if name == "claude" or hasattr(os, "memfd_create") else None
+    seen = {"text": "private view", "picture": image}
+    ear = Listener()
     adapter.begin("private request", seen)
-    turn = adapter.turn()
-    assert turn.stop == "ok" and turn.notes == ["Changing theme"]
-    assert turn.acts == [{"kind": "takumi", "name": "theme_set", "id": "0", "input": {"args": ["private command"]}}]
+    turn = adapter.turn(ear)
+    assert turn.stop == "ok" and turn.notes == ["Changing theme"], turn.message
+    assert [(a["kind"], a["name"]) for a in turn.acts] == [("task", "task"), ("takumi", "theme_set")]
+    assert turn.acts[1]["input"] == {"args": ["private command"]}
+    # What it is about to do shows while the rest is still being written; the task's name does not count as that.
+    assert ear.heard == (["Changing theme", ("task", "task"), ("takumi", "theme_set")] if name == "claude" else [])
     adapter.reply([dict(id="0", text="private reply", image=b"abc", error=False)],
-                  dict(text="private view next view", png=None), ["What next"])
+                  dict(text="private view next view", picture=None), ["What next"])
     assert adapter.turn().text == "Complete"
-    for problem in (["bad", "fail", "cut"] if name == "codex" else ["bad", "fail"]):
+    if name == "claude":
+        assert len(started()) == 1 and len({m["pid"] for m in messages()}) == 1, "one process for the session"
+        assert "private request" not in messages()[1]["text"] and "private command" not in messages()[1]["text"], "told only what is new"
+    for problem in ("bad", "fail", "limit", "cut")[:4 if name == "codex" else 3]:
         adapter.begin("private request", seen)
-        with patch.dict(os.environ, RESPONSE=problem):
-            turn = adapter.turn()
+        mode.write_text(problem)
+        turn = adapter.turn()
+        mode.unlink()
         assert turn.stop == "error" and not turn.acts and "private" not in turn.message
-    assert not list(run.iterdir())
+        assert problem != "limit" or turn.message == "{who} could not finish: You have hit your limit (resets 3pm)"
+        assert adapter.child is None and not list(run.iterdir()), "nothing of a failed step stays"
+    adapter.begin("private request", seen)
+    assert adapter.turn().acts[1]["name"] == "theme_set"
+    if name == "claude":
+        # A new process is told the last steps in words; so is the one that takes over after many screens.
+        assert "Complete" in messages()[-1]["text"] and "private command" in messages()[-1]["text"]
+        before = len(started())
+        adapter.LOOKS = 1
+        adapter.begin("private request", seen)
+        assert adapter.turn().acts and len(started()) == before + 1
+        del adapter.LOOKS
+
+    # The person says something new, or stops it, while it answers.
     root = engine.Engine(adapter, None, SimpleNamespace(Hands=lambda **kwargs: None), name, idle=5)
     root.locked = lambda: False
     for redirect in (True, False):
         adapter.begin("private request", seen)
         response = []
-        thread = threading.Thread(target=lambda: response.append(root.model_turn()), daemon=True)
-        with patch.dict(os.environ, RESPONSE="wait"):
-            thread.start()
-            ready = folder / "ready"
-            wait_for(ready.exists)
-            if redirect:
-                Path(root.path("inbox")).write_text("typed\tdo this instead\n")
-            else:
-                root.stopping = True
-            thread.join(3)
-        assert response == [None] and adapter.child is None
-        assert not list(run.iterdir())
+
+        def answer():
+            try:
+                response.append(root.model_turn())
+            except (engine.Spoke, engine.Stopped) as why:
+                response.append(type(why))
+        thread = threading.Thread(target=answer, daemon=True)
+        mode.write_text("wait")
+        thread.start()
+        wait_for(ready.exists)
+        mode.unlink()
+        if redirect:
+            Path(root.path("inbox")).write_text("typed\tdo this instead\n")
+        else:
+            root.stopping = True
+        thread.join(3)
+        assert response == [engine.Spoke if redirect else engine.Stopped]
+        wait_for(lambda: adapter.child is None and not list(run.iterdir()))
         ready.unlink()
         if redirect:
             assert not root.stopping and root.read_inbox() == [("typed", "do this instead")] and not root.read_inbox()
             Path(root.path("inbox")).unlink()
             adapter.begin("private request", seen)
-            assert adapter.turn().acts[0]["name"] == "theme_set"
+            assert adapter.turn().acts[1]["name"] == "theme_set"
+    adapter.close()
+    for left in ("started", "messages"):
+        (folder / left).unlink(missing_ok=True)
+
+
+def check_early():
+    '''A plan shown as it is written: never more than its note and its first act, and nothing that is not one.'''
+    for text, want in (
+            ('{"note":"A \\"b\\"","actions":[{"name":"part_press","input":{"part":"p1"}},{"name":"part_press","input":{"part":"p2"}}]}', ['A "b"', ("part", "press")]),
+            ('{"text":"Hello","actions":[]}', []),
+            ('{"actions" : [ {"name":"name_task","input":{"name":"x"}} ] }', [("task", "task")]),
+            ('{"actions":[{"name":"shell","input":{}},{"name":"part_press","input":{"part":"p1"}}]}', []),
+            ('Sure! {"note":"x"', ["x"])):
+        ear = Listener()
+        early = Early(ear, {})
+        for c in text:
+            early.more(c)
+        assert ear.heard == want, (text, ear.heard)
 
 
 def check_engine():
@@ -152,7 +250,7 @@ def check_engine():
     assert root.part_at(960, 551) is None and root.do_teach(teach)["error"] and "t" not in root.items
     del bold["local_only"]
     assert root.do_teach(teach)["teach"]
-    assert [root.items["t"][key] for key in ("x", "y", "rx", "ry")] == [960, 551, 109, 25]
+    assert [root.items["t"][key] for key in ("x", "y", "w", "h")] == [859, 534, 202, 34]
     state = lambda: json.loads((folder / "state.json").read_text())
     for words in ("go on", "explain that"):
         turn = plan('{"actions":[{"name":"teach","input":{"why":"Bold","x":12,"y":33}}]}', {})
@@ -173,8 +271,8 @@ def check_engine():
         with (folder / "inbox").open("a") as inbox:
             inbox.write("typed\t" + words + "\n")
         thread.join(3)
-        result, said, asked = results.pop()
-        assert "pressed something" not in result[0]["text"] and not asked
+        result, said = results.pop()
+        assert "pressed something" not in result[0]["text"]
         assert ("next step" in result[0]["text"]) == (words == "go on")
         assert bool(said) == (words != "go on")
         assert not state()["teaching"] and "t" not in root.items and not root.read_inbox()
@@ -213,6 +311,7 @@ with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, HOME=tmp, XDG_
                                                      OPENAI_API_KEY="test", ANTHROPIC_API_KEY="test",
                                                      CODEX_API_KEY="test", TAKUMI_HANDS_FAKE_MODEL=""):
     check_plans()
+    check_early()
     check_cli("claude", Path(tmp))
     check_cli("codex", Path(tmp))
     check_engine()
