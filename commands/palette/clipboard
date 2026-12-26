@@ -14,6 +14,8 @@ for w in clipboard paste copied history; do
   if [[ "$q" == "$w "* ]]; then topic=yes; rest=${q#"$w "}; break; fi
   if [[ ${#q} -ge 3 && "$w" == "$q"* ]]; then topic=yes; break; fi
 done
+# "clear clipboard" and "forget copied" say the verb first.
+[[ $topic == no && "$q" =~ ^(clear|empty|forget|delete)\ (the\ )?(clipboard|copied|paste)[a-z\ ]*$ ]] && { topic=yes; rest=$'\x01'; }
 [[ $topic == yes ]] || exit 0
 command -v cliphist >/dev/null && command -v jq >/dev/null || exit 0
 cliphist list 2>/dev/null | awk -F '\t' -v rest="$rest" 'rest == "" || index(tolower($2), rest) > 0' | head -n 40 |
@@ -33,4 +35,4 @@ cliphist list 2>/dev/null | awk -F '\t' -v rest="$rest" 'rest == "" || index(tol
        keywords: "clipboard paste copied history", run: ["takumi", "clipboard", "paste", $id], score: (0.97 - input_line_number * 0.0005)}
       + (if $isHex then {swatch: [$hex6]} else {} end)'
 jq -cn '{id: "clip:clear", title: "Clear the clipboard history", subtitle: "Everything copied so far is forgotten", glyph: "cross", kind: "Clipboard",
-  keywords: "clipboard paste copied history clear", run: ["takumi", "clipboard", "clear"], risk: 1, score: 0.2}'
+  keywords: "clipboard paste copied history clear empty forget delete the", run: ["takumi", "clipboard", "clear"], risk: 1, score: 0.2}'

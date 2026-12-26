@@ -145,7 +145,7 @@ CH
 # Looking around: Takumi's own system files, as the installer's system step puts them on any computer
 # (install/steps/20-system.sh: the shell, the settings a home starts with, the migrations, the services), and
 # the session, as install/steps/40-session.sh installs it but without its login screen: the disc keeps its own
-# greetd. The guide is drawn as install/steps/50-user.sh draws it; the migrations that step runs go into a
+# greetd. The guide goes in as install/steps/50-user.sh puts it; the migrations that step runs go into a
 # home that is thrown away.
 if [[ $look == 1 ]]; then
   arch-chroot "$root" /bin/bash -e >>"$work/chroot.log" 2>&1 <<'CH' || { tail -n 20 "$work/chroot.log" >&2; die "putting Takumi's desktop on the disc failed"; }

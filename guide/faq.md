@@ -1,117 +1,98 @@
 # Questions people ask
 
-Short answers to what people coming from a Mac or a Windows PC ask in their
-first weeks. Each answer links to the page that says more.
+<!-- words: faq questions answers office word excel games steam dark mode start menu -->
 
-## Where are my files?
+Find a short answer, with a link to the page that says more. The **Palette** in these answers is the search that opens
+with `Super+Space`. `Super` is the Windows key, or Command on a Mac keyboard.
 
-In your home folder, in Documents, Downloads, Music, Pictures and Videos, as
-on a Mac. `Super+E` opens Files. Screenshots go to Pictures and recordings
-to Videos. See [Files and drives](files-and-drives.md).
+## Where is the Start menu, the Dock or the menu bar?
+
+The **Core**, the bar at the bottom of the screen, takes their place. Press `Super+Space` and type the name of an app,
+a file or a setting. See [Find and open anything](finding-things.md).
 
 ## Can I still press Ctrl+C?
 
-In most apps, yes. `Super+C`, `V`, `X`, `Z`, `A`, `S`, `F`, `W`, `T` and `N`
-work in every app, the terminal included, so your hands can keep the Mac
-habit. See [Keys](keys.md).
+Yes, in most apps. `Super+C` and `Super+V` work in every app, the terminal included. See
+[Keyboard shortcuts](keys.md).
 
-## Where is the Start menu, the dock, the menu bar?
+## Where are my files?
 
-There is one capsule at the bottom of the screen instead. `Super+Space`
-grows it into the Palette, where you type the name of an app, a window, a
-setting or a file. The capsule's marks open Quick settings, and its clock
-opens Today. See [Finding things](finding-things.md).
+They are in your home folder, in Documents, Downloads, Music, Pictures and Videos. `Super+E` opens Files. See
+[Files](files-and-drives.md).
 
 ## How do I get an app?
 
-Type its name in the Palette. If you do not have it yet, the row says "Get"
-and the app's name: Enter installs it, just for you, without a password. See
-[Apps](apps.md).
+Type its name in the Palette and choose the row that says **Get**. See [Get and manage apps](apps.md).
 
 ## Can I use Microsoft Office?
 
-The Microsoft 365 apps (Word, Excel, PowerPoint, Outlook, Teams) open as web
-apps in their own windows, with their own icons. LibreOffice opens the same
-files without an account. See [Apps](apps.md).
+Yes, on the web. Word, Excel, PowerPoint, Outlook and Teams open in windows of their own with your Microsoft account.
+LibreOffice opens the same files without an account. See [Get and manage apps](apps.md).
 
 ## Can I run a Windows app?
 
-Takumi can set up Windows in a window of its own, for the app that has no
-other way. It downloads Windows from Microsoft and takes 20 to 40 minutes the
-first time. See [Apps](apps.md).
+Often. Takumi can run Windows in a window of its own, with a Windows license you provide. It needs 8 GB of memory and
+40 GB of space. See [Run Windows apps and games](windows-apps-and-games.md).
 
 ## Can I play games?
 
-Type `steam` and press Enter on **Get Steam**: it installs Steam with the
-graphics drivers your games need. Xbox controllers work by cable and over
-Bluetooth. See [Apps](apps.md).
+Yes, on a PC with an Intel or AMD processor. Type `steam` and choose **Get Steam**. Xbox
+controllers work by cable and over Bluetooth. See [Run Windows apps and games](windows-apps-and-games.md).
 
 ## Is there a dark mode?
 
-Most themes are dark. Each theme also changes through the day, warmer at
-dawn and dimmer at night. Type `theme` to choose one; each shows itself
-before you choose it. See [Making it yours](making-it-yours.md).
+Yes. Type `dark theme` to see the dark themes, or `light theme` for the light ones. See
+[Look and feel](making-it-yours.md).
 
-## Can a window float on top, like on a Mac?
+## Can a window float on top of the others?
 
-Windows sit side by side on a strip and never cover one another. When you
-want one to float, `Super+Ctrl+↑` lifts it off the strip, and the same keys
-put it back. See [Windows](windows.md).
+Yes. Press `Super+Ctrl+↑`, and again to put it back. See [Windows and the Strip](windows.md).
 
-## Can I share just one window in a call, and switch?
+## Can I share one window in a call?
 
-Yes. When the call asks what to share, choose **niri Dynamic Cast Target**,
-then type `share` and choose **Share only the window I am in**, **Share the
-whole screen** or **Share nothing for now**, as often as you like. Your
-messages wait until you stop. See [Screenshots and recording](capture.md).
+Yes. When the call asks what to share, choose the window. To change it during the call, choose **niri Dynamic Cast
+Target** instead, then type `share` in the Palette. See [Record the screen](recording.md).
 
-## How do I change the clock to 12 or 24 hours, or the time zone?
+## How do I change the clock or the time zone?
 
-Type `clock` in the Palette. The rows choose the 12-hour or the 24-hour
-clock, set the time zone by typing a city, and can let the time zone follow
-you as you travel. That last one is off until you turn it on. See
-[Finding things](finding-things.md).
+Type `clock` in the Palette. The rows change between 12 and 24 hours and set the time zone. See
+[Time, reminders and Today](time-and-reminders.md).
 
-## Does Takumi send anything about me anywhere?
+## Can I use Takumi in my language?
 
-Nothing is sent to Takumi. The assistant sends nothing until you choose an
-engine for it. The weather in Today and a time zone that follows you are
-both off until you turn them on, and each says which service it asks. See [Privacy and security](privacy-and-security.md) and
-[The assistant](the-assistant.md).
+Your apps can use almost any language. Takumi's own words come in eight: English, Spanish, French, German, Portuguese
+(Brazil), Japanese, Chinese (Simplified) and Swahili. See [Languages and typing](languages-and-typing.md).
+
+## Does Takumi send anything about me?
+
+Takumi sends nothing about you to its makers. The assistant sends nothing until you choose a service for it. The
+weather is off until you turn it on. See [Passwords, locking and privacy](privacy-and-security.md).
 
 ## Will an update restart my computer while I work?
 
-No. An update is prepared beside the system you are using and waits for the
-next time you restart. If the new one does not start, the computer goes back
-to the one that worked. See [Updates and going back](updates-and-going-back.md).
+No. An update waits until you restart. If the new system does not start, the computer goes back to the one that
+worked. See [Updates and going back](updates-and-going-back.md).
 
 ## What if I do not like an update?
 
-Type `go back` and press Enter on **Go back to the previous system**. See
+Type `go back` and choose **Go back to the previous system**. See
 [Updates and going back](updates-and-going-back.md).
 
 ## Is my disk encrypted?
 
-If you chose encryption during setup, yes: one password opens the disk and
-logs you in, and a recovery code you wrote down opens it if you forget the
-password. See [Installing Takumi](installing.md) and
-[Privacy and security](privacy-and-security.md).
+Yes, if you installed Takumi from its USB stick. Your password opens the disk, and so does your recovery code. See
+[Passwords, locking and privacy](privacy-and-security.md).
 
 ## How do I give the computer to someone else?
 
-Type `erase` and press Enter on **Erase this computer**. It removes every
-account and its files, saved Wi-Fi, pairings and fingerprints, and keeps the
-apps. See [Installing Takumi](installing.md).
-
-## Can I use Takumi in my own language?
-
-Apps can, and so can the dates and the keyboard. Takumi's own words, in the
-capsule, setup and the lock screen, follow it in English, Spanish, French,
-German, Portuguese (Brazil), Japanese, Chinese (Simplified) and Swahili, and
-stay English in other languages for now. See
-[Languages and typing](languages-and-typing.md).
+Type `erase` and choose **Erase this computer**. It removes your account and files and keeps the apps. See
+[Install Takumi](installing.md#erase-a-computer-to-start-again).
 
 ## Something does not work. Where do I start?
 
-`Super+Space`, type `something is wrong`. See
-[When something is wrong](when-something-is-wrong.md).
+Type `something is wrong` in the Palette. Then see [Fix a problem](when-something-is-wrong.md).
+
+## Learn more
+
+- [Your first hour](your-first-hour.md): the few things to learn first.
+- [Where things are now](coming-from.md): the Takumi name for what you knew.

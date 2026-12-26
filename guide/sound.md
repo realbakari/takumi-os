@@ -1,132 +1,90 @@
 # Sound
 
-This page is about what you hear and what the computer hears: where sound
-goes, the volume for everything or for one app, the microphone and the mark
-that shows while it is in use, Bluetooth headphones, and how good the sound
-is.
+Change the volume, choose where sound goes, and see which app uses the microphone.
 
-| | Mac | Windows | Takumi |
-|---|---|---|---|
-| The volume | Sound in Control Center | Quick Settings (`Win+A`) | `Super+I`, or the volume keys |
-| Choose speakers or headphones | Sound in Control Center | the arrow by the volume | the arrow by Volume in Quick settings, or type `sound` |
-| One app quieter | not built in | Volume mixer | App volumes, under that arrow |
+<!-- words: audio volume mute speakers headphones hdmi microphone mic loud quiet output input music media keys -->
+
+`Super` is the Windows key, or Command on a Mac keyboard. The Core is the bar at the bottom of the screen, and the
+Palette is the search that opens with `Super+Space`.
 
 ## Change the volume
 
-The volume keys step the sound by 5%. With `Alt` they step by 1%, and with
-`Shift` they go all the way up or to silent. The mute key mutes and unmutes.
-Turning the sound up also unmutes it.
+Use the volume keys on your keyboard. The mute key turns the sound off and on.
 
-Without keys, press `Super+I` and drag the **Volume** level in Quick
-settings; its icon mutes. The mouse wheel over the marks at the right of the
-capsule turns the sound up or down too.
+| Keys | What they do |
+|---|---|
+| Volume keys | Change the volume by 5% |
+| `Alt` + volume keys | Change it by 1% |
+| `Shift` + volume keys | Go to full volume, or to silent |
 
-In the Palette, type `volume` for **Mute** and the rows "Volume 25%" to
-"Volume 100%".
+Without those keys, press `Super+I` to open Quick settings and drag **Volume**.
 
 ## Choose where sound goes
 
-Press `Super+I`, then the arrow next to Volume. The **Sound** panel lists
-each output under Output: Speakers, Headphones, HDMI, or a Bluetooth
-headset by its name. Press one to send sound there.
+What is playing moves at once to the speakers or headphones you choose:
 
-Or type `sound` in the Palette. The output in use says "Sound goes here ·
-60%"; the others say "Enter to send sound here". Three letters of a name
-find it: `hdm` finds HDMI.
+1. Press `Super+I`.
+2. Press the arrow next to **Volume**. The **Sound** panel opens.
+3. Under **Output**, choose the speakers, the headphones or a screen.
 
-Whatever is playing moves along at once, so the song follows you to the
-headphones. `Shift` with the mute key goes to the next output, and the
-capsule names it, such as "Sound: AirPods Pro".
+<!-- try: sound | Open sound -->
 
-Plugging in a monitor does not take the sound away from where it was.
+With a keyboard, press `Shift` and the mute key to go to the next output. The Core names it.
 
 ## Give one app its own volume
 
-In the **Sound** panel, App volumes shows a level for each app that is
-playing. Drag it, or press its icon to mute that app alone.
+The app has to be playing something:
 
-In the Palette, each app playing has a row, such as "Firefox · 75%", with
-what it plays under it. Enter steps it down: 100, 75, 50, 25, mute, and back
-to 100.
+1. Press `Super+I`, then the arrow next to **Volume**.
+2. Under **App volumes**, drag the app's level. To mute only that app, press its icon.
 
-## Media keys
+## Mute or choose the microphone
 
-Play pauses and plays, Next and Previous skip, and with `Alt` they jump ten
-seconds. With two music or video apps open, `Shift` with Play moves the keys
-to the next app, and the capsule names it. `Alt` with Play pauses every app
-that is playing. In the Palette, "Media keys: Spotify" shows which app they
-control.
+The **Microphone** switch in Quick settings mutes it and says whether it is in use. The microphone key does the same. On
+a keyboard without one, press `Alt` and the mute key.
 
-## The microphone
+To use another microphone:
 
-The **Microphone** switch in Quick settings mutes it and says "On",
-"In use" or "Muted". The microphone key on your keyboard does the same; on a
-keyboard without one, `Alt` with the mute key does. `Shift` with the
-microphone key goes to the next microphone.
+1. Press `Super+I`, then the arrow next to **Volume**.
+2. Under **Microphone**, choose one.
+3. Optional: Press **Test** and speak. The level moves when the microphone hears you.
 
-To choose a microphone, use the list under Microphone in the **Sound**
-panel, or type `microphone` and press Enter on "Enter to use this
-microphone". The row **Mute the microphone** mutes it, and **Unmute the
-microphone** brings it back.
+<!-- try: microphone | Open the microphone -->
 
-## Who is listening
+## See who is listening
 
-While any app records from the microphone, a microphone mark sits in the
-capsule with the app's name and how long it has listened. Click it to see who: a row such as "Zoom is
-using the microphone" comes first. While an app uses the camera, a camera
-mark shows beside it.
+While an app uses the microphone, the Core shows a microphone with the app's name and for how long. Click it to see the
+app and to mute the microphone. A camera appears there while an app uses the camera.
 
-The camera mark sees apps that ask for the camera the usual way, which most
-browsers do. An app that opens the camera directly is not seen.
+> [!NOTE]
+> An app that opens the camera directly, without asking the system, does not show. Most browsers ask.
 
-## Bluetooth headphones
+## Control music from the keyboard
 
-Pair them once (see [Bluetooth and phones](bluetooth-and-phones.md)). After
-that, they connect by themselves at login when they are on and nearby, and
-when they connect, sound moves to them. If you choose another output while
-the headphones connect, your choice wins. When the headphones disconnect,
-Takumi asks compatible players to pause. Other apps may keep playing
-through the speakers.
+The media keys work with the app that plays:
 
-Headphones play music in high quality. While an app uses their microphone,
-for a call, the sound drops to call quality; when the call ends it goes back
-by itself. Type `bluetooth sound` and choose **Bluetooth sound quality** to
-see how the sound travels, for example "AirPods Pro · AAC · good quality".
+| Keys | What they do |
+|---|---|
+| Play, Next, Previous | Pause or play, and skip |
+| `Alt` + Next or Previous | Jump ten seconds |
+| `Alt` + Play | Pause every app |
+| `Shift` + Play | Control the next music or video app |
 
-## Sound quality
+## Make the sound better
 
-Type `sound` and look at the bottom rows:
+Two settings and one check can help:
 
-- **Sound: Balanced** is where every computer starts. It uses less battery
-  and never crackles.
-- **Sound: Studio quality** plays each song at its own sample rate with a
-  short delay, for hi-res music, recording and instruments.
+- **Laptop speakers sound thin:** in the Palette, type `tune speakers` and press Enter on the row that offers it.
+  Choose the row again to go back.
+- **You record music or listen to hi-res files:** type `studio quality` and choose **Sound: Studio quality**. For
+  longer battery life, go back to **Sound: Balanced**.
+- **Bluetooth headphones sound dull:** an app is probably using their microphone, which lowers the quality. Choose
+  another microphone, or end the call.
 
-The change is at once and stays.
+There is no setting yet for the balance between left and right.
 
-## Laptop speakers
+## Learn more
 
-Laptop speakers are small and can sound thin. A tuning shapes their sound
-and stops it from distorting when turned up. Headphones on the same jack are
-left alone.
-
-If Takumi knows your laptop, the row reads "Speakers tuned for this laptop",
-and Enter lets you hear them as they are. On other laptops, **Tune the
-speakers** tries a general tuning. Only the general tuning ships so far.
-
-## Not there yet
-
-- A balance between left and right.
-- A test sound.
-- Choosing a Bluetooth headset's mode by hand.
-
-## At a terminal
-
-```
-takumi audio volume 30
-takumi audio output Headphones
-takumi audio mic mute
-takumi audio codec
-takumi audio quality studio
-takumi audio tuning on
-```
+- [Connect headphones](bluetooth-and-phones.md): pair them once, and they connect by themselves.
+- [Fix a problem](when-something-is-wrong.md): when there is no sound at all.
+- [Control what apps see](privacy-and-security.md): the camera, your location and more.

@@ -106,7 +106,7 @@ fi
 if (( portal > 0 )); then
   row windows:share:stop "Stop sharing the screen" "Every share an app started ends now" display "$share_kw stop end" no takumi screen share stop
 elif (( dynamic == 0 )); then
-  row windows:share:how "Share a screen you can change as you go" "In the call, share \"niri Dynamic Cast Target\": it starts empty, then you choose here" display \
+  row windows:share:how "Share a screen you can change as you go" "In the call, share \"Choose as you go\": it starts empty, then you choose here" display \
     "$share_kw dynamic choose window how" no takumi screen share
 fi
 

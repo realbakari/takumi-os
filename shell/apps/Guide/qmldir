@@ -1,0 +1,11 @@
+singleton Sizes 1.0 Sizes.qml
+GuideModel 1.0 GuideModel.qml
+GuidePage 1.0 GuidePage.qml
+Front 1.0 Front.qml
+Names 1.0 Names.qml
+Found 1.0 Found.qml
+Reading 1.0 Reading.qml
+WayRow 1.0 WayRow.qml
+Part 1.0 Part.qml
+Holds 1.0 Holds.qml
+Prose 1.0 Prose.qml

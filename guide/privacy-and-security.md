@@ -1,181 +1,118 @@
-# Privacy and security
+# Passwords, locking and privacy
 
-This page covers locking the computer, your password, your finger, the
-encrypted disk, why the computer sometimes asks for your password, the
-firewall, Secure Boot, the microphone and camera, and what Takumi sends over
-the internet. Type `security` in the Palette to see what this computer can do.
+Lock the screen, change your password, unlock with a finger, and control which apps use the camera and your location.
 
-| | Mac | Windows | Takumi |
-|---|---|---|---|
-| Lock the screen | `Ctrl+Cmd+Q` | `Win+L` | `Super+L` |
-| Change your password | Users & Groups | Sign-in options | "Change your password" in the Palette |
-| Unlock with a finger | Touch ID | Windows Hello | "Unlock with your finger" |
-| Encrypt the disk | FileVault | BitLocker | always on, from the install |
+<!-- words: security lock password fingerprint finger encryption recovery code secure boot camera location permissions tracking keyring profile picture yubikey -->
+
+`Super` is the Windows key, or Command on a Mac keyboard. The Palette is the search that opens with `Super+Space`, and
+the Core is the bar at the bottom of the screen. To see how this computer is protected, type `security` in the Palette.
 
 ## Lock the screen
 
-Press `Super+L`, press the lock button at the top of Quick settings
-(`Super+I`), or type `lock` and choose "Lock screen". The screen also locks by
-itself after some minutes without use, and right before the computer sleeps;
-[Power and battery](power-and-battery.md) says how to change the minutes.
+Press `Super+L`. To unlock, type your password and press Enter.
 
-![The lock screen](../docs/screens/lock.jpg)
+The screen also locks by itself when you are away, and before the computer sleeps. You can
+[choose after how many minutes](power-and-battery.md#choose-when-the-screen-locks).
 
-The lock screen shows the time, the date, your picture and name, and one
-field. Type your password and press Enter; typing goes straight to the field.
-Open Quick settings and choose the person button to change the picture.
-Select a photo in Files, check the circular crop and choose **Use picture**.
-To clear your photo, choose the bin and confirm **Remove**.
+After ten wrong passwords in a row, wait two minutes before you try again.
 
-Along the bottom it shows playback controls without track or artist names,
-the keyboard layout when you have
-more than one (a press moves to the next, so your password goes in the layout
-you made it in) and the battery. When your typing comes out in capitals, it
-says "Caps Lock is on".
+## Change your password
 
-After ten wrong passwords in a row, the account waits two minutes before it
-takes another, and the lock screen says "Locked for 2 minutes".
+One password opens the disk, the login screen, the lock screen and your saved app passwords. To change it:
 
-## Your password
+1. In the Palette, type `password` and choose **Change your password**.
+2. Type the password you have now.
+3. Type the new one twice. It needs at least six characters.
 
-One password does everything: it opens the disk when the computer starts, the
-login screen, the lock screen, the login keyring, and the approvals the system
-asks for.
+<!-- try: change your password | Change your password -->
 
-To change it, type `password` and choose "Change your password". The Core asks
-for your password, then the new one twice. The new one needs six characters
-or more. It changes for your account, the disk and the
-login keyring at once, and your recovery code keeps working.
-
-## The login keyring
-
-Apps keep their own passwords, such as a mail account's, in the login
-keyring. It opens with the password you type at the login screen, so no app
-asks for it. After a start, nothing was typed at the login screen, so the
-keyring opens the first time you unlock the lock screen with your password;
-before that, an app that needs it asks once.
+Your recovery code stays the same.
 
 ## Unlock with your finger
 
-On a computer with a fingerprint reader, type `fingerprint` and choose
-"Unlock with your finger". The Core draws a fingertip, and each time you
-touch the sensor the next ridge lights up, so you can see how far along it
-is ("3 of 8"). If a touch does not count, the drawing gives a small shake and
-the words say what to do, such as "Lift your finger, then try again". When
-every ridge is lit, it says "Fingerprint saved · unlock and approve with it";
-press **Lock and try it** to try it on the lock screen. The first time it
-asks for your password once. Enter on the row again adds another finger.
+This needs a fingerprint reader:
 
-Your finger then unlocks the lock screen, where a finger mark sits under the
-field, and answers approvals that apps ask for. Typing your password still
-works at once. Your finger does not work at the login screen after a start,
-for Takumi's own changes in the Core, or with the lid closed. After three
-wrong fingers it asks for your password. "Stop unlocking with your finger"
-removes your fingerprints.
+1. In the Palette, type `fingerprint` and choose **Unlock with your finger**.
+2. Touch the reader, lift your finger, and repeat until the drawing is full.
+3. Type your password when the Core asks for it.
 
-## The encrypted disk and the recovery code
+<!-- try: fingerprint | Set up your finger -->
 
-The disk is encrypted from the install: someone who takes the computer gets
-nothing from it. When the computer starts, it asks for your password under
-the 匠 tile, then opens your desktop without a second login.
+Your finger now opens the lock screen and approves changes that apps ask for. After the computer starts, and for
+Takumi's own changes, you still type your password.
 
-If you forget your password, type the recovery code instead, with its dashes
-or without. You get the code at the end of the install; to make a new one,
-type `recovery code` and choose "New recovery code". See
-[Installing Takumi](installing.md#your-recovery-code).
+To add another finger, choose the row again. To remove them all, choose **Stop unlocking with your finger**.
 
-On a computer with a security chip (TPM 2.0) and Secure Boot on, "Open the
-disk by itself" lets the chip open the disk at the start, and the login
-screen asks for your password instead. It asks for your password before it
-changes anything. Your password and the recovery code still work. A password at
-every start is still the stronger choice.
+## Get a new recovery code
 
-## When the computer asks for your password
+The disk is encrypted, so nobody can read it without your password. The recovery code from the installation opens it if
+you forget the password. If you lost the code:
 
-When an app or a Takumi command needs to change the system, such as opening a
-disk, adding a printer, updating firmware or changing the firewall, the Core
-asks for your password in the lock screen's field, above everything else. Its
-title says what is being done: "Updating Takumi needs your password". Nothing
-opens a separate window, and nothing writes the password down. Esc says
-no. If your finger is set up, an app's approval asks for it first, for ten
-seconds, then for the password.
+1. In the Palette, type `recovery code` and choose **New recovery code**.
+2. Follow the Core, and write the new code down.
+3. Keep it away from the computer.
 
-## The firewall
+<!-- try: recovery code | New recovery code -->
 
-Takumi turns away connections that other devices start, and lets out what
-this computer starts. A café's Wi-Fi cannot reach anything you never meant to
-offer. Type `firewall` to see how it stands, such as "Firewall · On · 1 app
-allowed".
+## Control which apps use the camera and your location
 
-When an app needs to be reached, such as LocalSend receiving a file, it has a
-row: "Allow LocalSend". The Core says what the app does, asks you, then asks
-for your password. "Block LocalSend" closes it again. "Turn the firewall off"
-asks first and keeps your rules for when it is on again.
+An app asks in the Core the first time it wants the camera, your location or a screenshot. To change an answer later:
 
-## Secure Boot
+1. In the Palette, type `permissions`. Each row says what an app may do.
+2. Choose a row to forget the answer. The app asks again the next time.
 
-With Secure Boot on, the computer starts only what this computer's own keys
-signed. Type `secure boot`:
+<!-- try: permissions | See app permissions -->
 
-- "Secure Boot is on" says so.
-- "Turn on Secure Boot" with "Off · Enter shows how": in the firmware's
-  settings, under Secure Boot, choose "Reset to Setup Mode" or "Clear All
-  Keys", keep Secure Boot on, then come back. It offers to restart straight
-  into those settings. If the firmware kept its old keys, open it again: it
-  says what to look for. If Takumi does not start afterwards, turn Secure Boot
-  off in the firmware's settings; your files are not touched.
-- "Turn on Secure Boot" with "The firmware is ready": Takumi makes this
-  computer's own keys and signs itself with them: every system you can go
-  back to becomes one signed file, so going back still starts with Secure
-  Boot on. With Windows on the computer, it says first that BitLocker may ask
-  for its recovery key once. Microsoft's keys stay, so Windows and graphics
-  cards keep working.
+Apps can use the microphone without asking. While one does, the Core shows a microphone with the app's name. Click it to
+mute the microphone. A camera shows the same way.
 
-Making the keys is a big change, so its question, "Make this computer's own
-keys and sign Takumi with them?", has no default answer: Enter alone does
-nothing, `Shift+Enter` goes ahead, and Esc changes nothing. The keys are made
-on this computer and never leave it.
+> [!NOTE]
+> An app that opens the camera directly, without asking the system, does not show. Most browsers ask.
 
-## The microphone and camera
+## Know when to type your password
 
-While any app records the microphone, a microphone mark sits in the capsule
-at the bottom of the screen with words such as "Studio · microphone · 4:12":
-who is listening, and for how long. A click on it opens the microphone rows.
-When a window fills the screen and the capsule steps away, a small pill with
-the same mark stays. While an app uses the camera through the system's camera
-permission, a camera mark shows beside it. An app that opens the camera
-directly, without asking, is not seen; most browsers ask.
+The Core asks for your password when something changes the system, such as an update, a new printer or the firewall. It
+says what needs it. If you did not start that change, press `Esc`.
 
-The Microphone disc in Quick settings mutes the microphone and says "Muted",
-"In use" or "On".
+An app can also ask for your saved passwords once after a start. The keyring that holds them opens when you unlock the
+screen with your password.
 
-## When you share your screen
+## Know what others see when you share your screen
 
-While a call or a stream shows your screen, Takumi keeps what is yours out
-of it:
+While a call shows your screen, the Core shows **Sharing**. Messages wait until you stop, except urgent ones. Password
+managers show as a black area, and codes to scan stay hidden until you press Enter. To change what is shared or stop,
+click **Sharing**.
 
-- messages from your apps wait until you stop sharing, so nobody reads them
-  over your shoulder; urgent ones still show;
-- a QR code on a card (sharing your Wi-Fi, remote help) stays hidden until
-  you press Enter;
-- password managers (KeePassXC, Secrets, Bitwarden, 1Password) show as a
-  black rectangle to the people watching, and normally to you;
-- an amber **Sharing** mark in the capsule says it is on; a click on it stops
-  it or changes what is shared.
+## Know what Takumi sends over the internet
 
-More in [Screenshots and recording](capture.md).
+Takumi does not report what you do. It uses the internet for these things:
 
-## What Takumi sends over the internet
+- **Updates:** once a day it asks what is new, but not on a connection you pay for by the amount.
+- **Networks:** it checks whether a Wi-Fi network has a sign-in page.
+- **The assistant:** what you ask goes to the service you chose. [Ask Takumi](the-assistant.md) says what is sent.
+- **Weather and automatic time zone:** off until you turn them on.
+- **Backups to a cloud:** encrypted before they leave this computer.
 
-Nothing phones home. What does use the network:
+Dictation is written down on this computer, and the recording never leaves it.
 
-- **Updates**: once a day it asks the package servers what is new, never on a
-  metered network.
-- **The assistant**: it talks to the service you chose, and only when you ask
-  it something. See [The assistant](the-assistant.md).
-- **Dictation** is written down on this computer; the sound never leaves it.
-- **Location and weather** are off until you turn them on. "Find it online" in
-  setup asks ipinfo.io once, only when you press it.
-- **Backups** to a cloud are encrypted on this computer before they leave.
-- **Wi-Fi** checks whether a network wants a sign-in page, as hotels and
-  cafés do.
+## Turn on Secure Boot
+
+With Secure Boot, the computer starts only systems signed with its own keys:
+
+1. In the Palette, type `secure boot` and choose **Turn on Secure Boot**.
+2. If the Core asks to restart into the firmware settings, press Enter.
+3. There, under Secure Boot, choose **Reset to Setup Mode** or **Clear All Keys**, and keep Secure Boot on.
+4. Start Takumi, and choose **Turn on Secure Boot** again.
+5. Press `Shift+Enter` to make the keys, and type your password.
+6. Restart when the Core asks.
+
+If Takumi does not start afterwards, turn Secure Boot off in the firmware settings. Your files are not touched.
+
+> [!WARNING]
+> If Windows is on this computer too, have its BitLocker recovery key ready. Windows can ask for it once.
+
+## Learn more
+
+- [Choose what others can reach](vpn-and-firewall.md): the firewall, and a VPN.
+- [Back up your files](backups.md): for when the computer is lost or broken.
+- [Make it yours](making-it-yours.md): the look of your desktop.

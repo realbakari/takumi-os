@@ -79,9 +79,9 @@ fi
 check "the skill's words are the language's (./test/kata --write)" 'diff <(skill_page) "$skill/SKILL.md"'
 check "and its errors" 'diff <(skill_errors) "$skill/references/errors.md"'
 for f in "$skill"/examples/*.kata; do check "the skill's own $(basename "$f") has no mistakes, and asks for no more than it uses" '[[ "$(takumi kata check "$f" --json)" == *"\"unused\":[]"* ]] && grep -q "$(basename "$f")" "$skill/SKILL.md"'; done
-for c in $(grep -ohE 'takumi kata [a-z]+' "$skill/SKILL.md" docs/kata.md guide/the-assistant.md | awk '{ print $3 }' | sort -u); do check "what is taught exists: takumi kata $c" '[[ -x "$repo/commands/kata/$c" ]]'; done
+for c in $(grep -ohE 'takumi kata [a-z]+' "$skill/SKILL.md" docs/kata.md guide/kata.md | awk '{ print $3 }' | sort -u); do check "what is taught exists: takumi kata $c" '[[ -x "$repo/commands/kata/$c" ]]'; done
 # Whole katas printed in the docs are katas: what a reader copies must work.
-awk -v d="$t/doc" '/^```/ { if (on) { close(f); on = 0 } else { n++; on = 1; f = d n ".kata" } next } on { print > f }' docs/kata.md guide/the-assistant.md "$skill/SKILL.md"
+awk -v d="$t/doc" '/^```/ { if (on) { close(f); on = 0 } else { n++; on = 1; f = d n ".kata" } next } on { print > f }' docs/kata.md guide/kata.md "$skill/SKILL.md"
 for f in "$t"/doc*.kata; do grep -qE '^(plan|app) "' "$f" || continue; check "a kata printed in the docs has no mistakes: $(grep -E '^(plan|app) ' "$f")" '[[ "$(takumi kata check "$f" --json)" == *"\"unused\":[]"* ]]'; done
 
 # --- What a line becomes ---

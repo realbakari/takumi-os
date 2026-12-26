@@ -7,6 +7,7 @@ import Quickshell
 import Quickshell.Io
 import "../Look"
 import "../Look/Recent.js" as Recent
+import "../Look/Atlas.js" as Atlas
 
 QtObject {
     id: sw
@@ -23,7 +24,13 @@ QtObject {
     property bool oneApp: false          // only one app's windows: Super+`
     property string app: ""
     property var ids: []                 // as they stood at the first press: the row does not reorder under you
-    readonly property var windows: ids.map(id => niri.windows.find(w => w.id === id)).filter(w => !!w)
+    readonly property var all: ids.map(id => niri.windows.find(w => w.id === id)).filter(w => !!w)
+    // Typing finds one: only those it fits stay in the row (Core/Switcher.qml knows what is said of each).
+    property string query: ""
+    property var says: w => [w.title ?? ""]
+    readonly property bool finding: query.trim() !== ""
+    readonly property var fits: { const out = {}; if (finding) for (const w of all) out[w.id] = Atlas.hit(query, says(w)); return out; }
+    readonly property var windows: finding ? all.filter(w => fits[w.id] > 0) : all
     property int from: -1                // the window you were in
     property bool leaving: false         // let go, and niri is on its way to the window
     // The window you are in, also while the Core has the keyboard and niri calls none of them focused.
@@ -44,13 +51,14 @@ QtObject {
         gone.stop(); leaving = false;
         core.close();
         output = niri.focusedOutput;
-        told = false;
+        told = false; query = ""; lifted = false;
         active = true;
         holding.restart(); deaf.restart();
     }
     function step(by, app) {
         if (leaving) return;
         if (app && !oneApp) {
+            query = "";
             const w = niri.windows.find(x => x.id === chosen);
             ids = windows.filter(x => appOf(x) === appOf(w)).map(x => x.id);
             oneApp = true;
@@ -58,6 +66,28 @@ QtObject {
         chosen = Recent.step(windows.map(w => w.id), chosen, by);
         if (unsure.running) unsure.restart();
     }
+    // What is typed: the best of what it finds is chosen, and with the words gone again the row is as it stood.
+    function seek(words) {
+        if (!active || leaving) return;
+        query = words.replace(/^\s+/, "").slice(0, 60);
+        chosen = finding ? Recent.best(windows.map(w => w.id), fits, from) : Recent.first(ids, from, 1);
+        show();
+        if (unsure.running) unsure.restart();
+    }
+    // The nth in the row, there at once.
+    function nth(n) { const w = windows[n - 1]; if (active && !leaving && w) { chosen = w.id; commit(); } }
+
+    // Super let go. With another key at the same moment it was not a hand: the keyboard's own layer (default/keyd) lifts
+    // Super for a letter it gives Ctrl, and puts it back when the letter is let go. So it waits a moment to be sure.
+    property bool lifted: false
+    property Timer settle: Timer { interval: 20; onTriggered: { sw.lifted = false; sw.commit(); } }
+    function letGo() { if (active && !leaving && !lifted) settle.restart(); }
+    function keyDown(held) {
+        if (held) lifted = false;
+        else if (settle.running) lifted = true;
+        settle.stop();
+    }
+    function keyUp() { if (lifted) settle.restart(); }
     function choose(id) { if (active && !leaving && ids.includes(id)) chosen = id; }
     function show() { if (active && !leaving && !shown) { shown = true; holding.stop(); } }
     function closeChosen() { if (active && chosen > 0) niri.action(["close-window", "--id", String(chosen)]); }
@@ -72,8 +102,8 @@ QtObject {
     property Timer gone: Timer { interval: 60; onTriggered: sw.end() }
     function cancel() { if (!leaving) end(); }
     function end() {
-        active = false; shown = false; leaving = false;
-        gone.stop(); holding.stop(); deaf.stop(); unsure.stop();
+        active = false; shown = false; leaving = false; query = ""; lifted = false;
+        settle.stop(); gone.stop(); holding.stop(); deaf.stop(); unsure.stop();
     }
     function go(id) {
         if (minimised.includes(id)) Quickshell.execDetached(["takumi", "window", "act", "restore", String(id)]);
@@ -95,7 +125,7 @@ QtObject {
             sw.told = true; sw.unsure.stop(); sw.deaf.stop();
             if (!held) sw.commit();
         }
-        function onReleased() { sw.commit(); }
+        function onReleased() { sw.letGo(); }
     }
     onActiveChanged: if (active && ear.item) ear.item.listen()   // the keyboard was plugged in later
     property Timer holding: Timer { interval: Style.switchDwell; onTriggered: sw.show() }
@@ -107,8 +137,9 @@ QtObject {
     property var stood: []
     onWindowsChanged: {
         const now = windows.map(w => w.id);
-        if (active && !now.length) end();
-        else if (active && chosen > 0 && !now.includes(chosen)) chosen = Recent.heir(stood, now, chosen);
+        if (active && !all.length) end();
+        else if (active && !finding && chosen > 0 && !now.includes(chosen)) chosen = Recent.heir(stood, now, chosen);
+        else if (active && finding && chosen > 0 && !now.includes(chosen)) chosen = Recent.best(now, fits, from);
         stood = now;
     }
     property Connections moved: Connections {

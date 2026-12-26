@@ -35,7 +35,7 @@ esac
 # A newly launched window belongs to the person. It must not inherit
 # the caller's approval mode or replay the request that opened Ask.
 unset TAKUMI_READER TAKUMI_WHO TAKUMI_UNDO_FILE TAKUMI_CORE TAKUMI_INTENT_STEPS
-unset TAKUMI_ASK_REQUEST TAKUMI_MCP_LOG TAKUMI_MCP_ALLOW_RISK TAKUMI_VAULT_SITE
+unset TAKUMI_ASK_REQUEST TAKUMI_ASK_ABOUT TAKUMI_MCP_LOG TAKUMI_MCP_ALLOW_RISK TAKUMI_VAULT_SITE
 case "$name" in
   bible) exec takumi kata bible ;;
   calculator) exec takumi calc open ;;

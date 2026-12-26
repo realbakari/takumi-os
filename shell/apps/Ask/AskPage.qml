@@ -20,6 +20,8 @@ Item {
     signal act(var argv, string words)
     readonly property bool needsSetup: !store.ready || why !== ""
     readonly property bool talkShown: talk.meta.kind === "ask" || talk.meta.kind === "routine" || talk.meta.kind === "act"
+    property string about: ""             // a picture the next question is about
+    signal aboutDropped()
     function turn(by) { list.turn(by); }
     function focusField() { composer.focusField(); }
 
@@ -387,6 +389,8 @@ Item {
             onOpenModels: page.openModels()
             onOpenRoutines: page.openRoutines()
             onSend: text => { list.resume(); page.ask(text); }
+            about: page.about
+            onAboutDropped: page.aboutDropped()
             onApprove: page.talk.reply("yes")
             onSkip: page.talk.reply("no")
             commands: page.store ? page.store.commands : []

@@ -35,7 +35,7 @@ device=$(capture_camera_device) || {
 }
 # A recording of you holds the camera; the screen alone does not.
 if capture_running && grep -qx 'camera film' "$capture_parts" 2>/dev/null; then
-  core_fail 3 "The camera is recording you; stop that first, with the red mark in the Core"
+  core_fail 3 "The camera is recording you; stop that first, with the mark in the Core"
 fi
 
 # From its row in the Core: the count starts once the Core has closed.

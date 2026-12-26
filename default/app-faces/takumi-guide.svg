@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="green" data-spark="yellow">
+  <!-- Guide. An open book, its place kept by a ribbon in the theme's yellow. -->
+  <defs>
+    <linearGradient id="gu-left" x1="10" y1="16" x2="32" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="0.7" stop-color="{{ink-md}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+    <linearGradient id="gu-right" x1="54" y1="16" x2="32" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-md}}"/>
+    </linearGradient>
+  </defs>
+  <path d="M32 22C27 17.500 20 16.500 13.500 17Q10 17.300 10 20.500V44.500Q10 48 13.500 47.700C20 47.200 27 48 32 52C37 48 44 47.200 50.500 47.700Q54 48 54 44.500V20.500Q54 17.300 50.500 17C44 16.500 37 17.500 32 22Z" fill="{{tile-deep}}" fill-opacity="0.3" transform="translate(0 2)"/>
+  <path d="M32 21C27 16.500 20 15.500 13.500 16Q10 16.300 10 19.500V43.500Q10 47 13.500 46.700C20 46.200 27 47 32 51Z" fill="url(#gu-left)"/>
+  <path d="M32 21C37 16.500 44 15.500 50.500 16Q54 16.300 54 19.500V43.500Q54 47 50.500 46.700C44 46.200 37 47 32 51Z" fill="url(#gu-right)"/>
+  <path d="M32 21V51" fill="none" stroke="{{tile-hi}}" stroke-width="2"/>
+  <path d="M16.500 25C20 24.800 23 25.300 26 26.800M16.500 33.500C20 33.300 23 33.800 26 35.300" fill="none" stroke="{{tile-hi}}" stroke-width="3.500" stroke-linecap="round"/>
+  <path d="M40 13H48V34.500L44 30.500L40 34.500Z" fill="{{spark}}" stroke="{{spark}}" stroke-width="1" stroke-linejoin="round"/>
+</svg>

@@ -1,76 +1,98 @@
-# Moving in from your old computer
+# Move in from your old computer
 
-**Move in** brings your files from the Mac or Windows PC you are leaving, and
-helps with your bookmarks, saved passwords, Wi-Fi networks and apps. Press
-`Super+Space` and type `move in` (or `old computer`). Nothing on the old
-computer is changed, and nothing here is replaced.
+<!-- words: migrate transfer copy import bookmarks onedrive icloud migration assistant new computer -->
 
-| | Mac | Windows | Takumi |
-|---|---|---|---|
-| Move to a new computer | Migration Assistant | a PC transfer app | Move in |
+Bring your files from a Mac or a Windows PC, then your bookmarks, passwords, Wi-Fi networks and apps. Nothing changes
+on the old computer unless you delete the passwords file at the end. Nothing here is replaced.
 
-## 1. Where is your old computer?
+## Before you begin
 
-**On the same network** is the easiest when both computers are at home. The
-old computer shares your folder; nothing needs installing on it.
+Decide how the two computers will meet:
 
-- *From Windows:* open File Explorer and go to `C:\Users`. Right-click your
-  folder, choose **Properties**, the **Sharing** tab, **Share…**, then
-  **Share**. If Windows asks, turn on file sharing for private networks.
-  Its name is in **Settings › System › About**, as *Device name*. In Move
-  in, sign in as you do on the PC: your user name, or your Microsoft
-  account's email and password (not the PIN).
-- *From a Mac:* open **System Settings › General › Sharing** and turn on
-  **File Sharing**. Press ⓘ beside it, then **Options…**, and turn on your
-  account under *Windows File Sharing*. Your Mac shows up in Move in by its
-  name; sign in with its user name and password.
+- **On this network**: both are on at home, on the same network. Nothing is installed on the old one.
+- **On a USB drive or disk**: you copied your files to a drive, or took the old disk out. Choose this for Windows
+  beside Takumi too.
+- **In a cloud folder**: your files are in OneDrive, Google Drive or Dropbox, and it is [set up
+  here](drives-and-cloud.md).
 
-**On a USB drive or disk**: a drive you copied your files to, or the old
-computer's own disk in a USB case. A locked drive (BitLocker) asks for its
-password or recovery key. If you installed Takumi beside Windows, Windows is
-offered here too. A Mac's own disk cannot be read on Takumi; share its folder
-over the network instead, or copy your files to a USB drive on the Mac first.
+Takumi cannot read a Mac's own disk. Use the network, or copy the files to a USB drive on the Mac.
 
-**In a cloud folder**: if you kept your files in OneDrive, Google Drive or
-Dropbox and set it up here, they are in its folder already. Move in copies
-them into your home, so they are here even offline.
+## Share your folder from a Windows PC
 
-## 2. What to bring
+Do this on the PC when you use the network:
 
-Documents, Desktop, Pictures, Music, Videos and Downloads, with the size of
-each and the space you have here. Your Mac's Photos library comes as its
-pictures, in a folder in Pictures. If iCloud Photos keeps most of them in
-iCloud ("Optimize Mac Storage"), download them on the Mac first, or open
-iCloud on the web.
+1. In File Explorer, go to `C:\Users`.
+2. Right-click your folder and choose **Properties**.
+3. On the **Sharing** tab, choose **Share…**, then **Share**.
+4. If Windows asks, turn on file sharing for private networks.
+5. In **Settings › System › About**, note the device name.
 
-Then, each on its own page:
+## Share your folder from a Mac
 
-- **Bookmarks and passwords.** Chrome, Edge and Brave bookmarks are read
-  straight from the old computer. Saved passwords never are: export them on
-  the old computer to its Desktop (the page says how for each browser), then
-  Move in opens Firefox and shows the two steps to import them. The exported
-  passwords file holds every password in plain text, so Move in keeps it in
-  memory only and deletes it, here and on the old computer, when you say.
-  From Firefox, it is simpler still: sign in to your Mozilla account on both.
-- **Wi-Fi networks.** Your old computer has to hand them over. Move in shows
-  one line to paste on it (Windows: in Terminal as administrator; Mac: in
-  Terminal, and the Mac asks for its password once per network). Then they
-  join here by themselves when you are near them.
-- **Apps.** Move in lists each app you used beside what does the same here:
-  "You used Photoshop · GIMP". **Get** brings it, just for you, with no
-  password. Some answers are web apps (Word, Outlook, Teams), some are here
-  already (Firefox, LibreOffice), and a few have nothing like them; for an
-  app you cannot do without, see [Windows programs](apps.md).
-- **Your wallpaper** (from Windows): copied into Pictures and offered as a
-  theme in its colours.
+Do this on the Mac when you use the network:
 
-## 3. Bring it
+1. In **System Settings › General › Sharing**, turn on **File Sharing**.
+2. Press ⓘ beside it, then **Options…**.
+3. Under **Windows File Sharing**, turn on your account.
 
-The copy shows how far it is and how long is left. You can keep working, or
-press **Pause**: nothing copied is lost, and Move in offers to carry on the
-next time it opens. If the old computer goes to sleep or the drive is
-unplugged, plug it back in or wake it, and press **Carry on**.
+If iCloud Photos keeps your pictures in iCloud, download them to the Mac first.
 
-If a file with the same name is already here, yours stays as it is and the
-old one comes beside it as `name (from old computer)`. At the end, Move in
-says what came and where; **Open Files** shows it.
+## Copy your files
+
+Now go to the new computer:
+
+1. Press `Super+Space`, type `move in` and press Enter.
+
+   <!-- try: move in | Open Move in -->
+2. Choose where the old computer is, and press **Continue**.
+3. On a network, type the PC's name or choose the Mac, then type your user name and password there. For a Microsoft
+   account, use its email and password, not the PIN.
+4. Choose the folders to bring. Move in shows their size and the space you have.
+5. Press **Bring**. You can keep working while it copies.
+6. When it finishes, press **Open Files**.
+
+If the old computer goes to sleep or a drive comes loose, wake it or plug it in, then press **Carry on**. Move in also
+offers this the next time you open it.
+
+When a file with the same name is already here, yours stays. The old one gets `(from old computer)` in its name.
+
+## Bring bookmarks and passwords
+
+Firefox imports both. Move in reads the bookmarks of Chrome, Edge and Brave by itself, but passwords must be exported:
+
+1. On the old computer, export the passwords from the browser to the Desktop. Move in shows how for each browser.
+2. In Move in, on **What to bring**, choose **Bookmarks and passwords**.
+3. Press **Look again**, then **Open Firefox**.
+4. Follow the two steps Move in shows.
+5. Come back and press **Delete the passwords file**.
+
+> [!WARNING]
+> The exported file holds every password in plain text. If you saved a copy elsewhere, delete it too and empty the
+> Trash.
+
+If you used Firefox, sign in to your Mozilla account on both computers instead.
+
+## Bring Wi-Fi networks
+
+The old computer has to save its networks first:
+
+1. In Move in, on **What to bring**, choose **Wi-Fi networks**.
+2. Copy the line it shows for Windows or for a Mac.
+3. On the old computer, paste it into Terminal and press Enter. On Windows, open **Terminal (Admin)**.
+4. In Move in, press **Look again**, then add the networks.
+
+This computer joins each network when you are near it. A network that came without its password asks for it then.
+
+## Find your apps again
+
+On **What to bring**, choose **Apps**. Move in lists each app you used beside one that does the same here, such as
+GIMP for Photoshop. **Get** installs it. If the list is empty, Move in shows a line to run on the old computer.
+
+Some apps have no match. To run a Windows program itself, see
+[Run Windows apps and games](windows-apps-and-games.md).
+
+## Learn more
+
+- [Where things are now](coming-from.md): the Takumi name for what you knew.
+- [Files](files-and-drives.md): find, move and restore what you brought.
+- [Back up your files](backups.md): keep hourly copies from the first day.

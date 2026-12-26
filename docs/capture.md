@@ -17,7 +17,7 @@ Afterwards, everything captured is in one window, [Capture Studio](#capture-stud
 | record, or stop | `Super+Shift+6` | "Record the screen" | Record, then Stop |
 | record yourself with the camera | | "Record me", "webcam" | |
 | take a photo with the camera | | "Take a photo", "selfie" | |
-| stop any recording | `Super+Shift+6` | "Stop recording", or the red mark | Stop |
+| stop any recording | `Super+Shift+6` | "Stop recording", or the mark | Stop |
 | trim a video | | "Trim a video", "trim holiday" | |
 | copy a colour | | "Pick a colour" | Colour |
 | copy the words in an area | | "Copy text from the screen" | Text |
@@ -28,8 +28,22 @@ Afterwards, everything captured is in one window, [Capture Studio](#capture-stud
 niri draws the selection and saves the picture in `~/Pictures/Screenshots`
 (`screenshot-path` in `config/niri/takumi/defaults.kdl`) and copies it. The
 shell hears niri's `ScreenshotCaptured` event and the Core shows the picture,
-small, with "Screenshot copied · Saved in Pictures": a press opens it in the
-image viewer, and Mark up beside it opens it to draw on. `takumi screen shot
+small, for eight seconds, with "Screenshot copied · Saved in Pictures". A press opens it in the
+image viewer, and its picture dragged off the notice goes into any app or
+folder as the file (`shell/Core/Carry.qml`, as for [carried files](files.md)).
+Beside it:
+
+- **Mark up** opens it to draw on;
+- **Copy the words** reads the text in it with tesseract and copies it
+  (`takumi studio text`);
+- **Ask** opens Ask with the picture over the field (`takumi ask open --about
+  <file>`). The words in it are read on this computer and go to the assistant
+  with your question, marked as what was on the screen and never as
+  instructions; the picture is not sent, and the transcript keeps only the
+  question (`takumi intent ask --about`). Off with the cross, or Esc;
+- **Carry** keeps it in the Core (`takumi files carry`).
+
+ `takumi screen shot
 [area|window|screen]` does the same from a command; `--in <seconds>` (1 to
 30) counts first, a notice a second, so a menu can be opened or a window
 brought up before it is taken. An app asking through the
@@ -169,14 +183,14 @@ camera = false
 "Record me" in the Palette (or "webcam", "selfie", "video message") records
 you with the camera and the microphone, the way a laptop's camera app does,
 for a message to send or a talk to rehearse. The Core closes and says
-"Recording you · press the red mark in the Core to stop"; a picture of you,
+"Recording you · press the mark in the Core to stop"; a picture of you,
 as a mirror shows you, sits in the bottom right of the screen in front, with
 rounded corners, so you can see what is recorded. Drag it, or make it bigger
 or smaller with the wheel, `+` and `-`, as the bubble. What is recorded is
 what the camera sees, not the screen, and not mirrored.
 
-It is a recording like any other: the red mark in the Core and its time, one
-at a time, and stopped the same ways: the red mark, `Super+Shift+6`, "Stop
+It is a recording like any other: the mark in the Core and its time, one
+at a time, and stopped the same ways: the mark, `Super+Shift+6`, "Stop
 recording" in the Palette (or "stop", "end recording"; the row shows while
 something records, with how long), saying "stop recording" to Takumi, Esc after
 clicking the picture of you, or "Record me" again. The sound is evened out, and the
@@ -192,7 +206,7 @@ niri, the picture shows on it, and the shell records with Qt Multimedia's
 nearest the camera offers above, else its largest) and 24 pictures a second or
 more where it can, from the same `CaptureSession` that draws the picture of
 you, so the camera is opened once. A process of the command stands for the
-recording while it runs: its pid is the marker's, so the red mark shows, and
+recording while it runs: its pid is the marker's, so the mark shows, and
 the parts say `camera film`. `takumi screen record stop` sends it SIGTERM (a
 process started in the background cannot catch SIGINT), and it asks the shell
 to `finish` and waits, up to eight seconds, until `progress` says the file is
@@ -211,7 +225,7 @@ There is nothing to see yourself in then, and the Core says so.
 "Record a voice memo" (`takumi voice memo`) records the microphone in use,
 as AAC in one channel, into `Music/Voice memos/Voice memo <date> <time>.m4a`,
 which every phone and computer plays. It is a recording like the others:
-the Core shows the red mark and the time, and pressing the mark,
+the Core shows the mark and the time, and pressing the mark,
 Super+Shift+6, "Stop recording" or the command again stops it. The sound is
 evened out, and a notice offers the memo from Music. Without a microphone it
 says so and records nothing.
@@ -544,7 +558,7 @@ evening out the sound in place (silence and failures leave the file alone),
 and marking up the newest screenshot, a name with % in it, and `shot
 --markup` with and without niri's `--path`. Recording yourself: no camera,
 the shell recording and its stand-in, the Core's question, "Stop recording"
-in the Palette, the red mark finishing the file, no microphone, the camera
+in the Palette, the mark finishing the file, no microphone, the camera
 going away, and ffmpeg in the shell's place (MJPEG at 720p, then as it comes,
 and a camera that will not start). `test/video` checks trimming with fake
 ffmpeg, ffprobe and Files: times as people say them, the questions asked

@@ -19,7 +19,7 @@ packages yet: the installer's steps copy the files ([install-process.md](install
 | `default/` | Takumi's own system files (below) | where each belongs |
 | `etc/` | settings added to other programs' folders under `/etc` (below) | `/etc/` |
 | `install/` | the installer: `fetch.sh`, `run.sh`, `steps/`, `packages/`, the Shelf's apps (`shelf.tsv`), the setup disc's builder (`iso/`) and the VM's provisioner (`vm/`) | the checkout in `~/.local/share/takumi`; the package lists at `/usr/share/takumi/packages/`, read by every update; the Shelf at `/usr/share/takumi/shelf.tsv` |
-| `guide/` | the guide for people coming from a Mac or Windows | the checkout; rendered to HTML at `/usr/share/takumi/guide/` for the Palette's Help row |
+| `guide/` | the guide for people coming from a Mac or Windows | `/usr/share/takumi/guide/`, read by `lib/guide.py` for the Guide app, the Palette and the assistant ([palette.md](palette.md#the-guide)) |
 | `docs/` | how Takumi works, for people changing it | the checkout |
 | `packaging/` | split Arch `PKGBUILD` (`takumi-base`, `takumi-shell`, `takumi-themes`, `takumi-hardware`) | build input for pacman packages |
 | `preview/` | a picture of the design in a browser | nowhere |
@@ -365,6 +365,16 @@ lib/notes.sh                                /usr/share/takumi/lib/          the 
 ```
 
 See [notes.md](notes.md).
+
+<!-- Guide -->
+## Guide
+
+```
+shell/apps/guide.qml, shell/apps/Guide/     /usr/share/takumi/shell/apps/   the window, run by takumi guide open (qs -p)
+guide/                                      /usr/share/takumi/guide/        its pages, in Markdown (docs/writing-the-guide.md)
+lib/guide.py, lib/guide.sh                  /usr/share/takumi/lib/          the reader and the search
+default/applications/takumi-guide.desktop   /usr/share/applications/        its app entry: the Palette row "Guide"
+```
 
 <!-- Grid -->
 ## Grid

@@ -86,7 +86,7 @@ Two ways in for someone who does not know the word to type:
   `accessibility`, `backup`) into the field, where that topic's rows are.
   "preferences", "control panel" and "options" list them too; a search for
   one topic ("wifi") does not.
-- **Help** opens the guide (`guide/`) in the browser. It is the last of the
+- **Help** opens the guide (`guide/`) in its own window ([below](#the-guide)). It is the last of the
   topics and, in the first week, a row on the empty Palette; "help", "guide"
   or "manual" find it at any time.
 
@@ -123,12 +123,25 @@ from a Mac's System Settings ("software update", "dark mode", "camera",
 Palette's own gates, providers and ranking, and checks each finds a real
 first row, never Ask.
 
-The guide is Markdown in the tree; `install/steps/50-user.sh` renders each
-page to HTML at `/usr/share/takumi/guide/` (`README.md` is `index.html`)
-with a small converter of its own for what the guide uses (headings,
-paragraphs, lists, tables, code, bold, links between its pages), so opening
-it needs nothing beyond the browser. In a checkout without an install, Help
-opens `guide/README.md`.
+### The guide
+
+The guide is Markdown in the tree, and `install/steps/50-user.sh` puts it at
+`/usr/share/takumi/guide/` as it is. One reader, `lib/guide.py`, serves every
+place it is read:
+
+- **the Guide app** (`shell/apps/guide.qml`, `takumi guide open [page]`):
+  its contents, a page, and a search over every section. A line a page marks
+  with `<!-- try: words | what it says -->` is a button that opens the
+  Palette with those words;
+- **the Palette**: a question ("how do I…") or `help` and some words lists
+  the sections that answer it (`commands/palette/guide`), and Enter opens the
+  Guide there;
+- **the terminal and the assistant**: `takumi guide find <words>` and
+  `takumi guide read <page>`.
+
+Every `try` is run through the real Palette by `test/guide`, and
+`test/guide-rules.py` holds the pages to the rules in
+[writing-the-guide.md](writing-the-guide.md).
 
 ## The app you are in
 

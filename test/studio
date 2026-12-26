@@ -164,6 +164,10 @@ want=$(printf '%s\n' "#	faces	no" "#	words	yes" "number	57	17	206	24	+44 20 7946
   "email	57	97	166	24	jane@example.com," "number	67	137	116	24	AB1234567")
 check "found: a phone number, a card number, an email address, an order number; not a date, a time or a year" '[[ "$found" == "$want" ]]'
 check "words read in English unless TAKUMI_OCR_LANGS says" 'grep -qF "tesseract $p stdout -l eng tsv" "$FAKE/calls"'
+printf 'Total 42\n' > "$FAKE/text"; : > "$FAKE/calls"
+check "a picture's words printed only: nothing copied, nothing said" '[[ "$(commands/studio/text --print "$p")" == "Total 42" ]] && ! grep -qE "wl-copy|notice" "$FAKE/calls"'
+: > "$FAKE/text"; rc=0; commands/studio/text --print "$p" > /dev/null 2>&1 || rc=$?
+check "and none found is exit 3" '[[ $rc == 3 ]]'
 : > "$FAKE/cv2"; printf 'face\t300\t40\t120\t150\t\n' > "$FAKE/faces"
 found=$(commands/studio/blur find "$p")
 check "with the face finder: faces first, looked for with the model" '[[ "$(head -n 3 <<< "$found")" == "$(printf "%s\n" "#	faces	yes" "#	words	yes" "face	300	40	120	150	")" ]] && grep -qF "python3 -I - $p $TAKUMI_FACE_MODEL" "$FAKE/calls"'

@@ -16,7 +16,7 @@ for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/capture.sh" ]] &&
 declare -F capture_running >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
 # One recording at a time, the same as takumi screen record (lib/capture.sh, docs/capture.md): the Core shows its
-# red mark and time, and pressing the mark, Super+Shift+6, "Stop recording" in the Palette or this command again
+# mark and time, and pressing the mark, Super+Shift+6, "Stop recording" in the Palette or this command again
 # stops it through takumi screen record stop, which evens out the sound and offers the file. The file is
 # "~/Videos/Recording <date> <time>.mp4".
 #
@@ -63,7 +63,7 @@ else
   starting=no
 fi
 
-# Recording already, yourself or the screen: this stops it, as the red mark does.
+# Recording already, yourself or the screen: this stops it, as the mark does.
 if capture_running; then
   [[ $starting == no ]] || { echo "Already recording"; exit 1; }
   exec takumi screen record stop
@@ -77,7 +77,7 @@ device=$(capture_camera_device) || {
 # From its row in the Core: the recording starts once the Core has closed, so it is not in your way.
 if core_in_core; then
   capture_detach 0.6 takumi video camera --start
-  core_done "Recording you · press the red mark in the Core to stop"
+  core_done "Recording you · press the mark in the Core to stop"
   exit 0
 fi
 
@@ -132,5 +132,5 @@ fi
 printf '%s %s %s\n' "$capture_pid" "$(date +%s)" "$file" > "$capture_marker"
 printf 'sound %s\ncamera film\n' "$sound" > "$capture_parts"
 if [[ -z "$said" ]]; then words -v said "Your camera and microphone"; fi
-capture_notice video "Recording you" "$(words "{what} · press the red mark in the Core to stop" what="$said")" -1 5
+capture_notice video "Recording you" "$(words "{what} · press the mark in the Core to stop" what="$said")" -1 5
 echo "Recording you to $file"

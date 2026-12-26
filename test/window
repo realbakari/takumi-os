@@ -106,7 +106,7 @@ check "all: the file goes" '[[ "$(run keys tablet all)" == "0|A tablet draws on 
 # --- Screen sharing, as niri reports it (niri msg casts).
 reset
 check "nothing shared, and nothing else said" '[[ "$(run screen share)" == "0|Nothing is shared" && "$(takumi screen share 2>&1)" == "Nothing is shared" ]]'
-check "nothing to change: what to share in the call" '[[ "$(run screen share window)" == "3|Nothing is shared. In the call, share \"niri Dynamic Cast Target\""* ]]'
+check "nothing to change: what to share in the call" '[[ "$(run screen share window)" == "3|Nothing is shared. In the call, share \"Choose as you go\""* ]]'
 echo '[{"stream_id":1,"session_id":5,"kind":"PipeWire","target":{"Output":{"name":"eDP-1"}},"is_dynamic_target":false,"is_active":true,"pid":null,"pw_node_id":40}]' > "$FAKE/casts.json"
 check "a fixed share cannot change, and says how" '[[ "$(run screen share window)" == "3|This share always shows what you chose in the call."* ]] && ! grep -q "set-dynamic-cast" "$FAKE/calls"'
 check "said in words" '[[ "$(run screen share)" == "0|An app is sharing the screen eDP-1" ]]'

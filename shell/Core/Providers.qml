@@ -96,7 +96,9 @@ QtObject {
         { kind: "Power",     weight: 0.9,  icon: "bolt",   cmd: q => ["takumi", "palette", "power", q],
           accept: (q, l) => q.length >= 2 && hasAny(l, ["power", "battery", "sleep", "suspend", "awake", "caffeine", "lid", "charge", "limit", "profile", "saver", "performance", "balanced", "idle", "shut", "restart", "reboot", "log"]) },
         { kind: "Earlier",   weight: 0.85, icon: "bell",   appIcons: true, cmd: q => ["takumi", "palette", "earlier", q],
-          accept: (q, l) => q.length >= 3 && hasAny(l, ["earlier", "notice", "notification", "message", "missed", "history", "alert", "crash"]) },
+          accept: (q, l) => q.length >= 3 && (hasAny(l, ["earlier", "notice", "notification", "message", "missed", "history", "alert", "crash", "restore", "get back", "lost file", "activity"])
+              // A moment of the day, or a day by its name: commands/palette/earlier reads it.
+              || /^(today|yesterday|tonight|this (morning|afternoon|evening)|last [a-z]+day|(mon|tues|wednes|thurs|fri|satur|sun)day|\d+ days? ago|\d{1,2}([:.]\d{2})? ?(am|pm)|noon|midnight)( |$)/.test(l)) },
         { kind: "Clipboard", weight: 0.95, icon: "edit",   cmd: q => ["takumi", "palette", "clipboard", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["clipboard", "paste", "copied", "copy", "history", "clip"]) },
         { kind: "Emoji",     weight: 0.9,  icon: "cmd",    cmd: q => ["takumi", "palette", "emoji", q],
@@ -175,6 +177,9 @@ QtObject {
           accept: (q, l) => q.length >= 3 && hasAny(l, ["font", "typeface", "mono", "inter", "jetbrains", "fira", "plex", "nerd", "iosevka", "roboto", "hack", "cascadia", "ubuntu"]) },
         { kind: "Windows",   weight: 0.88, icon: "apps",   cmd: q => ["takumi", "palette", "windows", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["tab", "tabs", "workspace", "corner", "overview", "glass", "blur", "transparen", "translucent", "frosted", "share", "sharing", "present", "meeting", "zoom meeting", "stream", "cast", "tablet", "stylus", "wacom", "always open", "name this"]) },
+        // What the guide says, for a question and for "help printer" (docs/palette.md); a row opens the guide there.
+        { kind: "Guide",     weight: 0.95, icon: "info",   cmd: q => ["takumi", "palette", "guide", q],
+          accept: (q, l) => /^(how|why|where|what|when|which|can|help|guide) \S{2}/.test(l) || /\S \S.*\?$/.test(l) },
         { kind: "Yours",     weight: 0.9,  icon: "cmd",    cmd: q => ["sh", "-c", 'for p in "$HOME"/.config/takumi/palette/*; do [ -x "$p" ] && "$p" "$1"; done', "_", q],
           accept: (q, l) => q.length >= 2 }
     ]

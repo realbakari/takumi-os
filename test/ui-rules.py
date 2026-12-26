@@ -12,10 +12,10 @@ def say(rule, f, line, what): bad.setdefault(rule, []).append(f"{f}:{line}: {wha
 
 WORDS = ("Label", "Text", "Centred", "TextInput", "TextEdit")
 # Where a line is typed without Parts/TypeBox.qml, each for a reason of its own: the Core's three and Hands' row, the reply to a
-# message, the setup screens' large field, Kata's multiline description, Ask's and Notes' pages, the Calculator's line, a name edited in its place, Grid's line, and the unseen one under the Lock's dots.
+# message, the setup screens' large field, Kata's multiline description, Ask's and Notes' pages, the Calculator's line, a name edited in its place, Grid's line, the unseen one under the Lock's dots, and the Guide's words, where nothing is typed: only a TextEdit says where a letter stands.
 TYPED = {"shell/Parts/TypeBox.qml", "shell/Parts/LockFace.qml", "shell/apps/Kata/Description.qml", "shell/Core/Approval.qml", "shell/Core/HandsFace.qml", "shell/Core/Messages.qml", "shell/Core/Open.qml", "shell/Setup/Field.qml",
          "shell/apps/Ask/Composer.qml", "shell/apps/Ask/RunView.qml", "shell/apps/Calc/CalcPage.qml", "shell/apps/Files/Rename.qml",
-         "shell/apps/People/NoteField.qml", "shell/apps/Notes/NotesPage.qml", "shell/apps/Sketch/Writing.qml", "shell/apps/Grid/Cells.qml"}
+         "shell/apps/People/NoteField.qml", "shell/apps/Notes/NotesPage.qml", "shell/apps/Sketch/Writing.qml", "shell/apps/Grid/Cells.qml", "shell/apps/Guide/Prose.qml"}
 # Views that hold nothing the keyboard goes to: the text about to be pasted, the Calculator's keypads and Grid's cells (their line keeps the keys).
 STILL = {"shell/apps/Terminal/PasteCheck.qml", "shell/apps/Calc/CalcPage.qml", "shell/apps/Grid/Cells.qml"}
 # What moves with two fingers and is not a page: a message flicked away, the drawing board.

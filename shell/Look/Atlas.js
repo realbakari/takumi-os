@@ -61,21 +61,26 @@ function stamp(m) {
 // only what fits, and best is the one Enter goes to: a name that starts with what was typed before a title that holds
 // it, and of two alike not the one you are in. words: tile -> [name, title].
 function found(rows, query, words) {
-    const fold = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const typed = fold(query).split(/\s+/).filter(w => w), out = [];
+    const out = [];
     let best = null, most = 0;
-    const starts = (hay, w) => { for (let i = hay.indexOf(w); i >= 0; i = hay.indexOf(w, i + 1)) if (i === 0 || !/[\p{L}\p{N}]/u.test(hay[i - 1]) || /[^\u0000-\u024f]/.test(w)) return true; return false; };
     for (const r of rows) {
         const tiles = r.tiles.filter(t => {
-            const [name, title] = words(t).map(fold);
-            if (!typed.length || !typed.every(w => starts(name, w) || starts(title, w))) return false;
-            const score = (name.startsWith(typed.join(" ")) ? 4 : typed.every(w => starts(name, w)) ? 3 : 2) - (r.current && t.current ? 0.5 : 0);
-            if (score > most) { most = score; best = { space: r.id, window: t.id }; }
-            return true;
+            const said = hit(query, words(t)), score = said - (r.current && t.current ? 0.5 : 0);
+            if (said && score > most) { most = score; best = { space: r.id, window: t.id }; }
+            return said > 0;
         });
         if (tiles.length) out.push(Object.assign({}, r, { tiles: tiles }));
     }
     return { rows: out, best: best, count: out.reduce((n, r) => n + r.tiles.length, 0) };
 }
+// How well what was typed names a window: 4 its app from the start, 3 its app, 2 anything else said of it, 0 not at all.
+// said: the app's name first, then its title, and what more there is (Core/Switcher.qml adds its place and its agent).
+function hit(query, said) {
+    const fold = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const typed = fold(query).split(/\s+/).filter(w => w), all = said.map(fold), name = all[0];
+    const starts = (hay, w) => { for (let i = hay.indexOf(w); i >= 0; i = hay.indexOf(w, i + 1)) if (i === 0 || !/[\p{L}\p{N}]/u.test(hay[i - 1]) || /[^\u0000-\u024f]/.test(w)) return true; return false; };
+    if (!typed.length || !typed.every(w => all.some(x => starts(x, w)))) return 0;
+    return name.startsWith(typed.join(" ")) ? 4 : typed.every(w => starts(name, w)) ? 3 : 2;
+}
 
-if (typeof module !== "undefined") module.exports = { rows, found, minute, stamp };
+if (typeof module !== "undefined") module.exports = { rows, found, hit, minute, stamp };

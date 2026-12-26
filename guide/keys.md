@@ -1,164 +1,223 @@
-# Keys
+# Keyboard shortcuts
 
-This page lists every key a person uses in Takumi, grouped the way the Keys
-sheet groups them. `Super` is the key with the Windows logo, or Command on a
-Mac keyboard. You do not need to learn them all: `Super+K` shows the main
-ones on screen, and typing a word such as "screenshot" in the Palette shows
-the key for it.
+<!-- words: keys hotkeys keybindings shortcut cheat sheet command super -->
 
-## See the keys on screen
+Look up a key here, or press `Super+K` to see the main ones on screen. `Super` is the Windows key, or Command on a Mac
+keyboard. You can also type what you want in the Palette, such as `screenshot`, and its key shows beside it.
 
-`Super+K` (or `Super+Shift+/`) opens the Keys sheet in the capsule. `Esc`
-closes it. **Search all**, or typing any letter, searches every key in the
-Palette.
+<!-- try: keys | Search every key -->
 
-## The Core
+## Open and search
 
-| Keys | Does |
+The **Core** is the bar at the bottom of the screen. The **Palette** is the search it opens.
+
+| Keys | What they do |
 |---|---|
-| `Super+Space` | Open the Palette: find anything |
-| `Super+Space`, held | Talk to Takumi: say what you want done, then let go |
-| `Super+I` | Quick settings: Wi-Fi, Bluetooth, sound, night light |
-| `Super+K` | The Keys sheet |
-| `Super+P` | Clipboard history: paste something copied earlier |
-| `Super+.` | Emoji and symbols (`Super+;` and `Super+Ctrl+Space` too) |
-| `Super+Shift+Space` | Act on the message on show: its button, or copy its code |
-| `Super+Escape` | Put every message away |
-| `Super+Alt+Page Down` | The next waiting message |
-| `Super+Alt+Page Up` | The message before |
+| `Super+Space` | open the Palette |
+| `Super+Space`, held | talk to Takumi; let go to send |
+| `Super+I` | open Quick settings |
+| `Super+K` or `Super+Shift+/` | show the main keys |
+| `Super+P` | paste something you copied earlier |
+| `Super+.` or `Super+;` or `Super+Ctrl+Space` | choose an emoji or a symbol |
 
-On a Mac keyboard, Page Up and Page Down are `Fn+↑` and `Fn+↓`.
+## Copy, undo and find
 
-## Inside the Palette
+These work the same in every app. In the terminal, `Super+C` copies and `Ctrl+C` still stops what is running.
 
-| Keys | Does |
+| Keys | What they do |
 |---|---|
-| `Enter` | Run the row. A row that asks: the first Enter arms it, the second runs it |
-| `Shift+Enter` | Say yes to a big change: an armed row that makes one, or a question about one. Enter alone does not |
-| `Ctrl+Enter` | Run the row and keep the Palette open |
-| `↑` `↓` | Move through the rows; `↓` from the nearest row reaches your apps |
-| `←` `→` | Move along the apps, or through the grid of every app |
-| `Page Up` `Page Down` | Six rows at a time |
-| `Alt+1` to `Alt+9` | Run that row |
-| `Ctrl+U` | Clear the field |
-| `Esc` | Clear, then close |
+| `Super+C` | copy |
+| `Super+X` | cut |
+| `Super+V` | paste |
+| `Super+Z` | undo |
+| `Super+Shift+Z` | redo |
+| `Super+A` | select all |
+| `Super+S` | save |
+| `Super+F` | find |
+| `Super+T` | new tab |
+| `Super+W` | close the tab |
+| `Super+N` | new window |
+| `Super+,` | the app's preferences |
 
-## The Strip
+## Open apps
 
-| Keys | Does |
+These open the apps you chose for each job.
+
+| Keys | What they do |
 |---|---|
-| `Super+←` `→` | Move along the strip |
-| `Super+Home` `End` | The first or the last window |
-| `Super+↑` `↓` | Windows in a column, then workspaces |
-| `Super+1` to `9` | Go to a workspace |
-| `Super+0` | Back to the workspace you were on before |
-| `Super+Ctrl+1` to `9` | Move the window to a workspace |
-| `Super+Tab` | The last window; hold `Super` to see them all, `Tab` to move, let go to go there |
-| `Super` and the key above `Tab` | The same app's other windows |
-| `Super+O` | See everything |
-| `Super+Shift+O` | Find a window by typing |
-| `Super+R` | Change the window's width (in a browser, reload) |
-| `Super+=` `-` | A little wider, a little narrower |
-| `Super+Shift+=` `-` | A little taller, a little shorter, in a stack |
-| `Super+Backspace` | No space between windows, and back |
-| `Super+Shift+Backspace` | The whole screen for the windows, and back |
-| `Super+Ctrl+Backspace` | This app see-through, and solid again |
-| `Super+Ctrl+B` | The theme's next picture on the sky (`Shift` for the one before) |
-| `Super+M` | Fill the strip with this window |
-| `Super+Shift+M` | Full screen |
-| `Super+Ctrl+C` | Put the window in the middle |
-| `Super+Shift+←` `→` | Move the window along the strip |
-| `Super+Shift+↑` `↓` | Move the window up or down, or to another workspace |
-| `Super+[` `]` | Stack the window into the column on its left, or take it out |
-| `Super+G` | Show the stacked windows as tabs, one at a time, and back |
-| `Super+Ctrl+↑` | Float the window above the strip, and back |
-| `Super+Ctrl+↓` | Move between floating windows and the strip |
-| `Super+Ctrl+←` `→` | Go to the screen on that side |
-| `Super+Shift+Ctrl+←` `→` | Move the window to the screen on that side |
-| `Super+Shift+Ctrl+↑` `↓` | Move the whole workspace to the next screen |
-| `Super+Ctrl+=` `-` | Everything on this screen bigger or smaller |
+| `Super+B` | go to the browser, or open it |
+| `Super+Shift+B` | open a new browser window |
+| `Super+E` | go to Files, or open it |
+| `Super+Shift+E` | open a new Files window |
+| `Super+Return` | open a terminal |
+| `Super+Shift+Return` | show or hide a terminal at the top |
 
-`Alt+Tab` works as `Super+Tab` does. With a mouse, `Super` and the wheel move
-between workspaces. [Windows](windows.md) explains the strip.
+## Move between windows
 
-## Harmony: the same keys in every app
+Your windows sit side by side on the **Strip**.
 
-`Super` works like Command on a Mac, in every app, the terminal included.
-
-| Keys | Does |
+| Keys | What they do |
 |---|---|
-| `Super+C` `V` `X` | Copy, paste, cut |
-| `Super+Z`, `Super+Shift+Z` | Undo, redo |
-| `Super+A` `S` `F` | Select all, save, find |
-| `Super+W` `T` `N` | Close tab, new tab, new window |
-| `Super+,` | The app's preferences |
-| `Super+Q` | Close the window |
+| `Super+←` or `Super+→` | go to the window on that side |
+| `Super+Home` or `Super+End` | go to the first or the last window |
+| `Super+Tab` | go back to the last window |
+| `Super+Tab`, with `Super` held | show every window; `Tab` moves, letting go chooses |
+| `Super+Shift+Tab` | the same, the other way |
+| `Super` and the key above `Tab` | go through one app's windows |
+| `Super+O` | see every window and workspace |
+| `Super+Shift+O` | find a window by typing |
 
-In the terminal, `Super+C` copies and `Ctrl+C` still stops what is running.
-If you came from Windows, `Ctrl` still works in most apps.
+`Alt+Tab` works as `Super+Tab` does.
 
-## Apps, capture and sound
+## Arrange windows
 
-| Keys | Does |
+A window's width changes in steps; its neighbors keep theirs.
+
+| Keys | What they do |
 |---|---|
-| `Super+Return` | Terminal |
-| `Super+Shift+Return` | A terminal that drops down from the top, and goes again |
-| `Super+B` | Browser: back to its window, or a new one if none is open |
-| `Super+E` | Files: back to its window, or a new one |
-| `Super+Shift+B` `E` | A new browser or Files window |
-| `Super+Shift+3` | Screenshot of the screen (`Print` too) |
-| `Super+Shift+4` | Screenshot of a part (`Super+Shift+S` too) |
-| `Super+Shift+5` | Screenshot of a window |
-| `Super+Shift+6` | Record the screen; again to stop |
-| `Super+Shift+7` | Screenshot of a part, then mark it up |
-| `Super+H` | Dictate: speak, then press again to type it |
-| `Super+L` | Lock the screen |
-| `Super+Alt+Escape` | Force quit an app |
+| `Super+R` | next width |
+| `Super+=` or `Super+-` | a little wider or narrower |
+| `Super+Shift+=` or `Super+Shift+-` | a little taller or shorter, in a stack |
+| `Super+M` | fill the Strip, and back |
+| `Super+Shift+M` | full screen, and back |
+| `Super+Ctrl+C` | put the window in the middle |
+| `Super+Shift+←` or `Super+Shift+→` | move the window along the Strip |
+| `Super+Shift+↑` or `Super+Shift+↓` | move it in its stack, or to another workspace |
+| `Super+[` | stack the window with the one on its left |
+| `Super+]` | take the window out of the stack |
+| `Super+G` | show a stack as tabs, and back |
+| `Super+Ctrl+↑` | float the window, and back |
+| `Super+Shift+P` | pop the window out at a comfortable size, and back |
+| `Super+Ctrl+↓` | go between floating windows and the Strip |
+| `Super+Q` | close the window |
+| `Super+Shift+Ctrl+W` | close all windows |
 
-Screenshots are saved in Pictures and copied. More in [Capture](capture.md).
+## Workspaces and screens
 
-## Sound, brightness and laptop keys
+A workspace is a Strip of its own, above or below this one.
 
-| Keys | Does |
+| Keys | What they do |
 |---|---|
-| Volume up, down | Louder, quieter; with `Alt` in small steps, with `Shift` to the top or the bottom |
-| Mute | Sound off and on |
-| `Shift`+Mute | Send the sound to the next output, such as headphones |
-| `Alt`+Mute, or the microphone key | Microphone off and on |
-| Play, next, previous | The player you chose answers |
-| `Alt`+next, `Alt`+previous | Skip ten seconds forward or back |
-| `Alt`+Play | Pause everything that is playing |
-| `Shift`+Play | Hand the media keys to the next player |
-| Brightness up, down | The screen; with `Alt` in small steps, with `Shift` all the way up or nearly off |
-| Keyboard light keys | The keyboard's light |
-| Touchpad key | Touchpad off and on |
-| Display key | Show the built-in screen on a projector or TV too, or stop |
-| Power key | Shut down, restart, sleep or log out, in the Palette |
+| `Super+↑` or `Super+↓` | go through a stack, then to the next workspace |
+| `Super+1` to `Super+9` | go to that workspace |
+| `Super+0` | go back to the last workspace |
+| `Super+Ctrl+1` to `Super+Ctrl+9` | move the window to that workspace |
+| `Super+Ctrl+←` or `Super+Ctrl+→` | go to the screen on that side |
+| `Super+Shift+Ctrl+←` or `Super+Shift+Ctrl+→` | move the window to that screen |
+| `Super+Shift+Ctrl+↑` or `Super+Shift+Ctrl+↓` | move the workspace to another screen |
 
-The volume, brightness and media keys work on the lock screen too. More in
-[Sound](sound.md).
+With a mouse, hold `Super` and turn the wheel to go between workspaces.
+
+## Change the look
+
+These change only what you see.
+
+| Keys | What they do |
+|---|---|
+| `Super+Ctrl+=` or `Super+Ctrl+-` | everything on this screen bigger or smaller |
+| `Super+Backspace` | no space between windows, and back |
+| `Super+Shift+Backspace` | the whole screen for windows, and back |
+| `Super+Ctrl+Backspace` | this app see-through, and back |
+| `Super+Ctrl+B` | the next background picture |
+| `Super+Shift+Ctrl+B` | the background picture before |
+
+## Capture and speak
+
+Screenshots are saved in Pictures and copied.
+
+| Keys | What they do |
+|---|---|
+| `Super+Shift+3` or `Print` | screenshot of the screen |
+| `Super+Shift+4` or `Super+Shift+S` | screenshot of a part |
+| `Super+Shift+5` | screenshot of a window |
+| `Super+Shift+6` | record the screen; again to stop |
+| `Super+Shift+7` | screenshot of a part, then mark it up |
+| `Super+H` | dictate; again to type what you said |
+
+## Messages, agents and power
+
+These act at once, whatever app you are in.
+
+| Keys | What they do |
+|---|---|
+| `Super+Shift+Space` | act on the message on show, or copy its code |
+| `Super+Escape` | put every message away |
+| `Super+Alt+Page Down` | next waiting message |
+| `Super+Alt+Page Up` | message before |
+| `Super+Alt+Space` | start or stop Hands, the assistant that uses the computer |
+| `Super+Alt+.` | stop every agent |
+| `Super+L` | lock the screen |
+| `Super+Alt+Escape` | force an app to quit |
+| `Super+Shift+Ctrl+Q` | end your session; it asks first |
+
+On a Mac keyboard, Page Up is `Fn+↑` and Page Down is `Fn+↓`.
 
 ## Accessibility
 
-| Keys | Does |
+The screen reader's keys work at the lock screen too.
+
+| Keys | What they do |
 |---|---|
-| `Super+U` | Accessibility settings |
-| `Super+Ctrl+Return` or `Super+F5` | Screen reader on or off, the lock screen included |
-| `Super+Alt+=` `-` `0` | Zoom in, out, off |
-| `Super+Alt+←` `→` `↑` `↓` | Move what the zoom shows |
+| `Super+U` | accessibility settings |
+| `Super+Ctrl+Return` or `Super+F5` | screen reader on or off |
+| `Super+Alt+=` or `Super+Alt+-` | zoom in or out |
+| `Super+Alt+0` | zoom off |
+| `Super+Alt+←`, `→`, `↑` or `↓` | move what the zoom shows |
 
-More in [Accessibility](accessibility.md).
+## Inside the Palette
 
-## A PC keyboard
+You can do everything in the Palette from the keyboard.
 
-On a Mac keyboard, Command sits beside the space bar. On a PC keyboard that
-place is Alt's. To put `Super` there, type `swap alt` in the Palette and
-press Enter on **Swap Alt and Super**: the left Alt becomes `Super`, and the
-Windows key becomes Alt. **Put Alt and Super back** undoes it. The right Alt
-stays as it is, for typing accents.
+| Keys | What they do |
+|---|---|
+| `Enter` | run the row; a row that asks first needs it twice |
+| `Shift+Enter` | say yes to a big change |
+| `Ctrl+Enter` | run the row and keep the Palette open |
+| `↑` or `↓` | move through the rows |
+| `←` or `→` | move along the apps |
+| `Page Up` or `Page Down` | six rows at a time |
+| `Alt+1` to `Alt+9` | run that row |
+| `Ctrl+U` | clear what you typed |
+| `Esc` | clear, then close |
 
-| | Mac | Windows | Takumi |
-|---|---|---|---|
-| Copy, paste | `Cmd+C`, `Cmd+V` | `Ctrl+C`, `Ctrl+V` | `Super+C`, `Super+V` |
-| Force quit | `Cmd+Option+Esc` | `Ctrl+Shift+Esc` | `Super+Alt+Escape` |
-| Lock | `Ctrl+Cmd+Q` | `Win+L` | `Super+L` |
+## Sound, brightness and laptop keys
+
+The volume, brightness and play keys work on the lock screen too.
+
+| Keys | What they do |
+|---|---|
+| Volume up or down | louder or quieter |
+| `Alt` and a volume key | a small step |
+| `Shift` and a volume key | loudest or silent |
+| Mute | sound off or on |
+| `Shift` and Mute | send the sound to the next output |
+| Microphone, or `Alt` and Mute | microphone off or on |
+| `Shift` and Microphone | use the next microphone |
+| Play, next, previous | control the player you chose |
+| `Alt` and next or previous | ten seconds forward or back |
+| `Alt` and Play | pause everything |
+| `Shift` and Play | control the next player |
+| Brightness up or down | screen brighter or dimmer |
+| `Alt` and a brightness key | a small step |
+| `Shift` and a brightness key | brightest or nearly off |
+| Keyboard light | the keyboard's light |
+| Touchpad | touchpad off or on |
+| Display | show the laptop's screen on the other one, and back |
+| Power | choose to shut down, restart, sleep or log out |
+
+## Put Super beside the space bar
+
+On a PC keyboard, `Alt` sits where a Mac has Command. You can swap the two keys on the left:
+
+1. In the Palette, type `swap alt`.
+
+   <!-- try: swap alt | Open Swap Alt and Super -->
+2. Choose **Swap Alt and Super** and press Enter.
+
+To undo it, type `swap alt` again and choose **Put Alt and Super back**.
+
+## Learn more
+
+- [Windows and the Strip](windows.md): what stacking and floating look like.
+- [Accessibility](accessibility.md): sticky keys, zoom and the screen reader.
+- [Where things are now](coming-from.md): the same tasks on a Mac and in Windows.

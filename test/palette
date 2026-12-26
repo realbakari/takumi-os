@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Contract checks for finding your way in the Palette (commands/palette/index start and commands, shell/Core/Open.qml,
-# docs/palette.md): the empty Palette's rows and tiles, what you were in last, the settings by topic, and the guide rendered to
-# HTML at install (install/steps/50-user.sh). Runs on bash 3.2 with jq.
+# docs/palette.md): the empty Palette's rows and tiles, what you were in last, the settings by topic, and the guide put in at
+# install (install/steps/50-user.sh). Runs on bash 3.2 with jq.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; palette checks skipped)"; exit 0; }
@@ -23,7 +23,7 @@ check "Settings is a tile beside All apps, and types its word" \
 touch "$HOME/.local/state/takumi/firstlight"
 rows=$(index start "")
 check "the first week's rows come first, Help last" '[[ "$(jq -r .id <<< "$rows" | head -n 1)" == start:wifi && "$(jq -r .id <<< "$rows" | tail -n 1)" == find:help ]]'
-check "Help opens the guide" '[[ "$(jq -r "select(.id == \"find:help\") | .run[0]" <<< "$rows")" == xdg-open && -f "$(jq -r "select(.id == \"find:help\") | .run[1]" <<< "$rows")" ]]'
+check "Help opens the guide" '[[ "$(jq -r "select(.id == \"find:help\") | .run | join(\" \")" <<< "$rows")" == "takumi guide open" ]]'
 echo start:look > "$HOME/.local/state/takumi/palette/history"
 rows=$(index start "")
 check "a used first-week row leaves; Help stays" '! grep -q start:look <<< "$rows" && grep -q find:help <<< "$rows"'
@@ -114,18 +114,18 @@ else
   echo "   (node not installed; the settings words are not checked)"
 fi
 
-# --- The guide, rendered at install.
+# --- The guide, put in as it is written (test/guide reads it).
 mkdir -p "$t/inst/bin"; printf '#!/usr/bin/env bash\nexit 0\n' > "$t/inst/bin/takumi"
 printf '#!/usr/bin/env bash\nargs=("${@//\\/usr\\/share\\/takumi/$OUT}"); exec "${args[@]}"\n' > "$t/inst/bin/sudo"; chmod +x "$t/inst/bin/"*
-OUT=$t/out PATH="$t/inst/bin:$PATH" TAKUMI_PATH=$repo bash install/steps/50-user.sh
-g=$t/out/guide
-check "every page, README as index.html" '[[ -f "$g/index.html" && -f "$g/installing.html" && -f "$g/your-first-hour.html" ]]'
-check "readable by everyone" '[[ "$(ls -ld "$g" | cut -c1-10)" == drwxr-xr-x && "$(ls -l "$g/index.html" | cut -c1-10)" == -rw-r--r-- ]]'
-check "links between pages go to their HTML, with the heading" 'grep -q "<a href=\"installing.html\">" "$g/index.html" && grep -q "href=\"installing.html#erasing-a-computer-to-start-again\"" "$g/your-first-hour.html" && grep -q "<h2 id=\"erasing-a-computer-to-start-again\">" "$g/installing.html"'
-check "tables, lists, code and bold become HTML" 'grep -q "<th>Mac</th>" "$g/your-first-hour.html" && grep -q "<ol>" "$g/installing.html" && grep -q "<code>Super+Space</code>" "$g/index.html" && grep -q "<strong>Settings</strong>" "$g/index.html"'
-check "no Markdown is left" '! grep -qE "\*\*|\]\(|^#|^\|" "$g"/*.html'
-check "a page names itself" 'grep -q "<title>Installing Takumi · Takumi guide</title>" "$g/installing.html"'
-check "the page follows the light or the dark" 'grep -q "prefers-color-scheme: dark" "$g/index.html"'
+g=$t/out/guide; mkdir -p "$g"; touch "$g/index.html"
+# A Mac's own rsync does not take modes as numbers for folders and files apart.
+if rsync -a --chmod=D755,F644 "$t/inst/bin/" "$t/out/probe/" >/dev/null 2>&1; then
+  OUT=$t/out PATH="$t/inst/bin:$PATH" TAKUMI_PATH=$repo bash install/steps/50-user.sh
+  check "every page, and an older Takumi's web pages gone" '[[ -f "$g/README.md" && -f "$g/installing.md" && ! -e "$g/index.html" ]]'
+  check "readable by everyone" '[[ "$(ls -ld "$g" | cut -c1-10)" == drwxr-xr-x && "$(ls -l "$g/README.md" | cut -c1-10)" == -rw-r--r-- ]]'
+else
+  echo "   (this rsync cannot set modes; the guide put in is not checked)"
+fi
 
 # Under an app's name in the Palette stands what it is for: one line, never cut, no full stop.
 long=$(for f in default/applications/takumi-*.desktop; do

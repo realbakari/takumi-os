@@ -116,8 +116,7 @@ a terminal, `takumi agent open claude` runs the agent right there, in
 `~/Work`. `takumi install agents` installs all three at once. **Ask and
 agents**, from Quick settings, lists the three, each "Open" or "Install" by whether it is here
 (`takumi agent open --list`), and a press runs `takumi agent open` in the
-Core. How much of an agent's plan is left is not shown: no agent says so
-in a form the computer can read.
+Core. How much of an agent's plan is left is in `takumi agent limits`.
 
 ## Agents report back
 

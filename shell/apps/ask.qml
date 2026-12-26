@@ -19,6 +19,7 @@ ShellRoot {
     id: root
     property string page: ["routines", "models"].includes(Quickshell.env("TAKUMI_ASK_PAGE")) ? Quickshell.env("TAKUMI_ASK_PAGE") : "ask"
     property string why: ""              // why Intent could not be asked: it is not set up
+    property string about: Quickshell.env("TAKUMI_ASK_ABOUT") || ""   // a picture the next question is about; its words go with it
     property string waitingRequest: ""   // asked while a conversation was still going, or before the assistant's setting is read
 
     AskState {
@@ -48,7 +49,9 @@ ShellRoot {
         if (!askStore.engineRead) { waitingRequest = text; return; }   // asked as the window opens: a moment early, not lost
         if (!askStore.ready) { why = ""; return; }      // the page offers to set the assistant up
         if (askTalk.live) { waitingRequest = text; return; }
-        askTalk.start(["takumi", "intent", "ask", text], { kind: "ask", request: text, at: new Date().toISOString() });
+        const with_ = about ? ["--about", about] : [];
+        about = "";
+        askTalk.start(["takumi", "intent", "ask"].concat(with_, [text]), { kind: "ask", request: text, at: new Date().toISOString() });
     }
     function runRoutine(id, name, from) {
         if (askTalk.live) return;
@@ -137,6 +140,8 @@ ShellRoot {
                 maximumMeasure: preferences.measure
                 visible: root.page === "ask"
                 store: askStore
+                about: root.about
+                onAboutDropped: root.about = ""
                 talk: askTalk
                 ear: askEar
                 why: root.why
@@ -170,11 +175,12 @@ ShellRoot {
         }
     }
 
-    // takumi ask open, when the window is open already: qs -p <this file> ipc call ask page routines|models | request <words>
+    // takumi ask open, when the window is open already: qs -p <this file> ipc call ask page routines|models | about <picture> | request <words>
     // (not "show" or "listen": qs keeps those words for itself).
     IpcHandler {
         target: "ask"
         function page(which: string): void { root.page = ["routines", "models"].includes(which) ? which : "ask"; }
+        function about(path: string): void { root.page = "ask"; root.about = path; askPage.focusField(); }
         function request(words: string): void { root.ask(words); }
     }
 }

@@ -63,7 +63,7 @@ QtObject {
     // own flashes are never held. The same while you share your screen (a call, a stream, remote help: niri
     // says so, Niri.qml), so an app's message never shows to the people watching (docs/sharing.md). Do not
     // disturb itself is left as it is.
-    property var flash: null               // { icon, title, detail, value, image, thumb, open, code, actions: [{ id, text, run }], act }
+    property var flash: null               // { icon, title, detail, value, image, thumb, open, file (dragged out by its picture), code, actions: [{ id, text, run }], act }
     property var queue: []                 // [{ key, image, urgent, left, items: [{ n, summary, body, code, actions: [{ id, text }], at }] }]
     property bool quiet: false             // do not disturb (Notices.qml keeps it)
     property int noticesHeld: 0            // messages that came in while it was quiet
@@ -97,10 +97,11 @@ QtObject {
     readonly property string noticeImage: flash ? flash.image : head ? head.image : ""   // an app's icon, or a picture
     readonly property bool noticeThumb: flash ? flash.thumb : false                // noticeImage is a screenshot, not an icon
     readonly property string noticeOpen: flash ? flash.open : ""                   // a file or link a press opens
+    readonly property string noticeFile: flash ? flash.file : ""                   // the file its picture stands for
     readonly property string noticeCode: flash ? flash.code : headItem ? headItem.code : ""   // a one-time code to copy
     readonly property double noticeCodeAt: !flash && headItem && headItem.code ? headItem.at : 0   // when it came
     readonly property var noticeSource: flash ? null : headItem ? headItem.n : null           // the app's notification
-    readonly property var noticeActions: (flash ? flash.actions : headItem ? headItem.actions : []).filter(a => a.id !== "default" && a.text !== "").slice(0, 3)
+    readonly property var noticeActions: (flash ? flash.actions : headItem ? headItem.actions : []).filter(a => a.id !== "default" && a.text !== "").slice(0, flash ? 4 : 3)
     readonly property int noticeGroup: !flash && head ? head.items.length : 1      // messages in the entry on show
     readonly property int noticeTimes: !flash && headItem ? (headItem.times || 1) : 1   // the same message, said this many times
     readonly property int noticeMore: !flash && head ? queue.length - 1 : 0        // other entries waiting behind it
@@ -115,9 +116,12 @@ QtObject {
     // { id, text, run }: pressing one runs its command.
     function shot(path) {
         if (!path) { showFlash({ icon: "shot", title: Words.tr("Screenshot copied"), detail: Words.tr("Paste it anywhere") }, 3000); return; }
-        showFlash({ icon: "shot", title: Words.tr("Screenshot copied"), detail: Words.tr("Saved in Pictures · press to open"), open: path, thumb: true,
+        showFlash({ icon: "shot", title: Words.tr("Screenshot copied"), detail: Words.tr("Saved in Pictures · drag it anywhere"), open: path, file: path, thumb: true,
                     image: "file://" + path.split("/").map(encodeURIComponent).join("/"),
-                    actions: [{ id: "markup", text: Words.tr("Mark up"), run: ["takumi", "screen", "markup", path] }] }, 6000);
+                    actions: [{ id: "markup", text: Words.tr("Mark up"), run: ["takumi", "screen", "markup", path] },
+                              { id: "words", text: Words.tr("Copy the words"), run: ["takumi", "studio", "text", path] },
+                              { id: "ask", text: Words.tr("Ask"), run: ["takumi", "ask", "open", "--about", path] },
+                              { id: "carry", text: Words.tr("Carry"), run: ["takumi", "files", "carry", path] }] }, 8000);
     }
     // While the Core is open no notice shows: one worth reading (keep: announce, offer) waits for it to close, and a
     // passing one, the volume's, neither waits nor takes its place.
@@ -126,7 +130,7 @@ QtObject {
         const icon = f.icon || "cmd", title = f.title || "", detail = f.detail || "";
         const same = flash !== null && flash.icon === icon && flash.title === title && flash.detail === detail;
         flash = { icon: icon, title: title, detail: detail, value: f.value ?? -1, image: f.image || "", thumb: !!f.thumb,
-                  open: f.open || "", code: f.code || "", actions: f.actions || [], act: f.act || null, keep: !!f.keep };
+                  open: f.open || "", file: f.file || "", code: f.code || "", actions: f.actions || [], act: f.act || null, keep: !!f.keep };
         if (!same) noticeSerial += 1;
         flashTimer.interval = ms;
         if (noticeHovered || (openOn && flash.keep)) flashTimer.stop(); else flashTimer.restart();

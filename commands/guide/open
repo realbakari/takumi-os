@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open Takumi's guide, at a page or with something looked up
+usage: [<page>[#section] | <words>...]
+example: takumi guide open
+example: takumi guide open sound
+example: takumi guide open connect a printer
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# The window is shell/apps/guide.qml, one Quickshell process of its own (the checkout's first, then the installed one).
+# Open already, it goes to the page asked for and comes forward. What is no page is looked up. Its Palette row is its
+# app entry (default/applications/takumi-guide.desktop).
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/guide.sh" ]] && { . "$l/guide.sh"; . "$l/call.sh"; break; }; done
+guide_reads "$here" || exit 1
+asked="$*" page="" words=""
+if [[ -n "$asked" ]]; then page=$(python3 "$guide_py" "$guide_dir" where "$asked") || words=$asked; fi
+qml=""
+for c in "$here/../../shell/apps/guide.qml" /usr/share/takumi/shell/apps/guide.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd -P)/guide.qml; break; }; done
+[[ -n "$qml" ]] || { echo "takumi: the guide's window is missing (shell/apps/guide.qml)" >&2; exit 1; }
+command -v qs >/dev/null || { echo "takumi: the guide's window needs Quickshell (qs)" >&2; exit 1; }
+if shell_call -p "$qml" guide go "$page" "$words" >/dev/null 2>&1; then
+  if command -v niri >/dev/null; then
+    id=$(niri msg --json windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Guide" and ((.app_id // "") | test("quickshell"; "i"))) | .id) // empty' 2>/dev/null || true)
+    [[ -z "$id" ]] || niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
+  fi
+  exit 0
+fi
+# The window runs takumi for its pages: from a checkout, this checkout's.
+[[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
+export TAKUMI_GUIDE_PAGE=$page TAKUMI_GUIDE_WORDS=$words
+app_start "$qml" Guide

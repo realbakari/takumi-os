@@ -1,169 +1,117 @@
 # Wi-Fi and networks
 
-This page is about getting online and staying safe there: joining Wi-Fi,
-hotel and café sign-in pages, networks at work or school, a network cable,
-a VPN, the firewall, and checking how fast the internet is. Everything here
-is a row in the Palette (`Super+Space`) or a switch in Quick settings
-(`Super+I`).
+Join a Wi-Fi network, sign in at a hotel or a school, and share your connection with a visitor.
 
-| | Mac | Windows | Takumi |
-|---|---|---|---|
-| Join a network | the Wi-Fi menu | the network icon | `Super+I`, the arrow on Wi-Fi, or type `wifi` |
-| Give a guest the Wi-Fi | share from a nearby iPhone | read the password out | Enter on your own network: a code to scan |
-| Turn Wi-Fi off | the Wi-Fi menu | Quick Settings | the Wi-Fi switch in Quick settings |
+<!-- words: internet wireless router online eduroam cable ethernet hotspot connection password -->
 
 ## Join a Wi-Fi network
 
-Press `Super+Space` and type `wifi` (or `network`, or `internet`). The
-Palette lists what is nearby: the network you are on, then the ones you have
-saved, then the rest, strongest first. Each row says what it needs:
-"Needs a password", "Open, no password" or "Work or school sign-in". A weak
-one adds "weak signal". The icon shows the signal as one to three arcs.
+<!-- words: connect to wifi internet password -->
 
-![The Wi-Fi rows](../docs/screens/wifi.jpg)
+The Palette, the search that opens with `Super+Space`, lists the networks around you. `Super` is the Windows key, or
+Command on a Mac keyboard. To join a network:
 
-Three letters of a name find a network from anywhere: `corner` finds
-"Corner Café". You can also open Quick settings with `Super+I` and use the
-arrow on Wi-Fi.
+1. Press `Super+Space` and type `wifi`.
+2. Choose a network with the arrow keys and press Enter.
+3. If the network asks for a password, type it and press Enter. **Show**, at the end of the field, shows what you typed.
 
-Press Enter on a network. If it needs a password, a field asks for it right
-there; what you type shows as dots, and Show at the end of the field shows
-it as you type. Enter joins. When it works, the capsule says "Connected to
-Corner Café", and the network joins by itself from then on.
+   <!-- try: wifi | Show the networks nearby -->
 
-To turn Wi-Fi off, press its switch in Quick settings, or type `wifi off`
-and choose **Turn Wi-Fi off**.
+The Core, the bar at the bottom of the screen, says **Connected to** and the network's name. From then on, the computer
+joins that network by itself.
 
-If Wi-Fi is slow close to the router, type `wifi band` and choose **Keep Wi-Fi
-to 5 GHz**. It is faster but reaches less far; 2.4 GHz is the other way round.
-If the network does not answer there, the computer goes back by itself.
+If the password is wrong, the field shakes and asks again. A password that starts or ends with a space does not work yet.
 
-To share this computer's own connection, type `hotspot`.
+## Turn Wi-Fi on or off
 
-## When the password is wrong
+The switch is in Quick settings, the panel with the switches you use most:
 
-You know in about ten seconds. The field shakes, turns red and empties, the
-row says "That password did not work", and it asks again. Nothing is saved
-until a password works.
-
-If something else goes wrong, the row says what in words, such as the
-network not being nearby or not answering in time. Enter tries again; Esc
-goes back. A password that starts or ends with a space does not work yet.
-
-![A wrong password](../docs/screens/wifi-password.jpg)
-
-## Wi-Fi follows your country's rules
-
-Countries allow different Wi-Fi channels. Takumi picks the right ones from
-your time zone, so fast 5 GHz and 6 GHz networks show up where your country
-allows them. There is nothing to set. If you move to another time zone,
-Wi-Fi follows that one. To see which country's rules are in use, type
-`takumi wifi country` in a terminal.
-
-To choose the country yourself, set it in `/etc/conf.d/wireless-regdom`:
-remove the `#` in front of your country's line (for example
-`WIRELESS_REGDOM="DE"`) and restart. Takumi then leaves the country to you.
-
-## Join a hidden network
-
-Type `hidden` and choose **Join a hidden network**. It asks for the
-network's name, then its password. Press Enter with no password to join an
-open one.
+1. Press `Super+I`.
+2. Press the **Wi-Fi** switch.
 
 ## Sign in at a hotel, café or airport
 
-Many public networks want you to accept terms on a web page first. Takumi
-notices within about ten seconds and opens that page in your browser. Until
-you sign in, the network mark in the capsule takes the accent colour and the
-network's row says "Connected · sign in to use the internet".
+Many public networks want you to accept terms on a web page first. Takumi opens that page in your browser a few seconds
+after you join.
 
-If you closed the page, press Enter on that row, or type `hotel` and choose
-**Open the Wi-Fi sign-in page**.
+If the page does not open, or you closed it:
+
+1. In the Palette, type `hotel`.
+2. Choose **Open the Wi-Fi sign-in page**.
+
+<!-- try: hotel | Open the sign-in page -->
 
 ## Join a network at work or school
 
-eduroam and other networks that sign you in with a username say "Work or
-school sign-in". Enter asks three things, one after another:
+These networks, such as eduroam, ask for a username as well as a password:
 
-1. Your username. At a school, this is usually your email address there.
-2. Your password.
-3. The domain of the network's server. If your username has one
-   (ada@uni.example), Enter takes it. Otherwise, your IT department's Wi-Fi
-   page gives it, such as radius.uni.example.
+1. In the Palette, type `wifi` and choose the network. Its row says **Work or school sign-in**.
+2. Type your username. At a school, it is usually your email address there.
+3. Type your password.
+4. Press Enter to accept the server domain Takumi offers, or type the one from your IT department's Wi-Fi page.
 
-The domain keeps a network that only looks like eduroam from collecting your
-password. Networks that need a certificate file or an installer from the IT
-page are not supported yet; the row then says the certificate is "not from
-an authority this computer trusts".
+The domain proves that the network is the real one, so a copy of it cannot collect your password. Networks that need a
+certificate file or an installer from the IT department do not work yet.
 
-## Share your network with a visitor
+## Join a hidden network
 
-Press Enter on the network you are on, or type `share wifi`. A card shows a
-code a phone's camera reads to join, and the password, hidden until you
-press Enter. Esc goes back.
+A hidden network does not show in the list, so you need its exact name:
 
-![Sharing a network](../docs/screens/wifi-share.jpg)
+1. In the Palette, type `hidden` and choose **Join a hidden network**.
+2. Type the network's name and press Enter.
+3. Type its password, or press Enter if it has none.
 
-## Forget a network
+<!-- try: hidden | Join a hidden network -->
 
-Type `forget` and the name, and choose **Forget Corner Café**. Takumi asks
-first. Next time, that network asks for its password again.
+## Share the Wi-Fi with a visitor
+
+While you are connected, a phone can join by scanning a code on your screen:
+
+1. In the Palette, type `share wifi` and choose **Share Wi-Fi**.
+2. Point the phone's camera at the code.
+3. Optional: To show the password as well, press Enter.
+
+<!-- try: share wifi | Share Wi-Fi -->
 
 ## Use a network cable
 
-Plug the cable in. When it is connected, the network mark in the capsule is
-a socket instead of Wi-Fi arcs.
+Plug the cable in. The network mark in the Core changes from Wi-Fi arcs to a socket when you are connected.
 
-## Connect to a VPN
+## Give a phone or tablet this computer's internet
 
-Your work or your VPN provider gives you a file: a WireGuard `.conf` or an
-OpenVPN `.ovpn`. Type `vpn` and choose **Import a VPN…**. Pick the file. If
-the VPN needs a username and password, the capsule asks for them. Then it
-asks "Connect to VPN Work now?"
+This computer can make a Wi-Fi network of its own, called a hotspot. For now, you start it in a terminal:
 
-After that, `vpn` lists it as **VPN Work**. Enter connects, and Enter again
-disconnects. A VPN never connects by itself. A wrong password shakes the
-field and asks again. To remove one, type `forget vpn` and choose **Forget
-VPN Work**; its password goes with it.
+```
+takumi wifi hotspot on
+```
 
-Not there yet: VPNs that ask for a one-time code, and VPNs that come as
-settings rather than a file, such as Cisco AnyConnect or GlobalProtect.
+It shows the hotspot's name, its password and a code to scan. Most computers leave their own Wi-Fi while the hotspot is
+on, so use a network cable for the internet. To stop, run `takumi wifi hotspot off`.
 
-## Use Tailscale
+## Forget a network
 
-Tailscale links this computer with your other devices, wherever they are.
-Type `vpn` and choose **Set up Tailscale**. It asks once, installs it with
-your password, and then shows a card to sign in: a code your phone's camera
-can open, while the sign-in page opens in your browser too. A notice says
-"Tailscale is on" when this computer has joined.
+Forget a network when you no longer want to join it, or to start again with its password:
 
-After that, the **Tailscale** row connects and disconnects without a
-password. If your Tailscale network offers exit nodes, type `exit` to list
-them; Enter on one sends your internet through it, and your printer and
-speakers at home keep answering. Enter on the one in use stops it.
+1. In the Palette, type `forget` and the first letters of the network's name.
+2. Choose **Forget** with that name, and confirm.
 
-## The firewall, in plain words
+## Fix slow Wi-Fi
 
-The firewall turns away connections that other devices start, and lets out
-everything this computer starts. A café's Wi-Fi cannot reach something you
-never meant to offer. It is on from the start.
+First find out how fast the internet is:
 
-Type `firewall` to see how it stands, for example "On · 1 app allowed".
-When an app needs to be reached, such as LocalSend receiving files, its row
-reads **Allow LocalSend**. Enter asks what the app does, then your password
-once. **Block LocalSend** closes it again. **Turn the firewall off** asks
-first, and keeps your choices for when it is on again.
+1. In the Palette, type `speed` and choose **Test the internet speed**.
+2. Wait about 20 seconds. The Core shows the download speed, the upload speed and the delay.
 
-Not there yet: different rules for home and for a café, and letting an app
-in from your own network only.
+<!-- try: speed | Test the internet speed -->
 
-## Check the internet speed
+If you are close to the router and it is still slow, type `wifi band` and choose **Keep Wi-Fi to 5 GHz**. It is faster,
+but it does not reach as far. To go back, choose **Let the computer choose the band**. These rows show only when your
+network has more than one band.
 
-Type `speed` and choose **Test the internet speed**. It takes about twenty
-seconds and ends with one line, such as "Download 94 Mbit/s · Upload 21
-Mbit/s · 18 ms". Later, the row **Last speed test** shows the result, and
-Enter tests again.
+If 5 GHz or 6 GHz networks are missing, check your time zone. Takumi takes the Wi-Fi rules of your country from it.
 
-If the internet stops working, see [When something is wrong](when-something-is-wrong.md).
-At a terminal, the `takumi wifi`, `takumi vpn`, `takumi firewall` and
-`takumi doctor speed` commands do the same as these rows.
+## Learn more
+
+- [Use a VPN and the firewall](vpn-and-firewall.md): reach your work's network, and choose what others can reach here.
+- [Fix a problem](when-something-is-wrong.md): what to do when there is no internet at all.
+- [Send files to people nearby](phone.md): phones and computers on the same Wi-Fi.

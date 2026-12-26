@@ -1,67 +1,74 @@
 # Focus
 
-Focus sets up a stretch of work in one press, keeps messages away while it
-lasts, and at the end asks what you got done. Open it from the Palette
-(`Super+Space`, type **focus**).
+<!-- words: pomodoro concentrate deep work do not disturb quiet study timer session -->
+
+Focus is an app for a stretch of work. It keeps messages away while you work, shows the time left, and asks at the end
+what you got done.
 
 ## Start a session
 
-1. Write what you are focusing on, such as "Draft the intro". You can leave
-   it empty.
-2. Choose how long: 25, 50 or 90 minutes, or **Your own**.
-3. Press **Start 50 min**, or Enter.
+A session needs only a length:
 
-Do not disturb goes on, and the time left shows in the capsule at the bottom
-of the screen while you work, so you can close the Focus window. Messages that
-come in wait in Today; anything an app marks urgent, and your alarms and
-timers, still come through.
+1. In the Palette (`Super+Space`), type `focus` and press Enter.
 
-From the Palette you can skip the window: **Start focusing** asks what you
-are focusing on and starts 25 minutes; **Do not disturb for an hour** keeps
-messages away for an hour and then lets them back, with no question at the
-end.
+   <!-- try: focus | Open Focus -->
+2. Optional: Write what you are working on, such as "Draft the intro".
+3. Choose 25, 50 or 90 minutes, or **Your own**.
+4. Press **Start 50 min**. The button names the length you chose.
 
-## While you work
+You can close the window. The Core, the bar at the bottom of the screen, shows the time left.
 
-The Focus window shows what you are working on and the minutes left, large
-and still: it only shows seconds in the last minute. **Pause** stops the
-time until you press **Resume**; **End early** ends the session and keeps the
-minutes you worked.
+Messages wait in Today. Alarms, timers and messages an app marks urgent still come through.
 
-## At the end
+## Pause or end a session
 
-A soft sound plays and a message says the time is up. Do not disturb goes back
-to how it was before, and Focus asks **What did you get done?** Write a line,
-such as "Wrote 1,200 words", and press **Keep it**, or press **Done** to
-keep nothing more.
+Click the time left in the Core to open Focus. Then:
 
-If the assistant is set up ([The assistant](the-assistant.md)), **Summarise
-my session** writes that line for you from what you meant to do and the
-windows that were in front during the session. Nothing is sent until you
-press it, the button says what it sends, and the line is only kept when you
-keep it.
+- **Pause** stops the time until you press **Resume**.
+- **End early** ends the session and keeps the minutes you worked.
+- **Turn do not disturb off** lets messages in while the time goes on.
 
-## Your week
+## Write down what you did
 
-Under **Start**, a bar for each day this week shows how long you focused,
-today's in your theme's colour, with the week's total and your last three
-sessions with what you got done.
+When the time is up, a sound plays and a message tells you. Do not disturb goes back to how it was. Focus asks **What
+did you get done?**:
 
-## Kinds of focus
+1. Write a line, such as "Wrote 1,200 words".
+2. Press **Keep it**. To keep no line, leave it empty and press **Done**.
 
-If you work in a few different ways, make a kind for each: **Make a kind**
-under the length.
+If you set up the assistant, **Summarise my session** can write the line. It sends what you meant to work on and the
+titles of the windows you used. Nothing is sent until you press it.
 
-- **Name**: Writing, Studying, Admin.
-- **How long** it usually lasts.
-- **Opens**: the apps it starts, on a workspace of their own so your other
-  windows stay where they were.
-- **Look**: a calmer phase, such as Dusk, or another theme, while it lasts.
-- **Do not disturb**, and **Who may still reach you**: a person's name, as
-  their messages show it, or an app, such as Signal.
+## Keep messages away for an hour
 
-Choose the kind before pressing Start. When the session ends, the look and do
-not disturb go back as
-they were; the apps stay open with your work in them. If you change something
-yourself during a session, such as turning do not disturb off, Focus leaves
-your choice alone.
+You can do this without a session or a question at the end:
+
+1. In the Palette, type `do not disturb for an hour`.
+
+   <!-- try: do not disturb for an hour | Open Do not disturb for an hour -->
+2. Press Enter. Messages come back by themselves after the hour.
+
+## Make a kind of focus
+
+A kind remembers how you like to work, such as Writing or Studying:
+
+1. On the first page of Focus, press **Make a kind**.
+2. Type a name and choose how long it lasts.
+3. Optional: Press **Add an app** to choose apps to open. They get a workspace of their own.
+4. Optional: Choose a look or a theme for the session.
+5. Optional: Under **Who may still reach you**, type a person's name or an app, and press **Let through**.
+6. Press **Save kind**.
+
+Next time, choose the kind before you press **Start**. At the end, the look and do not disturb go back. The apps stay
+open.
+
+## See your week
+
+Under **Start**, a bar for each day shows how long you focused this week. **Lately** shows your last three sessions
+and what you wrote.
+
+## Learn more
+
+- [Time, reminders and Today](time-and-reminders.md): read the messages that waited.
+- [Workspaces](workspaces.md): keep each kind of work in its own place.
+- [Ask Takumi to do something](the-assistant.md): set up the assistant, and know what is sent.

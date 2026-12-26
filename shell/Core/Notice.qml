@@ -225,6 +225,7 @@ Item {
         DragHandler {
             id: flickDrag
             target: null
+            enabled: !grip.out   // its picture is on the way into an app
             yAxis.enabled: false
             acceptedButtons: Qt.LeftButton
             onActiveChanged: {
@@ -291,6 +292,42 @@ Item {
                 clip: true
             }
             Rectangle { visible: notice.core.noticeThumb; anchors.fill: parent; color: "transparent"; radius: Style.space(3); border.width: Style.hairline; border.color: Theme.tint(0.22) }
+            // The picture is the file: dragged from here it goes into any app or folder (Carry.qml). A press opens it, as
+            // one anywhere on the notice does, and a finger flicks the notice.
+            Pressable {
+                id: grip
+                visible: notice.core.noticeFile !== "" && notice.owner !== null
+                anchors.fill: parent
+                radius: Style.space(3)
+                accessibleName: Words.tr("Open the picture, or drag it into an app")
+                onClicked: notice.core.activateNotice()
+                onRightClicked: notice.core.dismissNotice()
+                haul: carried.item ? carried.item.hand : null
+                property bool out: false
+                onHaulingChanged: {
+                    if (hauling) { out = true; notice.core.holdNotice(true); }
+                    else if (!notice.owner.carryingOut) out = false;   // let go before it left
+                }
+                Image { visible: grip.hauling; anchors.fill: parent; source: notice.core.noticeImage; fillMode: Image.PreserveAspectCrop; sourceSize.width: Style.space(160) }
+                Loader {
+                    id: carried
+                    active: grip.visible || grip.out   // the hand is held to the end, whatever notice comes meanwhile
+                    sourceComponent: Carry { from: grip; owner: notice.owner; paths: [notice.core.noticeFile] }
+                }
+                // Dropped somewhere, it has done its work and the notice goes; dropped back on the Core it stays.
+                Connections {
+                    target: notice.owner
+                    enabled: grip.out
+                    property bool back: false
+                    function onCarryBackChanged() { if (notice.owner.carryBack) back = true; }
+                    function onCarryingOutChanged() {
+                        if (notice.owner.carryingOut) return;
+                        grip.out = false;
+                        if (back) notice.core.holdNotice(false); else notice.core.dismissNotice();
+                        back = false;
+                    }
+                }
+            }
             // Several messages from this app: their number on its icon.
             Rectangle {
                 visible: notice.core.noticeGroup > 1
@@ -399,7 +436,7 @@ Item {
             copied: visible && notice.core.codeCopied === notice.core.noticeCode
             onActivated: notice.core.copyCode()
         }
-        // The app's own buttons ("Reply", "Mark as read", "See why"), at most three. Only the first is in the
+        // The app's own buttons ("Reply", "Mark as read", "See why"), at most three, or a screenshot's four. Only the first is in the
         // accent, and none when Copy is there: one action speaks.
         Repeater {
             model: notice.actions
@@ -436,6 +473,6 @@ Item {
         hoverEnabled: true
         acceptedButtons: Qt.NoButton
         cursorShape: Qt.PointingHandCursor
-        onContainsMouseChanged: notice.core.holdNotice(containsMouse)
+        onContainsMouseChanged: notice.core.holdNotice(containsMouse || grip.out)
     }
 }

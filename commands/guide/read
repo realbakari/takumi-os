@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Read a page of Takumi's guide, or one section of it, as plain words
+usage: <page>[#section]
+example: takumi guide read sound
+example: takumi guide read windows
+risk: 0
+ABOUT
+set -euo pipefail
+# <page> is a name `takumi guide find` gives.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/guide.sh" ]] && { . "$l/guide.sh"; break; }; done
+(( $# == 1 )) || { echo "usage: takumi guide read <page>[#section]" >&2; exit 2; }
+guide_reads "$here" || exit 1
+python3 "$guide_py" "$guide_dir" read "$1" || { echo "takumi: the guide has no page called \"$1\"; find one with: takumi guide find <words>" >&2; exit 2; }

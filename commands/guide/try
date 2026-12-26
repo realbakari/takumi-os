@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open the Palette with words typed, as the guide's buttons do
+usage: <words>...
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# It only types: the person sees the row and presses Enter.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/call.sh"; break; }; done
+(( $# )) || { echo "usage: takumi guide try <words>..." >&2; exit 2; }
+shell_call -c takumi core search "$*" >/dev/null 2>&1 || { echo "The Core is not running" >&2; exit 1; }

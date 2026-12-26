@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Guide
+GenericName=How to do things in Takumi
+Comment=Find how to do something in Takumi
+Exec=takumi guide open
+Icon=takumi-guide
+Terminal=false
+Categories=Utility;Documentation;
+Keywords=guide;help;manual;how to;documentation;docs;learn;tutorial;support;instructions;handbook;
+StartupNotify=false

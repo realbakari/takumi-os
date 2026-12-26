@@ -10,7 +10,7 @@ glyph: display
 ABOUT
 set -euo pipefail
 # niri tells who is capturing the screen (niri msg casts) and offers a share that can change what it shows
-# while it runs: choose "niri Dynamic Cast Target" when the call asks what to share, and it starts empty, so
+# while it runs: choose "Choose as you go" when the call asks what to share, and it starts empty, so
 # nothing shows by mistake (its wiki, Screencasting). Then:
 #   window   the window you are in (set-dynamic-cast-window)
 #   screen   the screen you are on (set-dynamic-cast-monitor)
@@ -31,9 +31,9 @@ pipewire=$(jq -r '[.[] | select(.kind == "PipeWire") | .session_id] | unique | .
 needs_dynamic() {
   (( dynamic > 0 )) && return 0
   if [[ "$(jq length <<< "$shares")" -gt 0 ]]; then
-    echo "This share always shows what you chose in the call. To change it as you go, share \"niri Dynamic Cast Target\" instead"
+    echo "This share always shows what you chose in the call. To change it as you go, share \"Choose as you go\" instead"
   else
-    echo "Nothing is shared. In the call, share \"niri Dynamic Cast Target\"; then choose what it shows here"
+    echo "Nothing is shared. In the call, share \"Choose as you go\"; then choose what it shows here"
   fi
   exit 3
 }

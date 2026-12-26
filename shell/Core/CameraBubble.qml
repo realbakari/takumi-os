@@ -8,7 +8,7 @@
 // Recording yourself (takumi video camera) uses the same window: the camera shows as a wide picture with rounded
 // corners in the bottom right of the screen in front, as a mirror shows you, while Qt Multimedia records what the
 // camera sees, and the microphone, into a file (record, finish and progress over the same IPC target). Esc there
-// stops the recording, the way the Core's red mark does.
+// stops the recording, the way the Core's mark does.
 //
 // The camera's look (takumi video look): the same window shows the camera in the middle of the screen in front,
 // with Brightness and Warmth under it. A slider moves the camera's own control (v4l2-ctl), so the picture changes

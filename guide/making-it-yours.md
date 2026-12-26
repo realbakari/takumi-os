@@ -1,190 +1,134 @@
-# Making it yours
+# Look and feel
 
-This page is about how Takumi looks: its theme and colours, the way they
-change through the day, the fonts and the size of the text. The last part is
-for people who want to go further, with a few settings kept in files.
+Change how Takumi looks: its colors, background, fonts and text size, and the place of the Core, the bar you see at the
+bottom of the screen.
+<!-- words: appearance personalization wallpaper background dark mode light mode transparency taskbar dock colour customize icons -->
+
+Everything here starts in the **Palette**, the search that opens with `Super+Space`.
 
 ## Choose a theme
 
-Type `theme` in the Palette (`Super+Space`), or press **Look** in Quick
-settings (`Super+I`). The themes show as a gallery of small pictures, with
-**All**, **Dark** and **Light** at the top to narrow it (`Tab` steps through
-them). Move through the themes with the arrow keys or the pointer, and each
-one shows itself on the whole desktop before you choose.
+A theme sets the colors and the background of the desktop and your apps. Takumi comes with 80, dark and light:
 
-- Enter keeps the theme, and every app takes its colours.
-- Esc puts yours back.
+1. Press `Super+Space` and type `theme`. The themes show as pictures.
+2. Optional: choose **Dark** or **Light** at the top to see only those.
+3. Move through them with the arrow keys. Each one shows on the whole desktop.
+4. Press Enter to keep the one you see, or `Esc` to keep yours.
 
-Apps such as VLC, KeePassXC, OBS and qBittorrent follow too, a few seconds
-after the rest, with the theme's icons and your fonts.
+<!-- try: theme | See the themes -->
 
-![Themes shown before choosing](../docs/screens/themes.jpg)
+If you know its name, type that: `matcha` or `nord`.
 
-Eighty themes come with Takumi, light and dark. A theme's name finds it
-from anywhere: type `matcha` or `nord`.
+## Choose the time of day
 
-| | Mac | Windows | Takumi |
-|---|---|---|---|
-| Change the look | Appearance, Wallpaper | Personalisation | `theme` in the Palette, or **Look** in Quick settings |
-| Dark mode | Appearance | Personalisation | pick a dark theme (most are) |
-| Warmer screen at night | Night Shift | Night light | **Night light** in Quick settings |
+Each theme has four looks: dawn, day, dusk and night. They follow the clock, so the screen is warmer in the evening and
+darker at night. To keep one of them:
 
-## The theme through the day
+1. Press `Super+Space` and type `theme`.
+2. Click **Dawn**, **Day**, **Dusk** or **Night** above the pictures.
 
-Every theme has four phases: dawn, day, dusk and night. Dawn and dusk are
-warmer, and night is deeper and quieter, so a late-night screen is easier on
-your eyes than a midday one. The desktop moves between them by itself, with a
-slow fade.
+Click **Auto** to follow the clock again.
 
-The clock starts as dawn at 05:30, day at 08:00, dusk at 17:30 and night at
-20:30.
+## Change the background
 
-To keep one phase, type `theme` and press one of the words at the top right
-of the gallery: **Dawn**, **Day**, **Dusk** or **Night**. Resting the pointer
-on one shows it first, and moving away puts yours back. **Auto** follows the
-clock again; while it does, it is the lit word and says which phase the
-clock is showing now ("Auto · Dusk"). From a terminal,
-`takumi phase set night` and `takumi phase set auto` do the same.
+Many themes have more than one picture. Press `Super+Ctrl+B` for the next one. After the last picture comes a plain sky
+in the theme's colors.
 
-## Make a theme from a picture
+To use a photo of your own, make a theme from it:
 
-Type `picture` and choose **Make a theme from a picture…**. Pick a photo from
-Pictures. A moment later the Palette opens on the new theme and shows it on
-the desktop, with your photo as the background. Enter uses it; Esc keeps
-yours.
+1. Press `Super+Space` and type `picture`.
+2. Choose **Make a theme from a picture…**.
+3. Choose a photo. The new theme shows on the desktop, with your photo as its background.
+4. Press Enter to use it, or `Esc` to keep yours.
 
-**Make a theme from my background** does the same with the picture on your
-desktop now.
+<!-- try: picture | Use a photo -->
 
-The colours come from the photo. A bright photo gives a light theme and a
-dark one a dark theme, and Takumi adjusts every colour until the text is easy
-to read in every phase. The new theme is named after the file, and it is
-yours: it stays in your home folder, and updates never change it.
+The colors come from the photo, and are adjusted so that text is clear to read. The theme stays in the list, under the name
+of the photo.
 
-## Fonts
+## Change the font
 
-Type `fonts`. The Palette lists the font for the interface and the font for
-code and the terminal, then every font on this computer, each drawn in its own
-letters. Enter on one uses it: a regular font for the interface, a monospaced
-one for code. Three letters of a font's name find it: `plex`, `fira`.
+There is one font for apps and menus, and one for code and the terminal:
 
-Fonts you do not have yet show as rows such as "Get IBM Plex". Enter asks for
-your password and installs it. Takumi starts with Inter and JetBrains Mono.
+1. Press `Super+Space` and type `fonts`. Each font is shown in its own letters.
+2. Choose a font and press Enter.
 
-The Palette and most of the apps that come with Takumi change at once. The
-terminal, browsers and some other apps change the next time they open.
+<!-- try: fonts | See the fonts -->
 
-## Text size
+A row that starts with **Get** is a font you do not have yet. Choose it to install it with your password. Some apps show
+the new font the next time you open them.
 
-Type `text` and choose "Text bigger" or "Text smaller". This changes only the
-text, in the Palette and in your apps. The sizes are 11, 13, 15, 17 and 20;
-you start at 13.
+## Change the text size
 
-To make everything bigger, windows included, type `bigger` and choose "Make
-everything bigger". See [Screens](screens.md).
+This changes only text, in the Core and in your apps:
 
-## Night light
+1. Press `Super+Space` and type `text size`.
+2. Choose the row that starts with **Text bigger** or **Text smaller**.
 
-**Night light** in Quick settings warms the screen for the evening. Type
-`night light` for more: "Night light on", "Night light off", and a row that
-turns it on by the same clock as the phases.
+<!-- try: text size | Change the text size -->
 
-## Colour your browsers and terminal
+To make everything bigger, windows and pictures included, see [screens](screens.md).
 
-- **Colour the browsers with the theme** gives Firefox, Chromium, Chrome and
-  Brave the theme's colours. Firefox changes the next time it starts.
-  Chromium needs your password, and after you change theme you choose the row
-  again to bring it the new colour.
-- **Terminal prompt in the theme's colours** gives the terminal a prompt in
-  the theme's colours. Choose it again to turn it off.
+## Match your browser and terminal
 
-## Glass windows
+Browsers and the terminal prompt keep their own colors until you ask:
 
-Type `glass` and press Enter on **Turn glass on**: the terminal and your apps
-let the sky show through, softly blurred, as frosted glass does. New windows
-take it at once; open ones the next time they start. **Turn glass off** makes
-them solid again. High contrast always stays solid, for reading.
+- For Firefox, Chromium, Chrome and Brave, type `browser colours` and choose **Colour the browsers with the theme**.
+- For the terminal, type `prompt` and choose **Terminal prompt in the theme's colours**.
 
-## The capsule at the top
+<!-- try: browser colours | Color the browsers -->
 
-The capsule rests at the bottom of the screen to begin with. Type `capsule`
-and press Enter on **Capsule at the top** to have it rest at the top centre
-instead: windows make room under it, and the Palette, Quick settings and
-Today open downward from it, with the place you type nearest the capsule.
-Choose it again to put the capsule back at the bottom.
+Firefox changes the next time it starts. Chromium needs your password, and needs you to choose the row again after you
+change theme.
 
-## App icons
+Choose the same row again to go back to the usual colors.
 
-Every app keeps its own icon: Firefox looks like Firefox, Spotify like
-Spotify, and an app you get from the Shelf or the web like itself. Takumi
-sets each one on the same rounded plate, in your theme's colours, so a screen
-of apps from many makers still looks like one set.
+## Make windows see-through
 
-Takumi's own apps (Ask, Earlier, Capture Studio, Move in, Phone, Computer
-Health, Focus, Sketch and Windows) wear icons drawn for Takumi, on tiles in
-your theme's colours. Change the theme and they change with it.
+With glass on, the terminal and your apps let the background show through, softly blurred:
 
-## Going further
+1. Press `Super+Space` and type `glass`.
+2. Choose **Turn glass on**.
 
-A few settings live in files in your home folder. You can open them in Text
-Editor. Takumi never overwrites the ones named here.
+<!-- try: glass | Turn on glass -->
 
-### The capsule's glass
+An open app changes the next time you start it. Windows stay solid while high contrast is on.
 
-The capsule is see-through, more or less
-depending on whether the theme is light or dark. To choose for yourself, add
-one line to `~/.config/takumi/shell.toml`:
+## Move the Core to the top
 
-```toml
-glass_tint = "clear"
-```
+You can keep the Core at the top of the screen instead:
 
-`"clear"` lets more of the background through, `"tinted"` less, and
-`"adaptive"` is where you start. The capsule follows as soon as you save.
+1. Press `Super+Space` and type `capsule`.
+2. Choose **Capsule at the top**. The Palette and Quick settings now open downward from it.
 
-### Your own keys and window gaps
+<!-- try: capsule | Move the Core -->
 
-The way windows are laid out and the keys that move them come from
-`~/.config/niri/takumi/defaults.kdl`, which is Takumi's. Do not change that
-one. Put your own settings in `~/.config/niri/takumi/overrides.kdl` instead:
-it is read last, so what you write there wins, and it is empty to begin with.
+Choose the row again to put it back at the bottom.
 
-For example, wider space between windows (Takumi starts with 10):
+## Change the space between windows
 
-```
-layout {
-    gaps 16
-}
-```
+Press `Super+Backspace` to remove the space between windows, and again to bring it back.
 
-A key of your own goes in a `binds` block in the same file. The keys Takumi
-uses are on the Keys sheet (`Super+K`) and in [Keys](keys.md); repeat one in
-`overrides.kdl` to make it yours.
+To choose the size of the space, or to add keys of your own, edit a file:
 
-If something goes wrong, **Reset settings to Takumi defaults** in the
-Palette (`takumi settings reset`) puts Takumi's own settings back and keeps
-what you chose, `overrides.kdl` included.
+1. Open `~/.config/niri/takumi/overrides.kdl` in Text Editor. The `~` stands for your home folder.
+2. Add the lines you want. This example makes the space 16 instead of 10:
 
-### Your own themes
+   ```
+   layout {
+       gaps 16
+   }
+   ```
 
-The themes you make live in `~/.config/takumi/themes`, one folder each. A
-theme is only colours and pictures, never a program.
+3. Save the file. The windows move apart.
 
-### An app icon of your own
+> [!WARNING]
+> Do not edit `defaults.kdl` in the same folder. An update can replace it.
 
-To draw an icon for one of Takumi's apps yourself, put a file in
-`~/.config/takumi/app-faces` named after the icon the app asks for (Focus's
-is `takumi-focus.svg`; the list is `/usr/share/takumi/app-faces/apps.tsv`).
-Draw it on a 64 by 64 grid, name the colours of its tile and its one bright
-detail from your theme, and write `{{ink}}` for the colour of its subject:
+## Learn more
 
-```
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="green" data-spark="accent">
-  <circle cx="32" cy="32" r="14" fill="{{ink}}"/>
-  <circle cx="32" cy="32" r="5" fill="{{spark}}"/>
-</svg>
-```
+These pages change other parts of how Takumi looks:
 
-Takumi sets it on its tile, in your theme's colours, the next time the
-theme changes (or type `theme` and choose the one you have). The other colours
-you can use are in the developers' notes (`docs/look.md`).
+- [Screens](screens.md): size, brightness and night light.
+- [Accessibility](accessibility.md): high contrast, a bigger pointer and less motion.
+- [Workspaces](workspaces.md): what shows when you see all your work.

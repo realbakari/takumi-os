@@ -13,16 +13,12 @@ here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/words.sh" ]] && { . "$l/words.sh"; break; }; done
 declare -F words_as_is >/dev/null || words_as_is() { printf -v "$1" '%s' "$2"; }
 declare -F words >/dev/null || words() { local v=""; [[ "$1" == -v ]] && { v=$2; shift 2; }; [[ -n "$v" ]] && printf -v "$v" '%s' "$1" || printf '%s\n' "$1"; }
-# The guide, rendered at install (install/steps/50-user.sh), opened in the browser: from the empty Palette,
-# for "help", and among the settings.
-guide=/usr/share/takumi/guide/index.html
-[[ -f "$guide" ]] || guide="$here/../../guide/README.md"
+# The guide's window (commands/guide/open): from the empty Palette, for "help", and among the settings.
 help_row() {  # score keywords [kind]
-  [[ -f "$guide" ]] || return 0
-  local t s; words -v t "Help"; words -v s "The guide, for people coming from a Mac or Windows"
-  jq -cn --arg f "$guide" --argjson n "$1" --arg w "$2" --arg k "${3:-Find}" --arg t "$t" --arg s "$s" \
+  local t s; words -v t "Help"; words -v s "The guide: how to do things in Takumi"
+  jq -cn --argjson n "$1" --arg w "$2" --arg k "${3:-Find}" --arg t "$t" --arg s "$s" \
     '{id: "find:help", title: $t, subtitle: $s, glyph: "info", kind: $k,
-      keywords: $w, steady: true, run: ["xdg-open", $f], score: $n}'
+      keywords: $w, steady: true, run: ["takumi", "guide", "open"], score: $n}'
 }
 # The settings, each a row that types its word into the Palette's field (Open.qml's `search`); `run` does the same
 # through the shell's IPC, for a shell that does not know `search` yet. Kept separately so the shell can load these
@@ -141,7 +137,7 @@ case "$provider" in
       # Without a title it is a line for a terminal: what it prints would be seen by nobody.
       | select(.title != "")
       | select((.group | IN("clipboard","doctor","intent","migrate","notice","palette","security","wifi","clock","remind","timer","weather","backup","phone","share","firewall","vpn","drive","printer","scan","undo") | not)
-               or ((.group + " " + .name) | IN("phone texts", "intent preview")))
+               or ((.group + " " + .name) | IN("phone texts", "intent preview", "wifi hotspot", "security key")))
       | select((.group + " " + .name) | IN("switch wifi","switch nightlight","update main","update check","update prepare","update follow","update open","agent undo") | not)
       | {id:("cmd:"+.group+" "+.name),
          title:.title, subtitle:(.summary+" \u00b7 takumi "+.group+(if .name=="main" then "" else " "+.name end)),
@@ -150,7 +146,7 @@ case "$provider" in
          run:(["takumi",.group]+(if .name=="main" then [] else [.name] end)+(if .group+" "+.name == "files empty" then ["--yes"] elif .group+" "+.name == "theme sky" then ["next"] else [] end)
               # The Core leaves the screen before the picture is taken.
               | if .[1:] == ["screen", "shot"] then ["sh", "-c", "sleep 0.5; exec takumi screen shot"] else . end),
-         interactive:((.interactive and (.converse | not)) or ((.group + " " + .name) | IN("agent ledger", "system logs", "system services", "system settings", "health report"))), converse:.converse, score:(if .group == "theme" then 0.6 else 0.8 end), risk:.risk}'
+         interactive:((.interactive and (.converse | not)) or ((.group + " " + .name) | IN("agent ledger", "system logs", "system services", "system settings", "health report", "room list", "audio codec"))), converse:.converse, score:(if .group == "theme" then 0.6 else 0.8 end), risk:.risk}'
     # The assistant's four ways in (docs/intent.md), each a conversation in the Core; the one in use says so.
     in_use=$(sed -n 's/^engine *= *"\(.*\)"/\1/p' "$HOME/.config/takumi/intent.toml" 2>/dev/null | tail -n 1 || true)
     while IFS='|' read -r engine title subtitle glyph words; do
@@ -191,7 +187,7 @@ Mod+Q|Close the window|close quit|niri close-window
 Mod+← →|Move along the strip|move switch windows
 Mod+↑ ↓|Up and down: windows in a column, then workspaces|workspaces spaces desktops
 Mod+1 … 9|Go to a workspace|workspaces spaces desktops
-Mod+Ctrl+1 … 5|Move the window to a workspace|move workspace
+Mod+Ctrl+1 … 9|Move the window to a workspace|move workspace
 Mod+R|Change the window's width|resize width size|niri switch-preset-column-width
 Mod+M|Fill the strip with this window|maximize fullscreen zoom|niri maximize-column
 Mod+G|Show the column as tabs, one window at a time, and back|tabs tabbed group stack column|niri toggle-column-tabbed-display

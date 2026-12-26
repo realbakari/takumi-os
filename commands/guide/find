@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Find how to do something in Takumi's guide: each line is a page to read, its title and what it says first
+usage: <words>...
+example: takumi guide find join hotel wifi
+example: takumi guide find "how do I record the screen"
+risk: 0
+ABOUT
+set -euo pipefail
+# The best answer comes first; read it with `takumi guide read <page>`. Exit status 1: nothing in the guide says it.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/guide.sh" ]] && { . "$l/guide.sh"; break; }; done
+(( $# )) || { echo "usage: takumi guide find <words>..." >&2; exit 2; }
+guide_reads "$here" || exit 1
+python3 "$guide_py" "$guide_dir" find "$@" || { echo "Nothing in the guide says that; try fewer words" >&2; exit 1; }

@@ -7,7 +7,7 @@ cat <<'MSG'
   Takumi OS is installed.
 
   Log out, pick the "Takumi" session, and press Super+Space.
-  Read ~/.local/share/takumi/guide/your-first-hour.md for your first hour.
+  Then type "help" for the guide; it starts with your first hour.
 
 MSG
 [[ -n "$rooms" ]] && printf '  %s\n\n' "${rooms//$'\n'/$'\n'  }"

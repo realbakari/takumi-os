@@ -20,15 +20,29 @@ wants. A window that waits for you has an amber mark. Letting go goes there.
 | `Shift+Tab`, `←`, `↑` | the one before |
 | the key above `Tab` | only this app's windows, next; with `Shift` before |
 | `Home`, `End` | the first, the last |
+| `1` to `9` | go to that one in the row at once |
+| letters | find: only the windows they fit stay in the row |
 | `Enter`, `Space`, a click or a tap | go there at once |
-| `Q` | close the one chosen, and go on choosing |
-| `Esc` | stay where you are |
+| `Delete` | close the one chosen, and go on choosing |
+| `Esc` | clear what was typed, else stay where you are |
 
 `Sources/Switching.qml` decides, `Look/Recent.js` holds the rules (run by
 `test/logic`), `Core/Switcher.qml` draws. The order is niri's own
 (`focus_timestamp` of [its windows](https://niri-wm.github.io/niri/niri_ipc/struct.Window.html)),
 taken once at the first press, so the row never reorders under you. While the
 screen is shared, no title shows.
+
+Typing matches the start of any word in the app's name, the title, the
+workspace and the agent in the window; "waiting" and "working" find agents by
+what they are doing (`Atlas.js`, `hit`; the map in `Super+O` finds the same
+way). The best fit is chosen, so `Super+Tab`, two letters and letting go is a
+whole switch. When nothing fits, letting go stays where you are.
+
+While Super is held, the keyboard's own layer turns C, X and V into copy, cut
+and paste, and lifts Super for the letters it gives Ctrl
+([harmony-keys.md](harmony-keys.md)). `Recent.letter` reads them as letters
+again, and `Switching.letGo` waits 20 ms: a Super let go together with another
+key pressed is the layer, not a hand.
 
 niri tells no program that a key was let go. So the first press writes a line
 to `$XDG_RUNTIME_DIR/takumi-switch-key`, and the shell takes the keyboard with

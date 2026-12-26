@@ -14,6 +14,8 @@ Column {
     property Talk talk: null
     property Ear ear: null
     property bool ready: true            // the assistant is set up
+    property string about: ""            // a picture the next question is about: over the field until it is asked or put away
+    signal aboutDropped()
     signal send(string text)
     signal approve()
     signal skip()
@@ -105,10 +107,49 @@ Column {
         if (question && question.kind === "confirm") { talk.reply("no"); return; }
         if (ear && ear.mode !== "") { ear.cancel(); return; }
         if (input.text) { input.text = ""; return; }
+        if (about) { composer.aboutDropped(); return; }
         if (talk && talk.live) talk.stop();
     }
     // Enter that does nothing (a big change wants Shift+Enter) shakes the field, when motion is allowed.
     function nudge() { if (!Style.reduceMotion) shake.restart(); }
+
+    // The picture, small, and what of it is sent.
+    Item {
+        id: subject
+        visible: composer.about !== "" && !composer.question && !composer.waitingCard
+        width: composer.width
+        height: Style.space(40)
+        Rectangle {
+            id: shown
+            anchors.verticalCenter: parent.verticalCenter
+            width: Style.space(56); height: Style.space(36)
+            radius: Style.space(4)
+            color: Theme.tint(Style.fillTile)
+            Image {
+                anchors { fill: parent; margins: Style.hairline }
+                source: composer.about ? "file://" + composer.about.split("/").map(encodeURIComponent).join("/") : ""
+                sourceSize.width: Style.space(160)
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                clip: true
+            }
+            Rectangle { anchors.fill: parent; radius: parent.radius; color: "transparent"; border.width: Style.hairline; border.color: Theme.tint(Style.rimMid) }
+        }
+        Column {
+            anchors { left: shown.right; leftMargin: Style.stepGroup; right: away.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+            Label { width: parent.width; text: Words.tr("About this picture") }
+            Label { width: parent.width; text: Words.tr("Its words are read here and sent with your question; the picture is not"); font.pixelSize: Style.caption; font.weight: Font.Normal; dim: Style.textDim }
+        }
+        AppAction {
+            id: away
+            flat: true
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            width: Style.space(30); height: width
+            accessibleName: Words.tr("Ask without the picture")
+            onClicked: { composer.aboutDropped(); composer.focusField(); }
+            Icon { anchors.centerIn: parent; name: "cross"; size: Style.iconSmall }
+        }
+    }
 
     // What it heard, or why it heard nothing; what a question asks.
     Item {

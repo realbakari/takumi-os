@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Open Ask, the assistant's window: talk or type, approve each step, keep what worked as a routine
-usage: [--routines|--models] [request]
+usage: [--routines|--models] [--about <picture>] [request]
 example: takumi ask open
 example: takumi ask open 'dim the screen and turn on do not disturb'
 example: takumi ask open --routines
 example: takumi ask open --models
+example: takumi ask open --about ~/Pictures/Screenshots/receipt.png
 risk: 0
 hidden: yes
 ABOUT
@@ -16,9 +17,13 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do 
 # `qs -p <file> ipc call ask ...`), and a request is asked there. Hidden: the Palette finds Ask as an app
 # (default/applications/takumi-ask.desktop) and Routines as a row (takumi routine open).
 here=$(dirname "$(readlink -f "$0")")
-page=ask request=""
+page=ask request="" about=""
 while (( $# )); do
-  case "$1" in --routines) page=routines ;; --models) page=models ;; *) request="${request:+$request }$1" ;; esac
+  case "$1" in --routines) page=routines ;; --models) page=models ;;
+    # A picture to ask about: it waits above the field for the question (docs/capture.md).
+    --about) about=${2:-}; [[ -f "$about" ]] || { echo "usage: takumi ask open --about <picture>" >&2; exit 2; }
+      case "$about" in /*) ;; *) about=$PWD/$about ;; esac; shift ;;
+    *) request="${request:+$request }$1" ;; esac
   shift
 done
 qml=""
@@ -29,6 +34,7 @@ done
 command -v qs >/dev/null || { echo "Ask needs Quickshell (qs)" >&2; exit 1; }
 
 if shell_call -p "$qml" ask page "$page" >/dev/null 2>&1; then
+  [[ -z "$about" ]] || shell_call -p "$qml" ask about "$about" >/dev/null 2>&1 || true
   [[ -z "$request" ]] || shell_call -p "$qml" ask request "$request" >/dev/null 2>&1 || true
   # niri brings the window forward: Ask's window is the one titled Ask that Quickshell draws.
   if command -v niri >/dev/null; then
@@ -37,5 +43,5 @@ if shell_call -p "$qml" ask page "$page" >/dev/null 2>&1; then
   fi
   exit 0
 fi
-export TAKUMI_ASK_PAGE=$page TAKUMI_ASK_REQUEST=$request
+export TAKUMI_ASK_PAGE=$page TAKUMI_ASK_REQUEST=$request TAKUMI_ASK_ABOUT=$about
 app_start "$qml" Ask

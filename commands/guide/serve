@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Hand the guide to its window: every page as a line of JSON, then an answer to each line it asks
+usage: 
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# shell/apps/Guide/GuideModel.qml keeps it running, so looking something up starts nothing.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/guide.sh" ]] && { . "$l/guide.sh"; break; }; done
+guide_reads "$here" || exit 1
+exec python3 "$guide_py" "$guide_dir" serve

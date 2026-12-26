@@ -1,180 +1,214 @@
-# When something is wrong
+# Fix a problem
 
-Start with what you see. Each section below is a symptom, then what to try,
-in the order most likely to help. Nothing here needs a terminal unless a
-section says so.
+<!-- words: broken not working error help troubleshoot repair crash frozen stuck doctor diagnose support -->
 
-## First, let Takumi look
+Find what you see below, and try the steps in order. They start in the Palette, the search that opens with
+`Super+Space`.
 
-`Super+Space`, type `something is wrong`, and press Enter on **Check this
-computer**. It checks the internet, sound, free space, updates, the services
-that keep the desktop running, the clock, the battery, your backups and more.
-It only looks, and says what it found in one sentence: "All fine", or what
-needs you, the most pressing first. When Takumi can mend some of it, **Fix what
-is safe** appears beside it: it tries, checks again, and says what it fixed.
+## Something is wrong, but you do not know what
 
-![Something is wrong](../docs/screens/doctor.jpg)
+Takumi can check the internet, sound, space, updates, the battery, backups and more:
 
-The row that starts with **Last check** opens the full report afterwards.
+1. In the Palette, type `something is wrong`.
 
-## Is my computer ok?
+   <!-- try: something is wrong | Open Check this computer -->
+2. Choose **Check this computer** and press Enter. It changes nothing, and says what needs you.
+3. If it finds something, type `fix` and choose **Fix what is safe**. Takumi repairs what it can, then checks again.
 
-Type `health` or `is my computer ok` and open **Computer Health**. At the
-top it says in one sentence how the computer is: "All good", or how many
-things need you and the first of them. Below, each part has a line: the
-battery and how much it still holds compared with new, how full the disk is,
-updates, backups, the firewall and the screen lock, temperatures and fans,
-what is using memory and the processor right now, and the disks. Grey is
-fine, amber waits on you, and red means something failed. Each part has
-what to do about it: **Free up space**, **Back up now**, **Turn on**.
-
-When something needs you, **Fix what's safe** mends what Takumi
-can, in the window, one step at a time.
-
-`battery health` opens it at the battery, with a line of how much it held
-over the months; `what's slow` at what is using the computer.
+To see how each part of the computer is, open **Computer Health**.
 
 ## The internet does not work
 
-- Run **Check this computer** first. If Wi-Fi was left off, **Fix what is
-  safe** switches it on, and a hotel or café sign-in page in the way is named.
-- Type `wifi not working` and press Enter on **Restart Wi-Fi**. It restarts
-  the wireless card and joins your network again. It asks for your password.
-- Type `speed` and press Enter on **Test the internet speed** to see whether
-  the connection is slow rather than gone. It takes about 20 seconds.
+Start with Wi-Fi itself:
 
-More in [Wi-Fi and networks](wifi-and-networks.md).
+1. In the Palette, type `wifi`. If the row says **Turn Wi-Fi on**, press Enter.
+
+   <!-- try: wifi | Show Wi-Fi -->
+2. If your network says "sign in to use the internet", press Enter on it. The sign-in page opens.
+3. Type `restart wifi` and choose **Restart Wi-Fi**. It asks for your password and joins your network again.
+4. If it works but is slow, type `speed` and choose **Test the internet speed**.
+
+More: [Wi-Fi and networks](wifi-and-networks.md).
 
 ## There is no sound
 
-- Look at the speaker mark in the capsule: a struck speaker means muted.
-  Press the mute key, or click the marks to open Quick settings and click
-  the speaker at the left end of the sound level.
-- Sound may be going somewhere else. `Super+I`, then the arrow beside the
-  sound level, lists where it can go: speakers, headphones, a screen.
-- Type `no sound` and press Enter on **Restart sound**. An app that was
-  playing may need to start again.
+It may be off, or going somewhere else:
 
-More in [Sound](sound.md).
+1. Look at the speaker mark in the Core, the bar at the bottom of the screen. If it is crossed out, press the mute key.
+2. Press `Super+I`, then the arrow beside the volume. Choose your speakers or headphones.
+3. In the Palette, type `no sound` and choose **Restart sound**.
 
-## Bluetooth headphones will not connect
+   <!-- try: no sound | Open Restart sound -->
+4. Start the app that was playing again.
 
-Type `bluetooth not working` and press Enter on **Restart Bluetooth**. It
-restarts Bluetooth and connects the devices you trusted again. It asks for
-your password. More in [Bluetooth and phones](bluetooth-and-phones.md).
+More: [Sound](sound.md).
 
-## An app is stuck
+## Bluetooth headphones do not connect
 
-Press `Super+Alt+Escape`, or type `force quit`. Every app with a window is
-listed: Enter on **Force quit** and the app's name ends it. Unsaved work in
-it is lost, and the row says so before you choose.
+Check that they are charged and not connected to your phone. Then:
 
-## An app quit by itself
+1. In the Palette, type `restart bluetooth` and choose **Restart Bluetooth**.
+2. Type your password. Takumi connects the devices you trust again.
 
-The capsule says the app "quit unexpectedly" with two buttons. **See why**
-shows what stopped and when. **Copy details** copies the report, to send to
-whoever makes the app.
+More: [Bluetooth](bluetooth-and-phones.md).
 
-With Claude Code, Codex or OpenCode on the computer there is a third, **Ask an
-agent**: it looks for the cause and tells you what to do in plain words. It asks
-you first, and it changes nothing until you agree. Later, type `why an app quit`
-in the Palette.
+## The touchpad does not move the pointer
 
-If the capsule says instead that an app "was closed to free memory", the
-computer ran out of memory and closed it so the rest could keep going.
-Closing a few apps or browser tabs helps. Several apps closed at once are
-one notice, such as "Spotify and 2 more were closed to free memory".
+It may be off. Press the touchpad key on your keyboard. If that does not help:
 
-## The capsule or the background is gone or frozen
+1. In the Palette, type `restart touchpad` and choose **Restart the touchpad**.
+2. Type your password.
 
-Type `restart` and press Enter on **Restart the desktop**. The capsule, the
-background and the lock screen start again. Your apps stay open.
+## A second screen stays black
 
-If the capsule does not answer at all, press `Super+L` to lock the screen,
-then unlock it. If that does not help, see the last section on this page.
+Check the cable and that the screen is on. Then:
 
-## You changed something and want it back
+1. In the Palette, type `monitor blank` and choose **A monitor stays blank**.
+2. Answer whether you see a picture. Takumi tries smaller sizes until one works.
 
-Type `undo` in the Palette and press Enter on the change. More in
-[Finding things](finding-things.md#put-back-something-you-changed).
+More: [Screens](screens.md).
+
+## An app does not answer
+
+You can end the app. Work you did not save in it is lost:
+
+1. Press `Super+Alt+Escape`.
+2. Choose the row that says **Force quit** and the app's name.
+3. Press Enter, and again when it asks.
+
+## An app closed by itself
+
+The Core shows a message with buttons:
+
+- If it says the app "quit unexpectedly", press **See why** to see what stopped. **Copy details** copies a report for
+  the people who make the app.
+- If it says the app "was closed to free memory", the computer ran out of memory. Close some apps or browser tabs.
+
+To see it again later, type `why an app quit`.
+
+<!-- try: why an app quit | Open Why an app quit -->
+
+## The computer is slow
+
+Find out what is using it:
+
+1. In the Palette, type `what's slow` and choose **What is slowing this computer**. It lists the busiest apps.
+2. Close the app at the top, if you do not need it.
+3. If memory is nearly full, type `rest tabs` to make unused browser tabs give theirs back.
+
+## The disk is full
+
+Takumi can remove what it no longer needs:
+
+1. In the Palette, type `free up space` and choose **Free up space**.
+
+   <!-- try: free up space | Open Free up space -->
+2. Say yes. It removes old downloads, older systems and old logs. It empties the Trash only if you say so.
+3. If you need more room, type `what fills my disk`.
+
+## The bar at the bottom is gone or frozen
+
+You can restart the desktop. Your apps stay open:
+
+1. Press `Super+Return` to open the terminal.
+2. Type the line below and press Enter.
+
+```
+takumi doctor restart desktop
+```
 
 ## Everything is too small or too big
 
-Type `bigger` or `smaller` in the Palette. A change to the screen goes back
-by itself after a few seconds unless you keep it, so a size you cannot read
-undoes itself. To change only the text, type `text bigger`. More in
-[Screens](screens.md).
+Change the size from the Palette:
 
-## The computer is slow or the disk is full
+1. Type `bigger` or `smaller`.
 
-- **Check this computer** says how much space is free; when it is short,
-  **Fix what is safe** removes old downloaded updates.
-- Type `free up space` for **Free up space**. It removes old downloaded
-  updates, older systems and old logs, and empties the Trash only if you
-  say so. It asks once before it starts, and your files are not touched.
-- With less than 6 GB of memory, apps you left a while ago rest by themselves
-  when it runs short, and go on where they were when you come back. **Pulse**
-  says which, and has the switch.
-- Type `what's slow` to open Computer Health at **Memory and processor**:
-  what is using the processor and memory right now, by app, and how full
-  the memory is. `Super+Space` and `btop` shows every process.
+   <!-- try: bigger | Open Make everything bigger -->
+2. Choose **Make everything bigger** or **Make everything smaller**.
+3. Keep the new size when Takumi asks. If you do nothing, the old size comes back in ten seconds.
+
+## You changed something and want it back
+
+Takumi keeps a list of what changed today:
+
+1. In the Palette, type `undo`.
+
+   <!-- try: undo | Show what you can undo -->
+2. Choose the change and press Enter.
 
 ## An update did not work
 
-If the new system did not reach its login screen, the computer goes back to
-the one that worked on its own, and says so once after you log in: "Update
-undone". Nothing you made is lost.
+Look for the message you see:
 
-If an update failed while it was being prepared, the capsule says why in
-words, such as the download servers not answering, and offers to try again.
-The system you are using is never touched by a failed update.
+- **Update undone, nothing lost**: the new system did not start, so the computer went back to the one that worked.
+- **Update not prepared**: the message says why. Your system did not change. Check the internet and type `update` to try
+  again.
 
-If the update worked but you do not like it, type `go back` and press Enter
-on **Go back to the previous system**. It asks first. More in
-[Updates and going back](updates-and-going-back.md).
+If the update worked but you do not like it, type `go back` and choose **Go back to the previous system**.
+
+<!-- try: go back previous system | Open Go back to the previous system -->
+
+More: [Updates and going back](updates-and-going-back.md).
 
 ## You forgot your password
 
-- On a computer with an encrypted disk, the screen that asks for the disk's
-  password at the start also takes the recovery code you wrote down during
-  setup, with or without its dashes.
-- After ten wrong passwords in a row the account waits two minutes before it
-  takes another. The lock screen says "Locked for 2 minutes". Wait, then try
-  again.
-- Once you are in, type `password` and press Enter on **Change your
-  password**. It changes the password for logging in, the lock screen and
-  the disk together.
+The recovery code you kept during setup still opens the disk:
 
-More in [Privacy and security](privacy-and-security.md).
+1. Restart the computer.
+2. When it asks for your password, type the recovery code. The desktop opens.
+3. Copy your files to a USB drive.
+4. [Install Takumi](installing.md) again and choose a new password.
 
-## Settings got into a strange state
+> [!WARNING]
+> Without the password or the recovery code, nobody can open the disk, and its files are lost.
 
-Type `reset`. **Reset settings to Takumi defaults** puts Takumi's settings
-back and keeps what you chose: your screens, your own key bindings, your
-phases and your text size. A row for each app (for example "Reset Terminal
-settings") puts back just that one.
+## The lock screen says "Locked for 2 minutes"
 
-## Asking for help
+This follows ten wrong passwords in a row. Wait two minutes, check Caps Lock, and type your password again.
 
-Type `debug` and press Enter on **Collect a debug report**. It puts the
-computer's model, versions, the system in use, how the last update went,
-the last app that quit, the memory, what the kernel and its drivers say,
-warnings and recent logs into one file, says where the file is, and Enter copies its path. Passwords, keys and
-Wi-Fi passphrases are left out, and nothing is sent anywhere: send that
-file to whoever is helping you.
+## Takumi's settings are in a mess
 
-Computer Health's **Health report** writes a shorter file anyone can read:
-how each part of the computer is, in words, and the last check. It leaves
-out your name, network names and serial numbers, unless you tick
-**Include serial numbers** for a warranty claim.
+You can put them back to how they came:
 
-If someone you trust is helping from far away, type `remote help`. They see
-your screen and can use it with a one-time password until you stop it, and
-the capsule shows a mark the whole time.
+1. In the Palette, type `reset`.
 
-## Nothing on screen answers
+   <!-- try: reset settings | Show what you can reset -->
+2. To reset one app, choose its row, such as **Reset Terminal settings**.
+3. To reset them all, choose **Reset settings to Takumi defaults**.
 
-Hold the power button for a few seconds to turn the computer off, then turn
-it on again. Work you had not saved in the last moments may be lost, so use
-this last. If a new system does not come back to its login screen, the
-computer starts the last one that worked.
+Your screens, your text size and your own keys stay. Takumi keeps a copy of the settings it replaces.
+
+## The PC does not start from the USB stick
+
+Check these in order when you install Takumi:
+
+1. Turn off Secure Boot in the PC's setup screen. The stick does not start with it on.
+2. Choose the stick in the boot menu, not the PC's own disk.
+3. Check the download and write the stick again. With Rufus, choose **DD image mode**.
+
+More: [Install Takumi](installing.md).
+
+## Nothing on the screen answers
+
+Try these last, because unsaved work is lost:
+
+1. Hold the power button for about ten seconds, until the computer turns off.
+2. Turn it on again.
+
+## You need somebody to help you
+
+Give the helper a report, or let them see your screen:
+
+- For somebody who knows computers, type `debug` and choose **Collect a debug report**.
+- For a report anyone can read, type `health report` and choose **Write a health report**.
+- To let somebody use this computer from theirs, type `remote help` and choose **Let someone help remotely**. Give them
+  the password it shows. A mark stays in the Core until you stop it.
+
+> [!WARNING]
+> Give remote help only to a person you know. They can use everything on your screen.
+
+## Learn more
+
+- [Questions people ask](faq.md): short answers.
+- [Updates and going back](updates-and-going-back.md): undo an update.
+- [Back up your files](backups.md): get a lost file back.

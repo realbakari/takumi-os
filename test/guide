@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Contract checks for the guide: its pages keep the rules of docs/writing-the-guide.md (test/guide-rules.py), what
+# reads them (lib/guide.py) understands each kind of block, real questions find the page that answers, its commands, its
+# Palette rows, and the way its window is opened.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v python3 >/dev/null || { echo "   (python3 not installed; guide checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-guide.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+export HOME=$t/home XDG_RUNTIME_DIR=$t/run PATH="$t/bin:$repo/bin:$PATH"; mkdir -p "$t/bin" "$t/home" "$t/run" "$t/g"
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+
+# --- The pages keep the rules
+n=$((n + 1)); python3 test/guide-rules.py > "$t/broken" || { sed 's/^/   FAIL: guide\//' "$t/broken"; status=1; }
+
+# --- Every kind of block, read
+cat > "$t/g/README.md" <<'M'
+# The Takumi guide
+
+## Connect
+
+- [Wi-Fi](wifi.md): join a network.
+- [Not written](gone.md): is left out.
+M
+cat > "$t/g/wifi.md" <<'M'
+# Wi-Fi
+
+<!-- words: internet
+wireless -->
+
+Join with `Super+Space` and `takumi wifi`.
+
+## Join a network
+
+<!-- words: connect -->
+
+1. Type `wifi`.
+   More of the same step.
+   <!-- try: wifi | Open Wi-Fi -->
+
+   - a **bold** thing
+2. Press `Enter`.
+
+> [!WARNING]
+> This is grave.
+
+| Key | Does |
+|---|---|
+| `Super+\|` | a [link](wifi.md#join-a-network) |
+
+```
+takumi wifi list
+```
+M
+g() { python3 lib/guide.py "$t/g" "$@"; }
+b=$(g book)
+q() { jq -r "$1" <<< "$b"; }
+check "a page in the contents that is not written is left out" '[[ "$(q ".[0].pages | length")" == 1 ]]'
+check "the words line is for finding, and is not shown" '[[ "$(q ".[0].pages[0].words")" == "internet wireless" ]] && ! grep -q "<!--" <<< "$b"'
+check "a key is a key, a command is code" '[[ "$(q ".[0].pages[0].blocks[0].s | map(.k) | join(\"\")")" == tktct ]]'
+check "a step holds its second line, its button and its own list" '[[ "$(q ".[0].pages[0].blocks[2].items[0] | map(.t) | join(\" \")")" == "p try list" && "$(q ".[0].pages[0].blocks[2].items | length")" == 2 ]]'
+check "a warning, a table with a bar in a cell, and code" '[[ "$(q ".[0].pages[0].blocks[3].kind")" == warning && "$(q ".[0].pages[0].blocks[4].rows[0][0][0].s")" == "Super+|" && "$(q ".[0].pages[0].blocks[5].s")" == "takumi wifi list" ]]'
+check "found by a word only its words line has" '[[ "$(g find wireless | cut -f1 | head -n 1)" == wifi && "$(g find connect | cut -f1 | head -n 1)" == "wifi#join-a-network" ]]'
+check "a section, read as words" '[[ "$(g read "wifi#join-a-network")" == *"1. Type wifi. More of the same step."*"- a bold thing"*"2. Press Enter."* && "$(g read "wifi#join-a-network")" != *"**"* ]]'
+check "a page or a section that is not there" '! g where wifi#nowhere && ! g where nope && [[ "$(g where wifi.md#join-a-network)" == "wifi#join-a-network" ]]'
+check "its window is answered line by line" '[[ "$(printf "connect\nqqqq\n" | g serve | sed 1d | jq -c "[.asked, (.found | length > 0)]" | tr "\n" " ")" == "[\"connect\",true] [\"qqqq\",false] " ]]'
+
+# --- What people ask, and the page that says it, among the first three
+finds() { local want=$1; shift; n=$((n + 1)); python3 lib/guide.py guide find "$@" 2>/dev/null | head -n 3 | cut -f1 | grep -xF -- "$want" >/dev/null || { echo "   FAIL: \"$*\" does not find $want"; status=1; }; }
+finds 'wifi-and-networks#sign-in-at-a-hotel-café-or-airport' hotel wifi
+finds printing-and-scanning#print how do I print
+finds printing-and-scanning#add-a-printer add printer
+finds recording#make-a-recording record the screen
+finds when-something-is-wrong#there-is-no-sound no sound
+finds updates-and-going-back#go-back-to-the-system-you-had undo an update
+finds apps#get-an-app install an app
+finds apps#remove-an-app uninstall
+finds apps#close-a-stuck-app force quit
+finds capture#take-a-picture-of-the-screen take a screenshot
+finds windows-apps-and-games#choose-a-way-to-run-a-windows-program how do I install a windows app
+finds making-it-yours#change-the-background change wallpaper
+finds bluetooth-and-phones#connect-headphones-or-a-speaker connect headphones
+finds screens#add-a-second-screen second monitor
+finds screens#warm-the-screen-at-night blue light
+finds files-and-drives#get-back-a-deleted-file recover deleted file
+finds backups#set-up-backups backup
+finds vpn-and-firewall#add-a-vpn vpn
+finds when-something-is-wrong#you-forgot-your-password forgot password
+finds copy-paste-emoji#type-an-emoji-or-a-symbol emoji
+
+# --- Its commands
+check "takumi guide find and read" '[[ "$(takumi guide find emoji | head -n 1)" == copy-paste-emoji* && "$(takumi guide read sound | head -n 1)" == Sound ]]'
+check "nothing found, and no such page, say so" '! takumi guide find qqqqzzzz 2> "$t/e" && grep -q "Nothing in the guide" "$t/e" && ! takumi guide read nope 2> "$t/e" && grep -q "no page called" "$t/e"'
+printf '#!/usr/bin/env bash\nif [[ "$*" == *ipc* ]]; then echo "$*" >> "%s/ipc"; [[ -f "%s/open" ]]; else echo "page=$TAKUMI_GUIDE_PAGE words=$TAKUMI_GUIDE_WORDS $*" >> "%s/started"; fi\n' "$t" "$t" "$t" > "$t/bin/qs"
+printf '#!/usr/bin/env bash\nwhile [[ $# -gt 0 && "$1" != -- ]]; do shift; done; shift; exec "$@"\n' > "$t/bin/systemd-run"
+printf '#!/usr/bin/env bash\necho "[]"\n' > "$t/bin/niri"; chmod +x "$t/bin/"*
+takumi guide open sound >/dev/null 2>&1 || true; takumi guide open add a printer >/dev/null 2>&1 || true
+for _ in 1 2 3 4 5 6 7 8 9 10; do [[ "$(grep -c '' "$t/started" 2>/dev/null)" == 2 ]] && break; sleep 0.1; done
+check "a page's name opens it, anything else is looked up" 'grep -q "^page=sound words= " "$t/started" && grep -q "^page= words=add a printer " "$t/started"'
+touch "$t/open"; takumi guide open 'windows#stack-two-windows' >/dev/null 2>&1 || true
+check "open already, it goes there and nothing starts" 'grep -q "guide go windows#stack-two-windows" "$t/ipc" && [[ "$(grep -c "" "$t/started")" == 2 ]]'
+takumi guide try night light
+check "a page's button only types in the Palette" 'grep -q "core search night light" "$t/ipc"'
+
+# --- Its Palette rows
+rows=$(commands/palette/guide "how do I record the screen")
+check "a question gives rows that open the guide there" '[[ "$(jq -rs ".[0].run | join(\" \")" <<< "$rows")" == "takumi guide open recording"* && "$(jq -s length <<< "$rows")" -le 4 ]]'
+check "\"help printer\" too, and the row still holds the words typed" '[[ "$(commands/palette/guide "help printer" | jq -rs ".[0].keywords")" == "help printer" ]]'
+check "only a question or help asks it" 'grep -q "kind: \"Guide\"" shell/Core/Providers.qml'
+
+echo "   $n checks"
+exit $status

@@ -473,6 +473,12 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
   check("a tap goes to the one before, from an empty workspace to the last one, with Shift to the oldest", R.first(ids, 1, 1) === 2 && R.first([2, 4], -1, 1) === 2 && R.first(ids, 1, -1) === 3 && R.first([1], 1, 1) === 1 && R.first([], -1, 1) === -1);
   check("round and round, both ways; one that is gone starts again", R.step(ids, 3, 1) === 1 && R.step(ids, 1, -1) === 3 && R.step(ids, 9, 1) === 1 && R.step([], 1, 1) === -1);
   check("one that closes gives its place to the next, the last to the one before", R.heir(ids, [1, 2, 5, 3], 4) === 5 && R.heir(ids, [1, 2, 4, 5], 3) === 5 && R.heir([1], [], 1) === -1);
+  check("typing: the best fit, the most recent of those alike, the one you are in last", R.best([1, 2, 4], { 1: 4, 2: 4, 4: 4 }, 1) === 2 && R.best([1, 2, 4], { 1: 2, 2: 2, 4: 3 }, 1) === 4 && R.best([1], { 1: 2 }, 1) === 1 && R.best([], {}, 1) === -1);
+  const K = { copy: 0x10000cf, cut: 0x10000d0, paste: 0x10000e2 };
+  check("a letter is a letter also when the keyboard made it copy, or gave it Ctrl", R.letter(K.copy, "", K) === "c" && R.letter(K.paste, "", K) === "v" && R.letter(83, "\x13", K) === "s" && R.letter(83, "s", K) === "s" && R.letter(0x424, "ф", K) === "ф" && R.letter(0xdc, "", K) === "ü");
+  check("a key that types nothing is no letter", R.letter(0x1000012, "", K) === "" && R.letter(0x1000003, "\b", K) === "" && R.letter(0x1000021, "", K) === "");
+  const H = load("shell/Look/Atlas.js").hit;
+  check("a window by its app, its title, its place or its agent", H("fire", ["Firefox", "News"]) === 4 && H("news fire", ["Firefox", "News"]) === 2 && H("work wait", ["Terminal", "~/site", "Work", "Claude", "waiting"]) === 2 && H("fox", ["Firefox", "News"]) === 0 && H("", ["Firefox"]) === 0);
   check("a press as the keys write it, not an old one nor anything else", R.press("1000:app-previous", 1200).by === -1 && R.press("1000:app-previous", 1200).app && !R.press("1000:next", 1200).app && R.press("1000:next", 9000) === null && R.press("1000:quit", 1000) === null && R.press("next", 0) === null);
 }
 

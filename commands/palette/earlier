@@ -40,7 +40,7 @@ if declare -F earlier_when >/dev/null && [[ -n "$q" ]]; then
     elif [[ $name == today ]]; then title="Go back to $clock today"
     else title="Go back to $name, $clock"; fi
     jq -cn --arg t "$title" --arg p "$phrase" '{id: "earlier:at", title: $t, subtitle: "Earlier · what you changed, copied, read and used around then",
-      glyph: "history", kind: "Earlier", keywords: "earlier yesterday time back restore", run: ["takumi", "earlier", "open", $p], score: 0.93}'
+      glyph: "history", kind: "Earlier", keywords: ("earlier yesterday time back restore " + $p), run: ["takumi", "earlier", "open", $p], score: 0.93}'
   fi
   if [[ ( ${#phrase} -ge 4 && "restore" == "$phrase"* ) || "$phrase" == "restore "* || "$phrase" == "get back"* || "$phrase" == "lost file"* ]]; then
     jq -cn '{id: "earlier:files", title: "Get back a file from earlier", subtitle: "Earlier · every version the backups kept today, hour by hour",

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print Palette rows for what the guide says about something, as JSON lines
+usage: [query]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# For a question ("how do I join a hotel wifi", "why is there no sound") and for "help" or "guide" with words after it
+# (docs/palette.md). A row opens the guide there.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/guide.sh" ]] && { . "$l/guide.sh"; break; }; done
+q=${1:-}
+[[ ${#q} -ge 3 ]] || exit 0
+guide_reads "$here" 2>/dev/null || exit 0
+exec python3 "$guide_py" "$guide_dir" rows "$q"

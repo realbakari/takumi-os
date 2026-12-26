@@ -1,147 +1,119 @@
 # Screens
 
-This page is about what you see: making everything bigger or smaller, text
-size, a second screen, showing your screen on a projector, brightness and
-the night light. Type `display` (or `screen`, `bigger`, `text` or
-`brightness`) in the Palette (`Super+Space`) and it lists what you can
-change.
+Make things bigger, use a second screen or a projector, and set the brightness and the night light.
 
-| | Mac | Windows | Takumi |
-|---|---|---|---|
-| Make everything bigger | Displays, Larger Text | Display, Scale | **Make everything bigger** in the Palette |
-| Only the text bigger | Text size | Text size | **Text bigger** in the Palette |
-| Show the screen on a projector | Screen Mirroring | `Win+P` | **Show this screen on the projector** |
-| Warmer screen at night | Night Shift | Night light | Night light in Quick settings (`Super+I`) |
+<!-- words: display monitor resolution scale zoom text size hdmi external dual projector tv mirror extend brightness dim warm blue light refresh rate rotate -->
 
-## A change goes back by itself unless you keep it
+`Super` is the Windows key, or Command on a Mac keyboard. The Palette is the search that opens with `Super+Space`, and
+the Core is the bar at the bottom of the screen.
 
-A screen change can come out wrong and leave you unable to read the button
-that puts it right. So when you change a screen's size, resolution, refresh
-rate, turn or place, the change shows at once and the capsule asks "Keep
-this? · Goes back in 10 s", counting down.
-
-Press Enter to keep it. Press Esc, or do nothing, and the screen goes back
-the way it was.
-
-Text size and the night light change at once without asking, because you
-can always read your way back.
+> [!NOTE]
+> After you change a screen's size, resolution or place, the Core asks **Keep this?** Press Enter to keep it. If you do
+> nothing, the screen goes back after ten seconds.
 
 ## Make everything bigger or smaller
 
-Type `bigger` and choose **Make everything bigger**, or type `smaller`. The
-row says the next size in brackets, such as "Make everything bigger (125%)".
-Windows, text and the capsule all grow together. The steps are 100, 125,
-150, 175, 200, 250 and 300%. The higher ones are for sharp laptop screens
-and 4K monitors.
+Windows, text and the Core change together:
 
-## Make only the text bigger
+1. In the Palette, type `bigger` or `smaller`.
+2. Choose **Make everything bigger** or **Make everything smaller**. The row says the new size.
+3. Press Enter to keep it.
 
-Type `text` and choose **Text bigger** or **Text smaller**. This changes the
-text in the capsule and in your apps, and leaves everything else as it is.
-The sizes are 11, 13, 15, 17 and 20; you start at 13.
+<!-- try: make everything bigger | Make everything bigger -->
 
-## Resolution and refresh rate
+With the keyboard, press `Super+Ctrl+=` or `Super+Ctrl+-`.
 
-When the screen can draw faster than it does now, the Palette offers
-"Smoother motion", such as "Smoother motion: 165 Hz". When it is not showing
-its own size, it offers "Back to its full resolution". Type `resolution` or
-`refresh` for every size and rate the screen can show.
-
-## Turn a screen on its side
-
-For a monitor stood upright, type `turn` and choose **Turn the screen**.
-Each press turns it a quarter.
+To change only the size of the text, type `text size` and choose **Text bigger** or **Text smaller**.
 
 ## Add a second screen
 
-Plug it in. Takumi remembers each monitor by its make, model and serial
-number, so its size and place follow it to any port or dock.
+Plug the screen in and turn it on. Then tell Takumi where it stands, so the pointer crosses at the right edge:
 
-To tell Takumi where it stands on your desk, type `display` and choose the
-row with its name and a side: "DELL U2720Q on the right", "on the left",
-"above" or "below". The pointer then crosses at that edge.
+1. Press `Super+I` to open Quick settings.
+2. Press the arrow next to **Brightness**, or the row that says how many screens you have. **Displays** opens.
+3. Drag the screen on the map to where it stands on your desk.
+4. Press Enter to keep it.
 
-With two screens, each row says which screen it is about, and Quick settings
-gets a ninth switch, **Mirror**. Its arrow opens the **Displays** panel,
-which draws your screens as they stand, each in proportion and named.
+Without a mouse, use the **Left**, **Right**, **Above** and **Below** buttons under the map. Takumi remembers each screen
+and its place, whichever port you use.
 
-Drag a screen on that map to where it stands on your desk. An outline shows
-where it will go: against the nearest side of another screen, lined up with
-its edges or its middle when you are close. Let go, and the screen moves and
-the capsule asks "Keep this?", as for every screen change. A screen can sit
-anywhere along another's side, a little higher or lower, the way monitors on
-a desk rarely line up exactly. From the keyboard, the **Left**, **Right**,
-**Above** and **Below** buttons under the map place the chosen screen beside
-the first.
+### If the second screen stays blank
 
-**Extend** and **Mirror** above the map choose between each screen showing
-its own windows and the other screens showing the laptop screen.
+Check that the screen is on, that it shows the right input, and that the cable is firm at both ends. Then:
 
-### The second screen stays blank
+1. In the Palette, type `blank` and choose **A monitor stays blank**.
+2. Answer the Core each time it asks whether you see a picture.
 
-Type `blank` and choose **A monitor stays blank**. Takumi looks for it again,
-turns it off and on, and tries smaller sizes, asking each time whether you see
-a picture. When it says no monitor is seen, check that it is on, that it shows
-the right input (HDMI 1, HDMI 2…) and that the cable sits firmly at both ends.
+<!-- try: blank | Look for the screen again -->
 
-## Show your screen on a projector
+## Show your screen on a projector or TV
 
-For a talk, a class or a film on the television: with two screens on, type
-`projector` (or `mirror`, or `present`) and choose **Show this screen on the
-projector**, or press the **Mirror** switch in Quick settings. The other
-screen shows exactly what the laptop screen shows, pointer included. Your
-keys stay with your slides.
+With the projector plugged in, both screens can show the same picture:
 
-The same row then reads **Stop showing this screen on the projector**.
-Unplugging the projector ends it by itself, with a notice.
+1. In the Palette, type `projector`.
+2. Choose **Show this screen on the projector**.
+
+<!-- try: projector | Show this screen on the projector -->
+
+To stop, choose **Stop showing this screen on the projector**, or unplug the projector.
+
+You can also choose **Mirror** or **Extend** in **Displays**. With **Extend**, each screen shows its own windows.
 
 ## Use only the external screen
 
-With a monitor plugged into a laptop, **Use only the external screen** turns
-the laptop's own screen off, for a laptop on a stand with its lid open.
-**Use the laptop screen again** turns it back on. If you unplug the monitor,
-the laptop screen comes back on by itself, so you are never left with no
-screen. Takumi remembers it for that monitor: plug it in again, or log in
-with it, and the laptop screen goes off by itself. If the monitor ever shows
-nothing, close the lid and open it: the laptop screen is back until you next
-log in.
+Use this with a laptop on a stand and its lid open:
 
-## Brightness
+1. In the Palette, type `external screen`.
+2. Choose **Use only the external screen**, and press Enter to keep it.
 
-The brightness keys step by 5%, and with `Alt` by 1%. They work on most
-external monitors too.
+Takumi does the same the next time you plug in that screen. To go back, choose **Use the laptop screen again**, unplug
+the screen, or close and open the lid.
 
-In Quick settings (`Super+I`), drag the **Brightness** level. It shows on
-screens with a backlight, such as a laptop's; external monitors keep their
-keys and the Palette rows. Type `brightness` for "Brightness 25%" to "100%",
-**A little brighter** and **A little dimmer**.
+## Change the brightness
 
-## Night light
+The brightness keys change it by 5%, or by 1% with `Alt`. They work on most external screens too.
 
-The night light makes the screen warmer, which is easier on the eyes in the
-evening. Press **Night light** in Quick settings. Its words say "Dusk to
-dawn" or "All day" while it is on.
+Without those keys:
 
-Type `night light` for the choices you are not using now: **Night light
-on** keeps it warm all day, **Night light off** turns it off, and a row such
-as "Night light from 17:30 to 05:30" follows the same clock as the sky. Your
-choice comes back at the next login.
+- On a laptop, press `Super+I` and drag **Brightness**.
+- On any screen, type `brightness` in the Palette and choose a level.
 
-## A drawing tablet
+## Warm the screen at night
 
-With two screens, a drawing tablet first covers both, so a stroke across it
-crosses them. With the tablet plugged in, type `tablet` and choose **Draw on**
-one screen, **Draw on the screen you are using** (it follows you), or **Draw
-on every screen together**.
+The night light takes blue out of the picture, which is easier on the eyes in the evening:
 
-## At a terminal
+1. In the Palette, type `night light`.
+2. Choose **Night light on** for all day, or the row with two times for dusk to dawn.
 
-```
-takumi display scale bigger
-takumi display text bigger
-takumi display arrange left
-takumi display arrange at 1536 -400 DP-1
-takumi display mirror on
-takumi display brightness 30
-takumi display nightlight schedule
-```
+<!-- try: night light | Open night light -->
+
+To turn it off, press **Night light** in Quick settings.
+
+## Change the resolution or the refresh rate
+
+You need this only when the picture looks blurred or movement is not smooth:
+
+1. In the Palette, type `resolution` or `refresh`.
+2. Choose a size or a rate. **Back to its full resolution** and **Smoother motion** show when they would help.
+3. Press Enter to keep it.
+
+## Turn a screen on its side
+
+Do this for a monitor that stands upright:
+
+1. In the Palette, type `rotate` and choose **Turn the screen**. The picture turns a quarter.
+2. Press Enter to keep it.
+3. Optional: Repeat until the picture is the right way up.
+
+## Choose the screen for a drawing tablet
+
+With two screens, a drawing tablet covers both. To keep it to one:
+
+1. Plug the tablet in. In the Palette, type `tablet`.
+2. Choose **Draw on** with the screen's name, or **Draw on the screen you are using**.
+
+## Learn more
+
+- [Move windows](windows.md): also from one screen to the other.
+- [Make the computer easier to see](accessibility.md): zoom, contrast and a bigger pointer.
+- [Share your screen in a call](recording.md): and what others do not see.

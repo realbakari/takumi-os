@@ -1,100 +1,73 @@
-# Printing and scanning
+# Print and scan
 
-This page covers setting up a printer, printing, and scanning a page. There is
-no printer settings window and, for a printer made in the last ten years or
-so, no driver to download. Press `Super+Space` and type `printer`, `print` or
-`scan`: the Palette lists the printers set up here, the ones it can see, and
-scanning when a scanner answers.
+Add a printer, print from any app, and scan a page into your Documents folder.
 
-| | Mac | Windows | Takumi |
-|---|---|---|---|
-| Add a printer | Printers & Scanners | Printers & scanners | `printer` in the Palette, Enter on "Add …" |
-| Print | File › Print | File › Print | Print in the app |
-| Scan a page | Image Capture | Windows Scan | "Scan a document" in the Palette |
+<!-- words: printer printing scanner paper ink toner pdf cups driver test page copy -->
+
+Printers and scanners have their rows in the Palette, the search that opens with `Super+Space`. `Super` is the Windows
+key, or Command on a Mac keyboard. The Core, the bar at the bottom of the screen, tells you how it goes.
 
 ## Add a printer
 
-Turn the printer on and connect it to the same network, or plug it in by USB.
-Type `printer` in the Palette. Looking for printers takes a few seconds, so
-"Looking for printers…" shows until it is done. Then each printer it found
-has a row:
+Most printers made since about 2015 need no driver:
 
-- "Add EPSON ET-2850 Series" with "On this network · Enter sets it up".
-- "Add Brother HL-1110 series" with "Plugged in by USB · Enter sets it up".
+1. Turn the printer on. Connect it to the same network as this computer, or plug it in by USB.
+2. In the Palette, type `printer`. Finding printers takes a few seconds.
+3. Choose **Add** with the printer's name.
+4. If the Core offers a driver, press Enter to use it, or `Esc` to see the next one.
 
-Press Enter. The Core says "Setting up HP LaserJet M110w…", then "HP
-LaserJet M110w is ready to print". Most printers made since about 2015 need
-nothing else. The first printer you set up becomes the one apps print to.
+<!-- try: printer | Look for printers -->
 
-A printer that needs a driver gets the closest one this computer has,
-offered in words: "HP LaserJet 1020 needs a driver. Use “HP LaserJet 1020,
-hpcups 3.22.10”?" Enter takes it; Esc offers the next one, three at most.
-When there is none, the Core says the printer needs a driver this computer
-does not have.
+When the Core says the printer is ready to print, print a test page. In the Palette, type `test page`.
 
-### A printer that does not show up
+### If the printer does not show
 
-A printer on another network, or one that does not announce itself, is added
-by its address. Choose "Add a printer by its address" and type it, for example
-`192.168.1.20`.
+Check that the printer is on the same network. Then add it by its address, which its own menu or display shows:
+
+1. In the Palette, type `printer address` and choose **Add a printer by its address**.
+2. Type the address, such as `192.168.1.20`, and press Enter.
+
+Only an administrator of this computer can add or remove a printer.
 
 ## Print
 
-Choose Print in the app, the way you do on a Mac or a Windows PC. The app's
-print dialog lists your printers and holds the options: two-sided, paper size,
-colour. Takumi has no rows for those. `Super+P` does not print: it shows
-everything you copied.
+In the app, choose **Print**. The app's own window has the choices: paper size, color
+and two-sided. `Super+P` does not print; it shows what you copied.
 
-When a document is done, the Core says "Printed · Quarterly report.pdf · HP
-LaserJet M110w". It also tells you, once each, when the printer needs you:
+The Core says **Printed** when a document is done. It also tells you when the paper or the ink runs out. A document waits
+for a printer that is off, and prints when you turn it on.
 
-- "HP LaserJet M110w is out of paper · add paper and it goes on by itself"
-- Paper is stuck, a cover is open, out of toner, low on ink
-- "Office Color is offline · turn it on; your document waits for it"
-- "Could not print", when the printer gave up on a document
+## Choose the printer apps use
 
-A printer that is off or asleep keeps your document and prints it when it
-wakes, without holding up the ones after it.
+The first printer you add is the one apps print to. To choose another:
 
-## See how your printers are
+1. In the Palette, type `printer`. Each row says how the printer is, such as **Ready** or **Out of paper**.
+2. Choose the printer.
 
-Type `printer`. Each printer set up here says how it is, in words: Ready,
-Printing, Out of paper, Paper is stuck, Out of ink (or toner), A cover is
-open, Offline, Paused, Stopped. "Ready · low on toner" still prints.
-
-- Enter on another printer makes it the one apps print to.
-- Enter on a stopped one ("Offline · Enter starts it again") starts it again,
-  so what waits for it prints.
-- Type `test page` for "Print a test page on …".
-- Type `remove printer` for "Remove …", which asks before it removes the
-  printer and the documents waiting for it. You can set it up again later.
+If a printer says **Offline** or **Stopped** after you turned it on, choose its row to start it again.
 
 ## Scan a page
 
-Put the page on the scanner, type `scan` and choose:
+The scanner in most network printers works without a driver:
 
-- **Scan a document**: one page at 300 dpi, in colour, as a PDF.
-- **Scan a photo**: a PNG picture, every detail kept.
+1. Put the page on the glass.
+2. In the Palette, type `scan`.
+3. Choose **Scan a document** for a PDF, or **Scan a photo** for a picture.
 
-The scan lands in Documents, named by the date and time, such as `Scan
-2026-11-09 14-32-05.pdf`. The Core says "Scanned"; pressing the notice opens
-it. Scanners on the network work without a driver.
+<!-- try: scan | Scan a page -->
 
-From a terminal: `takumi scan` or `takumi scan png`.
+The scan is saved in Documents, named by the date and time. Press the message in the Core to open it. Several pages in
+one PDF do not work yet.
 
-## Not there yet
+## Remove a printer
 
-- Scanning several pages into one PDF, and making scans searchable.
-- Adding or removing printers from an account that is not an administrator.
-- Two identical printers on one network show with the short tag they
-  announce, such as `[4C1A2B]`, which is all that tells them apart.
+Removing a printer also removes the documents that wait for it:
 
-## From a terminal
+1. In the Palette, type `remove printer`.
+2. Choose **Remove** with the printer's name, and confirm.
 
-```
-takumi printer                       the printers, how each one is, the default
-takumi printer add 192.168.1.20      set one up by its address
-takumi printer default "<name>"      the one apps print to
-takumi printer test "<name>"         a test page
-takumi printer remove "<name>"       remove it
-```
+## Learn more
+
+- [Sign a PDF](files-and-drives.md): without printing it.
+- [Take a screenshot](capture.md): and copy the words out of a picture.
+- [Fix a problem](when-something-is-wrong.md): when something does not answer.
